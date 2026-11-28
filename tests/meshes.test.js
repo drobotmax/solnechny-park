@@ -2,10 +2,11 @@ const {test}=require('node:test'),assert=require('node:assert/strict');
 const {entries,build,buildingIds,rideIds,landingZone,terrainHeight,terrainSpec}=require('../park-meshes.js');
 const park=require('../park/park.json');
 test('detailed landmarks contain finite nondegenerate triangles, unit normals and bounded geometry',()=>{
- let total=0;
+ let total=0, outing=0;
  for(const e of entries(park)){
   const g=build(e);assert(g.n>0);assert.equal(g.n%3,0);
   if(e.kind==='suspensionBridge')assert(g.data.byteLength<1.6*1024*1024,'the suspension bridge has its own 1.6 MiB budget');
+  else if(e.kind==='outingShore'||e.kind==='outingLights')outing+=g.data.byteLength;
   else total+=g.n;
   for(let i=0;i<g.data.length;i+=10){
    const v=Array.from(g.data.subarray(i,i+10));assert(v.every(Number.isFinite),e.id);
@@ -15,6 +16,7 @@ test('detailed landmarks contain finite nondegenerate triangles, unit normals an
   }
  }
  assert(total*40<19*1024*1024,'landmark mesh payload including the pavilion, stair station and rear garden must stay below 19 MiB');
+ assert(outing<.5*1024*1024,'the new dock and avenue props must stay below 0.5 MiB together');
 });
 test('mapped models retain their footprints; plaza stage uses the corrected smaller placement',()=>{
  const models=entries(park);assert.equal(new Set(models.map(e=>e.id)).size,models.length);
@@ -30,7 +32,9 @@ test('mapped models retain their footprints; plaza stage uses the corrected smal
  assert(Math.hypot(stage.cx-51,stage.cz+373.46)<2.5,'stage stays near the marked plaza edge');
  const depth=p=>Math.hypot(p[3][0]-p[0][0],p[3][1]-p[0][1]);
  assert(depth(stage.pts)<depth(cafe.pts)*.3);
- assert.equal(models.length,buildingIds.length+rideIds.length+20);
+ assert(models.some(e=>e.id==='shore-dock'&&e.kind==='outingShore'));
+ assert(models.some(e=>e.id==='alleylights'&&e.kind==='outingLights'));
+ assert.equal(models.length,buildingIds.length+rideIds.length+22);
 });
 test('bike cafe entrance glazing faces the bridge landing and plaza',()=>{
  const cafe=entries(park).find(e=>e.kind==='bikeCafe'),mesh=build(cafe);

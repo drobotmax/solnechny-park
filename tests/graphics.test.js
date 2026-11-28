@@ -60,6 +60,8 @@ test('solid entrance rails flank the road and follow sloped terrain', () => {
     const source = park.bridges.find(b => 'bridge:' + b.osm_id === e.id);
     assert.deepEqual(e.pts, source.pts);
     const mesh = build(e);
+    const frame = bridgeFrame();
+    const hoops = { inner: 0, outer: 0 };
     total += mesh.data.byteLength;
     assert(mesh.n > 1000);
     for (let i = 0; i < mesh.data.length; i += 10) {
@@ -67,7 +69,13 @@ test('solid entrance rails flank the road and follow sloped terrain', () => {
       assert(Number.isFinite(x + y + z));
       const height = y - terrainHeight(x, z) + bridgeWalkRise(x,z);
       assert(height >= -.02 && height < 1.3, 'rails must follow the bridge rather than float');
+      const across = Math.abs(frame.local(x, z).l);
+      if (height > .69 && height < .87 && mesh.data[i+9] === 2) {
+        if (Math.abs(across - 3.1) < .001) hoops.inner++;
+        if (Math.abs(across - 4.6) < .001) hoops.outer++;
+      }
     }
+    assert(hoops.inner > 500 && hoops.outer > 500, 'both railings have a run of painted hoops');
   }
   assert(total < 4 * 1024 * 1024);
 });

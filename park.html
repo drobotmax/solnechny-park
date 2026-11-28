@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>Молоко для малыша · Солнечный остров</title>
+<title>Солнечный остров · Краснодар</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
   html, body { height: 100%; background: #0a0a0a; color: #a8a8a8; overflow: hidden; overscroll-behavior: none; }
@@ -64,11 +64,40 @@
   #card button.main { border-color: #f4f1e8; color: #f4f1e8; }
   #card .dim { color: #777; }
   body.free #milkBlock, body.free #compass { display: none; }
+  body.outing .legacy-help, body.outing .speed-line, body.outing-mounted #stamBar, body.outing-mounted #pad [data-k=turbo] { display: none; }
+  body.outing-drive .speed-line { display: block; font-size: 14px; margin-top: 4px; }
+  body.outing-mounted:not(.outing-drive) #pad { grid-template-columns: 56px; grid-template-rows: 56px; }
+  body.outing-mounted:not(.outing-drive) #pad button:not([data-k=view]) { display: none; }
+  #outingTitle { color: #f5ead4; font-size: 16px; font-weight: 700; }
+  #outingPurse { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 13px; color: #f4d082; margin: 3px 0 7px; }
+  #outingCatch { color: #a6dcbd; }
+  #hud #outingHelp { margin-top: 5px; color: #b9c0b3; }
+  #outingHelp:empty { display: none; }
+  #outingPlaces { font: inherit; color: #eee6d8; background: #212721; border: 1px solid #50574b; border-radius: 3px;
+    padding: 4px 6px; width: 100%; max-width: 222px; margin-top: 5px; }
+  #outingGoal { color: #f4efd9; margin-top: 4px; }
+  #outingArrow { display: inline-block; margin-right: 4px; color: #f4d082; }
+  #outingPrompt { position: fixed; left: 50%; transform: translateX(-50%); bottom: 61px; z-index: 6;
+    display: grid; justify-items: center; gap: 7px; width: max-content; max-width: calc(100vw - 32px); pointer-events: none; }
+  #outingPrompt[hidden] { display: none; }
+  #outingMessage { background: #222b20ee; color: #f8ecd9; padding: 5px 10px; text-align: center; border-radius: 4px; }
+  #outingAction { pointer-events: auto; border: 1px solid #d9bf84; border-radius: 5px; background: #262d24f4; color: #fff1d7;
+    min-height: 44px; padding: 7px 12px; font-size: 13px; }
+  #outingAction:disabled { opacity: .9; border-color: #66725f; color: #d4d6c7; cursor: default; }
+  #outingAction.bite { background: #476d32; color: #fff; border-color: #c6ee97; }
+  #outingAction kbd:not([hidden]) { display: inline-block; margin-right: 6px; padding: 0 5px; border: 1px solid currentColor; border-radius: 2px; }
+  #card .walk-start { background: #e9cc8e; color: #24271d; border-color: #e9cc8e; font-weight: 700; }
+  #card .walk-start:hover { background: #fff0c8; border-color: #fff0c8; }
+  #card .walk-start:disabled { opacity: .55; }
+  body.calibration #outingPrompt, body.outing #visitDetails { display: none; }
   @media (max-width: 640px) {
     #panel { width: 200px; bottom: auto; top: 118px; }
     #mini { width: 112px; height: 112px; }
     #hud { min-width: 0; width: calc(100vw - 148px); }
     #hud .help { display: none; }
+    #outingPrompt { bottom: calc(max(16px, env(safe-area-inset-bottom)) + 128px); }
+    #outingAction kbd:not([hidden]) { display: none; }
+    body.outing #panel { top: 148px; }
     #compass { top: auto; bottom: 150px; }
     #place { bottom: 150px; display: none; }
   }
@@ -86,20 +115,31 @@
 <div id="stage"><canvas id="c"></canvas><div id="grain"></div></div>
 <div id="status">Загрузка…</div>
 <div id="hud" class="box">
-  <div class="big"><span id="speed">0</span> <span class="dim">км/ч</span></div>
+  <div id="outingInfo" hidden>
+    <div id="outingTitle">Пешком</div>
+    <div id="outingPurse"><span id="outingMoney"></span><span id="outingCatch"></span></div>
+    <select id="outingPlaces" aria-label="Куда пойти"><option value="">Куда пойти</option></select>
+    <div id="outingGoal" hidden><span id="outingArrow">↑</span><span id="outingDistance"></span></div>
+    <div id="outingHelp" class="help dim">WASD / стрелки · Shift — бег · E — действие</div>
+  </div>
+  <div class="big speed-line"><span id="speed">0</span> <span class="dim">км/ч</span></div>
   <div id="milkBlock">
     <div id="milkRow"><span>Молоко</span><span><span id="milkS">60</span> с · найдено <span id="found">0</span></span></div>
     <div class="bar" id="milkBar"><i></i></div>
   </div>
   <div class="bar" id="stamBar" title="турбо"><i></i></div>
   <div id="doomScore" hidden>DOOM · Задавлено: <b id="doomKills">0</b></div>
-  <div class="help dim" style="margin-top:6px">WASD / стрелки - ехать · Shift - турбо<br>V - вид сверху · колесо - зум · тянуть - осмотреться</div>
+  <div class="help dim legacy-help" style="margin-top:6px">WASD / стрелки - ехать · Shift - турбо<br>V - вид сверху · колесо - зум · тянуть - осмотреться</div>
 </div>
 <div id="compass" class="box"><span id="arrow">↑</span><span>бутылочка <span id="bdist">-</span> м</span></div>
 <div id="place"></div>
 <div id="modeToast" aria-live="polite"></div>
 <div id="pop">+60 с</div>
 <canvas id="mini" class="box"></canvas>
+<div id="outingPrompt" hidden>
+  <p id="outingMessage" role="status" hidden></p>
+  <button id="outingAction" type="button" hidden><kbd aria-hidden="true">E</kbd><span></span></button>
+</div>
 <div id="panel" class="box">
   <div class="head"><span>НАСТРОЙКИ</span><button id="toggle" title="H">−</button></div>
   <label>Пиксель <input id="pix" type="range" min="1" max="6" step="1"><span class="val" id="pixV"></span></label>
@@ -131,20 +171,16 @@
   <button data-k="right">▶</button>
 </div>
 <div id="overlay"><div id="card" class="box">
-  <h1 id="title">Молоко для малыша</h1>
-  <div id="body">
-    <p>В коляске малыш, и он всё время хочет есть.</p>
-    <p>Катай коляску по «Солнечному острову» и собирай бутылочки с молоком. Одной хватает на минуту.</p>
-    <p>Молоко кончилось - малыш плачет, игра окончена.</p>
-    <p class="dim">WASD / стрелки · Shift - турбо · на телефоне кнопки справа</p>
-  </div>
+  <h1 id="title">Солнечный остров</h1>
+  <div id="body"><p>Подойди к месту на карте и нажми E или кнопку на экране.</p></div>
   <div class="stats" id="stats"></div>
-  <div class="btns"><button class="main" id="play">Играть</button><button id="free">Просто кататься</button></div>
+  <div class="btns"><button class="walk-start" id="walk" type="button" disabled>Гулять пешком</button></div>
+  <div class="btns"><button id="play">Молоко для малыша</button><button id="free">С коляской</button></div>
   <div class="btns"><button id="visitBridge">К подвесному мосту</button><button id="visitZoo">В зоопарк</button></div>
 </div></div>
 <div id="streamNotice" hidden role="status" style="position:fixed;top:65px;left:50%;transform:translateX(-50%);background:#232b29;color:#fff;padding:8px 12px;border-radius:8px;z-index:25"></div>
 <button id="visitDetails" style="position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:12">Площадь и аттракционы →</button>
-<script src="spz.js"></script>
+<script src="spz.js?v=20261128-splats"></script>
 <script src="habitat-sites.js?v=20261020-map-wide"></script>
 <script src="mallards.js?v=20261021-jays"></script>
 <script src="pigeons.js?v=20261020-map-wide"></script>
@@ -158,12 +194,12 @@
 <script src="park-house-surroundings.js?v=20261022-shore2"></script>
 <script src="park-veranda.js?v=20261022-veranda2"></script>
 <script src="park-avenue-gardens.js?v=20261023-verge1"></script>
-<script src="park-central-alley.js?v=20261023-verge1"></script>
+<script src="park-central-alley.js?v=20261128-recorded-route"></script>
 <script src="park-avenue-junction.js?v=20261028-yesenin-layout2"></script>
 <script src="park-safari-avenue.js?v=20261027-picnic2"></script>
 <script src="park-avenue-picnic.js?v=20261028-garden-junction1"></script>
 <script src="park-khutorok.js?v=20261028-khutorok-lane1"></script>
-<script src="park-avenue-train.js?v=20261023-verge1"></script>
+<script src="park-avenue-train.js?v=20261128-outing"></script>
 <script src="park-yesenin-shape.js?v=20261027-yesenin2"></script>
 <script src="park-scanned-landmarks.js?v=20261028-yesenin-layout2"></script>
 <script src="park-yesenin-garden.js?v=20261028-garden-junction1"></script>
@@ -172,13 +208,17 @@
 <script src="park-khutorok-lane.js?v=20261028-khutorok-toilet4"></script>
 <script src="park-suspension-bridge.js?v=20261102"></script>
 <script src="park-zoo.js?v=20261102"></script>
-<script src="park-meshes.js?v=20261028-khutorok-lane1"></script>
+<script src="park-outing.js?v=20261128-island"></script>
+<script src="park-outing-meshes.js?v=20261128-island"></script>
+<script src="park-island.js?v=20261128-island"></script>
+<script src="park-meshes.js?v=20261128-island"></script>
 <script src="park-stroller.js?v=20261023-stroller1"></script>
 <script src="park-atmosphere.js?v=20261022-natural1"></script>
 <script src="park-performance.js"></script>
 <script src="park-streaming.js"></script>
 <script src="small-wildlife.js?v=20261021-small-animals"></script>
 <script src="jay-voice.js?v=20261021-sonogram"></script>
-<script src="park.js?v=20261028-khutorok-toilet4"></script>
+<script src="park-gaussians.js?v=20261128-splats"></script>
+<script src="park.js?v=20261128-island"></script>
 </body>
 </html>

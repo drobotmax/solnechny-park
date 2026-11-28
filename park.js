@@ -61,7 +61,7 @@
     else doomMusic.pause();
   }
   function toggleDoom() {
-    if (!stroller) return;
+    if (!stroller || game.mode === 'walk') return;
     doomMode = !doomMode; document.body.classList.toggle('doom', doomMode);
     Object.keys(keys).forEach(function (k) { keys[k] = false; });
     syncDoomMusic();
@@ -216,7 +216,7 @@
     in float vDist;
     in float vRampHeight;
     uniform int uRampPass;
-    uniform sampler2D uGround,uAlbedo,uShadow;
+    uniform sampler2D uGround,uAlbedo,uShadow,uAsphaltDetail;
     uniform vec3 uEye;
     uniform vec4 uStroller;
     uniform vec4 uContact[32],uFrame;
@@ -226,8 +226,19 @@
   ` + COLOR + ParkAtmosphere.glsl + `
     out vec4 o;
     float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-    int category(vec2 uv){return int(texture(uGround,uv).r*255.+.5)&31;}
+    int groundCell(vec2 uv){return int(texture(uGround,uv).r*255.+.5);}
+    int category(vec2 uv){return groundCell(uv)&31;}
     bool paved(int c){return c==2||c==3||c==9||c==11;}
+    float recordedAsphalt(vec2 p,float along,float across){
+      float bridge=smoothstep(uRampShape.x-9.,uRampShape.x+2.,along)*
+        (1.-smoothstep(22.,32.,along))*(1.-smoothstep(6.5,11.,across));
+      float plaza=smoothstep(-30.,-20.,p.x)*(1.-smoothstep(60.,67.,p.x))*
+        smoothstep(-441.,-428.,p.y)*(1.-smoothstep(-366.,-349.,p.y));
+      float avenueX=19.06+.22*(p.y+369.17);
+      float avenue=smoothstep(-393.,-380.,p.y)*(1.-smoothstep(-294.,-275.,p.y))*
+        (1.-smoothstep(5.5,12.,abs(p.x-avenueX)));
+      return max(bridge,max(plaza,avenue));
+    }
     float asphaltCrack(vec2 p,float pixel){
       vec2 tile=floor(p/6.);
       float gate=step(.82,hash(tile+vec2(19.,7.)));
@@ -241,7 +252,7 @@
     }
     void main(){
       vec2 uv=(vXZ-uFrame.xy)/uFrame.zw;
-      int cat=category(uv);
+      int cell=groundCell(uv),cat=cell&31,trail=cell>>5;
       if(uRampPass==1&&(vRampHeight<.002||cat==4))discard;
       // Collision cells are wider than the rail meshes; keep their exposed edges asphalt.
       vec2 bridgeDelta=vXZ-uRampFrame.xy;
@@ -273,6 +284,14 @@
         float wear=hash(floor(vXZ/2.8));
         float fine=hash(floor(vXZ/.09))-.5;
         c=vec3(.43,.44,.45)*(.96+.07*wear)+fine*.018*(1.-smoothstep(.08,.2,pixel));
+        if(cat==3&&uNatural>.5){
+          float weight=recordedAsphalt(vXZ,bridgeS,bridgeL);
+          if(weight>.001){
+            float aggregate=texture(uAsphaltDetail,vXZ/1.24).r-.5;
+            vec3 photographed=vec3(.565,.555,.53)*(.965+.065*wear)+aggregate*.28;
+            c=mix(c,photographed,weight);
+          }
+        }
         bool entrance=vXZ.x>-24.&&vXZ.x<60.&&vXZ.y>-444.&&vXZ.y< -365.;
         if(cat==3&&entrance&&vDist<45.){
           float detail=1.-smoothstep(25.,45.,vDist);
@@ -310,8 +329,31 @@
       }else if(cat==1){
         c=mix(vec3(.33,.50,.22),sat,.45)*(.92+.16*h*near);
       }else if(cat==7)c=mix(sat,vec3(.25,.58,.28),.3)*(mod(floor(vXZ.x/4.),2.)>.5?1.:.9);
+      if(trail>=1&&trail<=3){
+        float wear=skyNoise(vXZ*.82),broad=skyNoise(vXZ*.20);
+        float detail=1.-smoothstep(.07,.30,pixel);
+        float aggregate=texture(uAsphaltDetail, vXZ/1.22).r-.5;
+        float repairs=smoothstep(.56,.66,wear)*smoothstep(.44,.60,broad);
+        vec3 base=trail==1?vec3(.455,.440,.411):
+          trail==2?vec3(.365,.393,.428):vec3(.438,.425,.405);
+        c=base*(.91+.17*broad)+aggregate*.16*detail+grain*.054;
+        c+=vec3(.11,.10,.086)*repairs*(trail==2?.5:1.);
+        if(trail!=2)c*=1.-asphaltCrack(vXZ,pixel)*.15*detail;
+      }else if(trail==4){
+        float mask=skyNoise(vXZ*2.2);
+        c=mix(vec3(.36,.33,.24),vec3(.30,.40,.19),smoothstep(.22,.66,mask));
+        c+=grain*.055;
+      }else if(trail==5){
+        vec2 p=vXZ*5.1;
+        p.x+=.5*mod(floor(p.y),2.);
+        vec2 tile=floor(p),seam=min(fract(p),1.-fract(p));
+        float tone=hash(tile),joint=1.-smoothstep(.033,.13,min(seam.x,seam.y));
+        float detail=1.-smoothstep(.05,.22,pixel);
+        c=mix(vec3(.44,.38,.33),mix(vec3(.39,.30,.25),vec3(.57,.52,.47),tone),detail);
+        c*=1.-joint*.26*detail;
+      }
       // Sample the existing surface map: borders never alter walkable geometry.
-      if((paved(cat)||cat==1||cat==8)&&vDist<55.){
+      if(trail==0&&(paved(cat)||cat==1||cat==8)&&vDist<55.){
         vec2 off=vec2(.38)/uFrame.zw;
         int a=category(uv+vec2(off.x,0.)),b=category(uv-vec2(off.x,0.));
         int d=category(uv+vec2(0.,off.y)),e=category(uv-vec2(0.,off.y));
@@ -332,8 +374,9 @@
         c*=mix(vec3(1.04,1.02,.97),vec3(.54,.63,.76),shade*dapple*uDay);
         vec2 d=vXZ-uStroller.xy;
         d=mat2(cos(uStroller.z),-sin(uStroller.z),sin(uStroller.z),cos(uStroller.z))*d;
-        float strollerShade=(1.-smoothstep(.35,1.,length(d/vec2(.42,.78))))*.27;
-        c*=1.-strollerShade;
+        vec2 footprint=uStroller.w<.5?vec2(.42,.78):uStroller.w<1.5?vec2(.38,.35):vec2(.73,1.18);
+        float actorShade=(1.-smoothstep(.35,1.,length(d/footprint)))*.27;
+        if(uStroller.w<2.5)c*=1.-actorShade;
       }
       o=vec4(colorize(c*uLight,smoothstep(uFogNear,uFogFar,vDist)),1.);
     }
@@ -457,8 +500,19 @@
     return u;
   }
   var P = program(PTS_VS, PTS_FS, ['uModel', 'uFocal', 'uMaxPt', 'uAnim', 'uInstanced', 'uDensity', 'uPointSun', 'uRound', 'uFoliage']);
-  var G = program(GROUND_VS, GROUND_FS, ['uGround', 'uAlbedo', 'uShadow', 'uEye', 'uStroller', 'uFrame', 'uContact', 'uContactN', 'uRampFrame', 'uRampShape', 'uRampPass']);
+  var G = program(GROUND_VS, GROUND_FS, ['uGround', 'uAlbedo', 'uShadow', 'uAsphaltDetail', 'uEye', 'uStroller', 'uFrame', 'uContact', 'uContactN', 'uRampFrame', 'uRampShape', 'uRampPass']);
   var M = program(MESH_VS, MESH_FS, ['uEye', 'uModel', 'uTicketAtlas', 'uRideAtlas', 'uShoreAtlas', 'uVerandaAtlas']);
+  var F = null;
+  if (new URLSearchParams(location.search).get('scan') !== 'points') {
+    try {
+      F = program(ParkGaussians.vertex, ParkGaussians.fragment(COLOR), [
+        'uFocal', 'uBufferSize', 'uEye', 'uYaw', 'uSplatData', 'uSplatBands', 'uBandCount'
+      ]);
+    } catch (error) {
+      console.warn('Резервная отрисовка сканов', error.message);
+    }
+  }
+
   var S = program(ParkAtmosphere.skyVS, ParkAtmosphere.skyFS + COLOR + `
     void main(){
       vec3 ray=normalize(uForward+vScreen.x*uAspect*uTanFov*uRight+vScreen.y*uTanFov*uUp);
@@ -847,7 +901,7 @@
     });
     park.fences.forEach(function (f) {
       polyline(f.pts, 0.3, function (x, z, s) {
-        if(ParkMeshes.safariReplacesFence(x,z)||ParkMeshes.suspension.fenceGap(x,z)||ParkMeshes.zoo.replacesFence(x,z))return;
+        if(ParkMeshes.safariReplacesFence(x,z)||ParkMeshes.suspension.fenceGap(x,z)||ParkMeshes.zoo.replacesFence(x,z)||ParkIsland.replacesFence(x,z))return;
         var post = (s % 2.5) < 0.3;
         for (var y = 0.15; y < f.h; y += post ? 0.15 : 0.45) cl.add(x, y, z, post ? [70, 70, 64] : [96, 112, 92], post ? 0.12 : 0.08, false);
       });
@@ -918,7 +972,7 @@
     park.props.forEach(function (p) {
       var kind = p[0], x = p[1], z = p[2], y;
       if (kind === 'lamp') {
-        if (inside(plazaOpenSightline,x,z) || inside(bridgeLandingSightline,x,z)) return;
+        if (inside(plazaOpenSightline,x,z) || inside(bridgeLandingSightline,x,z) || ParkIsland.replacesLamp(x,z)) return;
         for (y = 0; y < 4; y += 0.12) cl.add(x, y, z, [52, 52, 56], 0.07, false);
         cl.add(x, 4.1, z, [255, 226, 160], 0.32, true);
         cl.add(x, 3.95, z, [255, 210, 130], 0.22, true);
@@ -1057,7 +1111,7 @@
       for (y = 1.2; y < 7; y += 0.15) for (a = 0; a < 6.283; a += 0.6) cl.add(x + Math.cos(a) * 0.45 * (1 - (y - 1.2) / 8), y, z + Math.sin(a) * 0.45 * (1 - (y - 1.2) / 8), [140, 128, 110], 0.15, false);
     } else if (lm.kind === 'oak') {
       titanOak(cl, r, x, z);
-    } else if (lm.kind === 'pier') {
+    } else if (lm.kind === 'pier' && ParkOuting.dockHeight(x, z) === null) {
       var best = 0, bestScore = -1;
       for (a = 0; a < 6.283; a += 0.2) {                 // face the open water
         var sc = 0; for (k = 2; k < 14; k += 2) if ((catRaw(x + Math.sin(a) * k, z - Math.cos(a) * k) & 31) === WATER) sc++;
@@ -1133,6 +1187,7 @@
   }
 
   var park = null, cats = null, groundTex = null, albedoTex = null, shadowTex = null, foliageTex = null, ticketAtlasTex = null, rideAtlasTex = null, shoreAtlasTex = null, verandaAtlasTex = null, groundVAO = null, rampVAO = null, rampVertexCount = 0, world = null, stroller = null;
+  var asphaltDetailTex = null;
   var ferris = null, jets = null, bottleGPU = null;
   var capturedScans = [];
   var gulls = { birds: [] }, gullGPU = null, gullWingGPU = null, nextGullCry = 0;
@@ -1331,7 +1386,7 @@
   function duckTick(dt) {
     duckTime += dt;
     if (!doomMode) Mallards.update(mallards.birds, dt);
-    var playing = game.mode === 'play' || game.mode === 'free';
+    var playing = inPark();
     if (duckGain) duckGain.gain.value = state.sound && playing ? 1 : 0;
     if (!playing || !state.sound || !actx || actx.state !== 'running' || doomMode) return;
     function callNearby(birds) {
@@ -1379,7 +1434,11 @@
     if (i < 0 || j < 0 || i >= park.h || j >= park.w) return WATER;    // edge of the map
     return cats[i * park.w + j];
   }
-  function catAt(x, z) { var deck=ParkMeshes.suspension.surface(x,z); return deck===null ? catRaw(x, z) & 31 : deck; }
+  function catAt(x, z) {
+    var bridge = ParkMeshes.suspension.surface(x, z);
+    if (bridge !== null) return bridge;
+    return ParkOuting.dockHeight(x, z) === null ? catRaw(x, z) & 31 : PATH;
+  }
 
   function loadImage(url) {
     return new Promise(function (res, rej) { var im = new Image(); im.onload = function () { res(im); }; im.onerror = function () { rej(new Error(url)); }; im.src = url; });
@@ -1417,25 +1476,63 @@
   var cam = { yaw: 0, orbit: 0, pitch: 0.28, dist: 4.4, top: false, shake: 0, fov: FOV0 };
   var keys = {};
   var game = { mode: 'menu', milk: MILK_START, found: 0, time: 0, bottles: [], starveT: 0, lastTick: 0 };
+  var outing = null, outingGPU = null, carouselGPU = null, horizonGPU = null, resumeOuting = false;
+  var outingLabels = { walk: 'Пешком', drive: 'Электромобиль', train: 'Паровозик', carousel: 'Карусель', fish: 'Рыбалка' };
+  var outingYaw = { train: 1.14, carousel: Math.PI, fish: -.31 };
+
+  function inPark() { return game.mode === 'play' || game.mode === 'free' || game.mode === 'walk'; }
+
+  function clearKeys() {
+    Object.keys(keys).forEach(function (k) { keys[k] = false; });
+    document.querySelectorAll('#pad button.on').forEach(function (b) { b.classList.remove('on'); });
+  }
 
   function respawn() {
     car.x = park.start[0]; car.z = park.start[1]; car.heading = park.start[2]; car.v = 0; car.steer = 0; car.stamina = STAMINA; car.odo = 0; car.wheelTravel = 0;
     cam.yaw = car.heading; cam.orbit = 0;
   }
 
-  // The stroller is two circles (front and back wheels); a position is free
-  // when neither touches a solid cell or a trunk.
+  function blockedCircle(x, z, radius, motorized) {
+    return SOLID[catAt(x, z)] || SOLID[catAt(x + radius, z)] || SOLID[catAt(x - radius, z)] ||
+      SOLID[catAt(x, z + radius)] || SOLID[catAt(x, z - radius)] ||
+      motorized && (ParkOuting.dockHeight(x, z) !== null || ParkMeshes.suspension.height(x, z) !== null) ||
+      ParkZoo.solid(x, z, radius) || ParkOutingMeshes.staticBlocked(x, z, radius) ||
+      ParkIsland.solid(x, z, radius) ||
+      avenueTrain && ParkAvenueTrain.blockedAt(avenueTrain, x, z, radius) || nearTrunk(x, z, radius + .25);
+  }
+
+  // Strollers and electric cars use footprints that account for their length.
   var RAD = 0.3;
   function blockedAt(x, z, h) {
-    var off = stroller.length / 2 - RAD, sx = Math.sin(h), sz = -Math.cos(h);
-    for (var e = -1; e <= 1; e += 2) {
-      var cx = x + sx * off * e, cz = z + sz * off * e;
-      if (SOLID[catAt(cx, cz)] || SOLID[catAt(cx + RAD, cz)] || SOLID[catAt(cx - RAD, cz)] || SOLID[catAt(cx, cz + RAD)] || SOLID[catAt(cx, cz - RAD)]) return true;
-      if (ParkZoo.solid(cx,cz,RAD)) return true;
-      if (avenueTrain && ParkAvenueTrain.blockedAt(avenueTrain,cx,cz,RAD)) return true;
-      if (nearTrunk(cx, cz, RAD + 0.25)) return true;
+    var off = stroller.length / 2 - RAD, sx = Math.sin(h) * off, sz = -Math.cos(h) * off;
+    return blockedCircle(x - sx, z - sz, RAD) || blockedCircle(x + sx, z + sz, RAD);
+  }
+
+  function outingChanged(mode) {
+    if (mode === 'walk') cam.yaw += cam.orbit;
+    else cam.yaw = car.heading + (outingYaw[mode] || 0);
+    cam.orbit = 0;
+    cam.top = false;
+    cam.pitch = { train: .145, carousel: .33, fish: .27 }[mode] || .25;
+    cam.dist = { walk: 4.35, drive: 5.7, train: 4.95, carousel: 5.1, fish: 4.55 }[mode];
+    $('outingTitle').textContent = outingLabels[mode];
+    $('outingHelp').textContent = mode === 'drive'
+      ? 'W / S — газ и тормоз · A / D — руль'
+      : mode === 'walk' ? 'WASD / стрелки · Shift — бег · E — действие' : '';
+    $('pad').querySelector('[data-k="turbo"]').textContent = mode === 'walk' ? 'бег' : 'турбо';
+    document.body.classList.toggle('outing-drive', mode === 'drive');
+    document.body.classList.toggle('outing-mounted', mode !== 'walk');
+    clearKeys();
+  }
+
+  function outingUI(active) {
+    document.body.classList.toggle('outing', active);
+    $('outingInfo').hidden = !active;
+    if (!active) {
+      document.body.classList.remove('outing-drive', 'outing-mounted');
+      $('outingPrompt').hidden = true;
+      $('pad').querySelector('[data-k="turbo"]').textContent = 'турбо';
     }
-    return false;
   }
 
   function physics(dt) {
@@ -1510,10 +1607,35 @@
   }
 
   function startGame(mode) {
+    if (!stroller || !outing) return;
+    clearKeys();
+    if (mode === 'walk' && resumeOuting) {
+      resumeOuting = false;
+      game.mode = 'walk';
+      outingUI(true);
+      outingChanged(outing.state.mode);
+      $('overlay').classList.add('off');
+      audio();
+      return;
+    }
+    resumeOuting = false;
     respawn();
     game.mode = mode; game.milk = MILK_START; game.found = 0; game.time = 0; game.bottles = []; game.starveT = 0;
     if (mode === 'play') for (var i = 0; i < BOTTLES; i++) spawnBottle();
-    document.body.classList.toggle('free', mode === 'free');
+    outingUI(mode === 'walk');
+    if (mode === 'walk') {
+      if (doomMode) {
+        doomMode = false;
+        document.body.classList.remove('doom');
+        $('doomScore').hidden = true;
+        syncDoomMusic();
+      }
+      $('outingPlaces').value = '';
+      outing.begin();
+      cam.yaw = car.heading;
+      if (!$('panel').classList.contains('hidden')) togglePanel();
+    }
+    document.body.classList.toggle('free', mode !== 'play');
     $('overlay').classList.add('off');
     audio();
   }
@@ -1767,8 +1889,9 @@
   function draw(now) {
     var renderStart = performance.now(), submitted = 0, calls = 1, batches = new Map();
     var time = (now - t0) / 1000;
-    var sp = Math.abs(car.v);
+    var sp = Math.abs(car.v), walkingMode = game.mode === 'walk' || resumeOuting;
     var bob = sp > 0.1 ? 0.012 * Math.sin(car.odo * 9) : 0;
+    var seated = walkingMode ? outing.seat() : null;
     var groundY = ParkMeshes.terrainHeight(car.x, car.z);
     var fx = Math.sin(car.heading), fz = -Math.cos(car.heading);
     var rise = ParkMeshes.terrainHeight(car.x + fx * 0.6, car.z + fz * 0.6) -
@@ -1779,8 +1902,9 @@
 
     var yaw = cam.yaw + cam.orbit, pitch = cam.top ? 1.2 : cam.pitch;
     var dist = cam.top ? Math.max(cam.dist * 8, 45) : cam.dist + Math.min(sp, 8) * 0.18;
-    var look = cam.top ? 0 : Math.min(sp, 8) * 0.25;
-    var tgt = [car.x + fx * look, groundY + 0.6, car.z + fz * look];
+    var look = cam.top || seated && outing.state.mode !== 'drive' ? 0 : Math.min(sp, 8) * (walkingMode ? .19 : .25);
+    var targetY = walkingMode ? seated ? seated.y + .38 : groundY + 1.04 : groundY + .6;
+    var tgt = [car.x + fx * look, targetY, car.z + fz * look];
     var cfx = Math.sin(yaw), cfz = -Math.cos(yaw), cp = Math.cos(pitch);
     var sh = cam.shake;
     var eye = [tgt[0] - cfx * dist * cp + (Math.random() - 0.5) * sh, Math.max(0.3, tgt[1] + dist * Math.sin(pitch)) + (Math.random() - 0.5) * sh, tgt[2] - cfz * dist * cp];
@@ -1790,8 +1914,18 @@
       tgt = [ref.x + Math.sin(ref.heading) * 30, eye[1] + Math.tan(ref.pitch || 0) * 30, ref.z - Math.cos(ref.heading) * 30];
     }
     var view = lookAt(eye, tgt);
-    var fogFar = state.night ? 70 : 170, fogNear = state.night ? 10 : 60;
-    if (cam.top) { fogFar *= 2; fogNear *= 2; }
+    var localFog = state.night ? 70 : 170, fogNear = state.night ? 10 : 60;
+    // A longer view over open water reveals the opposite bank while the park
+    // continues to stream at its usual distance.
+    var supView = Math.max(0, Math.min(1, (car.x - 199) / 16)) *
+      Math.max(0, Math.min(1, (78 - Math.abs(car.z + 248)) / 24));
+    var eastView = Math.max(0, Math.min(1, (car.x - 268) / 16)) *
+      Math.max(0, Math.min(1, (95 - Math.abs(car.z)) / 30)) *
+      Math.max(0, Math.min(1, (cfx - .42) / .42));
+    var shoreView = state.night ? 0 : Math.max(supView,eastView);
+    var fogFar = localFog + 385 * shoreView;
+    fogNear += 175 * shoreView;
+    if (cam.top) { localFog *= 2; fogFar *= 2; fogNear *= 2; }
     var fov = cam.fov;
     var proj = perspective(fov, canvas.width / canvas.height, 0.08, fogFar + 30);
     var focal = canvas.height / 2 / Math.tan(fov / 2);
@@ -1820,10 +1954,12 @@
     gl.uniform1f(G.uTime, time);
     gl.uniform1f(G.uFogNear, fogNear); gl.uniform1f(G.uFogFar, fogFar);
     gl.uniform3fv(G.uEye,eye);
-    gl.uniform4f(G.uStroller,car.x,car.z,car.heading,0);
+    var shadowKind = !walkingMode ? 0 : outing.state.mode === 'drive' ? 2 : seated ? 3 : 1;
+    gl.uniform4f(G.uStroller,car.x,car.z,car.heading,shadowKind);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, groundTex); gl.uniform1i(G.uGround, 0);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, albedoTex); gl.uniform1i(G.uAlbedo, 1);
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, shadowTex); gl.uniform1i(G.uShadow, 2);
+    gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, asphaltDetailTex); gl.uniform1i(G.uAsphaltDetail, 3);
     var slope=ParkMeshes.terrainSpec;
     gl.uniform4f(G.uRampFrame,slope.anchor[0],slope.anchor[1],slope.direction[0],slope.direction[1]);
     gl.uniform4f(G.uRampShape,slope.cityS,slope.parkS,slope.deckHeight,0);
@@ -1834,7 +1970,7 @@
     gl.bindVertexArray(rampVAO);
     gl.drawArrays(gl.TRIANGLES,0,rampVertexCount);
 
-    meshes.update(eye[0],eye[2],fogFar+96);
+    meshes.update(eye[0],eye[2],localFog+96);
     gl.useProgram(M.prog);colorUniforms(M);
     gl.uniform1f(M.uTime,time);
     gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,ticketAtlasTex);gl.uniform1i(M.uTicketAtlas,4);
@@ -1850,6 +1986,20 @@
       if(!ParkPerformance.visible(view,m.center[0],m.center[1],m.center[2],m.radius,fov,canvas.width/canvas.height,fogFar+30))return;
       gl.bindVertexArray(m.vao);gl.drawArrays(gl.TRIANGLES,0,m.n);meshTriangles+=m.n/3;calls++;
     });
+    if (shoreView > 0 && ParkPerformance.visible(view, horizonGPU.center[0], horizonGPU.center[1], horizonGPU.center[2],
+      horizonGPU.radius, fov, canvas.width / canvas.height, fogFar + 30)) {
+      gl.bindVertexArray(horizonGPU.vao);
+      gl.drawArrays(gl.TRIANGLES, 0, horizonGPU.n);
+      meshTriangles += horizonGPU.n / 3;
+      calls++;
+    }
+    if (ParkPerformance.visible(view, outing.ride.x, 2.7, outing.ride.z, 4.4, fov, canvas.width / canvas.height, fogFar + 30)) {
+      gl.uniformMatrix4fv(M.uModel, false, yawMat(walkingMode ? outing.state.angle : 0, outing.ride.x, 0, outing.ride.z));
+      gl.bindVertexArray(carouselGPU.vao);
+      gl.drawArrays(gl.TRIANGLES, 0, carouselGPU.n);
+      meshTriangles += carouselGPU.n / 3;
+      calls++;
+    }
     // The train reuses a wheel mesh and transforms each carriage along its travelled path.
     var trainTriangles=0,trainVisible=0;
     function drawTrainPart(part,transform){gl.uniformMatrix4fv(M.uModel,false,transform);gl.bindVertexArray(part.vao);gl.drawArrays(gl.TRIANGLES,0,part.n);trainTriangles+=part.n/3;calls++;}
@@ -1928,11 +2078,11 @@
       });
       batches.clear(); gl.uniform1i(P.uInstanced,0);
     }
-    var reach = fogFar + CHUNK * 0.75;
+    var reach = localFog + CHUNK * 0.75;
     gl.uniform1f(P.uMaxPt, 48);
     gl.uniform1f(P.uRound,0);
     gl.uniformMatrix4fv(P.uModel, false, IDENT);
-    world.update(eye[0],eye[2],fogFar+CHUNK*1.5);
+    world.update(eye[0],eye[2],localFog+CHUNK*1.5);
     window.__stats.streaming=world.stats();
     var notice=document.getElementById('streamNotice');
     notice.hidden=!world.failed.size;
@@ -1948,9 +2098,18 @@
       gl.bindVertexArray(ch.vaos[stride]); gl.drawArrays(gl.POINTS,0,Math.ceil(ch.n/stride));
       submitted+=Math.ceil(ch.n/stride); calls++;
     });
+    var detailedScans = [];
     capturedScans.forEach(function (scan) {
       var dx = scan.at[0] - eye[0], dz = scan.at[1] - eye[2];
-      if (dx * dx + dz * dz < reach * reach) { drawCloud(scan.gpu, IDENT, 8); }
+      scan.detailed = !!scan.splats && state.natural && !doomMode &&
+        Math.hypot(dx, eye[1], dz) < (scan.detailed ? 34 : 29);
+      if (scan.detailed) {
+        var center = scan.gpu.center;
+        if (ParkPerformance.visible(view, center[0], center[1], center[2], scan.gpu.radius,
+          fov, canvas.width / canvas.height, fogFar + 30)) detailedScans.push(scan);
+      } else if (dx * dx + dz * dz < reach * reach) {
+        drawCloud(scan.gpu, IDENT, 8);
+      }
     });
 
     mallards.birds.forEach(function (d) {
@@ -2071,7 +2230,7 @@
     game.bottles.forEach(function (b) {
       drawCloud(bottleGPU, yawMat(time * 1.5 + b.phase, b.x, 0.08 + 0.06 * Math.sin(time * 3 + b.phase), b.z), 10);
     });
-    if (!calibrationMode && !stroller.solid) {
+    if (!calibrationMode && !walkingMode && !stroller.solid) {
       drawCloud(stroller.gpu, model, 6);
       stroller.wheels.forEach(function (wheel) {
         [-1, 1].forEach(function (side) {
@@ -2085,7 +2244,13 @@
     }
     flushClouds();
     gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
-    if (!calibrationMode && stroller.solid) {
+    if (!calibrationMode && walkingMode) {
+      gl.useProgram(M.prog);
+      var drawn = drawOuting(time, groundY, seated, view, fov, fogFar);
+      calls += drawn.calls;
+      window.__stats.mesh.triangles += drawn.triangles;
+    }
+    if (!calibrationMode && !walkingMode && stroller.solid) {
       gl.useProgram(M.prog);
       function drawPram(part,transform){gl.uniformMatrix4fv(M.uModel,false,transform);gl.bindVertexArray(part.vao);gl.drawArrays(gl.TRIANGLES,0,part.n);calls++;}
       drawPram(stroller.body,model);
@@ -2095,6 +2260,14 @@
       });});
       window.__stats.mesh.triangles+=stroller.triangles;
     }
+    if (detailedScans.length) {
+      drawScans(detailedScans, eye, view, proj, focal, fogNear, fogFar);
+      detailedScans.forEach(function (scan) { submitted += scan.splats.n; });
+      calls += detailedScans.length;
+    }
+    window.__stats.gaussianScans = detailedScans.map(function (scan) {
+      return { id: scan.id, splats: scan.splats.n, sorts: scan.splats.sorter.revisions() };
+    });
     window.__stats.drawnPoints=submitted; window.__stats.drawCalls=calls;
     window.__stats.renderCpuMs=+(performance.now()-renderStart).toFixed(2);
     gl.bindVertexArray(null);
@@ -2111,6 +2284,95 @@
     benchmarkEl.style.cssText='position:fixed;top:20px;right:20px;z-index:100;background:#111e;color:white;padding:16px;font:14px monospace';
     document.body.appendChild(benchmarkEl);
   }
+  function drawScans(scans, eye, view, proj, focal, fogNear, fogFar) {
+    function depth(scan) {
+      var center = scan.gpu.center;
+      return center[0]*view[2] + center[1]*view[6] + center[2]*view[10];
+    }
+    scans.sort(function (a, b) {
+      // A ray crossing both disjoint X ranges always meets the camera-side scan first.
+      if (a.maxX < b.minX) return eye[0] < (a.maxX + b.minX) / 2 ? 1 : -1;
+      if (b.maxX < a.minX) return eye[0] < (b.maxX + a.minX) / 2 ? -1 : 1;
+      return depth(a) - depth(b);
+    });
+    gl.useProgram(F.prog);
+    colorUniforms(F);
+    gl.uniform3fv(F.uEye, eye);
+    gl.uniformMatrix4fv(F.uView, false, view);
+    gl.uniformMatrix4fv(F.uProj, false, proj);
+    gl.uniform2f(F.uBufferSize, canvas.width, canvas.height);
+    gl.uniform1f(F.uFocal, focal);
+    gl.uniform1f(F.uFogNear, fogNear);
+    gl.uniform1f(F.uFogFar, fogFar);
+    gl.uniform1i(F.uSplatData, 0);
+    gl.uniform1i(F.uSplatBands, 1);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.depthMask(false);
+    scans.forEach(function (scan) { ParkGaussians.draw(gl, F, scan.splats, view); });
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
+  }
+
+  function pitchAt(angle, x, y, z) {
+    var c = Math.cos(angle), s = Math.sin(angle);
+    return [1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, x, y, z, 1];
+  }
+
+  function drawOuting(time, groundY, seated, view, fov, fogFar) {
+    var activity = outing.state, cart = activity.cart, n = 0, tris = 0;
+    function part(mesh, transform) {
+      gl.uniformMatrix4fv(M.uModel, false, transform);
+      gl.bindVertexArray(mesh.vao);
+      gl.drawArrays(gl.TRIANGLES, 0, mesh.n);
+      n++;
+      tris += mesh.n / 3;
+    }
+
+    var cartHeight = ParkMeshes.terrainHeight(cart.x, cart.z);
+    if (ParkPerformance.visible(view, cart.x, cartHeight + .6, cart.z, 1.55, fov, canvas.width / canvas.height, fogFar + 30)) {
+      var cartRoot = yawMat(cart.heading, cart.x, cartHeight, cart.z);
+      part(outingGPU.car, cartRoot);
+      var wheel = ParkAvenueTrain.wheelPose(0, 0, cart.travel);
+      [-ParkOuting.CART_AXLE, ParkOuting.CART_AXLE].forEach(function (z) {
+        [-.56, .56].forEach(function (x) {
+          var rotation = z < 0 ? cart.steer * .36 : 0;
+          part(trainMeshes.wheel, mat4mul(mat4mul(cartRoot, yawMat(rotation, x, 0, z)), wheel));
+        });
+      });
+    }
+
+    var fishing = activity.mode === 'fish', snack = activity.mode === 'walk' && activity.snackTime > 0;
+    var stride = Math.min(.65, car.v * .20), phase = car.odo * (car.v > 3 ? 4.8 : 5.6);
+    var waist = .83 + Math.abs(Math.sin(phase)) * stride * .07;
+    var body = seated ? yawMat(seated.heading, seated.x, seated.y, seated.z)
+      : yawMat(car.heading, car.x, groundY + waist, car.z);
+    part(outingGPU.body, body);
+    if (seated) part(outingGPU.seatedLegs, body);
+    [-1, 1].forEach(function (side) {
+      var swing = side * Math.sin(phase) * stride;
+      if (!seated) part(outingGPU.leg, mat4mul(body, pitchAt(swing, side * .105, .022, 0)));
+      var armPitch = seated ? .76 : fishing ? side > 0 ? .99 : .52 : snack && side > 0 ? 1.18 : -.78 * swing;
+      var arm = mat4mul(body, pitchAt(armPitch, side * .235, .47, 0));
+      part(outingGPU.arm, arm);
+      if (snack && side > 0) part(outingGPU.hotDog, mat4mul(arm, pitchAt(-.55, .013, -.433, -.083)));
+    });
+    if (fishing) {
+      var at = outing.bobber, bite = activity.fishTime >= activity.biteAt;
+      var floatY = .014 + Math.sin(time * (bite ? 15 : 3)) * (bite ? .065 : .018);
+      var fishingRoot = yawMat(car.heading, car.x, groundY, car.z);
+      var tip = ParkOutingMeshes.rodTip, tipXZ = ParkOuting.local(car, tip[0], tip[2]), tipY = groundY + tip[1];
+      var delta = [at.x - tipXZ.x, floatY + .102 - tipY, at.z - tipXZ.z];
+      var fwd = norm(delta), right = norm(cross([0, 1, 0], fwd)), up = cross(fwd, right);
+      part(outingGPU.rod, fishingRoot);
+      part(outingGPU.line, [right[0], right[1], right[2], 0, up[0], up[1], up[2], 0,
+        delta[0], delta[1], delta[2], 0, tipXZ.x, tipY, tipXZ.z, 1]);
+      part(outingGPU.float, yawMat(0, at.x, floatY, at.z));
+      if (bite) part(outingGPU.ripple, yawMat(time * .32, at.x, .023, at.z));
+    }
+    return { calls: n, triangles: tris };
+  }
+
   function benchmarkSummary() {
     return 'scene / optimized / points / calls / CPU ms\n' + benchmarkRows.map(function (r) {
       return [r.scene, r.optimized ? 'on' : 'off', Math.round(r.points), r.calls, r.cpuMs].join(' / ');
@@ -2166,24 +2428,37 @@
     last = now;
     if (benchmark) {dt=0;benchmarkTick();}
     if (streamTest) {dt=0;streamTestTick();}
-    if (game.mode === 'play' || game.mode === 'free') {
+    var walking = game.mode === 'walk';
+    if (inPark()) {
       acc += dt;
-      while (acc >= STEP) { physics(STEP); acc -= STEP; }
+      while (acc >= STEP) {
+        if (walking) outing.motion(STEP, keys, cam.yaw + cam.orbit, state.speedMul, STAMINA);
+        else physics(STEP);
+        acc -= STEP;
+      }
       gameTick(dt);
-    } else {
+    } else if (!resumeOuting) {
       cam.orbit += dt * 0.15;                     // menu: slow turn around the stroller
     }
-    if(avenueTrain&&!avenueTrain.paused)ParkAvenueTrain.update(avenueTrain,dt,car);
-    // chase camera: critically damped follow, a look-around drag eases back while driving
-    var dy = car.heading - cam.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
-    cam.yaw += dy * Math.min(1, dt * 4);
-    if (!drag && Math.abs(car.v) > 0.3 && game.mode !== 'menu') cam.orbit *= Math.exp(-dt * 1.5);
+    if (!avenueTrain.paused && !resumeOuting) {
+      ParkAvenueTrain.update(avenueTrain, dt, walking ? outing.trainObstacles() : car, walking ? ParkOuting.stops : undefined);
+    }
+    if (walking) outing.tick(dt, STAMINA);
+    // The walking camera keeps its own bearing. Vehicles get a chase camera.
+    var mode = walking ? outing.state.mode : '';
+    var chase = !resumeOuting && (!walking || mode === 'drive' || mode === 'train' || mode === 'carousel');
+    if (chase) {
+      var dy = car.heading + (outingYaw[mode] || 0) - cam.yaw;
+      dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+      cam.yaw += dy * Math.min(1, dt * 4);
+      if (!drag && Math.abs(car.v) > 0.3 && game.mode !== 'menu') cam.orbit *= Math.exp(-dt * 1.5);
+    }
     cam.shake *= Math.exp(-dt * 10);
     var turboFov = keys.turbo && car.stamina > 0 && keys.up ? 1 : 0;
     cam.fov += (FOV0 + (8 * Math.min(1, Math.abs(car.v) / 7) + 4 * turboFov) * Math.PI / 180 - cam.fov) * Math.min(1, dt * 4);
     duckTick(dt);
     syncDoomMusic();
-    if (game.mode === 'play' || game.mode === 'free') {
+    if (inPark()) {
       Dogs.update(dogs, dt, car);
       ParkZoo.update(zoo,dt);
       dogSoundTick(dt);
@@ -2241,7 +2516,39 @@
     }
     if (name !== shownPlace) { shownPlace = name; $('place').textContent = name; $('place').style.opacity = name ? '1' : '0'; }
     if (popT && now - popT > 900) { $('pop').style.opacity = '0'; $('pop').style.top = '38%'; popT = 0; }
+    if (game.mode === 'walk') outingHud();
     if (state.mini) drawMini();
+  }
+
+  function setText(el, value) {
+    if (el.textContent !== value) el.textContent = value;
+  }
+
+  function outingHud() {
+    var activity = outing.state, prompt = outing.prompt(), activeMessage = activity.messageTime > 0;
+    var button = $('outingAction'), notice = $('outingMessage');
+    $('outingPrompt').hidden = !prompt && !activeMessage;
+    button.hidden = !prompt;
+    notice.hidden = !activeMessage;
+    if (prompt) {
+      button.disabled = !!prompt.disabled;
+      button.classList.toggle('bite', !!prompt.bite);
+      button.firstElementChild.hidden = !!prompt.disabled;
+      setText(button.lastElementChild, prompt.label);
+    }
+    if (activeMessage) setText(notice, activity.message);
+    else setText(notice, '');
+
+    setText($('outingMoney'), activity.money + ' ₽');
+    setText($('outingCatch'), 'Улов ' + activity.caught);
+    var id = $('outingPlaces').value;
+    var target = id && outing.destinations().find(function (d) { return d.id === id; });
+    $('outingGoal').hidden = !target;
+    if (target) {
+      var angle = Math.atan2(target.x - car.x, car.z - target.z) - cam.yaw - cam.orbit;
+      $('outingArrow').style.transform = 'rotate(' + angle + 'rad)';
+      setText($('outingDistance'), Math.round(Math.hypot(target.x - car.x, target.z - car.z)) + ' м');
+    }
   }
 
   var mini = $('mini'), miniCtx = mini.getContext('2d'), mapCanvas = null;
@@ -2278,6 +2585,22 @@
       bx = Math.max(1, Math.min(mini.width - 2, bx)); bz = Math.max(1, Math.min(mini.height - 2, bz));
       miniCtx.fillRect(Math.round(bx) - 1, Math.round(bz) - 1, 2, 2);
     });
+    if (game.mode === 'walk') {
+      var dock = ParkOuting.dock, tip = ParkOuting.local(dock, 0, -dock.length);
+      miniCtx.strokeStyle = '#cfb185';
+      miniCtx.beginPath();
+      miniCtx.moveTo(mini.width / 2 + (dock.x - car.x) / park.mpp * k, mini.height / 2 + (dock.z - car.z) / park.mpp * k);
+      miniCtx.lineTo(mini.width / 2 + (tip.x - car.x) / park.mpp * k, mini.height / 2 + (tip.z - car.z) / park.mpp * k);
+      miniCtx.stroke();
+      outing.destinations().forEach(function (target) {
+        var x = Math.round(mini.width / 2 + (target.x - car.x) / park.mpp * k);
+        var z = Math.round(mini.height / 2 + (target.z - car.z) / park.mpp * k);
+        miniCtx.fillStyle = '#162518';
+        miniCtx.fillRect(x - 2, z - 2, 5, 5);
+        miniCtx.fillStyle = target.color;
+        miniCtx.fillRect(x - 1, z - 1, 3, 3);
+      });
+    }
     var mx = mini.width / 2, my = mini.height / 2, sx = Math.sin(car.heading), sz = -Math.cos(car.heading);
     miniCtx.fillStyle = '#e4342a';
     miniCtx.fillRect(Math.round(mx) - 1, Math.round(my) - 1, 3, 3);
@@ -2299,11 +2622,18 @@
     if (k) { keys[k] = true; e.preventDefault(); }
     if (e.code === 'KeyV') cam.top = !cam.top;
     if (e.code === 'KeyH') togglePanel();
-    if ((e.code === 'Enter' || e.code === 'Space') && (game.mode === 'menu' || game.mode === 'over')) { e.preventDefault(); startGame('play'); }
+    if (e.code === 'KeyE' && game.mode === 'walk' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      if (!e.repeat) outing.act();
+    }
+    if ((e.code === 'Enter' || e.code === 'Space') && (game.mode === 'menu' || game.mode === 'over') && e.target.tagName !== 'BUTTON') {
+      e.preventDefault();
+      startGame(game.mode === 'over' ? 'play' : 'walk');
+    }
     if (e.code === 'Escape' && game.mode !== 'menu') showMenu();
   });
   document.addEventListener('keyup', function (e) { var k = KEYMAP[e.code]; if (k) keys[k] = false; });
-  window.addEventListener('blur', function () { Object.keys(keys).forEach(function (k) { keys[k] = false; }); });
+  window.addEventListener('blur', clearKeys);
 
   document.querySelectorAll('#pad button').forEach(function (b) {
     var k = b.dataset.k;
@@ -2385,16 +2715,23 @@
   bind('sound', 'sound', function (t) { return t.checked; });
   $('toggle').addEventListener('click', togglePanel);
   $('menu').addEventListener('click', function (e) { e.target.blur(); showMenu(); });
+  $('walk').addEventListener('click', function (e) { e.target.blur(); startGame('walk'); });
+  $('outingAction').addEventListener('click', function () { if (game.mode === 'walk') outing.act(); });
+  $('outingPlaces').addEventListener('change', function (e) { e.target.blur(); });
   $('play').addEventListener('click', function (e) { e.target.blur(); startGame('play'); });
   $('free').addEventListener('click', function (e) { e.target.blur(); startGame('free'); });
   function togglePanel() { var p = $('panel'); p.classList.toggle('hidden'); $('toggle').textContent = p.classList.contains('hidden') ? '+' : '−'; }
   function showMenu() {
+    if (game.mode === 'walk') resumeOuting = true;
     game.mode = 'menu'; game.bottles = []; syncDoomMusic();
-    $('title').textContent = 'Молоко для малыша';
-    $('body').innerHTML = '<p>В коляске малыш, и он всё время хочет есть.</p><p>Катай коляску по «Солнечному острову» и собирай бутылочки с молоком. Одной хватает на минуту.</p><p>Молоко кончилось - малыш плачет, игра окончена.</p><p class="dim">WASD / стрелки · Shift - турбо · на телефоне кнопки справа</p>';
+    clearKeys();
+    outingUI(false);
+    $('title').textContent = 'Солнечный остров';
+    $('body').innerHTML = '<p>Подойди к месту на карте и нажми E или кнопку на экране.</p>';
     var best = readBest();
     $('stats').innerHTML = best.found ? '<span class="dim">Рекорд: ' + best.found + ' бут.</span>' : '';
-    $('play').textContent = 'Играть';
+    $('walk').textContent = resumeOuting ? 'Продолжить прогулку' : 'Гулять пешком';
+    $('play').textContent = 'Молоко для малыша';
     $('overlay').classList.remove('off');
   }
   syncUI();
@@ -2423,7 +2760,8 @@
       loadImage('park/ground.png?v=20261020-approach2'),
       loadImage('park/albedo.jpg'),
       fetch('park/scans.json').then(function (r) { if (!r.ok) throw new Error('scans.json ' + r.status); return r.json(); }),
-      fetch('park/stream-manifest.json?v=20261028-khutorok-toilet4').then(function(r) {if(!r.ok) throw new Error('stream manifest '+r.status);return r.json();}),
+      fetch('park/stream-manifest.json?v=20261128-island').then(function(r) {if(!r.ok) throw new Error('stream manifest '+r.status);return r.json();}),
+      loadImage('park/recorded-asphalt.webp').catch(function () { return null; }),
     ]);
     park = res[0];
     var meshEntries=ParkMeshes.entries(park);
@@ -2460,7 +2798,8 @@
              !oakSites.some(function (oak) { return Math.hypot(tree[0] - oak.at[0], tree[1] - oak.at[1]) < 7.5; }) &&
              !ParkMeshes.verandaClearsTree(tree[0],tree[1])&&!ParkMeshes.centralClearsTree(tree[0],tree[1]);
     }).concat(ParkMeshes.centralTrees);
-    meshes=new ParkStreaming.Stream(meshEntries.concat(ParkMeshes.forestEntries(park.trees),ParkMeshes.bridgeEntries(park),ParkZoo.entries()),uploadMesh,releaseMesh,2);
+    var carousel = meshEntries.find(function (entry) { return entry.kind === 'weddingCarousel'; });
+    carousel.part = 'base';
     var stageFootprint=meshEntries.find(function(e){return e.kind==='plazaStage';}).pts;
     park.props = park.props.filter(function (prop) {
       return !inside(stageFootprint,prop[1],prop[2]) &&
@@ -2494,14 +2833,6 @@
       var index=iz*park.w+ix;
       if(!SOLID[cats[index]&31])cats[index]=(zone==='bed'?FENCE:ROAD)|IN_PARK;
     }
-    park.scans.forEach(function (scan) {
-      var box = bbox(scan.footprint);
-      for (var z = box[1]; z <= box[3]; z += park.mpp) for (var x = box[0]; x <= box[2]; x += park.mpp) {
-        if (!inside(scan.footprint, x, z)) continue;
-        var ix = Math.floor((x - park.x0) / park.mpp), iz = Math.floor((z - park.z0) / park.mpp);
-        if (ix >= 0 && iz >= 0 && ix < park.w && iz < park.h) cats[iz * park.w + ix] = FENCE | IN_PARK;
-      }
-    });
     [plazaAsphaltFootprint,plazaApproachAsphaltFootprint].forEach(function(footprint){
       var plazaBox=bbox(footprint);
       for (var z=plazaBox[1]; z<=plazaBox[3]; z+=park.mpp) for (var x=plazaBox[0]; x<=plazaBox[2]; x+=park.mpp) {
@@ -2519,7 +2850,18 @@
       if (ix>=0 && iz>=0 && ix<park.w && iz<park.h) cats[iz*park.w+ix]=BUILDING|IN_PARK;
     }
     ParkScannedLandmarks.applySiteGround(cats,park);
-    groundTex = texture(0, gl.R8, gl.RED, park.w, park.h, cats);
+    groundTex = texture(0, gl.R8, gl.RED, park.w, park.h, ParkIsland.groundImage(cats,park));
+    meshes=new ParkStreaming.Stream(meshEntries.concat(ParkMeshes.forestEntries(park.trees),ParkMeshes.bridgeEntries(park),
+      ParkZoo.entries(),ParkIsland.entries(park,cats)),uploadMesh,releaseMesh,2);
+    // Fountain collision cells must not obscure the pavement around the scan.
+    park.scans.forEach(function (scan) {
+      var box = bbox(scan.footprint);
+      for (var z = box[1]; z <= box[3]; z += park.mpp) for (var x = box[0]; x <= box[2]; x += park.mpp) {
+        if (!inside(scan.footprint, x, z)) continue;
+        var ix = Math.floor((x - park.x0) / park.mpp), iz = Math.floor((z - park.z0) / park.mpp);
+        if (ix >= 0 && iz >= 0 && ix < park.w && iz < park.h) cats[iz * park.w + ix] = FENCE | IN_PARK;
+      }
+    });
     ParkAvenuePicnic.applyObstacles(cats,park);
     ParkKhutorok.applyObstacles(cats,park);
     ParkYeseninGarden.applyObstacles(cats,park);
@@ -2528,6 +2870,11 @@
     // These narrow obstacles block movement without replacing the surface below them.
     ParkScannedLandmarks.applyGround(cats,park);
     albedoTex = texture(1, gl.RGB8, gl.RGB, 0, 0, null, res[2]);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.generateMipmap(gl.TEXTURE_2D);
+    asphaltDetailTex = texture(3, gl.RGB8, gl.RGB, 1, 1, new Uint8Array([128,128,128]), res[5]);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.REPEAT);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.generateMipmap(gl.TEXTURE_2D);
     var shade=ParkAtmosphere.shadowMap(park,park.trees.concat(oakSites.map(function(o){return [o.at[0],o.at[1],22,9];})));
@@ -2556,7 +2903,8 @@
     groundVAO = gl.createVertexArray();
     gl.bindVertexArray(groundVAO);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([X0, Z0, X1, Z0, X1, Z1, X0, Z0, X1, Z1, X0, Z1]), gl.STATIC_DRAW);
+    var eastWater = X1 + 157;
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([X0, Z0, eastWater, Z0, eastWater, Z1, X0, Z0, eastWater, Z1, X0, Z1]), gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     gl.bindVertexArray(null);
@@ -2587,8 +2935,9 @@
       var c=await loadPackedCloud(entry,signal);
       var gpu=cloudVAO(c.pos,c.col,c.size);gpu.cx=entry.cx;gpu.cz=entry.cz;return gpu;
     }, releaseCloud, 2);
-    var initial=park.start;
-    if(new URLSearchParams(location.search).get('tour')==='fountains') initial=park.scans[1].at;
+    var tour=new URLSearchParams(location.search).get('tour');
+    var islandStop=Object.hasOwn(ParkIsland.tours,tour) ? ParkIsland.tours[tour] : null;
+    var initial=tour==='fountains' ? park.scans[1].at : islandStop || park.start;
     var warmStart=performance.now();
     while(true) {
       world.update(initial[0],initial[1],220);
@@ -2611,16 +2960,22 @@
     capturedScans = await Promise.all(park.scans.map(async function (scan) {
       var response = await fetch(scan.src);
       if (!response.ok) throw new Error(scan.src + ' ' + response.status);
-      var points = SPZ.parse(await SPZ.gunzip(await response.arrayBuffer()));
+      var points = SPZ.parse(await SPZ.gunzip(await response.arrayBuffer()), !!F);
       var c = Math.cos(scan.yaw), s = Math.sin(scan.yaw);
+      var minX = Infinity, maxX = -Infinity;
       for (var j = 0; j < points.n; j++) {
         var x = points.pos[3*j] - scan.center[0], z = points.pos[3*j+2] - scan.center[1];
         points.pos[3*j] = scan.at[0] + c*x - s*z;
         points.pos[3*j+1] -= scan.ground;
         points.pos[3*j+2] = scan.at[1] + s*x + c*z;
-        points.col[4*j+3] = 255;  // Source opacity must not mark scanned stones as emissive lamps.
+        var extent = 3 * points.size[j];
+        minX = Math.min(minX, points.pos[3*j] - extent);
+        maxX = Math.max(maxX, points.pos[3*j] + extent);
       }
-      return { id: scan.id, at: scan.at, gpu: cloudVAO(points.pos, points.col, points.size) };
+      var splats = F ? ParkGaussians.upload(gl, points, c, s) : null;
+      // In point mode, alpha bytes are reserved for the park's emissive lights.
+      for (var i = 3; i < points.col.length; i += 4) points.col[i] = 255;
+      return { id: scan.id, at: scan.at, gpu: cloudVAO(points.pos, points.col, points.size), splats: splats, minX: minX, maxX: maxX };
     }));
     window.__stats.scans = capturedScans.map(function (s) { return { id: s.id, at: s.at, points: s.gpu.n }; });
 
@@ -2647,6 +3002,23 @@
     var trainParts=ParkAvenueTrain.build(ParkMeshes.Geometry);
     trainMeshes={};Object.keys(trainParts).forEach(function(k){trainMeshes[k]=uploadMeshData(trainParts[k]);trainMeshBytes+=trainParts[k].data.byteLength;});
     avenueTrain=ParkAvenueTrain.make();window.__train=avenueTrain;
+    var islandNames = {
+      'east-bank': 'Восточный берег', erik: 'Казачий ерик', forest: 'Лесная развилка',
+      south: 'Южная петля', kuren: 'Ворота у Куреня'
+    };
+    var islandPlaces = Object.entries(ParkIsland.tours).map(function ([id,at]) {
+      return { id:id, name:islandNames[id], color:'#a8dca1', x:at[0], z:at[1] };
+    });
+    outing = ParkOuting.create(car, avenueTrain, carousel, {
+      blocked: blockedCircle, height: ParkMeshes.terrainHeight, surface: catAt, changed: outingChanged, places: islandPlaces
+    });
+    var newModels = ParkOutingMeshes.models(ParkMeshes.Geometry);
+    outingGPU = Object.fromEntries(Object.entries(newModels).map(function (entry) { return [entry[0], uploadMeshData(entry[1])]; }));
+    carouselGPU = uploadMeshData(ParkMeshes.build({ cx: 0, cz: 0, kind: 'weddingCarousel', part: 'rotor' }));
+    horizonGPU = uploadMeshData(ParkMeshes.build({ cx: 624, cz: -126, kind: 'outingHorizon' }));
+    outing.destinations().forEach(function (target) { $('outingPlaces').add(new Option(target.name, target.id)); });
+    if (new URLSearchParams(location.search).get('outingtest') === '1') window.__outing = outing;
+    $('walk').disabled = false;
     groundContacts=new Float32Array(meshContacts.length+16);groundContacts.set(meshContacts);
 
     buildPigeons();
@@ -2661,9 +3033,14 @@
     statusEl.style.display = 'none';
     canvas.style.opacity = '1';
     showMenu();
-    if (new URLSearchParams(location.search).get('tour') === 'fountains') visitScans();
+    if (tour === 'fountains') visitScans(true);
+    if (tour === 'walk' || islandStop) startGame('walk');
+    if (islandStop && !outing.walkBlocked(islandStop[0],islandStop[1])) {
+      car.x=islandStop[0]; car.z=islandStop[1]; car.heading=islandStop[2];
+      cam.yaw=car.heading; cam.orbit=0; cam.pitch=.18; cam.dist=5; cam.top=false;
+    }
     if (benchmark || streamTest) startGame('free');
-    if(new URLSearchParams(location.search).get('tour')==='details') visitDetails();
+    if(tour==='details') visitDetails();
     var preview=new URLSearchParams(location.search).get('preview');
     if(preview==='khutorok-toilet'){
       startGame('free');car.x=ParkKhutorokToilet.station[0];car.z=ParkKhutorokToilet.station[1];car.v=0;
@@ -2775,15 +3152,19 @@
   }
   boot().catch(function (err) { statusEl.textContent = 'Ошибка: ' + err.message; console.error(err); });
 
-  function visitScans() {
+  function visitScans(onFoot) {
     if (!stroller || !park.scans.length) return;
     var target = park.scans[1] || park.scans[0], found = false;
+    var walk = onFoot === true || game.mode === 'walk';
     for (var radius = 7; radius <= 22 && !found; radius += 2) for (var a = 0; a < Math.PI * 2; a += Math.PI / 18) {
       var x = target.at[0] + Math.cos(a) * radius, z = target.at[1] + Math.sin(a) * radius;
       var heading = Math.atan2(target.at[0] - x, -(target.at[1] - z));
-      if ([PATH, PLAZA, ROAD].indexOf(catAt(x, z)) < 0 || blockedAt(x, z, heading)) continue;
-      startGame('free'); car.x = x; car.z = z; car.heading = heading; car.v = 0;
-      cam.yaw = heading; cam.orbit = 0; cam.dist = 8; cam.pitch = 0.28; cam.top = false; found = true; break;
+      if ([PATH, PLAZA, ROAD].indexOf(catAt(x, z)) < 0) continue;
+      if (walk ? outing.walkBlocked(x, z) : blockedAt(x, z, heading)) continue;
+      if (game.mode === 'walk') outing.leaveActivity();
+      else startGame(walk ? 'walk' : 'free');
+      car.x = x; car.z = z; car.heading = heading; car.v = 0;
+      cam.yaw = heading; cam.orbit = 0; cam.dist = walk ? 6.5 : 8; cam.pitch = 0.28; cam.top = false; found = true; break;
     }
     if (!found) throw new Error('Нет свободного подхода к фонтанам');
   }

@@ -21,17 +21,57 @@ const distances=[0];for(let i=1;i<route.length;i++)distances.push(distances.at(-
 const length=distances.at(-1);
 function sample(distance){const d=mod(distance,length);let lo=0,hi=distances.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(distances[m]<=d)lo=m;else hi=m;}const a=route[lo],b=route[hi],u=(d-distances[lo])/(distances[hi]-distances[lo]),p=mix(a,b,u);return {x:p[0],z:p[1],heading:Math.atan2(b[0]-a[0],a[1]-b[1]),phase:segments[hi]};}
 function poses(distance){return spec.offsets.map((offset,i)=>{const p=sample(distance-offset),a=sample(distance-offset+.40),b=sample(distance-offset-.40);return {...p,heading:Math.atan2(a.x-b.x,b.z-a.z),index:i};});}
-function make(distance=length*.63){return {distance,speed:0,travel:0,waiting:false,units:poses(distance)};}
+function make(distance=length*.63){return {distance,speed:0,travel:0,waiting:false,units:poses(distance),stopIndex:-1,dwell:0};}
 function blockedAt(state,x,z,r=.3){return state.units.some((p,i)=>{const dx=x-p.x,dz=z-p.z,c=Math.cos(p.heading),s=Math.sin(p.heading),u=dx*c+dz*s,v=dx*s-dz*c;return Math.abs(u)<spec.width/2+r&&Math.abs(v)<spec.lengths[i]/2+r;});}
-function update(state,dt,pram){if(!(dt>0)||!Number.isFinite(dt))return;let remain=Math.min(dt,.25);while(remain>1e-8){const step=Math.min(remain,1/120);remain-=step;
- const p=state.units[0],dx=pram?pram.x-p.x:1e5,dz=pram?pram.z-p.z:1e5,forward=dx*Math.sin(p.heading)-dz*Math.cos(p.heading),across=dx*Math.cos(p.heading)+dz*Math.sin(p.heading);
- const ahead=forward>0&&forward<3.65&&Math.abs(across)<1.13,target=ahead?0:p.phase.includes('turn')?spec.turnSpeed:spec.speed;
- state.waiting=ahead;if(state.speed<target)state.speed=Math.min(target,state.speed+step*.75);else state.speed=Math.max(target,state.speed-step*2.5);
- const advance=state.speed*step,next=poses(state.distance+advance);
- // Yield if any part would meet the stroller, including the tail during a turn.
- if(pram&&blockedAt({units:next},pram.x,pram.z,.66)){state.speed=0;state.waiting=true;continue;}
- state.distance=mod(state.distance+advance,length);state.travel+=advance;state.units=next;
- }}
+function update(state,dt,obstacle,stops=[]){
+ if(!(dt>0)||!Number.isFinite(dt))return;
+ const obstacles=Array.isArray(obstacle)?obstacle:obstacle?[obstacle]:[];
+ if(!stops.length){state.stopIndex=-1;state.dwell=0;}
+ let remain=Math.min(dt,.25);
+ while(remain>1e-8){
+  const step=Math.min(remain,1/120);
+  remain-=step;
+  if(state.dwell>0){
+   state.dwell=Math.max(0,state.dwell-step);
+   state.speed=0;
+   state.waiting=false;
+   if(state.dwell>0)continue;
+   state.stopIndex=-1;
+  }
+  const p=state.units[0],sin=Math.sin(p.heading),cos=Math.cos(p.heading);
+  const ahead=obstacles.some(o=>{
+   const dx=o.x-p.x,dz=o.z-p.z,forward=dx*sin-dz*cos,across=dx*cos+dz*sin;
+   return forward>0&&forward<3.65&&Math.abs(across)<1.13;
+  });
+  let remaining=Infinity,station=-1;
+  stops.forEach((d,i)=>{
+   const distance=mod(d-state.distance,length);
+   if(distance>1e-6&&distance<remaining){remaining=distance;station=i;}
+  });
+  const cruising=p.phase.includes('turn')?spec.turnSpeed:spec.speed;
+  const target=ahead?0:Math.min(cruising,Math.sqrt(5*remaining));
+  state.waiting=ahead;
+  if(state.speed<target)state.speed=Math.min(target,state.speed+step*.75);
+  else state.speed=Math.max(target,state.speed-step*2.5);
+  const advance=Math.min(remaining,state.speed*step),next=poses(state.distance+advance);
+  // Passengers are not obstacles. A real obstruction can stop the train short of a platform.
+  if(obstacles.some(o=>blockedAt({units:next},o.x,o.z,o.trainClearance??.66))){
+   state.speed=0;
+   state.waiting=true;
+   continue;
+  }
+  state.distance=mod(state.distance+advance,length);
+  state.travel+=advance;
+  state.units=next;
+  if(station>=0&&remaining-advance<1e-6){
+   state.distance=stops[station];
+   state.units=poses(state.distance);
+   state.speed=0;
+   state.stopIndex=station;
+   state.dwell=12;
+  }
+ }
+}
 function centerDistance(x,z){let best=1e6;for(let i=1;i<center.length;i++){const a=center[i-1],b=center[i],dx=b[0]-a[0],dz=b[1]-a[1],u=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz)));best=Math.min(best,Math.hypot(x-a[0]-u*dx,z-a[1]-u*dz));}return best;}
 function clearsTree(x,z){return z> -360&&z< -233&&x>15&&x<56&&centerDistance(x,z)<4.35;}
 function applyGround(cats,park){for(let iz=Math.max(0,Math.floor((-359-park.z0)/park.mpp));iz<=Math.min(park.h-1,Math.ceil((-233-park.z0)/park.mpp));iz++)for(let ix=Math.max(0,Math.floor((15-park.x0)/park.mpp));ix<=Math.min(park.w-1,Math.ceil((56-park.x0)/park.mpp));ix++){

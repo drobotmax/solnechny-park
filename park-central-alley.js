@@ -9,6 +9,9 @@ const trees=[[30.3,-347,15,5.5],[32,-331.5,16,6],[37,-313,15,5.5],[17.2,-343,15,
 const flags=[[13.6,-367],[24.4,-369.2],[36.4,-315]];
 const westBed=[[20.5,-329],[27,-304],[22.5,-301],[16.2,-324]],westPath=[[26,-334],[20,-335.3],[11,-336],[-3,-334.5],[-16,-337.5]];
 const kiddie=[15,-330.5],westFlag=[21.5,-328.4],shutter=[6,-340.2];
+const hotdog={x:52.85,z:-315.83,width:4.05,depth:2.58};
+const hotdogAccess={x:hotdog.x-hotdog.depth/2-1.10,z:hotdog.z};
+const hotdogCone=[hotdog.x-hotdog.depth/2-.37,hotdog.z+2.31];
 const portalPosts=[-341,-345].flatMap(z=>[-6,-.5,5,10.5,16].map(x=>[x,z]));
 function nearest(line,x,z){let best={distance:1e9,s:0};let acc=0;for(let i=1;i<line.length;i++){
  const a=line[i-1],b=line[i],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz),u=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(len*len))),distance=Math.hypot(x-a[0]-u*dx,z-a[1]-u*dz);
@@ -71,8 +74,20 @@ function toyCarousel(g,e){
  t.cone(0,4.04,0,.30,.76,[.34,.18,.43],10,.20);t.cone(0,4.80,0,.23,.40,[.44,.26,.51],10,.09);
  t.cone(0,5.18,0,.26,.16,[.79,.77,.68],12);t.beam([-.17,4.55,0],[-.45,4.29,.02],.075,[.34,.18,.43]);
 }
-function weddingCarousel(g,e){
- const t=frame(g,e.cx,e.cz);deck(t,2.85,[.69,.42,.28]);fence(t,3.15,C.red);t.cone(0,.18,0,.85,3.05,C.white,12,.85);
+function weddingCarousel(g,e,part){
+ const t=frame(g,e.cx,e.cz);
+ if(part!=='rotor'){
+  for(let i=0;i<40;i++){
+   // The north gate opens toward the existing cross path.
+   if(i>=28&&i<32)continue;
+   const a=i*Math.PI/20,b=(i+1)*Math.PI/20,p=(a,y)=>[Math.cos(a)*3.15,y,Math.sin(a)*3.15];
+   t.beam(p(a,.1),p(a,1.05),.025,C.red);
+   for(const y of [.16,.95])t.beam(p(a,y),p(b,y),.023,C.red);
+  }
+  t.cone(0,.18,0,.85,3.05,C.white,12,.85);
+ }
+ if(part==='base')return;
+ deck(t,2.85,[.69,.42,.28]);
  for(let i=0;i<24;i++){const a=i*Math.PI/12,b=(i+1)*Math.PI/12,p=(a,r,y)=>[Math.cos(a)*r,y,Math.sin(a)*r];
   t.tri(p(a,3.58,3.36),p(b,3.58,3.36),[0,5.55,0],i%4<2?[.93,.81,.42]:[.77,.30,.25]);
   t.quad(p(a,3.58,3.10),p(b,3.58,3.10),p(b,3.58,3.49),p(a,3.58,3.49),C.white);
@@ -90,8 +105,39 @@ const glyphs={
  'Х':[[0,0,1,1],[0,1,1,0]],'О':[[0,0,0,1],[0,1,1,1],[1,1,1,0],[1,0,0,0]],'Т':[[0,1,1,1],[.5,1,.5,0]],'-':[[.15,.5,.85,.5]],
  'Д':[[0,0,.18,.1],[.18,.1,.35,1],[.35,1,.85,1],[.85,1,.85,.1],[0,.1,1,.1],[1,.1,1,0]],'Г':[[0,0,0,1],[0,1,1,1]],'К':[[0,0,0,1],[0,.45,1,1],[0,.45,1,0]],
  'А':[[0,0,.5,1],[.5,1,1,0],[.2,.4,.8,.4]],'С':[[1,1,0,1],[0,1,0,0],[0,0,1,0]],'И':[[0,0,0,1],[0,0,1,1],[1,1,1,0]],'Р':[[0,0,0,1],[0,1,1,1],[1,1,1,.5],[1,.5,0,.5]],'Е':[[0,0,0,1],[0,1,1,1],[0,.5,.8,.5],[0,0,1,0]]};
-function label(t,word,x,y,z,h,col,direction=1){const w=h*.57,gap=h*.23,start=-word.length*(w+gap)/2;for(let i=0;i<word.length;i++)for(const [a,b,c,d] of glyphs[word[i]]||[])t.beam([x+direction*(start+i*(w+gap)+a*w),y+b*h,z],[x+direction*(start+i*(w+gap)+c*w),y+d*h,z],h*.035,col,7,4);}
+function label(t,word,x,y,z,h,col,direction=1,flatStroke=0){
+ const w=h*.57,step=h*.80,start=-word.length*step/2;
+ for(let i=0;i<word.length;i++)for(const [a,b,c,d] of glyphs[word[i]]||[]){
+  const x0=x+direction*(start+i*step+a*w),x1=x+direction*(start+i*step+c*w),y0=y+b*h,y1=y+d*h;
+  if(!flatStroke){t.beam([x0,y0,z],[x1,y1,z],h*.035,col,7,4);continue;}
+  const dx=x1-x0,dy=y1-y0,scale=h*flatStroke/Math.hypot(dx,dy);
+  const px=-dy*scale,py=dx*scale;
+  t.quad([x0+px,y0+py,z],[x0-px,y0-py,z],[x1-px,y1-py,z],[x1+px,y1+py,z],col);
+ }
+}
 function booth(g,e){const t=frame(g,e.cx,e.cz);t.box(0,.03,0,1.6,1.9,1.6,C.wood,12);t.box(0,1.93,0,1.95,.16,1.95,C.red);t.quad([-.62,.70,-.815],[.62,.70,-.815],[.62,1.67,-.815],[-.62,1.67,-.815],C.blue,3);}
+function cafeCounter(g){
+ const {x,z,width,depth}=hotdog,q=frame(g,x,z,-Math.PI/2),face=-depth/2;
+ const shutter=[.20,.18,.16],red=[.53,.105,.075],cream=[.96,.87,.63];
+ q.box(0,.03,0,width,.91,depth,shutter,12);
+ q.box(0,2.09,0,width,.37,depth,shutter,12);
+ q.box(1.45,.94,0,1.15,1.15,depth,shutter,12);
+ q.box(-1.75,.94,0,.55,1.15,depth,shutter,12);
+ q.box(-.20,.94,depth*.12,2.18,1.15,.12,[.085,.083,.074]);
+ q.box(-.32,.94,face-.055,2.42,.09,.31,[.56,.47,.33],12);
+ for(let y=1.09;y<2.00;y+=.105)q.beam([1.00,y,face-.012],[1.92,y,face-.012],.012,[.32,.28,.22]);
+ for(const u of [-1.50,.87])q.beam([u,.99,face],[u,2.09,face],.036,[.36,.33,.26]);
+ q.box(0,2.43,-.12,width+.24,.095,depth+.39,[.24,.23,.19],14);
+ q.box(0,2.46,face-.17,3.76,.59,.12,cream);
+ q.box(0,2.50,face-.24,3.62,.51,.06,red);
+ label(q,'ХОТ-ДОГ',0,2.55,face-.278,.41,cream,-1,.103);
+ label(q,'ХОТ-ДОГ',0,2.55,face-.315,.41,[.77,.14,.105],-1,.067);
+ q.box(1.49,1.055,face-.035,.66,.90,.022,[.79,.54,.15]);
+ for(let j=0;j<5;j++)q.box(1.48,1.19+j*.14,face-.051,.44-j%3*.04,.036,.019,j===4?red:[.44,.25,.12]);
+ const ice=frame(g,...hotdogCone);
+ ice.cone(0,.045,0,.076,1.14,[.78,.53,.23],14,.30);
+ for(let j=0;j<4;j++)ice.cone(-.035*Math.sin(j),1.12+j*.13,0,.33-j*.063,.22,j%2?C.white:[.76,.20,.14],14,.13-j*.033);
+}
 function cafe(g,e){
  const p=e.pts,t=frame(g,0,0),wood=C.wood,top=2.72;
  for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length];t.quad([a[0],.03,a[1]],[b[0],.03,b[1]],[b[0],top,b[1]],[a[0],top,a[1]],wood,12);}
@@ -106,11 +152,9 @@ function cafe(g,e){
   for(let i=0;i<8;i++){const v=i*Math.PI/4,w=(i+1)*Math.PI/4;q.tri([Math.cos(v)*3.15,2.72,Math.sin(v)*3.15],[Math.cos(w)*3.15,2.72,Math.sin(w)*3.15],[0,3.45,0],i%2?[.86,.85,.78]:[.96,.94,.87]);}
   for(const v of [1.8,4.5]){s.box(u,.74,v,1.6,.10,.90,wood,12);for(const n of [-.72,.72])s.beam([u+n,.05,v],[u+n,.73,v],.035,C.dark);for(const dv of [-.82,.82]){s.box(u,.43,v+dv,1.7,.10,.36,wood,12);s.box(u,.68,v+dv,1.7,.36,.055,wood,12);}}
  }
- // A west-facing counter and a freestanding ice-cream cone mark the near corner.
- const q=frame(g,51,-314,Math.PI/2);q.box(0,.40,0,4.0,1.85,.16,C.dark);q.box(0,2.27,-.04,4.5,.48,.23,C.red);label(q,'ХОТ-ДОГ',0,2.34,-.18,.30,C.white);
+ cafeCounter(g);
  // Game counters occupy the north wing beside the hot-dog corner.
  arcade(g,{pts:[p[1],[p[1][0]+(p[2][0]-p[1][0])*.54,p[1][1]+(p[2][1]-p[1][1])*.54]]});
- const ice=frame(g,40,-316);ice.cone(0,.05,0,.07,1.14,[.80,.56,.25],10,.30);for(let i=0;i<4;i++)ice.cone(0,1.12+i*.14,0,.34-i*.065,.22,i%2?C.white:C.red,10);
  Gardens.cafeDetails(g);
 }
 function arcade(g,e){const a=e.pts[0],b=e.pts[1],len=Math.hypot(b[0]-a[0],b[1]-a[1]),t=frame(g,a[0],a[1],Math.atan2(b[1]-a[1],b[0]-a[0]));
@@ -218,9 +262,11 @@ function applyGround(cats,park,entries){
   if(Math.hypot(x-westFlag[0],z-westFlag[1])<.65||posts.some(p=>Math.hypot(x-p[0],z-p[1])<.30))cats[index]=77;
   if(stairs.length&&inside(stairs,x,z))cats[index]=77;
   if(Math.abs(x-shutter[0])<1.2&&Math.abs(z-shutter[1])<1.0)cats[index]=69;
+  const counter=Math.abs(x-hotdog.x)<hotdog.depth/2&&Math.abs(z-hotdog.z)<hotdog.width/2;
+  if(counter||Math.hypot(x-hotdogCone[0],z-hotdogCone[1])<.34)cats[index]=69;
  }
  Gardens.applyGround(cats,park);
 }
-const api={axis,bed,westBed,westPath,kiddie,trees,clearsTree,carCarousel,toyCarousel,weddingCarousel,kiddieCarousel,airTrack,airPosts,airStairs,serviceKiosk,westGarden,cafe,arcade,booth,avenue,footprint,applyGround,mainGarden:Gardens.garden,continuationBed:Gardens.bed};
+const api={axis,bed,westBed,westPath,kiddie,trees,hotdog,hotdogAccess,clearsTree,carCarousel,toyCarousel,weddingCarousel,kiddieCarousel,airTrack,airPosts,airStairs,serviceKiosk,westGarden,cafe,arcade,booth,avenue,footprint,applyGround,mainGarden:Gardens.garden,continuationBed:Gardens.bed};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.ParkCentralAlley=api;
 })(typeof window!=='undefined'?window:globalThis);
