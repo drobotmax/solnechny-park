@@ -414,7 +414,7 @@
       if(vMaterial==1.)c*=mix(1.,.94+.12*noise(vPos*30.),detail);
       if(vMaterial==4.)c*=mix(1.,.88+.12*step(.08,fract(vPos.x*2.+vPos.z*.25)),detail);
       if(vMaterial==2.)shade+=.12*pow(max(0.,dot(reflect(-light,n),normalize(uEye-vPos))),20.);
-      if(vMaterial==5.){
+      if(vMaterial==5.&&detail>0.){
         float grain=noise(vec3(vPos.x*45.,vPos.y*2.,vPos.z*45.));
         c*=mix(1.,.78+.30*grain,detail);
       }
@@ -580,7 +580,8 @@
     gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,source.data,gl.STATIC_DRAW);
     [3,3,3,1].forEach(function(size,i){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,size,gl.FLOAT,false,40,i*12);});
     gl.bindVertexArray(null);
-    return {vao:vao,buffer:buffer,n:source.n,center:source.center,radius:source.radius};
+    return {vao:vao,buffer:buffer,n:source.n,center:source.center,radius:source.radius,
+      forestLod:source.forestLod,trunksOnly:false};
   }
   function releaseMesh(mesh){gl.deleteVertexArray(mesh.vao);gl.deleteBuffer(mesh.buffer);}
 
@@ -1980,11 +1981,21 @@
     gl.uniformMatrix4fv(M.uView,false,view);gl.uniformMatrix4fv(M.uProj,false,proj);
     gl.uniformMatrix4fv(M.uModel,false,IDENT);
     gl.uniform3fv(M.uEye,eye);gl.uniform1f(M.uFogNear,fogNear);gl.uniform1f(M.uFogFar,fogFar);
-    var meshTriangles=0,meshBytes=0;
+    var meshTriangles=0,meshBytes=0,farTreeSectors=0,savedTreeTriangles=0;
     meshes.resident.forEach(function(item){
       var m=item.value;meshBytes+=m.n*40;
       if(!ParkPerformance.visible(view,m.center[0],m.center[1],m.center[2],m.radius,fov,canvas.width/canvas.height,fogFar+30))return;
-      gl.bindVertexArray(m.vao);gl.drawArrays(gl.TRIANGLES,0,m.n);meshTriangles+=m.n/3;calls++;
+      var count=m.n;
+      if (m.forestLod && optimized && !calibrationMode) {
+        var depth=-(view[2]*m.center[0]+view[6]*m.center[1]+view[10]*m.center[2]+view[14]);
+        m.trunksOnly=ParkPerformance.trunksOnly(depth,m.radius,m.forestLod.branchWidth*focal,m.trunksOnly);
+        if (m.trunksOnly) {
+          count=m.forestLod.trunkVertices;
+          farTreeSectors++;
+          savedTreeTriangles+=(m.n-count)/3;
+        }
+      }
+      gl.bindVertexArray(m.vao);gl.drawArrays(gl.TRIANGLES,0,count);meshTriangles+=count/3;calls++;
     });
     if (shoreView > 0 && ParkPerformance.visible(view, horizonGPU.center[0], horizonGPU.center[1], horizonGPU.center[2],
       horizonGPU.radius, fov, canvas.width / canvas.height, fogFar + 30)) {
@@ -2030,7 +2041,8 @@
     window.__stats.zoo={animals:zoo.animals.length,visible:zooVisible,bytes:zooMeshBytes,triangles:zooTriangles};
     gl.uniformMatrix4fv(M.uModel,false,IDENT);
     window.__stats.train={distance:avenueTrain.distance,speed:avenueTrain.speed,waiting:avenueTrain.waiting,phase:avenueTrain.units[0].phase,units:avenueTrain.units.map(function(p){return {x:p.x,z:p.z,heading:p.heading};}),visible:trainVisible,triangles:trainTriangles,bytes:trainMeshBytes};
-    window.__stats.mesh={triangles:meshTriangles+trainTriangles+zooTriangles,resident:meshes.resident.size,bytes:meshBytes+trainMeshBytes+zooMeshBytes};
+    window.__stats.mesh={triangles:meshTriangles+trainTriangles+zooTriangles,resident:meshes.resident.size,
+      bytes:meshBytes+trainMeshBytes+zooMeshBytes,farTreeSectors:farTreeSectors,savedTreeTriangles:savedTreeTriangles};
 
     gl.useProgram(P.prog);
     colorUniforms(P);
@@ -2760,7 +2772,7 @@
       loadImage('park/ground.png?v=20261020-approach2'),
       loadImage('park/albedo.jpg'),
       fetch('park/scans.json').then(function (r) { if (!r.ok) throw new Error('scans.json ' + r.status); return r.json(); }),
-      fetch('park/stream-manifest.json?v=20261128-island').then(function(r) {if(!r.ok) throw new Error('stream manifest '+r.status);return r.json();}),
+      fetch('park/stream-manifest.json?v=20261128-tree-lod').then(function(r) {if(!r.ok) throw new Error('stream manifest '+r.status);return r.json();}),
       loadImage('park/recorded-asphalt.webp').catch(function () { return null; }),
     ]);
     park = res[0];

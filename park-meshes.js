@@ -140,6 +140,8 @@ Geometry.prototype.beam=function(a,b,r,col,mat,sides=6){
  for(let i=0;i<sides;i++)this.quad(ring(a,i),ring(a,i+1),ring(b,i+1),ring(b,i),col,mat);
 };
 function forest(g,e){
+ const branches=new Geometry();
+ let branchWidth=0;
  for(const [x,z,h,cr] of e.trees){
   const base=terrainHeight(x,z),height=h*.46,radius=.10+cr*.028;
   const seed=Math.sin(x*12.9898+z*78.233)*43758.5453,angle=(seed-Math.floor(seed))*Math.PI*2;
@@ -150,12 +152,17 @@ function forest(g,e){
    const a=angle+i*Math.PI/4,b=angle+(i+1)*Math.PI/4;
    g.quad(ring(b,0,radius*1.25),ring(a,0,radius*1.25),ring(a,height,radius*.45),ring(b,height,radius*.45),bark,5);
   }
+  const branchRadius=radius*.43;
+  branchWidth=Math.max(branchWidth,2*branchRadius);
   for(let i=0;i<3;i++){
    const a=angle+i*Math.PI*2/3;
-   g.beam([x+lean[0]*.75,base+height*.75,z+lean[1]*.75],
-    [x+Math.cos(a)*cr*.55,base+h*(.58+i*.055),z+Math.sin(a)*cr*.55],radius*.43,bark,5,5);
+   branches.beam([x+lean[0]*.75,base+height*.75,z+lean[1]*.75],
+    [x+Math.cos(a)*cr*.55,base+h*(.58+i*.055),z+Math.sin(a)*cr*.55],branchRadius,bark,5,5);
   }
  }
+ // Both detail levels share the same trunk vertices and one GPU buffer.
+ g.forestLod={trunkVertices:g.data.length/10,branchWidth};
+ g.branchData=branches.data;
 }
 function bridgeRails(g,e){
  const f=bridgeFrame(),len=f.length,stone=[.56,.54,.48],white=[.86,.87,.82],inner=bridgeSpec.roadWidth/2+.10,outer=bridgeSpec.roadWidth/2+bridgeSpec.walkWidth;
@@ -568,9 +575,17 @@ function pendulum(g,e){
 function build(e){
  const g=new Geometry();({islandDetail:Island.build,outingShore:OutingMeshes.buildShore,outingLights:OutingMeshes.buildLights,outingHorizon:OutingMeshes.buildHorizon,zooEnclosure:(g,e)=>Zoo.enclosure(g,e,SafariAvenue.label),suspensionBridge:Suspension.build,khutorokAnnex:KhutorokLane.annexMesh,khutorokTealHut:KhutorokLane.hutMesh,khutorokVineShed:KhutorokLane.shedMesh,khutorokServiceLane:KhutorokLane.laneMesh,gardenStairJunction:GardenJunction.build,gardenKiosk:GardenJunction.kiosk,gardenPavilion:GardenJunction.pavilionMesh,yeseninGarden:YeseninGarden.build,khutorok:Khutorok.building,khutorokTerrace:Khutorok.terrace,khutorokJunction:Khutorok.junction,picnicBackdrop:AvenuePicnic.backdrop,picnicKiosks:AvenuePicnic.kiosks,picnicAvenue:AvenuePicnic.avenue,plazaBarriers:ScannedLandmarks.plazaBarriers,yesenin:ScannedLandmarks.sculpture,yeseninSite:ScannedLandmarks.site,building,bikeCafe,tutCoffee,bridgeLanding,plazaStage,bumper,carousel,coaster,spinner,train,swingTower,pendulum,forest,bridgeRails,ticketOffice:TicketOffice.build,transylvania:Transylvania.build,upsideDownHouse:UpsideDownHouse.build,policePost:HouseSurroundings.cabin,shoreTicket:HouseSurroundings.cabin,shoreMooring:HouseSurroundings.mooring,veranda:Veranda.main,verandaGazebo:Veranda.gazebo,carCarousel:CentralAlley.carCarousel,toyCarousel:CentralAlley.toyCarousel,weddingCarousel:(g,e)=>CentralAlley.weddingCarousel(g,e,e.part),kiddieCarousel:CentralAlley.kiddieCarousel,airTrack:CentralAlley.airTrack,serviceKiosk:CentralAlley.serviceKiosk,centralWest:CentralAlley.westGarden,mainAvenue:CentralAlley.mainGarden,foodStalls:SafariAvenue.foodStalls,safariGate:SafariAvenue.safariGate,safariAvenue:SafariAvenue.avenueDetails,terracePavilion:AvenueJunction.terrace,shootingGallery:AvenueJunction.shootingGallery,playground:AvenueJunction.playground,avenueJunction:AvenueJunction.junction,alleyCafe:CentralAlley.cafe,arcade:CentralAlley.arcade,rideBooth:CentralAlley.booth,centralAlley:CentralAlley.avenue}[e.kind])(g,e);
  if(e.kind==='upsideDownHouse')HouseSurroundings.stairs(g,e);
- const data=new Float32Array(g.data);let radius=0;
+ let data;
+ if(g.branchData){
+  data=new Float32Array(g.data.length+g.branchData.length);
+  data.set(g.data);
+  data.set(g.branchData,g.data.length);
+ }else{
+  data=new Float32Array(g.data);
+ }
+ let radius=0;
  for(let i=0;i<data.length;i+=10)radius=Math.max(radius,Math.hypot(data[i]-e.cx,data[i+1]-5,data[i+2]-e.cz));
- return {data,n:data.length/10,center:[e.cx,5,e.cz],radius};
+ return {data,n:data.length/10,center:[e.cx,5,e.cz],radius,forestLod:g.forestLod};
 }
 const api={zoo:Zoo,suspension:Suspension,Geometry,entries,forestEntries,bridgeEntries,bridgeFrame,bridgeSpec,bridgeWalkRise,applyBridgeGround,build,buildingIds,rideIds,landingZone,terrainHeight,terrainSpec,verandaClearsTree:Veranda.clearsTree,centralClearsTree:(x,z)=>Island.clearsTree(x,z)||Outing.clearsTree(x,z)||Zoo.clearsTree(x,z)||Suspension.clearsTree(x,z)||KhutorokLane.clearsTree(x,z)||GardenJunction.clearsTree(x,z)||YeseninGarden.clearsTree(x,z)||Khutorok.clearsTree(x,z)||ScannedLandmarks.clearsTree(x,z)||AvenuePicnic.clearsTree(x,z)||CentralAlley.clearsTree(x,z)||AvenueTrain.clearsTree(x,z)||AvenueJunction.clearsTree(x,z)||SafariAvenue.clearsTree(x,z),safariReplacesFence:SafariAvenue.replacesFence,centralTrees:CentralAlley.trees.concat(AvenueJunction.trees,SafariAvenue.trees,AvenueJunction.extraTrees,AvenuePicnic.trees,Khutorok.trees,YeseninGarden.trees,GardenJunction.trees,KhutorokLane.trees)};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.ParkMeshes=api;

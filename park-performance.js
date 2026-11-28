@@ -11,7 +11,13 @@
       Math.abs(cy) <= depth*ty + radius*Math.sqrt(1+ty*ty);
   }
   function stride(distance) { return distance > 120 ? 4 : distance > 65 ? 2 : 1; }
-  var api = {visible: visible, stride: stride};
+  function trunksOnly(depth, radius, projectedBranchWidth, wasReduced) {
+    var nearest = depth - radius;
+    // Keep nearby trees intact, and use separate thresholds to hold the current
+    // detail level while the camera hovers around the transition distance.
+    return nearest >= 38 && projectedBranchWidth <= nearest * (wasReduced ? 3.2 : 2.6);
+  }
+  var api = {visible: visible, stride: stride, trunksOnly: trunksOnly};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ParkPerformance = api;
 })(typeof window !== 'undefined' ? window : globalThis);

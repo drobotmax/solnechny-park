@@ -73,3 +73,14 @@ test('bridge height joins the level approaches and descends toward the square',(
  for(let s=0;s<=parkS;s+=.25){const h=terrainHeight(...at(s));assert(h<=prev+1e-9);prev=h;}
  assert(terrainHeight(...at(0))>terrainHeight(...at(parkS/2)));
 });
+
+test('forest sectors keep their full trunk geometry in one continuous draw range',()=>{
+ const trees=[[1,3,15,4],[5,2,12,3]];
+ const forest=build({kind:'forest',cx:4,cz:4,trees});
+ const trunkLength=forest.forestLod.trunkVertices*10;
+ assert.equal(forest.forestLod.trunkVertices,trees.length*16*3);
+ assert.equal(forest.n,trees.length*46*3);
+ assert(Math.abs(forest.forestLod.branchWidth-(.10+4*.028)*.86)<1e-8);
+ for(let i=0;i<trunkLength;i+=10) assert(forest.data[i+1]<=Math.max(...trees.map(t=>t[2]))*.46+.001);
+ assert(forest.data.slice(trunkLength).some((v,i)=>i%10===1 && v>8));
+});
