@@ -275,6 +275,7 @@ with sync_playwright() as p:
     page.click("#menu")
     page.wait_for_timeout(100)
     assert page.evaluate("__audioMeters.every(m=>m.node.gain.value===0)")
+    page.click("#newGame")
     page.click("#play")
     assert page.evaluate('__game.mode === "play" && __game.bottles.length===5')
     page.keyboard.down("w")

@@ -1,0 +1,120 @@
+const {test} = require('node:test');
+const assert = require('node:assert/strict');
+const Outing = require('../park-outing.js');
+const Train = require('../park-avenue-train.js');
+
+function game() {
+  const actor = {odo:0,stamina:4}, rules = {denyExit:false};
+  const outing = Outing.create(actor,Train.make(),{cx:36,cz:-375},{
+    blocked:() => rules.denyExit, height:() => 0, surface:() => 3, changed:() => {},
+    water:(x,z,radius) => x - radius > 236 && x + radius < 286 && z - radius > -290 && z + radius < -230
+  });
+  outing.begin();
+  return {actor,outing,rules};
+}
+
+const pose = ({x,z,heading}) => ({x,z,heading});
+
+test('the five painted rentals and bicycle keep separate positions and charge the chosen vehicle', () => {
+  const {actor,outing} = game();
+  const {carts,bike} = outing.state;
+  assert.deepEqual(carts.map(cart=>cart.color),['синий','синий','красный','жёлтый','жёлтый']);
+  const initial = carts.map(pose);
+  const red = carts.find(cart=>cart.model==='carRed');
+  Object.assign(actor,Outing.local(red,0,-1.9));
+  assert.equal(outing.prompt().vehicle,red);
+  outing.act();
+  assert.equal(outing.state.mode,'drive');
+  assert.equal(outing.state.money,500);
+  for (let i = 0; i < 160; i++) outing.motion(1/120,{up:true},0,1,4);
+  assert(Math.hypot(red.x - initial[2].x,red.z - initial[2].z) > 1);
+  for (const [i,cart] of carts.entries()) if (cart !== red) assert.deepEqual(pose(cart),initial[i]);
+  outing.act();
+  assert.equal(outing.state.vehicle,red);
+  actor.v = 0;
+  outing.act();
+  assert.equal(outing.state.mode,'walk');
+  assert(!outing.walkBlocked(actor.x,actor.z));
+
+  Object.assign(actor,Outing.local(bike,1,0));
+  assert.equal(outing.prompt().id,'bike');
+  outing.act();
+  assert.equal(outing.state.mode,'bike');
+  assert.equal(outing.state.money,455);
+  const parked = pose(bike);
+  for (let i = 0; i < 120; i++) outing.motion(1/120,{up:true},0,1,4);
+  assert(Math.hypot(bike.x - parked.x,bike.z - parked.z) > 1);
+});
+
+test('the parked fleet stays clear of the full train route', () => {
+  const {outing} = game();
+  for (let distance = 0; distance < Train.length; distance += .5) {
+    const train = Train.make(distance);
+    for (const vehicle of [...outing.state.carts,outing.state.bike]) {
+      for (const back of [-vehicle.axle,0,vehicle.axle]) {
+        const point = Outing.local(vehicle,0,back);
+        assert(!Train.blockedAt(train,point.x,point.z,vehicle.radius));
+      }
+    }
+  }
+});
+
+test('both boats stay in water and a blocked dock return keeps the complete ride state', () => {
+  for (const kind of ['boat','catamaran']) {
+    const {actor,outing,rules} = game();
+    const vessel = outing.state.vessels.find(item=>item.kind===kind);
+    Object.assign(actor,vessel.board);
+    assert.equal(outing.prompt().id,kind);
+    outing.act();
+    assert.equal(outing.state.mode,'sail');
+    assert.equal(outing.state.vehicle,vessel);
+    assert.equal(outing.state.money,600-vessel.price);
+    for (let i = 0; i < 2100; i++) outing.motion(1/120,{up:true},0,1,4);
+    assert(Math.hypot(actor.x-vessel.home.x,actor.z-vessel.home.z) > 25);
+    assert(actor.x < 286);
+    const onWater = pose(actor), balance = outing.state.money;
+    rules.denyExit = true;
+    outing.act();
+    assert.deepEqual(pose(actor),onWater);
+    assert.deepEqual(pose(vessel),onWater);
+    assert.equal(outing.state.mode,'sail');
+    assert.equal(outing.state.vehicle,vessel);
+    assert.equal(outing.state.money,balance);
+    rules.denyExit = false;
+    outing.act();
+    assert.equal(outing.state.mode,'walk');
+    assert.equal(outing.state.vehicle,null);
+    assert.notEqual(Outing.dockHeight(actor.x,actor.z),null);
+    assert.deepEqual(pose(vessel),pose(vessel.home));
+    assert.equal(outing.state.money,balance);
+    assert.equal(outing.state.messageTime,0);
+  }
+});
+
+test('guard tag gives a head start, catches idle players and grants one timed reward', () => {
+  const {actor,outing} = game();
+  const {chase,guard} = outing.state;
+  const [x,z,heading] = Outing.tours.chase;
+  Object.assign(actor,{x,z,heading});
+  const guardStart = pose(guard);
+  assert.equal(outing.prompt().id,'chase');
+  outing.act();
+  assert(chase.active);
+  outing.tick(2,4);
+  assert.deepEqual(pose(guard),guardStart);
+  assert.equal(outing.prompt().id,'chase-stop');
+  for (let i = 0; i < 25; i++) outing.tick(.1,4);
+  assert(!chase.active);
+  assert.equal(outing.state.money,600);
+  assert.match(outing.state.message,/догнал/);
+
+  outing.act();
+  assert(chase.active);
+  actor.x -= 200;
+  for (let i = 0; i < 280; i++) outing.tick(.1,4);
+  assert(!chase.active);
+  assert.equal(chase.wins,1);
+  assert.equal(outing.state.money,680);
+  outing.tick(1,4);
+  assert.equal(outing.state.money,680);
+});

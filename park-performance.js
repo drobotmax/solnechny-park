@@ -17,7 +17,31 @@
     // detail level while the camera hovers around the transition distance.
     return nearest >= 38 && projectedBranchWidth <= nearest * (wasReduced ? 3.2 : 2.6);
   }
-  var api = {visible: visible, stride: stride, trunksOnly: trunksOnly};
+  function adaptiveResolution() {
+    var levels = [1, .85, .72, .60];
+    var level, elapsed, frames, slow, fast, recovery;
+    function clearWindow() { elapsed = frames = slow = fast = 0; }
+    function reset() { level = recovery = 0; clearWindow(); }
+    function sample(ms) {
+      if (ms > 250) { clearWindow(); recovery = 0; return false; }
+      elapsed += ms; frames++;
+      if (ms > 35) slow++;
+      if (ms < 19) fast++;
+      if (elapsed < 720 || frames < 8) return false;
+      var previous = level;
+      if (slow * 2 >= frames) {
+        level = Math.min(level + 1, levels.length - 1);
+        recovery = 0;
+      } else if (fast >= frames * .90 && level > 0) {
+        if (++recovery >= 7) { level--; recovery = 0; }
+      } else recovery = 0;
+      clearWindow();
+      return level !== previous;
+    }
+    reset();
+    return {sample:sample,scale:function () {return levels[level];},reset:reset};
+  }
+  var api = {visible: visible, stride: stride, adaptiveResolution: adaptiveResolution, trunksOnly: trunksOnly};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ParkPerformance = api;
 })(typeof window !== 'undefined' ? window : globalThis);

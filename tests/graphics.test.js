@@ -1,8 +1,29 @@
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
-const {shadowMap, foliageMask} = require('../park-atmosphere.js');
+const {shadowMap, contactMap, foliageMask} = require('../park-atmosphere.js');
 const {forestEntries, bridgeEntries, bridgeFrame, bridgeSpec, bridgeWalkRise, applyBridgeGround, build, terrainHeight} = require('../park-meshes.js');
 const park = require('../park/park.json');
+
+test('contact shadows follow rotated footprints and take the strongest overlap', () => {
+  const footprint = [5,10,1,.28,Math.PI / 2,.32];
+  const single = contactMap([footprint]);
+  const overlap = contactMap([footprint,[...footprint.slice(0,5),.20]]);
+  assert.deepEqual(overlap,single);
+  const {data,width,height,x0,z0,mpp} = single;
+  const at = (x,z) => data[Math.floor((z - z0) / mpp) * width + Math.floor((x - x0) / mpp)];
+  assert.equal(at(5,10),Math.round(.32 * 255));
+  assert(at(5,10.70) > 0);
+  assert(at(5,10.70) < at(5,10));
+  assert.equal(at(5.70,10),0);
+  for (let x = 0; x < width; x++) {
+    assert.equal(data[x],0);
+    assert.equal(data[(height - 1) * width + x],0);
+  }
+  for (let z = 0; z < height; z++) {
+    assert.equal(data[z * width],0);
+    assert.equal(data[z * width + width - 1],0);
+  }
+});
 
 test('canopy shade projects away from the sun, has soft edges and capped overlap', () => {
   const frame = {x0: -50, z0: -50, w: 100, h: 100, mpp: 1};

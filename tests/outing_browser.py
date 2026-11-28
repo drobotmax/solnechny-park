@@ -86,6 +86,7 @@ with sync_playwright() as playwright:
     page.keyboard.up("d")
     page.keyboard.press("e")
     assert activity(page) == "drive"
+    page.wait_for_function("p=>Math.hypot(__car.x-p[0],__car.z-p[1])>.6", arg=initial, timeout=7000)
     page.keyboard.up("w")
     page.wait_for_function("Math.abs(__car.v) < .35")
     assert math.dist(initial, position(page)) > .5
@@ -189,6 +190,7 @@ with sync_playwright() as playwright:
     print("walk up to the avenue counter, obstacle and purchase", flush=True)
 
     page.keyboard.press("Escape")
+    page.locator("#newGame").click()
     page.locator("#play").click()
     assert page.evaluate("__game.mode==='play'&&__game.bottles.length===5")
     if not page.locator("#visitScans").is_visible():

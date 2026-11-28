@@ -108,7 +108,7 @@ with sync_playwright() as p:
     page.wait_for_function("!__doom().music.paused")
     page.click("#menu")
     assert page.evaluate("__doom().music.paused")
-    page.click("#free")
+    page.click("#walk")
     page.wait_for_function("!__doom().music.paused")
     page.keyboard.type("iddqd", delay=70)
     assert not page.evaluate("__doom().active")

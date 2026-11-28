@@ -92,7 +92,74 @@
     }
     return {width, height, data};
   }
-  const api = {glsl, skyVS, skyFS, foliageMask, shadowMap};
+
+  // Footprints use world X/Z, two local radii, a heading and peak opacity.
+  function contactMap(footprints, mpp = .08) {
+    if (!footprints.length) return {width:1,height:1,x0:0,z0:0,mpp,data:new Uint8Array(1)};
+    const extents = footprints.map(([x,z,rx,rz]) => {
+      const radius = Math.max(rx,rz);
+      return [x - radius,z - radius,x + radius,z + radius];
+    });
+    const x0 = Math.min(...extents.map(box => box[0])) - mpp;
+    const z0 = Math.min(...extents.map(box => box[1])) - mpp;
+    const width = Math.ceil((Math.max(...extents.map(box => box[2])) + mpp - x0) / mpp);
+    const height = Math.ceil((Math.max(...extents.map(box => box[3])) + mpp - z0) / mpp);
+    const data = new Uint8Array(width * height);
+    footprints.forEach(([x,z,rx,rz,heading,opacity], i) => {
+      const [left,top,right,bottom] = extents[i];
+      const cos = Math.cos(heading), sin = Math.sin(heading);
+      const colStart = Math.floor((left - x0) / mpp), colEnd = Math.ceil((right - x0) / mpp);
+      const rowStart = Math.floor((top - z0) / mpp), rowEnd = Math.ceil((bottom - z0) / mpp);
+      for (let row = rowStart; row < rowEnd; row++) {
+        const dz = z0 + (row + .5) * mpp - z;
+        for (let col = colStart; col < colEnd; col++) {
+          const dx = x0 + (col + .5) * mpp - x;
+          const distance = Math.hypot((dx * cos + dz * sin) / rx, (dz * cos - dx * sin) / rz);
+          if (distance >= 1) continue;
+          const edge = Math.min(1, (1 - distance) / .42);
+          const value = Math.round(255 * opacity * edge * edge * (3 - 2 * edge));
+          const index = row * width + col;
+          data[index] = Math.max(data[index],value);
+        }
+      }
+    });
+    return {width,height,x0,z0,mpp,data};
+  }
+
+  // Two repeatable channels for fine grass/soil texture and fallen leaf coverage.
+  function earthDetail(size = 256) {
+    const data = new Uint8Array(size * size * 2);
+    let seed = 1409;
+    const random = () => {
+      seed = Math.imul(seed, 1664525) + 1013904223 | 0;
+      return (seed >>> 0) / 4294967296;
+    };
+    for (let i = 0; i < data.length; i += 2) data[i] = 83 + random()*83;
+    for (let i = 0; i < 1860; i++) {
+      const leaf = i < 300;
+      const x = random()*size, y = random()*size, angle = random()*Math.PI*2;
+      const a = Math.cos(angle), b = Math.sin(angle);
+      const reach = leaf ? 2.7 + random()*4.7 : 1.3 + random()*2.1;
+      const width = reach*(leaf ? .34 + random()*.28 : .19 + random()*.15);
+      const light = 104 + random()*134;
+      for (let row = Math.floor(y-reach); row <= y+reach; row++) {
+        for (let col = Math.floor(x-reach); col <= x+reach; col++) {
+          const dx=col+.5-x, dy=row+.5-y;
+          const u=(dx*a+dy*b)/reach, v=(dy*a-dx*b)/width;
+          const radius=u*u+v*v;
+          if (radius >= 1) continue;
+          const at=((row+size)%size*size+(col+size)%size)*2;
+          const opacity=Math.min(1,(1-radius)*3.2);
+          const vein=leaf && Math.abs(v+.19*u) < .10 ? 24 : 0;
+          data[at]=data[at]*(1-opacity)+(light-vein)*opacity;
+          if (leaf) data[at+1]=Math.max(data[at+1],opacity*(185+light*.26));
+        }
+      }
+    }
+    return {width:size,height:size,data};
+  }
+
+  const api = {glsl, skyVS, skyFS, foliageMask, shadowMap, contactMap, earthDetail};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ParkAtmosphere = api;
 })(typeof window !== 'undefined' ? window : globalThis);

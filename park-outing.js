@@ -8,10 +8,21 @@
   const TAU = Math.PI * 2;
   const HOT_DOG = 120, RIDE_TICKET = 80, TRAIN_TICKET = 60, CART_RENTAL = 100;
   const WALK_RADIUS = .29, CART_RADIUS = .59, CART_AXLE = .73;
-  const RIDE_TIME = 17, BITE_TIME = 2.2;
+  const RIDE_TIME = 17, BITE_TIME = 2.2, ROUTE_REWARD = 250;
+  const CHASE_TIME = 25, CHASE_REWARD = 80;
   const start = { x: 29.65, z: -330.45, heading: 2.92 };
-  const rental = { x: 35.2, z: -319, heading: 3.35 };
+  // West verge of the avenue, south of the Safari food stalls and court turnoff.
+  const parkingHeading = 1.38;
+  const parking = [
+    { x:59.08,z:-167.19,heading:parkingHeading,model:'carBlue',color:'синий' },
+    { x:59.55,z:-164.73,heading:parkingHeading,model:'carBlue',color:'синий' },
+    { x:60.02,z:-162.27,heading:parkingHeading,model:'carRed',color:'красный' },
+    { x:60.50,z:-159.81,heading:parkingHeading,model:'carYellow',color:'жёлтый' },
+    { x:60.97,z:-157.35,heading:parkingHeading,model:'carYellow',color:'жёлтый' }
+  ];
+  const bicycle = { x:61.45,z:-154.89,heading:parkingHeading,kind:'bike',radius:.31,axle:.58,price:45 };
   const dock = { x: 221.5, z: -241.0, heading: 1.23, length: 26.7, width: 2.4 };
+  const guardStart = { x:37.8,z:-333.4,heading:3.1 };
   const stops = [25, 107, 143, Train.length - 23];
 
   function local(pose, right, back) {
@@ -22,6 +33,17 @@
   function headingTo(a, b) {
     return Math.atan2(b.x - a.x, a.z - b.z);
   }
+
+  const berths = [
+    { kind:'boat', name:'Лодка', side:-1, along:21, radius:.72, axle:1.10, speed:4.2, price:75, seat:.43 },
+    { kind:'catamaran', name:'Катамаран', side:1, along:23, radius:.91, axle:.88, speed:3.5, price:90, seat:.58 }
+  ].map(vessel => ({...vessel, heading:dock.heading,
+    ...local(dock, vessel.side * (dock.width / 2 + vessel.radius + .39), -vessel.along),
+    board:local(dock,vessel.side * .65,-vessel.along)}));
+  const dockTour = local(dock,0,-22.45);
+  const tours = Object.freeze({
+    rentals:[61.15,-168.15,3.33], boats:[dockTour.x,dockTour.z,dock.heading], chase:[38.2,-331.83,6.03]
+  });
 
   function dockPosition(x, z) {
     const dx = x - dock.x, dz = z - dock.z;
@@ -36,10 +58,11 @@
       ? .23 * Math.min(1, along / 2.2) : null;
   }
 
-  function inCart(pose, x, z, radius) {
+  function inVehicle(pose, x, z, radius) {
     const dx = x - pose.x, dz = z - pose.z;
+    if (Math.max(Math.abs(dx),Math.abs(dz)) > pose.axle + 2 * pose.radius + radius) return false;
     const c = Math.cos(pose.heading), s = Math.sin(pose.heading);
-    return Math.abs(dx * c + dz * s) < .60 + radius && Math.abs(dx * s - dz * c) < 1.20 + radius;
+    return Math.abs(dx * c + dz * s) < pose.radius + radius && Math.abs(dx * s - dz * c) < pose.axle + pose.radius + radius;
   }
 
   function approach(value, target, delta) {
@@ -48,13 +71,29 @@
 
   function create(actor, train, carousel, world) {
     const ride = { x: carousel.cx, z: carousel.cz };
-    const cart = { ...rental, travel: 0, steer: 0 };
+    const carts = parking.map(pose => ({...pose,kind:'cart',radius:CART_RADIUS,axle:CART_AXLE,
+      price:CART_RENTAL,travel:0,steer:0}));
+    const cart = carts[0];
+    const bike = {...bicycle,travel:0,steer:0};
+    const landVehicles = [...carts,bike];
+    const vessels = berths.map(home => ({...home,home,travel:0,steer:0}));
+    const guard = {...guardStart,travel:0,speed:0};
+    const chase = {active:false,lead:0,remaining:0,wins:0};
     const state = { mode: 'walk', money: 600, caught: 0, hotDogs: 0, angle: 0, rideTime: 0, requestStop: false,
-      fishTime: 0, biteAt: 0, snackTime: 0, message: '', messageTime: 0, cart };
+      fishTime: 0, biteAt: 0, snackTime: 0, message: '', messageTime: 0,
+      cart, carts, bike, vessels, vehicle:null, guard, chase };
     const rideGate = { x: ride.x, z: ride.z - 4.05 };
     const food = { x: Safari.hotdog.x - Safari.hotdog.d / 2 - .9, z: Safari.hotdog.z };
     const cast = local(dock, .04, -dock.length + 1);
     const bobber = local(dock, .08, -dock.length - 3.5);
+    const fountain = world.fountain && {x:world.fountain[0], z:world.fountain[1]};
+    const route = { started:false, completed:0 };
+    const routeSteps = [
+      { id:'fountain', label:'Подойди к круглому фонтану', point:fountain },
+      { id:'food', label:'Купи хот-дог', point:CentralAlley.hotdogAccess },
+      { id:'carousel', label:'Прокатись на карусели', point:rideGate },
+      { id:'fish', label:'Поймай рыбу у причала', point:cast }
+    ];
     const trainStations = stops.map(distance => {
       const coach = Train.poses(distance)[1];
       return [local(coach, 1.83, 0), local(coach, -1.83, 0)];
@@ -66,16 +105,41 @@
       state.messageTime = 3.6;
     }
 
-    function change(mode, pose) {
+    function change(mode, pose, vehicle = null) {
       state.mode = mode;
+      state.vehicle = vehicle;
       if (pose) Object.assign(actor, { x: pose.x, z: pose.z, heading: pose.heading });
       actor.v = 0;
       actor.steer = 0;
       world.changed(mode);
     }
 
+    function routeStep() {
+      return route.started ? routeSteps[route.completed] : null;
+    }
+
+    function startRoute() {
+      if (!fountain || route.started || state.mode !== 'walk' || chase.active) return false;
+      route.started = true;
+      return true;
+    }
+
+    function completeRouteStep(id) {
+      if (routeStep()?.id !== id) return;
+      route.completed++;
+      if (route.completed === routeSteps.length) {
+        state.money += ROUTE_REWARD;
+        say('Маршрут пройден · +' + ROUTE_REWARD + ' ₽');
+      }
+    }
+
     function begin() {
-      Object.assign(cart, rental, { travel: 0, steer: 0 });
+      Object.assign(route, { started:false, completed:0 });
+      carts.forEach((vehicle,i) => Object.assign(vehicle, parking[i], {travel:0,steer:0}));
+      Object.assign(bike,bicycle,{travel:0,steer:0});
+      vessels.forEach(vessel => Object.assign(vessel,vessel.home,{travel:0,steer:0}));
+      Object.assign(guard,guardStart,{travel:0,speed:0});
+      Object.assign(chase,{active:false,lead:0,remaining:0,wins:0});
       Object.assign(state, { money: 600, caught: 0, hotDogs: 0, angle: 0, rideTime: 0, requestStop: false,
         fishTime: 0, biteAt: 0, snackTime: 0, message: '', messageTime: 0 });
       Object.assign(train, Train.make(stops[0]), { stopIndex: 0, dwell: 34 });
@@ -83,24 +147,42 @@
     }
 
     function leaveActivity() {
+      if (state.mode === 'sail') return dockVessel();
+      chase.active = false;
+      guard.speed = 0;
       state.requestStop = false;
       state.angle = 0;
       state.rideTime = 0;
       state.fishTime = 0;
       change('walk');
+      return true;
     }
 
     function walkBlocked(x, z) {
-      return world.blocked(x, z, WALK_RADIUS) || inCart(cart, x, z, WALK_RADIUS);
+      return world.blocked(x,z,WALK_RADIUS) || landVehicles.some(vehicle => inVehicle(vehicle,x,z,WALK_RADIUS));
     }
 
-    function cartBlocked(x, z, heading) {
-      return [-CART_AXLE, 0, CART_AXLE].some(back => {
+    function landBlocked(vehicle, x, z, heading) {
+      return [-vehicle.axle, 0, vehicle.axle].some(back => {
         const at = local({ x, z, heading }, 0, back);
-        return world.blocked(at.x, at.z, CART_RADIUS, true);
+        return world.blocked(at.x,at.z,vehicle.radius,true) ||
+          landVehicles.some(other => other !== vehicle && inVehicle(other,at.x,at.z,vehicle.radius));
       });
     }
 
+    function cartBlocked(x, z, heading) {
+      return landBlocked(state.mode === 'drive' ? state.vehicle : cart,x,z,heading);
+    }
+
+    function waterBlocked(vessel, x, z, heading) {
+      if (!world.water) return true;
+      const r = vessel.radius, pose = {x,z,heading};
+      return [-vessel.axle,0,vessel.axle].some(back => {
+        const at = local(pose,0,back);
+        return !world.water(at.x,at.z,r) ||
+          vessels.some(other => other !== vessel && inVehicle(other,at.x,at.z,r));
+      });
+    }
     function move(dx, dz, blocked) {
       const x = actor.x, z = actor.z;
       if (!blocked(x + dx, z + dz)) {
@@ -135,31 +217,52 @@
     }
 
     function drive(dt, keys, speedMul) {
+      const vehicle = state.vehicle, biking = vehicle.kind === 'bike';
       const pedal = Number(!!keys.up) - Number(!!keys.down);
       const steering = Number(!!keys.right) - Number(!!keys.left);
       actor.steer = approach(actor.steer, steering, 6 * dt);
       const surface = world.surface(actor.x, actor.z);
-      const top = [2, 3, 9, 11].includes(surface) ? 7.4 : 3.9;
-      const target = pedal < 0 ? -2.5 : pedal * top * speedMul;
+      const paved = [2, 3, 9, 11].includes(surface);
+      const top = biking ? (paved ? 5.8 : 3.8) : (paved ? 7.4 : 3.9);
+      const target = pedal < 0 ? (biking ? -1.35 : -2.5) : pedal * top * speedMul;
       const slowing = actor.v * pedal < 0 || keys.down && keys.up;
       const rate = slowing ? 11 : pedal ? 4.5 : 4;
       actor.v = approach(actor.v, target, rate * dt);
-      const yaw = actor.heading + actor.steer * 1.75 * Math.min(1, Math.abs(actor.v) / 1.4) * Math.sign(actor.v) * dt;
-      if (!cartBlocked(actor.x, actor.z, yaw)) actor.heading = yaw;
+      const yaw = actor.heading + actor.steer * (biking ? 2.1 : 1.75) *
+        Math.min(1, Math.abs(actor.v) / 1.4) * Math.sign(actor.v) * dt;
+      if (yaw !== actor.heading && !landBlocked(vehicle,actor.x,actor.z,yaw)) actor.heading = yaw;
       const vx = Math.sin(actor.heading) * actor.v, vz = -Math.cos(actor.heading) * actor.v;
-      const distance = move(vx * dt, vz * dt, (x, z) => cartBlocked(x, z, actor.heading));
+      const distance = actor.v ? move(vx * dt,vz * dt,(x,z) => landBlocked(vehicle,x,z,actor.heading)) : 0;
       actor.v = Math.sign(actor.v) * distance / dt;
-      cart.travel += actor.v * dt;
-      Object.assign(cart, { x: actor.x, z: actor.z, heading: actor.heading, steer: actor.steer });
+      vehicle.travel += actor.v * dt;
+      Object.assign(vehicle,{x:actor.x,z:actor.z,heading:actor.heading,steer:actor.steer});
+    }
+
+    function sail(dt, keys, speedMul) {
+      const vessel = state.vehicle;
+      const paddle = Number(!!keys.up) - Number(!!keys.down);
+      const steering = Number(!!keys.right) - Number(!!keys.left);
+      actor.v = approach(actor.v,paddle < 0 ? -1.45 : paddle * vessel.speed * speedMul,(paddle ? 2.5 : 1.7) * dt);
+      const heading = actor.heading + steering * (vessel.kind === 'boat' ? 1.15 : .92) * dt;
+      if (steering && !waterBlocked(vessel,actor.x,actor.z,heading)) actor.heading = heading;
+      const distance = actor.v ? move(Math.sin(actor.heading) * actor.v * dt,-Math.cos(actor.heading) * actor.v * dt,
+        (x,z) => waterBlocked(vessel,x,z,actor.heading)) : 0;
+      actor.v = Math.sign(actor.v) * distance / dt;
+      vessel.travel += distance;
+      Object.assign(vessel,{x:actor.x,z:actor.z,heading:actor.heading});
     }
 
     function motion(dt, keys, yaw, speedMul, stamina) {
       if (state.mode === 'walk') walk(dt, keys, yaw, speedMul, stamina);
-      if (state.mode === 'drive') drive(dt, keys, speedMul);
+      if (state.mode === 'drive' || state.mode === 'bike') drive(dt, keys, speedMul);
+      if (state.mode === 'sail') sail(dt,keys,speedMul);
     }
 
     function seat() {
-      if (state.mode === 'drive') return { ...local(cart, -.27, .21), heading: cart.heading, y: world.height(cart.x, cart.z) + .63 };
+      const vehicle = state.vehicle;
+      if (state.mode === 'drive') return {...local(vehicle,-.27,.21),heading:vehicle.heading,y:world.height(vehicle.x,vehicle.z) + .63};
+      if (state.mode === 'bike') return {...local(vehicle,0,.10),heading:vehicle.heading,y:world.height(vehicle.x,vehicle.z) + .92};
+      if (state.mode === 'sail') return {...local(vehicle,0,.33),heading:vehicle.heading,y:vehicle.seat};
       if (state.mode === 'train') {
         const coach = train.units[1];
         return { ...local(coach, -.21, .68), heading: coach.heading, y: world.height(coach.x, coach.z) + .70 };
@@ -193,8 +296,56 @@
       return exitAt(candidates, coach.heading);
     }
 
+    function dockVessel() {
+      const vessel = state.vehicle;
+      const candidates = [vessel.board, ...[0,-.72,.72].map(offset => local(dock,0,-vessel.along + offset))];
+      if (!exitAt(candidates,dock.heading)) return false;
+      Object.assign(vessel,vessel.home,{travel:0,steer:0});
+      state.messageTime = 0;
+      return true;
+    }
+
+    function finishChase(message) {
+      chase.active = false;
+      guard.speed = 0;
+      say(message);
+    }
+
+    function tickChase(dt) {
+      if (!chase.active) return;
+      const wait = Math.min(chase.lead,dt);
+      chase.lead -= wait;
+      dt -= wait;
+      if (dt <= 0) return;
+      const reach = Math.hypot(actor.x - guard.x,actor.z - guard.z);
+      const bearing = headingTo(guard,actor);
+      const distance = Math.min(3.05 * dt,reach);
+      guard.speed = 0;
+      for (const turn of [0,.48,-.48,.95,-.95,1.55,-1.55,2.2,-2.2,Math.PI]) {
+        const heading = bearing + turn, pose = {...guard,heading};
+        const ahead = local(pose,0,-Math.min(.88,reach));
+        const next = local(pose,0,-distance);
+        if (walkBlocked(ahead.x,ahead.z) || walkBlocked(next.x,next.z)) continue;
+        Object.assign(guard,next,{heading,travel:guard.travel + distance,speed:distance / dt});
+        break;
+      }
+      const caught = Math.hypot(actor.x - guard.x,actor.z - guard.z) < .86 &&
+        !walkBlocked((actor.x + guard.x) / 2,(actor.z + guard.z) / 2);
+      if (caught) { finishChase('Охранник догнал! Можно попробовать ещё раз.'); return; }
+      chase.remaining = Math.max(0,chase.remaining - dt);
+      if (!chase.remaining) {
+        state.money += CHASE_REWARD;
+        chase.wins++;
+        finishChase('Убежал от охранника · +' + CHASE_REWARD + ' ₽');
+      }
+    }
+
     function tick(dt, stamina) {
+      if (state.mode === 'walk' && routeStep()?.id === 'fountain' && distanceTo(fountain) <= 12) {
+        completeRouteStep('fountain');
+      }
       if (state.messageTime > 0) state.messageTime = Math.max(0, state.messageTime - dt);
+      tickChase(dt);
       if (state.snackTime > 0 && state.mode === 'walk') {
         state.snackTime = Math.max(0, state.snackTime - dt);
         if (!state.snackTime) {
@@ -230,7 +381,10 @@
     function destinations() {
       const trainPoint = (trainStations[train.stopIndex] || platforms).reduce((a, b) => distanceTo(a) <= distanceTo(b) ? a : b);
       return [
-        { id: 'drive', name: 'Электромобиль', color: '#67d9e2', x: cart.x, z: cart.z },
+        { id: 'drive', name: 'Прокат электромобилей', color: '#67d9e2', x: parking[0].x, z: parking[0].z },
+        { id: 'bike', name: 'Велосипед', color: '#7ed691', x:bike.x, z:bike.z },
+        ...vessels.map(vessel => ({id:vessel.kind,name:vessel.name,color:'#78cbff',...vessel.board})),
+        { id: 'chase', name: 'Догонялки с охранником', color: '#ffad75', x:guard.x, z:guard.z },
         { id: 'train', name: 'Паровозик', color: '#ffa665', ...trainPoint },
         { id: 'carousel', name: 'Свадебная карусель', color: '#ff9aa5', ...rideGate },
         { id: 'food-avenue', name: 'Хот-дог у каруселей', color: '#ffe27c', ...CentralAlley.hotdogAccess },
@@ -243,7 +397,10 @@
     function nearest() {
       const onTrain = trainStations[train.stopIndex] || [];
       const targets = [
-        { id: 'drive', point: cart, range: 2.65 },
+        ...carts.map(vehicle => ({id:'drive',point:vehicle,range:2.45,vehicle})),
+        { id:'bike',point:bike,range:1.65,vehicle:bike },
+        ...vessels.map(vehicle => ({id:vehicle.kind,point:vehicle.board,range:1.46,vehicle})),
+        { id:'chase',point:guard,range:2.65 },
         { id: 'carousel', point: rideGate, range: 2.35 },
         { id: 'food', point: food, range: 1.9 },
         { id: 'food', point: CentralAlley.hotdogAccess, range: 1.65 },
@@ -252,20 +409,28 @@
         ...platforms.map(point => ({ id: 'platform', point, range: 2.1 }))
       ];
       return targets.filter(({ point, range }) => distanceTo(point) <= range)
-        .sort((a, b) => Number(a.id === 'platform') - Number(b.id === 'platform') || distanceTo(a.point) - distanceTo(b.point))[0]?.id;
+        .sort((a, b) => Number(a.id === 'platform') - Number(b.id === 'platform') || distanceTo(a.point) - distanceTo(b.point))[0];
     }
 
     function prompt() {
       switch (state.mode) {
         case 'drive': return { label: Math.abs(actor.v) < .35 ? 'Выйти из машинки' : 'Останови машинку, чтобы выйти', disabled: Math.abs(actor.v) >= .35 };
+        case 'bike': return { label: Math.abs(actor.v) < .35 ? 'Сойти с велосипеда' : 'Остановись, чтобы сойти', disabled: Math.abs(actor.v) >= .35 };
+        case 'sail': return { label:'Вернуться к причалу' };
         case 'train': return train.stopIndex >= 0 ? { label: 'Выйти из паровозика' }
           : state.requestStop ? { label: 'Выход на ближайшей остановке', disabled: true } : { label: 'Выйти на следующей остановке' };
         case 'carousel': return state.rideTime < RIDE_TIME ? { label: 'Карусель крутится', disabled: true } : { label: 'Сойти с карусели' };
         case 'fish': return state.fishTime >= state.biteAt ? { label: 'Клюёт! Подсекай', bite: true } : { label: 'Смотать леску' };
       }
-      const id = nearest();
+      if (chase.active) return {id:'chase-stop',label:'Закончить догонялки'};
+      const target = nearest(), id = target?.id;
+      const vehicle = target?.vehicle;
       switch (id) {
-        case 'drive': return { id, label: 'Сесть в электромобиль · ' + CART_RENTAL + ' ₽' };
+        case 'drive': return {id,vehicle,label:'Сесть в электромобиль · ' + vehicle.color + ' · ' + vehicle.price + ' ₽'};
+        case 'bike': return {id,vehicle,label:'Взять велосипед · ' + vehicle.price + ' ₽'};
+        case 'boat': return {id,vehicle,label:'Сесть в лодку · ' + vehicle.price + ' ₽'};
+        case 'catamaran': return {id,vehicle,label:'Сесть на катамаран · ' + vehicle.price + ' ₽'};
+        case 'chase': return {id,label:'Начать догонялки · ' + CHASE_TIME + ' с'};
         case 'train': return { id, label: 'Сесть в паровозик · ' + TRAIN_TICKET + ' ₽' };
         case 'platform': return { id, label: 'Остановка паровозика', disabled: true };
         case 'carousel': return { id, label: 'На карусель · ' + RIDE_TICKET + ' ₽' };
@@ -288,17 +453,23 @@
       const action = prompt();
       if (!action || action.disabled) return;
       switch (state.mode) {
-        case 'drive': {
-          const exits = [1, -1].flatMap(sign => [0, -.7, .72].map(back => local(cart, sign * 1.13, back)));
-          exitAt(exits, cart.heading);
+        case 'drive':
+        case 'bike': {
+          const vehicle = state.vehicle;
+          const exits = [1,-1].flatMap(sign => [0,-.7,.72].map(back => local(vehicle,sign * (vehicle.radius + .54),back)));
+          exitAt(exits,vehicle.heading);
           return;
         }
+        case 'sail':
+          dockVessel();
+          return;
         case 'train':
           if (train.stopIndex >= 0) trainExit();
           else state.requestStop = true;
           return;
         case 'carousel':
-          exitAt([rideGate, { x: rideGate.x - .85, z: rideGate.z - .55 }, { x: rideGate.x + .85, z: rideGate.z - .55 }], 0);
+          if (exitAt([rideGate, { x: rideGate.x - .85, z: rideGate.z - .55 },
+            { x: rideGate.x + .85, z: rideGate.z - .55 }], 0)) completeRouteStep('carousel');
           return;
         case 'fish':
           if (state.fishTime >= state.biteAt) {
@@ -306,17 +477,38 @@
             state.caught++;
             state.money += 55;
             say(fish + ' · улов +55 ₽');
+            completeRouteStep('fish');
           } else say('Крючок пуст');
           change('walk');
           return;
       }
       switch (action.id) {
         case 'drive':
-          if (cartBlocked(cart.x, cart.z, cart.heading)) {
-            say('Машинка заблокирована');
+        case 'bike': {
+          const vehicle = action.vehicle;
+          if (landBlocked(vehicle,vehicle.x,vehicle.z,vehicle.heading)) {
+            say('Транспорт заблокирован');
             return;
           }
-          if (pay(CART_RENTAL)) change('drive', { x: cart.x, z: cart.z, heading: cart.heading });
+          if (pay(vehicle.price)) change(action.id,vehicle,vehicle);
+          break;
+        }
+        case 'boat':
+        case 'catamaran': {
+          const vessel = action.vehicle;
+          if (walkBlocked(vessel.board.x,vessel.board.z) || waterBlocked(vessel,vessel.x,vessel.z,vessel.heading)) {
+            say('Место посадки занято');
+            return;
+          }
+          if (pay(vessel.price)) change('sail',vessel,vessel);
+          break;
+        }
+        case 'chase':
+          Object.assign(chase,{active:true,lead:2.5,remaining:CHASE_TIME});
+          say('Убегай от охранника!');
+          break;
+        case 'chase-stop':
+          finishChase('Догонялки закончены');
           break;
         case 'train':
           if (pay(TRAIN_TICKET)) {
@@ -336,6 +528,7 @@
             state.snackTime = 3.5;
             state.hotDogs++;
             say('Хот-дог куплен · −' + HOT_DOG + ' ₽');
+            completeRouteStep('food');
           }
           break;
         case 'fish':
@@ -349,16 +542,19 @@
     }
 
     function trainObstacles() {
-      const obstacles = state.mode === 'train' ? [] : [actor];
-      if (state.mode === 'drive') {
-        return [-CART_AXLE, 0, CART_AXLE].map(back => ({ ...local(cart, 0, back), trainClearance: CART_RADIUS }));
+      const obstacles = state.mode === 'train' || state.vehicle ? [] : [actor];
+      for (const vehicle of landVehicles) {
+        for (const back of [-vehicle.axle,0,vehicle.axle]) {
+          obstacles.push({...local(vehicle,0,back),trainClearance:vehicle.radius});
+        }
       }
-      for (const back of [-CART_AXLE, 0, CART_AXLE]) obstacles.push({ ...local(cart, 0, back), trainClearance: CART_RADIUS });
+      if (chase.active) obstacles.push(guard);
       return obstacles;
     }
 
     return { state, begin, leaveActivity, motion, tick, act, prompt, seat, destinations, trainObstacles,
-      walkBlocked, cartBlocked, trainStations, ride, rideGate, cast, bobber };
+      walkBlocked, cartBlocked, waterBlocked, trainStations, ride, rideGate, cast, bobber,
+      route, routeStep, startRoute, routeLength:routeSteps.length };
   }
 
   function clearsTree(x, z) {
@@ -367,7 +563,7 @@
     return Math.abs(across) < 2.05 && along > -1 && along < dock.length;
   }
 
-  const api = { create, local, dock, dockHeight, clearsTree, stops, CART_AXLE };
+  const api = { create, start, local, parking, bicycle, tours, dock, berths, dockHeight, clearsTree, stops, CART_AXLE };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ParkOuting = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -6,7 +6,7 @@ test('detailed landmarks contain finite nondegenerate triangles, unit normals an
  for(const e of entries(park)){
   const g=build(e);assert(g.n>0);assert.equal(g.n%3,0);
   if(e.kind==='suspensionBridge')assert(g.data.byteLength<1.6*1024*1024,'the suspension bridge has its own 1.6 MiB budget');
-  else if(e.kind==='outingShore'||e.kind==='outingLights')outing+=g.data.byteLength;
+  else if(e.kind==='outingShore'||e.kind==='outingLights'||e.kind==='outingParking')outing+=g.data.byteLength;
   else total+=g.n;
   for(let i=0;i<g.data.length;i+=10){
    const v=Array.from(g.data.subarray(i,i+10));assert(v.every(Number.isFinite),e.id);
@@ -34,7 +34,8 @@ test('mapped models retain their footprints; plaza stage uses the corrected smal
  assert(depth(stage.pts)<depth(cafe.pts)*.3);
  assert(models.some(e=>e.id==='shore-dock'&&e.kind==='outingShore'));
  assert(models.some(e=>e.id==='alleylights'&&e.kind==='outingLights'));
- assert.equal(models.length,buildingIds.length+rideIds.length+22);
+ assert(models.some(e=>e.id==='outing-parking'&&e.kind==='outingParking'));
+ assert.equal(models.length,buildingIds.length+rideIds.length+23);
 });
 test('bike cafe entrance glazing faces the bridge landing and plaza',()=>{
  const cafe=entries(park).find(e=>e.kind==='bikeCafe'),mesh=build(cafe);

@@ -59,8 +59,8 @@
       vec4 eye = uView * vec4(p.xyz, 1.);
       vDepth = -eye.z;
       vec4 clip = uProj * eye;
-      // Guard the singularity at the camera plane, including tight orbits.
-      if (vDepth < .16 || abs(clip.x) > clip.w * 2.4 || abs(clip.y) > clip.w * 2.4) {
+      // The fragment would reject this opacity even at the very centre.
+      if (vDepth < .16 || p.w < 1./255.) {
         gl_Position = vec4(2., 2., 2., 1.);
         return;
       }
@@ -78,15 +78,29 @@
       vec2 primary = abs(xy) > 1e-5 ? normalize(vec2(v1-yy,xy))
         : (xx >= yy ? vec2(1.,0.) : vec2(0.,1.));
       vec2 orthogonal = vec2(-primary.y, primary.x);
+      vOpacity = p.w;
+      if (b.z > .5) {
+        float det = max(0.,(xx-.3)*(yy-.3)-xy*xy);
+        vOpacity *= sqrt(det/max(.09,xx*yy-xy*xy));
+      }
+      if (vOpacity < 1./255.) {
+        gl_Position = vec4(2., 2., 2., 1.);
+        return;
+      }
+      // Keep the same Gaussian coordinates while omitting the transparent border.
+      float support = vOpacity >= .36 ? 3. : min(3., sqrt(max(0., 2. * log(vOpacity * 255.))) + .01);
+      vec2 axisU = primary * min(72.,sqrt(v1));
+      vec2 axisV = orthogonal * min(72.,sqrt(v2));
+      vec2 bounds = (abs(axisU) + abs(axisV)) * support;
+      if (any(greaterThan(abs(clip.xy), clip.w * (1. + 2. * (bounds + 1.) / uBufferSize)))) {
+        gl_Position = vec4(2., 2., 2., 1.);
+        return;
+      }
       vec2 corner = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1))*2.-1.;
-      vEllipse = corner * 3.;
-      vec2 offset = vEllipse.x*primary*min(72.,sqrt(v1)) + vEllipse.y*orthogonal*min(72.,sqrt(v2));
+      vEllipse = corner * support;
+      vec2 offset = vEllipse.x*axisU + vEllipse.y*axisV;
       gl_Position = clip;
       gl_Position.xy += offset * 2. / uBufferSize * clip.w;
-      vOpacity = p.w;
-      float det = max(0.,(xx-.3)*(yy-.3)-xy*xy);
-      float filteredDet = max(.09,xx*yy-xy*xy);
-      if (b.z > .5) vOpacity *= sqrt(det/filteredDet);
       vColor = sourceColor(texelFetch(uSplatData, slot(address+3), 0).rgb, id, p.xyz-uEye);
     }
   `;
@@ -130,6 +144,7 @@
     const { scale, rotation, colour } = splats;
     const packed = new Float32Array(WIDTH * Math.ceil(n * 4 / WIDTH) * 4);
     const q = new Float32Array(4);
+    const antialias = Number(splats.antialias);
     for (let i = 0; i < n; i++) {
       const k = i * 3, index = i * 16;
       packed[index] = pos[k];
@@ -137,7 +152,7 @@
       packed[index+2] = pos[k+2];
       packed[index+3] = col[i*4+3] / 255;
       unpackRotation(rotation.getUint32(i*4, true), q);
-      const [x, y, z, w] = q;
+      const x = q[0], y = q[1], z = q[2], w = q[3];
       const r00=1-2*(y*y+z*z), r01=2*(x*y-z*w), r02=2*(x*z+y*w);
       const r10=2*(x*y+z*w), r11=1-2*(x*x+z*z), r12=2*(y*z-x*w);
       const r20=2*(x*z-y*w), r21=2*(y*z+x*w), r22=1-2*(x*x+y*y);
@@ -150,7 +165,7 @@
       packed[index+7] = r10*r10*vx+r11*r11*vy+r12*r12*vz;
       packed[index+8] = r10*a20*vx+r11*a21*vy+r12*a22*vz;
       packed[index+9] = a20*a20*vx+a21*a21*vy+a22*a22*vz;
-      packed[index+10] = Number(splats.antialias);
+      packed[index+10] = antialias;
       packed[index+12] = colour[k] / 255;
       packed[index+13] = colour[k+1] / 255;
       packed[index+14] = colour[k+2] / 255;
@@ -175,13 +190,13 @@
       for (let i = 0, j = 0; i < size; i++, j+=3) {
         const depth = Math.fround(positions[j]*dx + positions[j+1]*dy + positions[j+2]*dz);
         depths[i] = depth;
-        low = Math.min(low, depths[i]);
-        high = Math.max(high, depths[i]);
+        if (depth < low) low = depth;
+        if (depth > high) high = depth;
       }
       const scale = high === low ? 0 : (BIN_COUNT - 1) / (high-low);
       offsets.fill(0);
       for (let i = 0; i < size; i++) {
-        const key = Math.min(BIN_COUNT - 1, Math.floor((depths[i]-low)*scale));
+        const key = Math.floor((depths[i]-low)*scale);
         keys[i] = key;
         offsets[key]++;
       }
@@ -213,12 +228,23 @@
     const height = Math.max(1, Math.ceil(n * bandCount / WIDTH));
     if (gl.getParameter(gl.MAX_TEXTURE_SIZE) < Math.max(WIDTH, height, Math.ceil(n*4/WIDTH))) return null;
     const rgb = new Uint8Array(WIDTH * height * 4);
-    for (let i = 0; i < n; i++) {
-      for (let j = 0; j < bandCount; j++) {
-        const src = (i*splats.coefficientCount+j)*3, dest = (i*bandCount+j)*4;
+    const sourceStride = splats.coefficientCount * 3;
+    const usedBytes = bandCount * 3;
+    if (usedBytes === sourceStride) {
+      const end = n * usedBytes;
+      for (let src = 0, dest = 0; src < end; src += 3, dest += 4) {
         rgb[dest] = splats.bands[src];
         rgb[dest+1] = splats.bands[src+1];
         rgb[dest+2] = splats.bands[src+2];
+      }
+    } else {
+      for (let i = 0, dest = 0; i < n; i++) {
+        const start = i * sourceStride;
+        for (let src = start; src < start + usedBytes; src += 3, dest += 4) {
+          rgb[dest] = splats.bands[src];
+          rgb[dest+1] = splats.bands[src+1];
+          rgb[dest+2] = splats.bands[src+2];
+        }
       }
     }
     const data = texture(gl, gl.RGBA32F, gl.FLOAT, packSplatData(points, cos, sin));
@@ -252,7 +278,14 @@
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, scan.n);
   }
 
-  const api = { vertex, fragment, upload, draw, createSorter, unpackRotation };
+  function release(gl, scan) {
+    gl.deleteVertexArray(scan.vao);
+    gl.deleteBuffer(scan.buffer);
+    gl.deleteTexture(scan.data);
+    gl.deleteTexture(scan.bands);
+  }
+
+  const api = { vertex, fragment, upload, draw, release, createSorter, unpackRotation };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ParkGaussians = api;
 })(typeof window !== 'undefined' ? window : globalThis);

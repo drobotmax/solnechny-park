@@ -43,7 +43,7 @@ with sync_playwright() as p:
     for palette in ['pico8','gameboy','cga','mono','accent','source']:
         page.select_option('#palette',palette);page.wait_for_timeout(60)
         assert page.evaluate("document.querySelector('#c').getContext('webgl2').getError()") == 0
-    page.click('#menu');page.click('#visitZoo')
+    page.click('#menu');page.click('#newGame');page.click('#visitZoo')
     page.set_viewport_size({'width':390,'height':844});page.wait_for_timeout(1600)
     assert page.locator('#pad [data-k="up"]').is_visible()
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')

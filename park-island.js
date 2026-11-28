@@ -18,10 +18,11 @@ const forestTrail = [[82.12,-81.27],[83.81,-72.55],[94.61,18.24],[116.51,189.64]
   [7.15,440.18],[-12.09,429.35],[-26.85,420.97],[-49.87,406.50],[-58.35,397.40],
   [-60.36,384.52],[-56.17,375.67],[-45.44,361.45],[-44.97,350.56],[-45.23,329.23]];
 const kurenApproach = [[42.78,381.78],[11.92,409.94],[8.12,412.76],[2.33,409.00],[-12.09,429.35]];
+const forestRoute = { points: forestTrail, width: 5.8, material: FOREST };
 const routes = [
   { points: eastTrail, width: 2.42, material: EAST },
   { points: westTrail, width: 5.1, material: WEST },
-  { points: forestTrail, width: 5.8, material: FOREST },
+  forestRoute,
   { points: kurenApproach, width: 3.2, material: COBBLE }
 ];
 
@@ -45,22 +46,34 @@ function cellAt(cats, park, x, z) {
   return col >= 0 && col < park.w && row >= 0 && row < park.h ? cats[row*park.w + col] & 31 : 4;
 }
 
+function trailBounds(park, a, b, radius) {
+  return {
+    minCol: Math.max(0, Math.floor((Math.min(a[0], b[0]) - radius - park.x0) / park.mpp)),
+    maxCol: Math.min(park.w - 1, Math.floor((Math.max(a[0], b[0]) + radius - park.x0) / park.mpp)),
+    minRow: Math.max(0, Math.floor((Math.min(a[1], b[1]) - radius - park.z0) / park.mpp)),
+    maxRow: Math.min(park.h - 1, Math.floor((Math.max(a[1], b[1]) + radius - park.z0) / park.mpp))
+  };
+}
+
+function trailGround(raw) {
+  const cat = raw & 31;
+  return (raw & 64) && (cat === 1 || cat === 2 || cat === 3 || cat === 8 || cat === 11);
+}
+
 function groundImage(cats, park) {
-  // Reserve the upper three bits for render-only styles; movement keeps the original raster.
+  // The upper three bits store render-only styles. Forest asphalt uses a distance field.
   const pixels = cats.map(value => value & 31);
   for (const {points, width, material} of routes) {
+    if (material === FOREST) continue;
     const half = width / 2, range = material === EAST ? 4.1 : half;
     for (let i = 1; i < points.length; i++) {
       const a = points[i - 1], b = points[i];
-      const minCol = Math.max(0, Math.floor((Math.min(a[0], b[0]) - range - park.x0) / park.mpp));
-      const maxCol = Math.min(park.w - 1, Math.floor((Math.max(a[0], b[0]) + range - park.x0) / park.mpp));
-      const minRow = Math.max(0, Math.floor((Math.min(a[1], b[1]) - range - park.z0) / park.mpp));
-      const maxRow = Math.min(park.h - 1, Math.floor((Math.max(a[1], b[1]) + range - park.z0) / park.mpp));
+      const {minCol, maxCol, minRow, maxRow} = trailBounds(park, a, b, range);
       for (let row = minRow; row <= maxRow; row++) {
         const z = park.z0 + (row + .5)*park.mpp;
         for (let col = minCol; col <= maxCol; col++) {
           const index = row*park.w + col, cat = cats[index] & 31;
-          if (!(cats[index] & 64) || (cat !== 1 && cat !== 2 && cat !== 3 && cat !== 8 && cat !== 11)) continue;
+          if (!trailGround(cats[index])) continue;
           const x = park.x0 + (col + .5)*park.mpp;
           const distance = distanceToSegment(x, z, a, b);
           if (distance <= half) pixels[index] = cat | material << 5;
@@ -71,6 +84,34 @@ function groundImage(cats, park) {
     }
   }
   return pixels;
+}
+
+function forestDistance(cats, park) {
+  const {points, width} = forestRoute;
+  const half = width / 2, range = half + 1;
+  const xs = points.map(p => p[0]), zs = points.map(p => p[1]);
+  const bounds = trailBounds(park, [Math.min(...xs), Math.min(...zs)],
+    [Math.max(...xs), Math.max(...zs)], range + park.mpp);
+  const w = Math.max(1, bounds.maxCol - bounds.minCol + 1);
+  const h = Math.max(1, bounds.maxRow - bounds.minRow + 1);
+  const data = new Uint8Array(w * h);
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1], b = points[i];
+    const {minCol, maxCol, minRow, maxRow} = trailBounds(park, a, b, range);
+    for (let row = minRow; row <= maxRow; row++) {
+      const z = park.z0 + (row + .5) * park.mpp;
+      for (let col = minCol; col <= maxCol; col++) {
+        if (!trailGround(cats[row * park.w + col])) continue;
+        const x = park.x0 + (col + .5) * park.mpp;
+        const inside = half - distanceToSegment(x, z, a, b);
+        // Map the signed distance from -1 m to +1 m into one linear-filtered channel.
+        const value = Math.round((1 + Math.min(1, inside)) * 127.5);
+        const index = (row - bounds.minRow) * w + col - bounds.minCol;
+        if (value > data[index]) data[index] = value;
+      }
+    }
+  }
+  return {data, w, h, x0: park.x0 + bounds.minCol * park.mpp, z0: park.z0 + bounds.minRow * park.mpp};
 }
 
 function frame(x, z, heading) {
@@ -88,16 +129,19 @@ function onSegment(a, b, t, side = 0) {
 }
 
 const planters = [[113.84,185.66],[115.82,185.39],[117.80,185.12]];
+const planterBaseRadius = .49;
 const eastPoles = [[283.81,-53.4],[289.04,-28.3],[288.18,2.6],[286.73,36.6],[285.4,69.5]];
 const westFence = [[-150.8,22.95],[-119.05,56.67],[-92.3,92.45]];
 const westPoles = [[-136.27,52.03],[-117.25,72.4]];
 const cabinetAt = [164.22,550.68];
 const tipPoles = [[160.55,551.40],[159.94,552.60]];
 const benches = [[110.72,158.32,.11],[117.95,139.85,3.03]];
+const benchPosts = [-.65,.65], benchFeet = [-.21,.20];
 const gateAt = [8.48,404.64];
 const gateFrame = frame(...gateAt,.414);
 const planetFence = [[43.27,11.29],[41.35,16.37]];
 const binAt = [-124.25,64.3];
+const forestBinAt = [120.86,174.12];
 
 const fieldGrass = [[.36,.45,.19],[.44,.50,.25],[.48,.49,.24],[.31,.40,.16]];
 const reedColors = [[.56,.45,.28],[.63,.54,.35],[.71,.61,.40],[.42,.43,.25]];
@@ -144,7 +188,7 @@ function shrub(g, x, z, base, height, radius, seed) {
 }
 
 function planter(g, x, z) {
-  ring(g,x,z,0,.12,.49,.53,[.86,.85,.80],1,18);
+  ring(g,x,z,0,.12,planterBaseRadius,.53,[.86,.85,.80],1,18);
   ring(g,x,z,.12,.56,.51,.58,[.66,.65,.60],1,18);
   ring(g,x,z,.56,.65,.60,.60,chalk,1,18);
   ring(g,x,z,.65,.656,.51,.51,[.23,.20,.13],1,18);
@@ -234,13 +278,29 @@ function bin(g, x, z) {
 
 function bench(g, x, z, heading) {
   const at = frame(x,z,heading).at, wood = [.30,.24,.18];
-  for (const u of [-.65,.65]) {
-    g.beam(at(u,0,-.21),at(u,.48,-.21),.037,iron,2,4);
-    g.beam(at(u,0,.20),at(u,.95,.26),.037,iron,2,4);
+  const [front,back] = benchFeet;
+  for (const u of benchPosts) {
+    g.beam(at(u,0,front),at(u,.48,front),.037,iron,2,4);
+    g.beam(at(u,0,back),at(u,.95,.26),.037,iron,2,4);
     g.beam(at(u,.43,-.24),at(u,.43,.24),.032,iron,2,4);
   }
   for (const v of [-.21,-.08,.05,.18]) g.beam(at(-.92,.48,v),at(.92,.48,v),.055,wood,12,4);
   for (const y of [.68,.8,.92]) g.beam(at(-.92,y,.24),at(.92,y,.24),.052,wood,12,4);
+}
+
+function forestContactFootprints() {
+  const planterShadow = planterBaseRadius + .26;
+  const footprints = planters.map(([x,z]) => [x,z,planterShadow,planterShadow,0,.34]);
+  footprints.push([...forestBinAt,.38,.38,0,.30]);
+  for (const [x,z,heading] of benches) {
+    const at = frame(x,z,heading).at;
+    footprints.push([x,z,1.03,.38,heading,.20]);
+    for (const u of benchPosts) for (const v of benchFeet) {
+      const [footX,,footZ] = at(u,0,v);
+      footprints.push([footX,footZ,.16,.16,heading,.36]);
+    }
+  }
+  return footprints;
 }
 
 function utility(g, x, z) {
@@ -350,7 +410,7 @@ function entries(park, cats) {
   function place(kind, [x,z], ...args) { add(x,z,kind,x,z,...args); }
   planters.forEach(at => place('planter',at));
   benches.forEach(at => place('bench',at.slice(0,2),at[2]));
-  place('bin',[120.86,174.12]);
+  place('bin',forestBinAt);
   place('bin',binAt);
   eastPoles.forEach(at => place('pole',at,-1));
   westPoles.forEach(at => place('pole',at,1));
@@ -401,7 +461,7 @@ function build(g, entry) {
 
 const obstacles = [
   ...planters.map(at => [...at,.58]),...eastPoles.map(at => [...at,.14]),...westPoles.map(at => [...at,.14]),
-  ...tipPoles.map(at => [...at,.12]),[...binAt,.31],[120.86,174.12,.31],[...cabinetAt,.39]
+  ...tipPoles.map(at => [...at,.12]),[...binAt,.31],[...forestBinAt,.31],[...cabinetAt,.39]
 ];
 
 function solid(x, z, radius) {
@@ -431,7 +491,7 @@ function clearsTree(x, z) {
   return Math.hypot(x - gateAt[0],z - gateAt[1]) < 2.35;
 }
 
-const api = {routes,tours,groundImage,entries,build,solid,replacesFence,replacesLamp,clearsTree};
+const api = {routes,tours,groundImage,forestDistance,forestContactFootprints,entries,build,solid,replacesFence,replacesLamp,clearsTree};
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 else root.ParkIsland = api;
 })(typeof window !== 'undefined' ? window : globalThis);

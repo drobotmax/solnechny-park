@@ -17,6 +17,7 @@ with sync_playwright() as p:
     page.wait_for_timeout(1500)
     assert page.locator('#status').is_hidden()
     page.click('#menu')
+    page.click('#newGame')
     page.click('#visitBridge')
     assert page.evaluate("__game.mode==='free' && document.querySelector('#overlay').classList.contains('off')")
     assert abs(page.evaluate('ParkSuspensionBridge.local(__car.x,__car.z).s')+6)<.05
@@ -69,7 +70,7 @@ with sync_playwright() as p:
     assert page.locator('#pad [data-k="up"]').is_visible()
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
     page.screenshot(path=str(out/'approach-mobile.png'))
-    page.click('#menu');page.click('#visitBridge')
+    page.click('#menu');page.click('#newGame');page.click('#visitBridge')
     assert abs(page.evaluate('ParkSuspensionBridge.local(__car.x,__car.z).s')+6)<.05
     page.set_viewport_size({'width':1440,'height':900})
     for name,cx,cz,nx,nz in [('road-gap',7,440,.83,.56),('footpath-gap',11.5,409.6,.64,-.77)]:
