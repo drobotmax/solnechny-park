@@ -4,6 +4,8 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
+from audio_trace import TRACE
+
 # Run the local HTTP server first; Playwright and Google Chrome are required.
 base = os.environ.get("PARK_URL", "http://127.0.0.1:8791").rstrip("/")
 out = Path(tempfile.mkdtemp(prefix="mallards-browser-"))
@@ -22,43 +24,7 @@ with sync_playwright() as p:
             else None
         ),
     )
-    page.add_init_script("""
- window.__audioContexts=[]; window.__audioMeters=[]; window.__calls={mallard:0,coot:0,flap:0,coo:0};
- const NativeContext=window.AudioContext;
- window.AudioContext=class extends NativeContext { constructor(...args) {super(...args); window.__audioContexts.push(this);}
-   createBufferSource() {
-     const b=super.createBufferSource(), start=b.start.bind(b);
-     b.start=(...args)=>{if (b.buffer?.duration>2) __calls.coo++; else if (b.buffer?.duration>=0.5) __calls.flap++; return start(...args);};
-     return b;
-   }
-   createOscillator() {
-     const o=super.createOscillator(), start=o.start.bind(o);
-     const set=o.frequency.setValueAtTime.bind(o.frequency);
-     o.frequency.setValueAtTime=(v,...args)=>{o.initialFrequency ??= v;return set(v,...args);};
-     o.start=(...args)=>{
-       const kind=o.type==='custom'?'coo':o.type==='triangle'&&o.initialFrequency===950?'coot':o.type==='sawtooth'&&[110,290].includes(o.initialFrequency)?'mallard':null;
-       if(kind)__calls[kind]++;return start(...args);
-     };
-     return o;
-   }
- };
- const nativeConnect=AudioNode.prototype.connect;
- AudioNode.prototype.connect=function(destination,...args) {
-   const result=nativeConnect.call(this,destination,...args);
-   if (destination === this.context.destination) {
-     const meter=this.context.createAnalyser(); meter.fftSize=512;
-     nativeConnect.call(this,meter); window.__audioMeters.push({meter,node:this});
-   }
-   return result;
- };
- window.__peak=0;
- setInterval(()=>{
-   for (const {meter} of window.__audioMeters) {
-     const data=new Float32Array(meter.fftSize); meter.getFloatTimeDomainData(data);
-     window.__peak=Math.max(window.__peak,...data.map(Math.abs));
-   }
- },10);
- """)
+    page.add_init_script(TRACE)
     page.goto(base + "/park.html")
     page.wait_for_function("window.__stats && window.__stats.car", timeout=90000)
     count = page.evaluate(
@@ -85,22 +51,19 @@ with sync_playwright() as p:
     page.screenshot(path=str(out / "desktop.png"))
     print("COUNTS", count, "CAR", page.evaluate("__stats.car"), flush=True)
     page.wait_for_function(
-        "__peak > 0.0001 && __calls.mallard > 0 && __calls.coot > 0", timeout=45000
+        "Math.max(__audioTrace.level('mallard'),__audioTrace.level('drake'))>.0001 && __audioTrace.level('coot')>.0001", timeout=45000
     )
     print(
         "AUDIO",
         page.evaluate(
-            "({peak:__peak,state:__audioContexts[0].state,outputs:__audioMeters.length,calls:__calls})"
+            "Object.fromEntries(['mallard','drake','coot'].map(k=>[k,__audioTrace.level(k)]))"
         ),
         flush=True,
     )
     # Toggle the actual setting and verify the native final audio gain.
     page.uncheck("#sound")
-    assert page.evaluate("__audioMeters.every(m=>m.node.gain.value===0)")
-    page.wait_for_timeout(800)
-    page.evaluate("__peak=0")
-    page.wait_for_timeout(300)
-    assert page.evaluate("__peak") == 0
+    page.wait_for_timeout(400)
+    assert page.evaluate("__audioMeter()") < .001
     page.check("#sound")
     # Assert every duck and its body remain over actual map water for > one orbit.
     result = page.evaluate("""async () => {
@@ -169,19 +132,19 @@ with sync_playwright() as p:
       __car.x=r.x; __car.z=r.z; __car.v=0;
       __car.heading=Math.atan2(r.dx,-r.dz); __cam.yaw=__car.heading;
       __cam.orbit=0; __cam.dist=3.5; __cam.pitch=0.32;
-      __calls.flap=0; __calls.coo=0; __peak=0;
+      __audioTrace.clips=[];
     }""",
         route,
     )
     positions = page.evaluate("__pigeons().birds.map(d=>[d.x,d.z])")
     page.wait_for_timeout(2000)
     assert page.evaluate("__pigeons().birds.map(d=>[d.x,d.z])") != positions
-    page.wait_for_function("__calls.coo>0 && __peak>0.0001", timeout=25000)
+    page.wait_for_function("__audioTrace.level('pigeon')>.0001", timeout=25000)
     page.screenshot(path=str(out / "pigeons-ground.png"))
-    page.evaluate("__calls.flap=0; __peak=0")
+    page.evaluate("__audioTrace.clips=[]")
     page.keyboard.down("w")
     page.wait_for_function(
-        "index => __pigeons().groups[index].birds.every(d=>d.flight) && __calls.flap>0 && __peak>0.0001",
+        "index => __pigeons().groups[index].birds.every(d=>d.flight) && __audioTrace.level('flap')>.0001",
         arg=route["index"],
         timeout=15000,
     )
@@ -192,7 +155,7 @@ with sync_playwright() as p:
     )
     page.keyboard.up("w")
     assert page.evaluate("__car.v") > 2
-    assert page.evaluate("__calls.flap") > 0
+    assert page.evaluate("__audioTrace.events('flap').length") > 0
     page.evaluate("__car.v=0; __cam.dist=10; __cam.pitch=0.2")
     page.set_viewport_size({"width": 390, "height": 844})
     page.click("#toggle")
@@ -202,7 +165,7 @@ with sync_playwright() as p:
     print(
         "PIGEONS",
         page.evaluate(
-            "({birds:__pigeons().birds.length,sizes:__pigeons().groups.reduce((n,g)=>(n[g.size]=(n[g.size]||0)+1,n),{}),flaps:__calls.flap,coos:__calls.coo})"
+            "({birds:__pigeons().birds.length,sizes:__pigeons().groups.reduce((n,g)=>(n[g.size]=(n[g.size]||0)+1,n),{}),flaps:__audioTrace.events('flap').length})"
         ),
         flush=True,
     )
@@ -250,11 +213,11 @@ with sync_playwright() as p:
       dog.x=start.x;dog.z=start.z;dog.pause=0;dog.v=0;dog.target={x:g.x,z:g.z};
       g.birds.forEach(d=>{d.flight=null;d.x=d.homeX;d.z=d.homeZ;d.y=0;d.pause=1000;d.walk=null;});
       __car.x=g.x;__car.z=g.z+18;__car.v=0;__car.heading=0;
-      __cam.yaw=0;__cam.orbit=0;__cam.dist=6;__cam.pitch=.3;__calls.flap=0;
+      __cam.yaw=0;__cam.orbit=0;__cam.dist=6;__cam.pitch=.3;__audioTrace.events('flap').length=0;
       return __pigeons().groups.indexOf(g);
     }""")
     page.wait_for_function(
-        "index=>__pigeons().groups[index].birds.every(d=>d.flight) && __calls.flap>0",
+        "index=>__pigeons().groups[index].birds.every(d=>d.flight) && __audioTrace.events('flap').length>0",
         arg=dog_group,
         timeout=15000,
     )

@@ -7,6 +7,8 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
+from audio_trace import TRACE
+
 out = Path(tempfile.mkdtemp(prefix="park-animals-"))
 print("Screenshots:", out, flush=True)
 with sync_playwright() as p:
@@ -14,29 +16,7 @@ with sync_playwright() as p:
     page = browser.new_page(viewport={"width": 1440, "height": 900})
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.add_init_script("""
-      window.__pantDurations=[];window.__animalCalls={bark:[],pant:[],gull:[]};window.__animalPeaks={bark:0,pant:0,gull:0};
-      const edges=new WeakMap(),connect=AudioNode.prototype.connect;
-      AudioNode.prototype.connect=function(dest,...args){edges.set(this,dest);return connect.call(this,dest,...args);};
-      function record(source,kind) {
-        __animalCalls[kind].push(source.context.currentTime);
-        if(kind==='pant')__pantDurations.push(source.buffer.duration);
-        const filter=edges.get(source),gain=edges.get(filter),meter=source.context.createAnalyser();
-        meter.fftSize=512;connect.call(gain,meter);
-        const timer=setInterval(()=>{const data=new Float32Array(512);meter.getFloatTimeDomainData(data);
-          __animalPeaks[kind]=Math.max(__animalPeaks[kind],...data.map(Math.abs));},10);
-        source.addEventListener('ended',()=>{clearInterval(timer);meter.disconnect();});
-      }
-      const Native=AudioContext;
-      window.AudioContext=class extends Native {
-        createOscillator(){const s=super.createOscillator(),start=s.start.bind(s);
-          const setFrequency=s.frequency.setValueAtTime.bind(s.frequency);
-          s.frequency.setValueAtTime=(value,...args)=>{s.initialFrequency ??= value;return setFrequency(value,...args);};
-          s.start=(...args)=>{if(s.type==='square')record(s,s.initialFrequency>500?'gull':'bark');return start(...args);};return s;}
-        createBufferSource(){const s=super.createBufferSource(),start=s.start.bind(s);
-          s.start=(...args)=>{if(s.buffer?.sampleRate===8000)record(s,'pant');return start(...args);};return s;}
-      };
-    """)
+    page.add_init_script(TRACE)
     page.goto(os.environ.get("PARK_URL", "http://127.0.0.1:8791") + "/park.html")
     page.wait_for_function("window.__stats?.car", timeout=90000)
     page.click("#free")
@@ -49,42 +29,41 @@ with sync_playwright() as p:
       const d=__dogs().dogs[0];__car.x=d.x-7;__car.z=d.z;__car.v=0;
     }""")
     page.wait_for_timeout(400)
-    pant_before = page.evaluate("__animalCalls.pant.length")
-    page.wait_for_function("__animalCalls.bark.length>0", timeout=15000)
+    pant_before = page.evaluate("__audioTrace.events('pant').length")
+    page.wait_for_function("__audioTrace.events('bark').length>0", timeout=15000)
     page.wait_for_timeout(500)
-    assert page.evaluate("__animalPeaks.bark") > 0.005
+    assert page.evaluate("__audioTrace.level('bark')") > 0.005
     page.wait_for_function(
-        "!__dogs().dogs[0].barkSeries && __animalCalls.bark.length>=2", timeout=15000
+        "!__dogs().dogs[0].barkSeries && __audioTrace.events('bark').length>=1", timeout=15000
     )
-    barks = page.evaluate("__animalCalls.bark")
+    barks = page.evaluate("__audioTrace.events('bark').map(clip=>clip.at)")
     bursts = [1]
     for a, b in pairwise(barks):
-        if b - a > 0.6:
+        if b - a > 0.95:
             bursts.append(1)
         else:
             bursts[-1] += 1
-    assert 2 <= len(bursts) <= 4 and all(1 <= n <= 3 for n in bursts), bursts
-    assert page.evaluate("__animalCalls.pant.length") == pant_before
+    assert 1 <= len(bursts) <= 2 and all(1 <= n <= 2 for n in bursts), bursts
+    assert page.evaluate("__audioTrace.events('pant').length") == pant_before
     page.evaluate("__dogs().dogs[0].pause=0")
     page.wait_for_function(
-        "n=>__animalCalls.pant.length>=n+10", arg=pant_before, timeout=10000
+        "n=>__audioTrace.events('pant').length>=n+3", arg=pant_before, timeout=10000
     )
     page.wait_for_timeout(300)
-    pant_peak = page.evaluate("__animalPeaks.pant")
+    pant_peak = page.evaluate("__audioTrace.level('pant')")
     assert 0.005 < pant_peak < 0.2, pant_peak
     intervals = page.evaluate(
-        "__animalCalls.pant.slice(-10).slice(1).map((t,i)=>t-__animalCalls.pant.slice(-10)[i])"
+        "__audioTrace.events('pant').slice(-3).map(clip=>clip.at)"
     )
-    assert all(0.14 < t < 0.34 for t in intervals), intervals
-    assert max(intervals) - min(intervals) > 0.015, intervals
-    assert page.evaluate("__pantDurations.every(d=>Math.abs(d-.16)<.001)")
+    assert all(0.8 < b - a < 2.5 for a, b in pairwise(intervals)), intervals
+    assert page.evaluate("__audioTrace.events('pant').every(clip=>.5<clip.length&&clip.length<.7)")
     page.evaluate("__dogs().dogs[0].pause=1000")
     page.wait_for_timeout(400)
-    before = page.evaluate("__animalCalls.pant.length")
+    before = page.evaluate("__audioTrace.events('pant').length")
     page.wait_for_timeout(1800)
-    assert page.evaluate("__animalCalls.pant.length") == before
+    assert page.evaluate("__audioTrace.events('pant').length") == before
     # Approaching a grounded flock starts a bark series immediately.
-    barks_before_flock = page.evaluate("__animalCalls.bark.length")
+    barks_before_flock = page.evaluate("__audioTrace.events('bark').length")
     page.evaluate("""() => {
       const g=__pigeons().groups.find(g=>g.size==='large');
       const d=__dogs().dogs[0];d.x=g.x+3;d.z=g.z;d.pause=1000;d.barkWait=0;d.barkSeries=null;
@@ -92,7 +71,7 @@ with sync_playwright() as p:
       __car.x=g.x-12;__car.z=g.z;__car.v=0;
     }""")
     page.wait_for_function(
-        "n=>__animalCalls.bark.length>n && !!__dogs().dogs[0].barkSeries",
+        "n=>__audioTrace.events('bark').length>n && __dogs().dogs[0].barkWait>0",
         arg=barks_before_flock, timeout=2000,
     )
     # Isolate the next dive after the shared call cooldown expires.
@@ -106,9 +85,9 @@ with sync_playwright() as p:
       __car.heading=Math.atan2(g.x-__car.x,-(g.z-__car.z));
       __cam.yaw=__car.heading;__cam.orbit=0;__cam.dist=3;__cam.pitch=-.12;
     }""")
-    page.wait_for_function("__animalCalls.gull.length>0", timeout=5000)
+    page.wait_for_function("__audioTrace.events('gull').length>0", timeout=5000)
     page.wait_for_timeout(800)
-    assert page.evaluate("__animalPeaks.gull") > 0.0001
+    assert page.evaluate("__audioTrace.level('gull')") > 0.0001
     page.screenshot(path=str(out / "gulls-diving.png"))
     page.wait_for_function("__gulls().birds[0].y<0", timeout=5000)
     page.screenshot(path=str(out / "gull-water.png"))
@@ -143,19 +122,19 @@ with sync_playwright() as p:
     )
     # Mute must suppress new animal voices, even with a dive due now.
     page.uncheck("#sound")
-    before = page.evaluate("JSON.stringify(__animalCalls)")
+    before = page.evaluate("__audioTrace.clips.length")
     page.evaluate("__gulls().birds[0].wait=0;__dogs().dogs[0].pause=0")
     page.wait_for_timeout(2000)
-    assert page.evaluate("JSON.stringify(__animalCalls)") == before
+    assert page.evaluate("__audioTrace.clips.length") == before
     page.check("#sound")
     page.click("#menu")
-    before = page.evaluate("JSON.stringify(__animalCalls)")
+    before = page.evaluate("__audioTrace.clips.length")
     page.wait_for_timeout(1500)
-    assert page.evaluate("JSON.stringify(__animalCalls)") == before
+    assert page.evaluate("__audioTrace.clips.length") == before
     assert not errors, errors
     print(
         "PASS: rare bark, breathing only while running, gull diving/cry/climb, mute/menu, no benches",
         flush=True,
     )
-    print(page.evaluate("__animalPeaks"), flush=True)
+    print(page.evaluate("Object.fromEntries(['bark','pant','gull'].map(k=>[k,__audioTrace.level(k)]))"), flush=True)
     browser.close()

@@ -6,6 +6,8 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
+from audio_trace import TRACE
+
 out = Path(tempfile.mkdtemp(prefix="park-doom-"))
 print("Screenshots:", out, flush=True)
 with sync_playwright() as p:
@@ -22,6 +24,7 @@ with sync_playwright() as p:
             else None
         ),
     )
+    page.add_init_script(TRACE)
     page.goto(os.environ.get("PARK_URL", "http://127.0.0.1:8791") + "/park.html")
     page.wait_for_function("window.__stats?.car", timeout=90000)
     page.click("#free")
@@ -53,14 +56,7 @@ with sync_playwright() as p:
     )
     assert page.evaluate("__doom().music.duration") > 60
     assert page.evaluate("__doom().music.loop")
-    # Meter the actual local soundtrack, after HTMLMediaElement decoding.
-    page.evaluate("""async () => {
-      const ctx=new AudioContext();await ctx.resume();
-      const source=ctx.createMediaElementSource(__doom().music),meter=ctx.createAnalyser();meter.fftSize=512;
-      source.connect(meter);meter.connect(ctx.destination);window.__musicPeak=0;
-      setInterval(()=>{const data=new Float32Array(512);meter.getFloatTimeDomainData(data);__musicPeak=Math.max(__musicPeak,...data.map(Math.abs));},20);
-    }""")
-    page.wait_for_function("__musicPeak>.005", timeout=10000)
+    page.wait_for_function("__audioTrace.musicPeak>.005", timeout=10000)
     page.evaluate("__doom().music.currentTime=__doom().music.duration-.12")
     page.wait_for_function(
         "__doom().music.currentTime<1 && !__doom().music.paused", timeout=10000

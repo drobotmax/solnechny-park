@@ -47,14 +47,15 @@
     mono: ['000000', 'ffffff'],
   };
   var SPREAD = { pico8: 0.18, gameboy: 0.3, cga: 0.45, mono: 0.6 };
-  var DEFAULTS = { pix: 1, adaptive: true, speedMul: 1, palette: 'source', accent: '#e4342a', dither: false, natural: true, night: false, grain: false, mini: true, sound: true };
+  var DEFAULTS = { pix: 1, adaptive: true, speedMul: 1, palette: 'source', accent: '#e4342a', dither: false, natural: true, night: false, grain: false, mini: true, sound: true, masterVolume:82, environmentVolume:72 };
   var state = Object.assign({}, DEFAULTS, readSaved(), readQuery());
   var doomMode = false, cheatBuffer = '', cheatAt = 0, doomHorde = null, doomCorpses = [], doomKills = 0, doomGunGPU = null, doomBarrelGPU = null, doomFlameGPU = null;
-  var doomMusic = new Audio('assets/audio/at-dooms-gate-8bit.mp3');
+  var doomMusic = new Audio();
   doomMusic.loop = true; doomMusic.volume = 0.32; doomMusic.preload = 'none';
+  doomMusic.src='assets/audio/at-dooms-gate-8bit.mp3';
   var musicActive = false;
   function syncDoomMusic() {
-    var active = doomMode && state.sound && !document.hidden && (game.mode === 'play' || game.mode === 'free');
+    var active = doomMode && state.sound && state.masterVolume>0 && !document.hidden && (game.mode === 'play' || game.mode === 'free');
     if (active === musicActive) return;
     musicActive = active;
     if (active) doomMusic.play().catch(function () { musicActive = false; });
@@ -1323,79 +1324,62 @@
     });
   }
   function smallBirdCall(d) {
-    if (!actx || actx.state !== 'running' || !state.sound || document.hidden) return;
-    if (!duckGain) { duckGain = actx.createGain(); duckGain.connect(actx.destination); }
-    var distance = Math.hypot(d.x - car.x, d.z - car.z, d.y), volume = Math.pow(Math.max(0, 1 - distance / 34), 2) * 0.035;
-    var tit = d.species === 'tit', wagtail = d.species === 'wagtail';
-    var notes = tit ? [2600, 1850, 2600, 1850] : wagtail ? [3200, 3800] : [2400, 3100, 2700];
-    notes.forEach(function (frequency, i) {
-      var osc = actx.createOscillator(), gain = actx.createGain(), pan = actx.createStereoPanner();
-      var at = actx.currentTime + i * (tit ? 0.14 : 0.10), duration = wagtail ? 0.07 : 0.09;
-      osc.type = 'triangle'; osc.frequency.setValueAtTime(frequency, at);
-      osc.frequency.exponentialRampToValueAtTime(frequency * (tit ? 0.92 : wagtail ? 0.85 : 1.18), at + duration);
-      gain.gain.setValueAtTime(0, at); gain.gain.linearRampToValueAtTime(volume, at + 0.008); gain.gain.exponentialRampToValueAtTime(0.0001, at + duration);
-      pan.pan.value = Math.max(-1, Math.min(1, ((d.x - car.x) * Math.cos(car.heading) + (d.z - car.z) * Math.sin(car.heading)) / 18));
-      osc.connect(gain); gain.connect(pan); pan.connect(duckGain);
-      osc.start(at); osc.stop(at + duration);
-      osc.onended = function () { osc.disconnect(); gain.disconnect(); pan.disconnect(); };
-    });
+    wildlifeSound(d.species,d,34);
   }
+
+  function nearestCaller(birds, range, grounded) {
+    var nearest=null, best=range*range;
+    for (var i=0;i<birds.length;i++) {
+      var d=birds[i];
+      if (d.dead || grounded && d.flight) continue;
+      var dx=d.x-car.x,dz=d.z-car.z, distance=dx*dx+dz*dz;
+      if (distance>=best) continue;
+      best=distance;
+      nearest=d;
+    }
+    return nearest;
+  }
+
   function jaySoundTick(dt) {
-    if (!actx || actx.state !== 'running' || !state.sound || document.hidden) return;
-    var nearby = forestBirds.jays.filter(function (d) { return !d.dead && Math.hypot(d.x - car.x, d.z - car.z) < 32; });
-    nearby.sort(function (a, b) { return Math.hypot(a.x - car.x, a.z - car.z) - Math.hypot(b.x - car.x, b.z - car.z); });
-    if (!nearby.length) { nextJayMeow = 20; nextJayRattle = 0; return; }
-    if (!duckGain) { duckGain = actx.createGain(); duckGain.connect(actx.destination); }
-    nextJayRattle -= dt; nextJayMeow -= dt;
-    var d = nearby[0], now = actx.currentTime;
-    var volume = Math.pow(1 - Math.hypot(d.x - car.x, d.z - car.z) / 32, 2);
-    function connectVoice(source, filter, gain, duration) {
-      var pan = actx.createStereoPanner();
-      pan.pan.value = Math.max(-1, Math.min(1, ((d.x - car.x) * Math.cos(car.heading) + (d.z - car.z) * Math.sin(car.heading)) / 18));
-      source.connect(filter); filter.connect(gain); gain.connect(pan); pan.connect(duckGain);
-      source.start(now); source.stop(now + duration);
-      source.onended = function () { source.disconnect(); filter.disconnect(); gain.disconnect(); pan.disconnect(); };
+    if (!parkAudio.ready()) return;
+    nextJayRattle-=dt; nextJayMeow-=dt;
+    if (nextJayRattle>0 && nextJayMeow>0) return;
+    var d=nearestCaller(forestBirds.jays,32);
+    if (!d) { nextJayMeow=20; nextJayRattle=1.5; return; }
+    if (nextJayRattle<=0) {
+      nextJayRattle=wildlifeSound('jay',d,32) ? 3.8+Math.random()*3.1 : 1.6;
     }
-    if (nextJayRattle <= 0) {
-      var call = JayVoice.rattle(24000), duration = call.duration;
-      nextJayRattle = duration + 0.12 + Math.random() * 0.24;
-      var source = actx.createBufferSource(), buffer = actx.createBuffer(1, call.samples.length, 24000);
-      buffer.getChannelData(0).set(call.samples); source.buffer = buffer;
-      var filter = actx.createBiquadFilter(), gain = actx.createGain();
-      filter.type = 'lowpass'; filter.frequency.value = 7200; filter.Q.value = 0.6;
-      gain.gain.setValueAtTime(volume * 0.05, now);
-      connectVoice(source, filter, gain, duration);
-    }
-    if (nextJayMeow <= 0) {
-      nextJayMeow = 20;
-      var source = actx.createOscillator(), filter = actx.createBiquadFilter(), gain = actx.createGain();
-      source.type = 'sawtooth'; source.frequency.setValueAtTime(660, now);
-      source.frequency.exponentialRampToValueAtTime(1050, now + 0.18); source.frequency.exponentialRampToValueAtTime(420, now + 0.65);
-      filter.type = 'bandpass'; filter.frequency.value = 1400; filter.Q.value = 2.5;
-      gain.gain.setValueAtTime(0.0001, now); gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, volume * 0.11), now + 0.05);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.65);
-      connectVoice(source, filter, gain, 0.65);
-    }
-  }
-  function forestTick(dt) {
-    ForestBirds.update(forestBirds, dt, forestCall, car, dogs.dogs);
-    if (!state.sound || !actx || actx.state !== 'running') return;
-    nextCaw -= dt;
-    if (nextCaw <= 0) {
-      var nearby = forestBirds.groups.filter(function (g) { return g.birds.some(function (d) { return !d.dead; }) && Math.hypot(g.x - car.x, g.z - car.z) < 40; });
-      nextCaw = nearby.length ? 7 + Math.random() * 7 : 2;
-      if (nearby.length) { var g = nearby[Math.floor(Math.random() * nearby.length)]; var groupIndex = forestBirds.groups.indexOf(g); var living = g.birds.concat(forestBirds.crows.filter(function (d) { return d.group === groupIndex; })).filter(function (d) { return !d.dead; }); forestCall(living[Math.floor(Math.random() * living.length)]); }
+    if (nextJayMeow<=0) {
+      wildlifeSound('mimic',d,26);
+      nextJayMeow=20;
     }
   }
 
+  function forestCall(d) {
+    if (d.dead || d.species==='jay') return;
+    var species=d.species==='spottedWoodpecker'?'spotted':d.species==='woodpecker'?'woodpecker':'crow';
+    wildlifeSound(species,d,46);
+  }
+
+  function forestTick(dt) {
+    ForestBirds.update(forestBirds,dt,forestCall,car,dogs.dogs);
+    if (!parkAudio.ready()) return;
+    nextCaw-=dt;
+    if(nextCaw>0)return;
+    var corvids=forestBirds.birds.filter(d=>d.species==='crow'||d.species==='rook');
+    var caller=nearestCaller(corvids,43);
+    if(caller) forestCall(caller);
+    nextCaw=caller?8+Math.random()*10:2.5;
+  }
+
   function dogSoundTick(dt) {
-    if (!state.sound || !actx || actx.state !== 'running' || document.hidden) return;
+    if (!parkAudio.ready() || doomMode) return;
     nextBark -= dt; nextPant -= dt;
     dogs.dogs.forEach(function (d) { d.barkWait = Math.max(0, (d.barkWait || 0) - dt); });
     var nearby = dogs.dogs.filter(function (d) { return Math.hypot(d.x - car.x, d.z - car.z) < 28; });
     function bark(d) {
-      d.barkSeries = { bursts: 2 + Math.floor(Math.random() * 3), notes: 1 + Math.floor(Math.random() * 3), wait: 0 };
-      d.barkWait = nextBark = 6 + Math.random() * 5;
+      d.barkSeries = { bursts: 1 + Math.floor(Math.random() * 2), notes: 1 + Math.floor(Math.random() * 2), wait: 0 };
+      d.barkWait = nextBark = 13 + Math.random() * 12;
     }
     nearby.forEach(function (d) {
       if (d.barkWait > 0 || d.barkSeries) return;
@@ -1414,12 +1398,12 @@
       series.wait -= dt;
       if (series.wait > 0) return;
       animalSound(d, 'bark');
-      if (--series.notes > 0) series.wait = 0.22 + Math.random() * 0.13;
-      else if (--series.bursts > 0) { series.notes = 1 + Math.floor(Math.random() * 3); series.wait = 0.7 + Math.random() * 0.7; }
+      if (--series.notes > 0) series.wait = 0.55 + Math.random() * 0.22;
+      else if (--series.bursts > 0) { series.notes = 1 + Math.floor(Math.random() * 2); series.wait = 1.1 + Math.random() * 1.1; }
       else { d.barkSeries = null; d.barkWait = Math.max(d.barkWait, 3); }
     });
-    var runner = nearby.find(function (d) { return d.v > 0.5 && Math.hypot(d.x - car.x, d.z - car.z) < 18; });
-    if (nextPant <= 0 && runner) { animalSound(runner, 'pant'); nextPant = 0.16 + Math.random() * 0.08; }
+    var runner = nearby.find(function (d) { return d.v > 1.2 && Math.hypot(d.x - car.x, d.z - car.z) < 9; });
+    if (nextPant <= 0 && runner) { animalSound(runner, 'pant'); nextPant = .90 + Math.random() * .55; }
   }
 
   function buildZoo(){
@@ -1449,26 +1433,18 @@
   function duckTick(dt) {
     duckTime += dt;
     if (!doomMode) Mallards.update(mallards.birds, dt);
-    var playing = inPark();
-    if (duckGain) duckGain.gain.value = state.sound && playing ? 1 : 0;
-    if (!playing || !state.sound || !actx || actx.state !== 'running' || doomMode) return;
+    if (!inPark() || !parkAudio.ready() || doomMode || game.mode==='survival') return;
     function callNearby(birds) {
-      var nearby = birds.filter(function (d) { return !d.dead && Math.hypot(d.x - car.x, d.z - car.z) < 32; });
-      if (!nearby.length) return false;
-      quack(nearby[Math.floor(Math.random() * nearby.length)]);
-      return true;
+      var d=nearestCaller(birds,43);
+      return d && wildlifeSound(d.species==='coot'?'coot':d.male?'drake':'mallard',d,43);
     }
     nextQuack -= dt; nextCoot -= dt;
     if (nextQuack <= 0) nextQuack = callNearby(mallards.ducks) ? 4 + Math.random() * 4 : 2;
     if (nextCoot <= 0) nextCoot = callNearby(mallards.coots) ? 15 + Math.random() * 13 : 3;
     nextCoo -= dt;
     if (nextCoo <= 0) {
-      var grounded = pigeons.birds.filter(function (d) { return !d.dead && !d.flight && Math.hypot(d.x - car.x, d.z - car.z) < 28; });
-      nextCoo = 2;
-      if (grounded.length) {
-        grounded.sort(function (a, b) { return Math.hypot(a.x - car.x, a.z - car.z) - Math.hypot(b.x - car.x, b.z - car.z); });
-        nextCoo = cooSound(grounded[0]) ? 8 + Math.random() * 6 : 2;
-      }
+      var caller=nearestCaller(pigeons.birds,31,true);
+      nextCoo=wildlifeSound('pigeon',caller,31) ? 8+Math.random()*6 : 2;
     }
   }
   function doomGround(x, z) {
@@ -1799,6 +1775,7 @@
   function gameOver() {
     game.mode = 'over';
     pausedMode = null;
+    audio();
     var best = readBest(), mins = Math.floor(game.time / 60), secs = Math.floor(game.time % 60);
     var record = game.found > best.found || (game.found === best.found && game.time > best.time);
     if (record) { best = { found: game.found, time: game.time }; try { localStorage.setItem('pixel-park-best', JSON.stringify(best)); } catch (e) { /* ok */ } }
@@ -1853,171 +1830,119 @@
 
   // ---------------------------------------------------------------- sound ---
 
-  var actx = null, duckGain = null, cooVoice = null;
+  var parkAudio=ParkAudio.create(doomMusic), mixAt=0, warmedAudio=false;
+  var audioRays=[[1,0],[-1,0],[0,1],[0,-1],[.707,.707],[-.707,.707],[-.707,-.707],[.707,-.707]];
+  var shoreRanges=[4,11,23,39];
+  var plazaAudio=[{x:26,z:-345},{x:-64,z:-275},{x:86,z:-365}];
+
+  function soundPolicy() {
+    parkAudio.configure({enabled:state.sound,visible:!document.hidden,
+      active:inPark() || game.mode==='over',volume:state.masterVolume,ambience:state.environmentVolume});
+  }
+
+  function primeParkAudio() {
+    if(warmedAudio || !parkAudio.ready())return;
+    warmedAudio=true;
+    parkAudio.prime([stepMaterial(car.x,car.z),'step-hard','pick','tick','pigeon','shutter','board','latch','over']);
+  }
+
   function audio() {
-    if (actx) { if (state.sound && actx.state === 'suspended') actx.resume(); return; }
-    if (!state.sound) return;
-    try {
-      actx = new (window.AudioContext || window.webkitAudioContext)();
-    } catch (e) { actx = null; }
+    soundPolicy();
+    primeParkAudio();
   }
-  // Synthesized calls: a brighter multi-note female quack and a softer,
-  // breathier drake rasp; coots have short, higher pitched calls. No recordings.
-  function quack(d) {
-    if (!actx || !state.sound || document.hidden) return;
-    if (!duckGain) { duckGain = actx.createGain(); duckGain.connect(actx.destination); }
-    duckGain.gain.value = 1;
-    var coot = d.species === 'coot';
-    var distance = Math.hypot(d.x - car.x, d.z - car.z);
-    var volume = Math.pow(Math.max(0, 1 - distance / 32), 2) * (coot ? 0.11 : d.male ? 0.075 : 0.13);
-    var angle = Math.atan2(d.x - car.x, -(d.z - car.z)) - cam.yaw - cam.orbit;
-    var pan = actx.createStereoPanner(); pan.pan.value = Math.sin(angle); pan.connect(duckGain);
-    var count = coot ? 1 + Math.floor(Math.random() * 2) : d.male ? 1 : 2 + Math.floor(Math.random() * 2);
-    for (var i = 0; i < count; i++) {
-      var t = actx.currentTime + i * 0.26, duration = coot ? 0.12 : d.male ? 0.24 : 0.18;
-      var voice = actx.createOscillator(), filter = actx.createBiquadFilter(), gain = actx.createGain();
-      voice.type = coot ? 'triangle' : 'sawtooth';
-      voice.frequency.setValueAtTime(coot ? 950 : d.male ? 110 : 290 - i * 20, t);
-      if (coot) voice.frequency.exponentialRampToValueAtTime(1450, t + 0.025);
-      voice.frequency.exponentialRampToValueAtTime(coot ? 650 : d.male ? 72 : 160, t + duration);
-      filter.type = 'bandpass'; filter.frequency.value = coot ? 1700 : d.male ? 850 : 1250; filter.Q.value = 1.4;
-      gain.gain.setValueAtTime(0.0001, t);
-      gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, volume * Math.pow(0.78, i)), t + 0.018);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
-      var buffer = actx.createBuffer(1, Math.ceil(actx.sampleRate * duration), actx.sampleRate);
-      var samples = buffer.getChannelData(0);
-      for (var j = 0; j < samples.length; j++) samples[j] = (Math.random() * 2 - 1) * (coot ? 0.3 : d.male ? 0.65 : 0.18);
-      var noise = actx.createBufferSource(); noise.buffer = buffer;
-      voice.connect(filter); noise.connect(filter); filter.connect(gain); gain.connect(pan);
-      voice.start(t); voice.stop(t + duration); noise.start(t);
-      voice.onended = (function (v, n, f, g, last) { return function () {
-        v.disconnect(); n.disconnect(); f.disconnect(); g.disconnect(); if (last) pan.disconnect();
-      }; })(voice, noise, filter, gain, i === count - 1);
-    }
+
+  function unlockParkAudio(event) {
+    if(!event.isTrusted || !state.sound ||
+       (!inPark() && !event.target.closest?.('[data-game-start], #sound')))return;
+    soundPolicy();
+    parkAudio.unlock().then(audio);
   }
-  function cooSound(d) {
-    if (!actx || !state.sound || document.hidden || cooVoice) return false;
-    if (!duckGain) { duckGain = actx.createGain(); duckGain.connect(actx.destination); }
-    var source = actx.createOscillator(), gain = actx.createGain(), pan = actx.createStereoPanner();
-    // A few pulse-like harmonics give the short coo the park's chiptune timbre.
-    source.setPeriodicWave(actx.createPeriodicWave(new Float32Array(8), new Float32Array([0, 1, 0, 0.3, 0, 0.15, 0, 0.08])));
-    var now = actx.currentTime, distance = Math.hypot(d.x - car.x, d.z - car.z);
-    var volume = 0.035 / (1 + distance / 8);
-    gain.gain.setValueAtTime(0, now);
-    [220, 270, 235].forEach(function (hz, i) {
-      var t = now + i * 0.22;
-      source.frequency.setValueAtTime(hz, t);
-      source.frequency.setValueAtTime(hz - 20, t + 0.09);
-      gain.gain.linearRampToValueAtTime(volume * (i === 1 ? 1 : 0.7), t + 0.025);
-      gain.gain.linearRampToValueAtTime(0, t + 0.18);
-      gain.gain.setValueAtTime(0, t + 0.22);
-    });
-    pan.pan.value = Math.sin(Math.atan2(d.x - car.x, -(d.z - car.z)) - cam.yaw - cam.orbit);
-    source.connect(gain); gain.connect(pan); pan.connect(duckGain);
-    cooVoice = source; source.start(now); source.stop(now + 0.66);
-    source.onended = function () { source.disconnect(); gain.disconnect(); pan.disconnect(); cooVoice = null; };
-    return true;
+
+  ['pointerup','click','keydown'].forEach(type=>document.addEventListener(type,unlockParkAudio,true));
+  document.addEventListener('visibilitychange',function () { audio();syncDoomMusic(); });
+
+  function wildlifeSound(key, d, range, volume) {
+    if(!d || d.dead || doomMode || game.mode==='survival')return false;
+    return parkAudio.shot(key,{at:d,range,volume});
   }
-  function forestCall(d) {
-    if (d.species === 'jay') return;
-    if (d.dead) return;
-    if (!actx || actx.state !== 'running' || !state.sound || document.hidden) return;
-    var distance = Math.hypot(d.x - car.x, d.z - car.z, d.y);
-    if (distance > 40) return;
-    if (!duckGain) { duckGain = actx.createGain(); duckGain.connect(actx.destination); }
-    var spotted = d.species === 'spottedWoodpecker', wood = d.species === 'woodpecker' || spotted;
-    // Green: descending laughing phrase. Great spotted: short, sharp kik notes.
-    var count = spotted ? 3 : wood ? 7 : 3, spacing = spotted ? 0.22 : wood ? 0.18 : 0.23;
-    var duration = spotted ? 0.055 : wood ? 0.14 : 0.18, volume = (spotted ? 0.16 : wood ? 0.23 : 0.14) * Math.pow(1 - distance / 40, 2);
-    var pan = actx.createStereoPanner();
-    pan.pan.value = Math.sin(Math.atan2(d.x - car.x, -(d.z - car.z)) - cam.yaw - cam.orbit); pan.connect(duckGain);
-    for (var i = 0; i < count; i++) {
-      var source = actx.createOscillator(), filter = actx.createBiquadFilter(), gain = actx.createGain();
-      var t = actx.currentTime + i * spacing;
-      source.type = spotted ? 'square' : wood ? 'triangle' : 'sawtooth';
-      source.frequency.setValueAtTime(spotted ? 2100 : wood ? 820 : 165, t);
-      source.frequency.exponentialRampToValueAtTime(spotted ? 2900 : wood ? 1350 - i * 70 : 100, t + (spotted ? 0.008 : 0.025));
-      source.frequency.exponentialRampToValueAtTime(spotted ? 1700 : wood ? 550 : 75, t + duration);
-      filter.type = 'bandpass'; filter.frequency.value = spotted ? 2600 : wood ? 1500 : 600; filter.Q.value = spotted ? 1.2 : 0.8;
-      gain.gain.setValueAtTime(0.0001, t);
-      gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, volume), t + (spotted ? 0.004 : 0.012));
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
-      source.connect(filter); filter.connect(gain); gain.connect(pan); source.start(t); source.stop(t + duration);
-      source.onended = (function (voice, f, g, last) { return function () {
-        voice.disconnect(); f.disconnect(); g.disconnect(); if (last) pan.disconnect();
-      }; })(source, filter, gain, i === count - 1);
-    }
+
+  function animalSound(d,kind) {
+    wildlifeSound(kind,d,kind==='gull'?52:kind==='pant'?11:32);
   }
-  function animalSound(d, kind) {
-    if (!actx || actx.state !== 'running' || !state.sound || document.hidden) return;
-    if (!duckGain) { duckGain = actx.createGain(); duckGain.connect(actx.destination); }
-    var pant = kind === 'pant', gull = kind === 'gull';
-    var duration = pant ? 0.16 : gull ? 0.7 : 0.28;
-    var source, filter = actx.createBiquadFilter(), gain = actx.createGain(), pan = actx.createStereoPanner();
-    var now = actx.currentTime, distance = Math.hypot(d.x - car.x, d.z - car.z, d.y || 0);
-    var range = pant ? 18 : gull ? 48 : 32;
-    var volume = Math.pow(Math.max(0, 1 - distance / range), 2) * (pant ? 0.19 : gull ? 0.09 : 0.14);
-    if (pant) {
-      // Low-rate, quantized noise keeps breathing in the same lo-fi palette.
-      var buffer = actx.createBuffer(1, Math.ceil(8000 * duration), 8000), samples = buffer.getChannelData(0);
-      for (var i = 0; i < samples.length; i++) samples[i] = Math.round((Math.random() * 2 - 1) * 7) / 7;
-      source = actx.createBufferSource(); source.buffer = buffer;
-    } else {
-      source = actx.createOscillator(); source.type = 'square';
-      source.frequency.setValueAtTime(gull ? 1050 : 180, now);
-      source.frequency.exponentialRampToValueAtTime(gull ? 1700 : 100, now + duration * 0.25);
-      source.frequency.exponentialRampToValueAtTime(gull ? 750 : 65, now + duration);
-    }
-    filter.type = 'bandpass'; filter.frequency.value = pant ? 2400 : gull ? 1900 : 650; filter.Q.value = pant ? 0.5 : 1;
-    gain.gain.setValueAtTime(0, now);
-    if (pant) {
-      gain.gain.linearRampToValueAtTime(volume, now + 0.05);
-      gain.gain.linearRampToValueAtTime(volume * 0.8, now + 0.09);
-      gain.gain.linearRampToValueAtTime(0, now + duration);
-    } else {
-      gain.gain.linearRampToValueAtTime(volume, now + 0.025);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-    }
-    pan.pan.value = Math.sin(Math.atan2(d.x - car.x, -(d.z - car.z)) - cam.yaw - cam.orbit);
-    source.connect(filter); filter.connect(gain); gain.connect(pan); pan.connect(duckGain);
-    source.start(now); source.stop(now + duration);
-    source.onended = function () { source.disconnect(); filter.disconnect(); gain.disconnect(); pan.disconnect(); };
-  }
+
   function flapSound(group) {
-    if (!actx || actx.state !== 'running' || !state.sound || document.hidden) return;
-    if (!duckGain) { duckGain = actx.createGain(); duckGain.connect(actx.destination); }
-    var distance = Math.hypot(group.x - car.x, group.z - car.z);
-    var duration = group.size === 'solo' ? 0.55 : 0.9;
-    var buffer = actx.createBuffer(1, Math.ceil(actx.sampleRate * duration), actx.sampleRate);
-    var samples = buffer.getChannelData(0);
-    for (var i = 0; i < samples.length; i++) {
-      var t = i / actx.sampleRate, beat = Math.pow(Math.max(0, Math.sin(t * 46)), 2);
-      samples[i] = (Math.random() * 2 - 1) * (0.15 + 0.85 * beat) * Math.pow(1 - t / duration, 0.6);
+    wildlifeSound('flap',group,25,group.size==='solo'?.65:1);
+  }
+
+  function sfx(kind, options) {
+    parkAudio.shot(kind,options);
+  }
+
+  function stepMaterial(x,z) {
+    if(ParkOuting.dockHeight(x,z)!==null || ParkMeshes.suspension.height(x,z)!==null)return 'step-wood';
+    var cat=catAt(x,z);
+    if(cat===WOOD || cat===LAWN || cat===PITCH)return 'step-grass';
+    if(cat===SAND || cat===OUTSIDE)return 'step-gravel';
+    return 'step-hard';
+  }
+
+  function footContact(x,z,side,fast) {
+    if(!parkAudio.ready())return;
+    parkAudio.shot(stepMaterial(x,z),{pan:side*.11,volume:fast?1.06:.79,rate:fast?1.06:1,variation:.14});
+  }
+
+  function waterAtEar(yaw) {
+    if((catRaw(car.x,car.z)&31)===WATER)return {volume:1,pan:0};
+    for(var i=0;i<shoreRanges.length;i++) {
+      var r=shoreRanges[i], dx=0, dz=0, count=0;
+      audioRays.forEach(ray=>{
+        if((catRaw(car.x+ray[0]*r,car.z+ray[1]*r)&31)!==WATER)return;
+        dx+=ray[0]; dz+=ray[1]; count++;
+      });
+      if(count)return {volume:1-r/47,pan:(dx*Math.cos(yaw)+dz*Math.sin(yaw))/count*.50};
     }
-    var source = actx.createBufferSource(), filter = actx.createBiquadFilter(), gain = actx.createGain(), pan = actx.createStereoPanner();
-    source.buffer = buffer; filter.type = 'bandpass'; filter.frequency.value = 900; filter.Q.value = 0.5;
-    gain.gain.value = Math.max(0, 1 - distance / 24) * (group.size === 'solo' ? 0.09 : 0.18);
-    pan.pan.value = Math.sin(Math.atan2(group.x - car.x, -(group.z - car.z)) - cam.yaw - cam.orbit);
-    source.connect(filter); filter.connect(gain); gain.connect(pan); pan.connect(duckGain); source.start();
-    source.onended = function () { source.disconnect(); filter.disconnect(); gain.disconnect(); pan.disconnect(); };
+    return {volume:0,pan:0};
   }
-  document.addEventListener('visibilitychange', function () { if (document.hidden && duckGain) duckGain.gain.value = 0; syncDoomMusic(); });
-  function beep(freq, at, dur, type, vol) {
-    if (!actx || !state.sound) return;
-    var t = actx.currentTime + at, o = actx.createOscillator(), g = actx.createGain();
-    o.type = type || 'square'; o.frequency.value = freq;
-    g.gain.setValueAtTime(vol || 0.06, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + dur + 0.02);
-  }
-  function sfx(kind) {
-    if (kind === 'pick') { beep(660, 0, 0.09); beep(990, 0.09, 0.14); }
-    else if (kind === 'tick') beep(440, 0, 0.05, 'square', 0.04);
-    else if (kind === 'bump') beep(90, 0, 0.08, 'sine', 0.15);
-    else if (kind === 'shutter') { beep(215,0,.055,'triangle',.10); beep(140,.055,.035,'triangle',.065); }
-    else if (kind === 'pulse') beep(195,0,.06,'triangle',.07);
-    else if (kind === 'point') beep(560,0,.09,'sine',.08);
-    else if (kind === 'contact') beep(126,0,.12,'triangle',.115);
-    else if (kind === 'over') { beep(520, 0, 0.2, 'triangle', 0.08); beep(390, 0.22, 0.2, 'triangle', 0.08); beep(260, 0.44, 0.5, 'triangle', 0.08); }
+
+  function mixParkAudio(dt,mode) {
+    if(!parkAudio.ready())return;
+    var yaw=cam.yaw+cam.orbit, earHeight=ParkMeshes.terrainHeight(car.x,car.z)+1.55;
+    parkAudio.listener(car.x,earHeight,car.z,yaw);
+    mixAt-=dt;
+    if(mixAt>0)return;
+    mixAt=.135;
+    var ear={x:car.x,y:earHeight,z:car.z,yaw};
+    var active=inPark(), natural=active&&!doomMode&&game.mode!=='survival';
+    var wet=active?waterAtEar(yaw):{volume:0,pan:0};
+    var cat=catAt(car.x,car.z);
+    var fountain={volume:0,pan:0}, visitors={volume:0,pan:0};
+    if(natural) {
+      park.scans.slice(0,2).forEach(scan=>{
+        var source=ParkAudio.spatial({x:scan.at[0],z:scan.at[1]},ear,38);
+        if(source.volume>fountain.volume)fountain=source;
+      });
+      plazaAudio.forEach(point=>{
+        var source=ParkAudio.spatial(point,ear,63);
+        if(source.volume>visitors.volume)visitors=source;
+      });
+    }
+    var speed=Math.abs(car.v);
+    var engine=ParkAudio.spatial(avenueTrain.units[0],ear,55);
+    var rolling=active&&(mode==='drive' || (!playerMode()&&game.mode!=='over'))?Math.min(1,speed/4):0;
+    var pedaling=active&&mode==='bike'?Math.min(1,speed/4):0;
+    var wake=active&&mode==='sail'?Math.min(1,speed/3.2):0;
+    var ride=active&&(mode==='attraction'||mode==='carousel')?.13:0;
+
+    parkAudio.layer('wind',active?(cat===WOOD?.38:.22)*(natural?1:.64):0);
+    parkAudio.layer('shore',wet.volume*(mode==='sail'?.49:.38),wet.pan);
+    parkAudio.layer('fountain',fountain.volume*.36,fountain.pan);
+    parkAudio.layer('crowd',visitors.volume*.23,visitors.pan);
+    parkAudio.layer('train',active&&!doomMode?engine.volume*Math.min(.36,.05+avenueTrain.speed*.073):0,
+      engine.pan,Math.min(1.25,.72+avenueTrain.speed*.10));
+    parkAudio.layer('wheel',rolling*.26,0,.74+rolling*.41);
+    parkAudio.layer('bike',pedaling*.27,0,.75+pedaling*.45);
+    parkAudio.layer('wake',wake*.28,0,.78+wake*.32);
+    parkAudio.layer('ride',ride);
   }
 
   // ---------------------------------------------------------------- draw ---
@@ -3027,6 +2952,7 @@
     cam.shake *= Math.exp(-dt * 10);
     var turboFov = mode === 'walk' ? outing.state.sprinting : !!(mode !== 'sail' && keys.turbo && car.stamina > 0 && keys.up);
     cam.fov += (FOV0 + (8 * Math.min(1, Math.abs(car.v) / 7) + 4 * turboFov) * Math.PI / 180 - cam.fov) * Math.min(1, dt * 4);
+    mixParkAudio(dt,mode);
     duckTick(dt);
     syncDoomMusic();
     if (inPark() && !surviving) {
@@ -3431,6 +3357,10 @@
     $('grainOn').checked = state.grain;
     $('miniOn').checked = state.mini;
     $('sound').checked = state.sound;
+    $('masterVolume').value=state.masterVolume;
+    $('masterVolumeV').textContent=state.masterVolume+'%';
+    $('environmentVolume').value=state.environmentVolume;
+    $('environmentVolumeV').textContent=state.environmentVolume+'%';
     $('grain').classList.toggle('off', !state.grain);
     $('mini').classList.toggle('off', !state.mini);
   }
@@ -3438,11 +3368,11 @@
     $(id).addEventListener('input', function (e) {
       state[key] = read(e.target);
       if (key === 'pix' || key === 'natural' || key === 'adaptive') { resolution.reset(); place(); }
-      if (key === 'sound' && state.sound) audio();
-      if (key === 'sound' && !state.sound && duckGain) duckGain.gain.value = 0;
+      if (key === 'sound' || key === 'masterVolume' || key === 'environmentVolume') audio();
+      if (key === 'sound' && state.sound && e.isTrusted) parkAudio.unlock().then(audio);
       syncDoomMusic();
       syncUI(); save();
-      if (inPark()) e.target.blur();
+      if (inPark() && key!=='masterVolume' && key!=='environmentVolume') e.target.blur();
     });
   }
   bind('pix', 'pix', function (t) { return Number(t.value); });
@@ -3455,6 +3385,8 @@
   bind('grainOn', 'grain', function (t) { return t.checked; });
   bind('miniOn', 'mini', function (t) { return t.checked; });
   bind('sound', 'sound', function (t) { return t.checked; });
+  bind('masterVolume','masterVolume',function(t){return Number(t.value);});
+  bind('environmentVolume','environmentVolume',function(t){return Number(t.value);});
   $('toggle').addEventListener('click', togglePanel);
   $('menu').addEventListener('click',showMenu);
   $('walk').addEventListener('click',function () {
@@ -3563,6 +3495,7 @@
     worldUI.hide();
     if (inPark()) pausedMode = game.mode;
     game.mode = 'menu';
+    audio();
     syncDoomMusic();
     clearKeys();
     outingUI(false);
@@ -3642,7 +3575,7 @@
       loadImage('park/ground.png?v=20261020-approach2'),
       loadImage('park/albedo.jpg'),
       fetch('park/scans.json').then(function (r) { if (!r.ok) throw new Error('scans.json ' + r.status); return r.json(); }),
-      fetch('park/stream-manifest.json?v=20261129-waterfront').then(function(r) {if(!r.ok) throw new Error('stream manifest '+r.status);return r.json();}),
+      fetch('park/stream-manifest.json?v=20261129-audio').then(function(r) {if(!r.ok) throw new Error('stream manifest '+r.status);return r.json();}),
       loadImage('park/recorded-asphalt.webp').catch(function () { return null; }),
     ]);
     park = res[0];
@@ -3942,7 +3875,8 @@
     });
     outing = ParkOuting.create(car, avenueTrain, carousel, {
       blocked: blockedCircle, height: ParkMeshes.terrainHeight, surface: catAt, water:openWater, changed: outingChanged,
-      places: islandPlaces, fountain: park.scans[1].at, raceBest: readRaceBest(), saveRaceBest: saveRaceBest, playSound: sfx,
+      places: islandPlaces, fountain: park.scans[1].at, raceBest: readRaceBest(), saveRaceBest: saveRaceBest,
+      playSound:sfx, step:footContact,
       venues:venues,nearVisitor:visitorNearby
     });
     var newModels = ParkOutingMeshes.models(ParkMeshes.Geometry,trainParts.wheel);
@@ -3971,6 +3905,7 @@
       window.__venues = venues;
       window.__visitors = visitors;
       window.__survival = survival;
+      window.__parkAudio = parkAudio;
     }
 
     buildPigeons();

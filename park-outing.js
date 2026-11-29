@@ -415,7 +415,9 @@
         state.sprinting = false;
       }
       const cadence = 5.6 - .8 * Math.min(1,actor.v / (SPRINT_SPEED * speedMul || 1));
-      state.gaitPhase = (state.gaitPhase + distance * cadence) % TAU;
+      const phase=state.gaitPhase+distance*cadence, foot=Math.floor(phase/Math.PI);
+      if (foot!==Math.floor(state.gaitPhase/Math.PI)) world.step?.(actor.x,actor.z,foot%2?1:-1,state.sprinting);
+      state.gaitPhase=phase%TAU;
     }
 
     function drive(dt, keys, speedMul) {
@@ -569,6 +571,7 @@
       const mode = site.type==='cafe' ? 'cafe' : site.type==='gallery' ? 'gallery' : 'attraction';
       change(mode,site.gate);
       syncSeat();
+      if (mode==='attraction') world.playSound?.('latch');
     }
 
     function exitVenue() {
@@ -586,6 +589,7 @@
       if (state.mode !== 'cafe' || !dish || state.snackTime || !pay(dish.price)) return false;
       state.snack = dish;
       state.snackTime = dish.seconds;
+      world.playSound?.('serve');
       say(dish.title + ' · −' + dish.price + ' ₽');
       return true;
     }
@@ -599,7 +603,7 @@
       if (!target || target.index!==index || target.turn===visit.lastHit) return false;
       visit.lastHit=target.turn;
       visit.score+=target.bonus ? 3 : 1;
-      world.playSound?.('pick');
+      world.playSound?.('point');
       return true;
     }
 
@@ -618,6 +622,7 @@
       Object.assign(vessel,vessel.home,{travel:0,roll:0});
       stowWaterLine();
       state.messageTime = 0;
+      world.playSound?.('latch');
       return true;
     }
 
@@ -639,6 +644,7 @@
       state.money += reward;
       say(fish + ' · улов +' + reward + ' ₽');
       completeRouteStep('fish');
+      world.playSound?.('splash');
     }
 
     function stowWaterLine() {
@@ -655,10 +661,13 @@
       actor.v = actor.steer = 0;
       Object.assign(angling,{phase:'waiting',bobber:at});
       waitForBite();
+      world.playSound?.('splash');
     }
 
     function reelFish(dt,pulling) {
+      const previous=state.fishTime;
       state.fishTime += dt;
+      if(pulling&&Math.floor(previous*2.4)!==Math.floor(state.fishTime*2.4)) world.playSound?.('reel');
       angling.tension = Math.max(0,angling.tension + (pulling ? .34 : -.52) * dt);
       angling.progress = Math.max(0,angling.progress + (pulling ? .33 : -.04) * dt);
       if (angling.tension >= 1 || state.fishTime >= REEL_LIMIT) {
@@ -725,6 +734,7 @@
           visit.won=true;
           state.money+=100;
           say('Приз в тире · +100 ₽');
+          world.playSound?.('coin');
         }
       }
       if (state.mode === 'walk' && routeStep()?.id === 'fountain' && distanceTo(fountain) <= 12) {
@@ -753,7 +763,10 @@
       if (state.mode === 'fish' || angling.phase === 'waiting') {
         const before = state.fishTime;
         state.fishTime += dt;
-        if (before < state.biteAt && state.fishTime >= state.biteAt) state.messageTime = 0;
+        if (before < state.biteAt && state.fishTime >= state.biteAt) {
+          state.messageTime = 0;
+          world.playSound?.('bite');
+        }
         if (state.fishTime > state.biteAt + BITE_TIME) {
           say('Рыба сорвалась');
           if (state.mode === 'fish') change('walk');
@@ -892,6 +905,7 @@
         return false;
       }
       state.money -= price;
+      world.playSound?.('coin',{volume:.8});
       return true;
     }
 
@@ -941,7 +955,10 @@
             say('Транспорт заблокирован');
             return;
           }
-          if (pay(vehicle.price)) change(action.id,vehicle,vehicle);
+          if (pay(vehicle.price)) {
+            change(action.id,vehicle,vehicle);
+            world.playSound?.('board');
+          }
           break;
         }
         case 'boat':
@@ -954,6 +971,7 @@
           if (pay(vessel.price)) {
             angling.landed = false;
             change('sail',vessel,vessel);
+            world.playSound?.('board');
           }
           break;
         }
@@ -998,6 +1016,7 @@
           if (pay(TRAIN_TICKET)) {
             change('train', train.units[1]);
             syncSeat();
+            world.playSound?.('board');
           }
           break;
         case 'carousel':
@@ -1005,6 +1024,7 @@
             state.angle = state.rideTime = 0;
             change('carousel', { ...rideGate, heading: 0 });
             syncSeat();
+            world.playSound?.('latch');
           }
           break;
         case 'food':
@@ -1012,6 +1032,7 @@
             state.snackTime = 3.5;
             state.snack = null;
             state.hotDogs++;
+            world.playSound?.('serve');
             say('Хот-дог куплен · −' + HOT_DOG + ' ₽');
             completeRouteStep('food');
           }
@@ -1019,16 +1040,19 @@
         case 'order-pickup':
           Object.assign(delivery, {phase:'carrying',remaining:DELIVERY_TIME});
           say('Заказ у тебя · ' + DELIVERY_TIME + ' с на доставку');
+          world.playSound?.('pick');
           break;
         case 'order-dropoff':
           cancelDelivery();
           state.money += DELIVERY_REWARD;
           say('Заказ доставлен · +' + DELIVERY_REWARD + ' ₽');
+          world.playSound?.('coin');
           break;
         case 'fish':
           if (walkBlocked(cast.x, cast.z)) return;
           change('fish', { ...cast, heading: headingTo(cast, bobber) });
           waitForBite();
+          world.playSound?.('splash');
           break;
       }
     }

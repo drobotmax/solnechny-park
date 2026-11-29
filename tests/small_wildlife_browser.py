@@ -5,6 +5,8 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
+from audio_trace import TRACE
+
 out = Path(tempfile.mkdtemp(prefix='park-small-wildlife-'))
 print('Screenshots:', out, flush=True)
 with sync_playwright() as p:
@@ -12,27 +14,7 @@ with sync_playwright() as p:
     page = browser.new_page(viewport={'width': 1440, 'height': 900})
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
-    page.add_init_script("""
-      window.__chirps={sparrow:0,tit:0,wagtail:0};window.__chirpPeaks={sparrow:0,tit:0,wagtail:0};
-      const edges=new WeakMap(),connect=AudioNode.prototype.connect;
-      AudioNode.prototype.connect=function(dest,...args){edges.set(this,dest);return connect.call(this,dest,...args);};
-      const Native=AudioContext;
-      window.AudioContext=class extends Native {
-        createOscillator(){
-          const osc=super.createOscillator(),start=osc.start.bind(osc),set=osc.frequency.setValueAtTime.bind(osc.frequency);
-          osc.frequency.setValueAtTime=(value,...args)=>{osc.firstFrequency??=value;return set(value,...args);};
-          osc.start=(...args)=>{
-            const kind={2400:'sparrow',2600:'tit',3200:'wagtail'}[osc.firstFrequency];
-            if(kind&&osc.type==='triangle'){
-              __chirps[kind]++;const gain=edges.get(osc),meter=osc.context.createAnalyser();meter.fftSize=512;connect.call(gain,meter);
-              const timer=setInterval(()=>{const d=new Float32Array(512);meter.getFloatTimeDomainData(d);__chirpPeaks[kind]=Math.max(__chirpPeaks[kind],...d.map(Math.abs));},5);
-              osc.addEventListener('ended',()=>{clearInterval(timer);meter.disconnect();});
-            }
-            return start(...args);
-          };return osc;
-        }
-      };
-    """)
+    page.add_init_script(TRACE)
     page.goto(os.environ.get('PARK_URL', 'http://127.0.0.1:8791') + '/park.html')
     page.wait_for_function('window.__stats?.car', timeout=90000)
     counts = page.evaluate("""() => {
@@ -57,7 +39,7 @@ with sync_playwright() as p:
         return d;
       }throw Error('No unobstructed viewpoint');
     };}""")
-    # Native synthesis and screenshots for each bird species at a normal viewing distance.
+    # Recorded calls and screenshots for each bird species at a normal viewing distance.
     for kind, collection in [('sparrow', 'sparrows.birds'), ('tit', 'tits'), ('wagtail', 'wagtails')]:
         page.evaluate("""({kind,collection})=>{
           const p=__smallWildlife(),birds=collection==='sparrows.birds'?p.sparrows.birds:p[collection];
@@ -65,9 +47,9 @@ with sync_playwright() as p:
           __smallView(birds,8,kind==='tit'?-.2:.25);
           p.calls[kind]=.1;
         }""", {'kind': kind, 'collection': collection})
-        page.wait_for_function('kind=>__chirps[kind]>0', arg=kind, timeout=5000)
+        page.wait_for_function('kind=>__audioTrace.events(kind).length>0', arg=kind, timeout=5000)
         page.wait_for_timeout(500)
-        assert page.evaluate('kind=>__chirpPeaks[kind]', kind) > .0001, kind
+        assert page.evaluate('kind=>__audioTrace.level(kind)', kind) > .0001, kind
         page.screenshot(path=str(out / (kind + '.png')))
     # Wagtails never fly: a nearby stroller increases their distance by ground running.
     page.evaluate("""()=>{const d=__smallWildlife().wagtails[0];window.__testWagtail=d;d.walk=null;d.pause=1000;
@@ -98,14 +80,14 @@ with sync_playwright() as p:
     page.screenshot(path=str(out / 'squirrel-burying.png'))
     page.wait_for_function("__testSquirrel.action!=='dig' && !__testSquirrel.carrying", timeout=5000)
     page.uncheck('#sound')
-    before = page.evaluate('JSON.stringify(__chirps)')
+    before = page.evaluate('__audioTrace.clips.length')
     page.evaluate("Object.keys(__smallWildlife().calls).forEach(k=>__smallWildlife().calls[k]=0)")
     page.wait_for_timeout(800)
-    assert page.evaluate('JSON.stringify(__chirps)') == before
+    assert page.evaluate('__audioTrace.clips.length') == before
     page.set_viewport_size({'width': 390, 'height': 844})
     page.wait_for_timeout(300)
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
     assert page.evaluate("document.querySelector('#c').getContext('webgl2').getError()") == 0
     assert not errors, errors
-    print('PASS: habitat, distribution, all three native chirps/mute, sparrow flight, wagtail escape, tree perches, nut burying, mobile/WebGL', page.evaluate('__chirpPeaks'), flush=True)
+    print('PASS: habitat, distribution, all three native chirps/mute, sparrow flight, wagtail escape, tree perches, nut burying, mobile/WebGL', page.evaluate("Object.fromEntries(['sparrow','tit','wagtail'].map(k=>[k,__audioTrace.level(k)]))"), flush=True)
     browser.close()

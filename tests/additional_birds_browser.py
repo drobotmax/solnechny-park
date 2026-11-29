@@ -5,6 +5,8 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
+from audio_trace import TRACE
+
 out = Path(tempfile.mkdtemp(prefix='park-additional-birds-'))
 print('Screenshots:', out, flush=True)
 with sync_playwright() as p:
@@ -12,15 +14,7 @@ with sync_playwright() as p:
     page = browser.new_page(viewport={'width': 1440, 'height': 900})
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
-    page.add_init_script("""
-      window.__woodCries=0;
-      const Native=AudioContext;
-      window.AudioContext=class extends Native {
-        createOscillator(){const s=super.createOscillator(),set=s.frequency.setValueAtTime.bind(s.frequency),start=s.start.bind(s);
-          s.frequency.setValueAtTime=(value,...args)=>{s.firstFrequency??=value;return set(value,...args);};
-          s.start=(...args)=>{if(s.type==='square'&&s.firstFrequency===2100)__woodCries++;return start(...args);};return s;}
-      };
-    """)
+    page.add_init_script(TRACE)
     page.goto(os.environ.get('PARK_URL','http://127.0.0.1:8791')+'/park.html')
     page.wait_for_function('window.__stats?.car', timeout=90000)
     counts = page.evaluate("""()=>{const f=__forestBirds(),m=__mallards();return {gulls:__gulls().birds.length,groups:m.groups.length,
@@ -43,9 +37,9 @@ with sync_playwright() as p:
     }""")
     page.wait_for_timeout(700)
     page.screenshot(path=str(out/'spotted-woodpecker.png'))
-    page.evaluate("__car.x=__testSpotted.x+2;__car.z=__testSpotted.z;__car.v=0;__woodCries=0")
+    page.evaluate("__car.x=__testSpotted.x+2;__car.z=__testSpotted.z;__car.v=0")
     page.wait_for_function('__testSpotted.flight!==null&&__testSpotted.y>0', timeout=5000)
-    page.wait_for_function('__woodCries>=7', timeout=5000)
+    page.wait_for_function('__audioTrace.level("spotted")>.005', timeout=5000)
     assert page.evaluate('__testSpotted.y<1.8')
     page.screenshot(path=str(out/'spotted-flight.png'))
     # Real grebes swim alone; choose a recorded shore for the viewing angle.
