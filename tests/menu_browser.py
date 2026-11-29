@@ -63,7 +63,7 @@ with sync_playwright() as p:
 
     view(page, "home").focus()
     page.keyboard.press("Shift+Tab")
-    assert page.evaluate("document.activeElement.id") == "visitBridge"
+    assert page.evaluate("document.activeElement.id") == "survive"
     page.keyboard.press("Tab")
     assert page.evaluate("document.activeElement.dataset.menuView") == "home"
 
@@ -173,6 +173,17 @@ with sync_playwright() as p:
     phone.locator("#walk").tap()
     assert phone.locator('#pad [data-k="up"]').is_visible()
     assert phone.evaluate("document.querySelector('#c').getContext('webgl2').getError()") == 0
+
+    phone.set_viewport_size({"width": 320, "height": 640})
+    home(phone)
+    phone.locator('[data-start-tour="race"]').tap()
+    phone.locator("#outingAction").get_by_text("Старт гонки", exact=False).tap()
+    phone.locator("#outingRaceClock").wait_for(state="visible")
+    phone.wait_for_function("""() => {
+      const panel = document.querySelector('#panel').getBoundingClientRect();
+      const hud = document.querySelector('#hud').getBoundingClientRect();
+      return panel.top >= hud.bottom + 10 && panel.bottom <= innerHeight;
+    }""")
     phone.close()
     browser.close()
 

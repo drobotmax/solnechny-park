@@ -111,6 +111,7 @@ body.menu-open #gameUI { visibility: hidden; }
 
 #menuHome h2 { margin: 19px 0 8px; color: var(--menu-muted); font-size: 13px; font-weight: 650; }
 .menu-destinations { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.menu-destinations [data-start-tour="photo"] { grid-column: span 2; }
 #card .menu-destinations button {
   display: flex;
   flex-direction: column;

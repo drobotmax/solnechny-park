@@ -1,0 +1,56 @@
+#venueInfo, #survivalHud {
+  position: fixed; z-index: 6; top: 12px; left: 12px; width: min(360px, calc(100vw - 24px));
+  padding: 12px; color: #f6ead4; background: #18241aee; border: 1px solid #586552; border-radius: 9px;
+}
+#venueInfo h2, #survivalHud h2 { margin: 0 0 7px; font: inherit; font-weight: 750; font-size: 17px; }
+#venueInfo p, #survivalHud p { margin: 6px 0; }
+#venueInfo button, #survivalEnd button, #survivalPulse {
+  min-height: 44px; padding: 7px 12px; border: 1px solid #8c8e71; border-radius: 7px;
+  background: #28382a; color: #faf1db; font: inherit; font-weight: 650; cursor: pointer;
+}
+#venueInfo button:disabled { opacity: .56; cursor: default; }
+#venueExit { margin-top: 8px; }
+#cafeDishes { display: grid; gap: 6px; }
+#cafeDishes[hidden] { display: none; }
+#cafeDishes button { display: flex; flex-wrap: wrap; gap: 6px; justify-content: space-between; }
+#venueNotice { color: #f4d19c; }
+body.venue-mode :is(#hud, #outingPrompt, #panelHome, #pad) { display: none; }
+body.gallery-mode #mini { display: none; }
+#galleryTargets { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
+.gallery-target {
+  position: absolute; transform: translate(-50%,-50%); width: 44px; height: 44px; padding: 0;
+  pointer-events: auto; border: 1px solid #dbc886; border-radius: 50%; color: #ffedb1; background: #29321ab8; cursor: crosshair;
+}
+.gallery-target[data-lit="true"] { background: radial-gradient(circle, #fbf4ae 12%, #82db87 17% 30%, #154835 32% 54%, #98e79c 56%); box-shadow: 0 0 18px #9bff9a; }
+.gallery-target[data-bonus="true"] { background: radial-gradient(circle, #fff2be 12%, #ee9e3b 17% 30%, #613819 32% 54%, #f0bf56 56%); box-shadow: 0 0 18px #ffa841; }
+.gallery-target:focus-visible, #survivalPulse:focus-visible { outline: 2px solid #fef2b3; outline-offset: 3px; }
+
+#survive { width: 100%; padding: 10px 12px; text-align: left; border-color: #805a92; background: #372844; }
+#survive strong { display: block; margin-bottom: 3px; }
+#survive span { color: #e6cfef; font-size: 12px; }
+body.survival #stage::after { content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse at 50% 48%, #2b214900 32%, #25173b86 100%),linear-gradient(#30274a35,#1e163c32); }
+body.survival-hit #stage::after { box-shadow: inset 0 0 94px #ad4c776b; }
+body.survival :is(#hud, #panelHome, #compass, #outingPrompt, #place, #mini, #pad [data-k="view"]) { display: none; }
+#survivalHud { border-color: #816a95; background: #231a32ec; width: min(232px, calc(100vw - 139px)); }
+#survivalHud progress { display: block; accent-color: #cfb4eb; width: 100%; height: 9px; margin-top: 4px; }
+#survivalHud progress:first-of-type { accent-color: #db8ba5; }
+#survivalLife { font-variant-numeric: tabular-nums; }
+#survivalPulse {
+  position: fixed; z-index: 7; bottom: max(22px, env(safe-area-inset-bottom)); left: 16px;
+  min-width: 132px; background: #50366e; border-color: #bc92da; color: #fff2ff;
+}
+#survivalPulse:active { background: #704b95; }
+#survivalAim { position: fixed; z-index: 5; transform: translate(-50%,-50%); width: 16px; height: 16px;
+  border: 2px solid #f1dcff; border-radius: 50%; box-shadow: 0 0 8px #312242; pointer-events: none; }
+#survivalEnd { position: fixed; z-index: 9; left: 50%; top: 48%; transform: translate(-50%,-50%);
+  width: min(380px,calc(100vw - 28px)); padding: 18px; background: #261b36f6; color: #fff3ff; border: 1px solid #937da3;
+  border-radius: 12px; text-align: center; }
+#survivalEnd h2 { margin: 0; font-size: 22px; }
+#survivalEnd button { margin: 3px; }
+@media (max-width: 640px) {
+  #venueInfo { width: min(240px,calc(100vw - 136px)); }
+  .gallery-target { width: 41px; height: 41px; }
+  #survivalPulse kbd { display: none; }
+  #survivalPulse { min-width: 105px; }
+}

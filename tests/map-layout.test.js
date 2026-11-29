@@ -72,15 +72,16 @@ test('the east-bank roof follows the mapped eaves while the forecourt preserves 
 });
 
 test('the Ferris wheel reuses four open gondolas at evenly spaced points on the turning rim', () => {
-  const makeCloud = () => ({points:[],add(...point){this.points.push(point);}});
-  const parts = Ferris.build(makeCloud(),makeCloud(),makeCloud,16);
+  const parts = Ferris.build(Meshes.Geometry,16);
   assert.equal(parts.cabins.length,4);
   assert.equal(Ferris.cabinCount,20);
   assert.equal(parts.hub,18);
   for (const cabin of parts.cabins) {
-    assert(cabin.points.some(([x,y,z])=>Math.hypot(x,z)<.4 && y>.40));
-    assert(cabin.points.some(([x,y,z])=>Math.hypot(x,z)<.4 && y<-1.60));
-    assert(cabin.points.every(([x,y,z])=>[x,y,z].every(Number.isFinite) && !(y>-.85 && y<.12 && Math.hypot(x,z)<.65)));
+    assert.equal(cabin.n%3,0);
+    const corners=Array.from({length:cabin.n},(_,i)=>cabin.data.slice(i*10,i*10+3));
+    assert(corners.some(([x,y,z])=>Math.hypot(x,z)<.4 && y>.40));
+    assert(corners.some(([x,y,z])=>Math.hypot(x,z)<.4 && y<-1.60));
+    assert(corners.every(([x,y,z])=>[x,y,z].every(Number.isFinite) && !(y>-.85 && y<.12 && Math.hypot(x,z)<.65)));
   }
   const offsets = Array.from({length:Ferris.cabinCount},(_,i)=>Ferris.cabinOffset(parts.radius,1.2,i));
   const gap = 2*parts.radius*Math.sin(Math.PI/Ferris.cabinCount);

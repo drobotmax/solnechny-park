@@ -5,6 +5,7 @@
   const Outing = typeof module !== 'undefined' && module.exports ? require('./park-outing.js') : root.ParkOuting;
   const Train = typeof module !== 'undefined' && module.exports ? require('./park-avenue-train.js') : root.ParkAvenueTrain;
   const OppositeBank = typeof module !== 'undefined' && module.exports ? require('./park-opposite-bank.js') : root.ParkOppositeBank;
+  const Challenges = typeof module !== 'undefined' && module.exports ? require('./park-challenges.js') : root.ParkChallenges;
   const C = {
     jacket: [.12, .39, .53], collar: [.10, .23, .30], seams: [.21, .55, .66], jeans: [.26, .30, .40],
     skin: [.76, .53, .39], hair: [.24, .16, .12], dark: [.10, .13, .15], white: [.92, .90, .82],
@@ -424,9 +425,142 @@
     ];
   }
 
+  function mushroomPatch(g) {
+    for (const [x,z,size] of [[.04,-.03,1],[-.25,.03,.69],[.23,.2,.54]]) {
+      const ring = (y,w,d) => octagon(x,y*size,z,w*size,d*size,d*size*.27);
+      shell(g,ring(.015,.10,.10),ring(.30,.072,.073),[.91,.80,.59]);
+      loft(g,[ring(.245,.14,.125),ring(.29,.32,.29),ring(.373,.27,.242),ring(.42,.139,.13)],[.83,.30,.082]);
+    }
+  }
+
+  function mushroomBasket(g) {
+    g.box(0,.22,0,.59,.44,.49,C.timber,20);
+    const ring = (y,w,d) => octagon(0,y,0,w,d,.08);
+    shell(g,ring(.43,.43,.36),ring(.67,.62,.48),[.67,.42,.19],20);
+    shell(g,ring(.626,.625,.482),ring(.674,.632,.488),[.89,.59,.28],20);
+    g.box(0,.68,0,.49,.03,.34,[.43,.25,.12],20);
+    g.box(.08,.705,-.025,.19,.025,.29,[.91,.80,.57],7);
+    for (const side of [-1,1]) {
+      g.beam([side*.25,.65,0],[side*.19,.84,0],.031,[.84,.56,.28],6,20);
+      g.beam([side*.19,.84,0],[0,.91,0],.031,[.84,.56,.28],6,20);
+    }
+  }
+
+  function raceSign(g) {
+    g.box(0,.60,0,.10,1.20,.10,C.dark,7);
+    g.box(0,1.12,0,.66,.42,.09,[.33,.88,.62],7);
+    for (let row=0; row<2; row++) for (let col=0; col<4; col++) {
+      g.box((col-1.5)*.135,1.12+(row-.5)*.136,0,.135,.136,.101,(col+row)%2 ? C.dark : C.white,7);
+    }
+  }
+
+  function raceGate(g, finish = false) {
+    const edge = Challenges.gateHalfWidth;
+    const bright = finish ? C.white : [.24,.92,.60];
+    for (const side of [-1,1]) {
+      const x = edge * side;
+      g.box(x,.07,0,.34,.14,.31,C.dark,7);
+      g.box(x,.79,0,.15,1.49,.17,bright,7);
+      g.box(x,.49,0,.159,.16,.178,C.dark,7);
+      g.box(x,1.03,0,.159,.16,.178,C.dark,7);
+      g.box(x,1.43,0,.24,.23,.22,bright,7);
+    }
+    const width = edge * 2 / 12;
+    for (let col=0; col<12; col++) {
+      g.box((col-5.5)*width,.045,0,width,.049,.25,col%2 ? C.dark : bright,7);
+    }
+  }
+
+  function photoStation(g) {
+    g.box(0,.50,0,.091,1,.101,C.timber,20);
+    g.box(0,.99,0,.58,.42,.079,[.27,.41,.38],7);
+    g.box(0,.97,0,.39,.237,.107,C.dark,7);
+    g.box(-.09,1.106,0,.12,.055,.105,C.dark,7);
+    g.beam([0,.97,-.062],[0,.97,.062],.091,C.white,7,12);
+    g.beam([0,.97,-.071],[0,.97,.071],.069,[.22,.48,.50],7,12);
+  }
+
+  const coats=[[.62,.23,.25],[.30,.49,.36],[.64,.49,.21],[.36,.37,.57],[.17,.47,.49]];
+  function streetVisitor(g,coat,infected=false) {
+    const skin=infected ? [.55,.63,.50] : C.skin;
+    shell(g,octagon(0,.02,0,.33,.20,.045),octagon(0,.46,0,.43,.24,.052),coat);
+    for (const side of [-1,1]) {
+      const x=side*.245;
+      g.box(x,.275,infected?-.13:0,.122,.29,.17,coat,7);
+      g.box(x,.112,infected?-.17:0,.105,.10,.104,skin,7);
+    }
+    g.box(0,.50,0,.106,.11,.107,skin,7);
+    shell(g,octagon(0,.55,0,.219,.21,.037),octagon(0,.80,0,.248,.228,.041),skin);
+    g.box(0,.813,.012,.252,.058,.236,infected?[.32,.27,.39]:C.hair,7);
+    for (const side of [-1,1]) g.box(side*.051,.704,-.116,.030,.019,.008,infected?[.78,1,.63]:C.dark,7);
+  }
+
+  function infectedDog(g) {
+    const gray=[.39,.34,.47], dark=[.30,.30,.34];
+    g.box(0,.37,.021,.33,.35,.66,gray,7);
+    g.box(0,.49,-.354,.26,.28,.27,gray,7);
+    g.box(0,.40,-.53,.185,.148,.19,dark,7);
+    for (const side of [-1,1]) {
+      g.box(side*.081,.53,-.477,.041,.034,.018,[.75,.98,.56],7);
+      g.box(side*.11,.65,-.296,.079,.19,.067,dark,7);
+      for (const z of [-.227,.252]) g.box(side*.12,.16,z,.086,.31,.094,gray,7);
+    }
+    g.beam([0,.47,.29],[0,.63,.64],.040,dark,7,5);
+  }
+
+  function infectedBird(g) {
+    const dark=[.37,.31,.51];
+    shell(g,octagon(0,-.061,0,.165,.42,.045),octagon(0,.103,0,.21,.38,.048),dark);
+    g.box(0,.12,-.19,.143,.166,.163,dark,7);
+    g.box(0,.10,-.306,.055,.052,.105,[.59,.53,.36],7);
+    for (const side of [-1,1]) g.box(side*.046,.154,-.272,.029,.024,.012,[.79,1,.58],7);
+  }
+
+  function infectedWing(g) {
+    g.tri([0,.005,-.12],[.55,-.026,.066],[.29,-.024,.224],[.46,.34,.62],7);
+    g.tri([0,.005,-.12],[.29,-.024,.224],[.03,.004,.17],[.38,.29,.53],7);
+    g.tri([.30,-.024,.025],[.55,-.026,.066],[.54,-.028,.138],[.27,.24,.38],7);
+  }
+
+  function ridePod(g) {
+    const frame = [.24,.32,.33], seat = [.74,.36,.19];
+    shell(g,octagon(0,.02,0,.87,1.27,.14),octagon(0,.32,0,1.08,1.36,.15),frame);
+    g.box(0,.42,.23,.77,.16,.56,seat,7);
+    g.box(0,.68,.512,.86,.42,.154,seat,7);
+    for(const side of [-1,1]) {
+      g.box(side*.455,.49,0,.135,.21,.89,frame,7);
+      g.box(side*.30,.26,-.634,.19,.10,.04,C.white,7);
+    }
+  }
+
+  function cafeCup(g) {
+    shell(g,octagon(0,.025,0,.108,.105,.031),octagon(0,.171,0,.136,.13,.032),[.86,.83,.68]);
+    g.beam([0,.172,0],[0,.192,0],.074,[.45,.25,.13],7,8);
+  }
+
+  function cafeBun(g) {
+    shell(g,octagon(0,0,0,.174,.16,.041),octagon(0,.104,0,.201,.181,.065),C.bun);
+    shell(g,octagon(0,.104,0,.201,.181,.065),octagon(0,.139,0,.115,.104,.038),[.89,.65,.33]);
+  }
+
+  function cafeMeal(g) {
+    g.box(0,.027,0,.21,.08,.18,[.78,.78,.59],7);
+    g.box(0,.082,0,.186,.037,.16,[.70,.49,.26],7);
+    g.box(.044,.112,-.035,.064,.039,.066,[.34,.61,.23],7);
+  }
+
+  function pulseRay(g) {
+    g.box(0,0,-.5,.085,.083,1,[.68,.90,.99],7);
+    g.box(0,.023,-.5,.036,.036,.99,[.96,.96,1],7);
+  }
+
   function models(Geometry, wheel) {
     const shapes = {body,arm,leg,seatedLegs,bicycle,cyclingLeg,rowboat,catamaran,fishingBuoy,hotDog,orderBox,rod,line,float,ripple,
+      mushroomPatch,mushroomBasket,raceSign,raceGate,raceFinish:g=>raceGate(g,true),photoStation,
+      ridePod,cafeCup,cafeBun,cafeMeal,infectedDog,infectedBird,infectedWing,pulseRay,
+      infectedVisitor:g=>streetVisitor(g,[.35,.27,.42],true),
       guardBody:g=>body(g,true),guardArm:g=>arm(g,true)};
+    coats.forEach((color,i)=>{shapes['visitor'+i]=g=>streetVisitor(g,color);});
     for (const [name,colors] of Object.entries(carColors)) {
       shapes[name] = g => car(g,colors);
       shapes[name+'Parked'] = g => parkedCar(g,colors,wheel);

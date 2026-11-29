@@ -3,6 +3,14 @@ const assert=require('node:assert/strict');
 const {Stream,decode}=require('../park-streaming.js');
 const fs=require('node:fs'),zlib=require('node:zlib');
 const flush=()=>new Promise(r=>setImmediate(r));
+test('a facade sector streams when its surface reaches the camera radius',async()=>{
+ const entry={id:'facades',cx:120,cz:0,loadRadius:86};
+ const stream=new Stream([entry],()=>({n:20}),()=>{});
+ stream.update(0,0,50);await flush();
+ assert(stream.resident.has(entry.id));
+ stream.update(-260,0,50);
+ assert.equal(stream.resident.size,0);
+});
 test('stream limits concurrent requests, evicts old GPU resources and reloads on return',async()=>{
  const entries=Array.from({length:12},(_,i)=>({id:String(i),cx:i*100,cz:0}));
  let active=0,peak=0,released=0;

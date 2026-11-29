@@ -5,6 +5,9 @@
   const Train = typeof module !== 'undefined' && module.exports ? require('./park-avenue-train.js') : root.ParkAvenueTrain;
   const Safari = typeof module !== 'undefined' && module.exports ? require('./park-safari-avenue.js') : root.ParkSafariAvenue;
   const CentralAlley = typeof module !== 'undefined' && module.exports ? require('./park-central-alley.js') : root.ParkCentralAlley;
+  const Challenges = typeof module !== 'undefined' && module.exports ? require('./park-challenges.js') : root.ParkChallenges;
+  const Photo = typeof module !== 'undefined' && module.exports ? require('./park-photo.js') : root.ParkPhoto;
+  const Venues = typeof module !== 'undefined' && module.exports ? require('./park-venues.js') : root.ParkVenues;
   const TAU = Math.PI * 2;
   const HOT_DOG = 120, RIDE_TICKET = 80, TRAIN_TICKET = 60, CART_RENTAL = 100;
   const WALK_RADIUS = .29, CART_RADIUS = .59, CART_AXLE = .73;
@@ -13,6 +16,9 @@
   const BOAT_CATCH_REWARD = 100, REEL_LIMIT = 15;
   const CHASE_TIME = 25, CHASE_REWARD = 80;
   const DELIVERY_TIME = 30, DELIVERY_REWARD = CART_RENTAL;
+  const MUSHROOM_REWARD = 180, RACE_REWARD = 140, RACE_COUNTDOWN = 3;
+  const PHOTO_REWARD = 220;
+  const EMPTY_INPUT = Object.freeze({});
   const start = { x: 29.65, z: -330.45, heading: 2.92 };
   // West verge of the avenue, south of the Safari food stalls and court turnoff.
   const parkingHeading = 1.38;
@@ -50,10 +56,12 @@
   const dockTour = local(dock,0,-22.45);
   const shore = local(dock,0,4);
   const fishingGround = { ...local(dock,0,-42), range:6, radius:.33 };
+  const photoCourse = Photo.course(dock,fishingGround,local);
   const tours = Object.freeze({
     rentals:[61.15,-168.15,3.33], boats:[dockTour.x,dockTour.z,dock.heading],
     shore:[shore.x,shore.z,dock.heading], chase:[38.2,-331.83,6.03],
-    safari:[39.8,-192.2,1.48]
+    safari:[39.8,-192.2,1.48], mushrooms:[114.25,189.4,-1.09], race:[66.4,-150.65,2.75],
+    photo:[photoCourse.entrance.x,photoCourse.entrance.z,dock.heading]
   });
 
   function dockPosition(x, z) {
@@ -108,10 +116,19 @@
     const chase = {active:false,lead:0,remaining:0,wins:0};
     const delivery = {phase:'idle',remaining:0};
     const angling = {phase:'idle',bobber:null,tension:0,progress:0,landed:false};
+    const hunt = {phase:'idle',picked:[]};
+    const photo = {active:false,completed:0,time:0};
+    const venues = [...(world.venues?.rides || []),...(world.venues?.cafes || [])];
+    const venueTargets=venues.map(site => ({id:'venue',point:site.gate,range:2.1,site}));
+    const venuePlaces=venues.map(site => ({id:site.id,name:site.title,color:site.type==='cafe'?'#f6c88b':'#e9b3d0',venue:true,...site.gate}));
+    const visit = {site:null,time:0,score:0,lastHit:-1,won:false};
+    const best = Number.isFinite(world.raceBest) && world.raceBest > 0 ? world.raceBest : null;
+    const race = {phase:'idle',countdown:0,elapsed:0,passed:0,best,record:false,paid:false};
+    const raceCart = {...Challenges.grid,kind:'cart',model:'carRed',radius:CART_RADIUS,axle:CART_AXLE,travel:0,steer:0};
     const state = { mode: 'walk', money: 600, caught: 0, hotDogs: 0, angle: 0, rideTime: 0, requestStop: false,
-      fishTime: 0, biteAt: 0, snackTime: 0, message: '', messageTime: 0,
+      fishTime: 0, biteAt: 0, snackTime: 0, snack:null, message: '', messageTime: 0,
       gaitPhase:0, sprinting:false, exhausted:false,
-      cart, carts, bike, vessels, vehicle:null, guard, chase, delivery, angling };
+      cart, carts, bike, vessels, vehicle:null, guard, chase, delivery, angling, hunt, race, raceCart, photo, visit };
     let walkVX = 0, walkVZ = 0;
     const rideGate = { x: ride.x, z: ride.z - 4.05 };
     const food = { x: Safari.hotdog.x - Safari.hotdog.d / 2 - .9, z: Safari.hotdog.z };
@@ -159,7 +176,7 @@
     }
 
     function startRoute() {
-      if (!fountain || route.started || state.mode !== 'walk' || chase.active || delivery.phase !== 'idle') return false;
+      if (!fountain || route.started || state.mode !== 'walk' || !canStartChallenge()) return false;
       route.started = true;
       return true;
     }
@@ -174,7 +191,7 @@
     }
 
     function trackDelivery() {
-      if (delivery.phase !== 'idle' || routeStep() || chase.active || state.mode !== 'walk') return false;
+      if (!canStartChallenge() || state.mode !== 'walk') return false;
       delivery.phase = 'pickup';
       return true;
     }
@@ -192,9 +209,105 @@
       return null;
     }
 
+    function huntActive() { return hunt.phase === 'search' || hunt.phase === 'return'; }
+    function raceActive() { return race.phase === 'countdown' || race.phase === 'running'; }
+
+    function canStartChallenge() {
+      return !routeStep() && !chase.active && delivery.phase === 'idle' && !huntActive() && !raceActive() && !photo.active;
+    }
+
+    function photoTask() { return photo.active ? Photo.tasks[photo.completed] : null; }
+
+    function openPhotoCamera() {
+      if (!photo.active) return false;
+      if (state.mode === 'fish' || angling.phase !== 'idle') say('Смотай удочку, чтобы открыть камеру');
+      else if (state.mode !== 'walk' && state.mode !== 'sail') say('Выйди из транспорта, чтобы открыть камеру');
+      else if (Math.abs(actor.v) >= .25) say('Остановись, чтобы открыть камеру');
+      else return true;
+      return false;
+    }
+
+    function recordPhoto(id) {
+      if (photoTask()?.id !== id) return false;
+      photo.completed++;
+      photo.time = 0;
+      if (photo.completed === Photo.tasks.length) {
+        photo.active = false;
+        state.money += PHOTO_REWARD;
+        say('Фотоохота пройдена · +' + PHOTO_REWARD + ' ₽');
+      }
+      return true;
+    }
+
+    function challengeStep() {
+      if (hunt.phase === 'search') {
+        const missing = Challenges.mushrooms.findIndex((_,i) => !hunt.picked.includes(i));
+        const grove = Challenges.groves[Challenges.mushrooms[missing].area];
+        return {label:'Грибные места ' + hunt.picked.length + '/' + Challenges.mushrooms.length + ' · ' + grove.clue,
+          point:distanceTo(grove) > 7 ? grove : null};
+      }
+      if (hunt.phase === 'return') return {label:'Корзинка собрана · вернись к развилке',point:Challenges.basket};
+      const task = photoTask();
+      if (task) {
+        const sailing = state.mode === 'sail';
+        const point = task.id === 'pier' ? (sailing ? photoCourse.water : vessels[1].board) : photoCourse.tip;
+        const hint = sailing && task.id === 'pier' ? 'Дойди до метки на воде и сними причал целиком' : task.hint;
+        return {label:'Кадр ' + (photo.completed + 1) + ' из ' + Photo.tasks.length + ' · ' + hint,point};
+      }
+      if (state.vehicle !== raceCart) return null;
+      if (race.phase === 'countdown') return {label:'Старт через ' + Math.ceil(race.countdown) + ' с'};
+      if (race.phase === 'running') {
+        const total = Challenges.gates.length, next = race.passed + 1;
+        const point = Challenges.gates[race.passed];
+        const checkpoint = next === total ? 'Финиш впереди' : 'Ворота ' + next + ' из ' + total;
+        return {label:point.hint ? checkpoint + ' · ' + point.hint : checkpoint,point};
+      }
+      return {label:race.phase === 'finished' ? (race.record ? 'Новый личный рекорд' : 'Финиш') : 'Заезд прерван'};
+    }
+
+    function challengeControl() {
+      if (huntActive()) return {label:'Прервать поиск'};
+      if (raceActive()) return {label:'Прервать заезд'};
+      if (photo.active) return {label:'Отложить съёмку'};
+      if (state.vehicle === raceCart) return {label:'Ещё заезд',disabled:Math.abs(actor.v) >= .35};
+      return null;
+    }
+
+    function startRace() {
+      if (landBlocked(raceCart,Challenges.grid.x,Challenges.grid.z,Challenges.grid.heading)) {
+        say('Старт занят · освободи дорожку');
+        return;
+      }
+      Object.assign(raceCart,Challenges.grid,{travel:0,steer:0});
+      Object.assign(race,{phase:'countdown',countdown:RACE_COUNTDOWN,elapsed:0,passed:0,record:false});
+      state.messageTime = 0;
+      change('drive',raceCart,raceCart);
+    }
+
+    function cancelRace() {
+      if (raceActive()) race.phase = 'cancelled';
+    }
+
+    function challengeAction() {
+      if (huntActive()) {
+        hunt.phase = 'idle';
+        hunt.picked.length = 0;
+        say('Поиск грибов прерван');
+      } else if (photo.active) {
+        photo.active = false;
+        say('Продолжить съёмку можно у стойки на причале');
+      } else if (raceActive()) cancelRace();
+      else if (state.vehicle === raceCart && Math.abs(actor.v) < .35) startRace();
+    }
+
     function begin() {
       Object.assign(route, { started:false, completed:0 });
       cancelDelivery();
+      hunt.phase = 'idle';
+      hunt.picked.length = 0;
+      Object.assign(photo,{active:false,completed:0,time:0});
+      Object.assign(visit,{site:null,time:0,score:0,lastHit:-1,won:false});
+      Object.assign(race,{phase:'idle',countdown:0,elapsed:0,passed:0,record:false,paid:false});
       stowWaterLine();
       angling.landed = false;
       carts.forEach((vehicle,i) => Object.assign(vehicle, parking[i], {travel:0,steer:0}));
@@ -204,13 +317,15 @@
       Object.assign(chase,{active:false,lead:0,remaining:0,wins:0});
       Object.assign(state, { money: 600, caught: 0, hotDogs: 0, angle: 0, rideTime: 0, requestStop: false,
         gaitPhase:0, exhausted:false,
-        fishTime: 0, biteAt: 0, snackTime: 0, message: '', messageTime: 0 });
+        fishTime: 0, biteAt: 0, snackTime: 0, snack:null, message: '', messageTime: 0 });
       Object.assign(train, Train.make(stops[0]), { stopIndex: 0, dwell: 34 });
       change('walk', start);
     }
 
     function leaveActivity() {
       if (state.mode === 'sail') return dockVessel();
+      if (visit.site) return exitVenue();
+      if (state.vehicle === raceCart) cancelRace();
       chase.active = false;
       guard.speed = 0;
       state.requestStop = false;
@@ -349,12 +464,54 @@
 
     function motion(dt, keys, yaw, speedMul, stamina) {
       if (state.mode === 'walk') walk(dt, keys, yaw, speedMul, stamina);
-      if (state.mode === 'drive' || state.mode === 'bike') drive(dt, keys, speedMul);
+      if (state.vehicle === raceCart) driveRace(dt,keys);
+      else if (state.mode === 'drive' || state.mode === 'bike') drive(dt, keys, speedMul);
       if (state.mode === 'sail') sail(dt,keys,speedMul);
+    }
+
+    function driveRace(dt, keys) {
+      if (race.phase === 'countdown') {
+        const waiting = Math.min(dt,race.countdown);
+        race.countdown -= waiting;
+        if (race.countdown > 1e-8) return;
+        race.countdown = 0;
+        race.phase = 'running';
+        dt -= waiting;
+      }
+      if (dt <= 0) return;
+      if (!raceActive()) {
+        if (actor.v) drive(dt,EMPTY_INPUT,1);
+        return;
+      }
+      const oldX = actor.x, oldZ = actor.z;
+      drive(dt,keys,1);
+      const cross = Challenges.crossing(Challenges.gates[race.passed],oldX,oldZ,actor.x,actor.z);
+      if (cross !== null) race.passed++;
+      if (race.passed < Challenges.gates.length) {
+        if (cross !== null) world.playSound?.('tick');
+        race.elapsed += dt;
+        return;
+      }
+
+      race.phase = 'finished';
+      race.elapsed = Math.round((race.elapsed + dt * cross) * 100) / 100;
+      race.record = race.best === null || race.elapsed < race.best;
+      world.playSound?.('pick');
+      if (race.record) {
+        race.best = race.elapsed;
+        world.saveRaceBest?.(race.best);
+      }
+      if (!race.paid) {
+        race.paid = true;
+        state.money += RACE_REWARD;
+        say('Заезд пройден · +' + RACE_REWARD + ' ₽');
+      }
     }
 
     function seat() {
       const vehicle = state.vehicle;
+      if (state.mode === 'attraction') return Venues.ridePose(visit.site,visit.time);
+      if (state.mode === 'cafe') return visit.site.seat || null;
       if (state.mode === 'drive') return {...local(vehicle,-.27,.21),heading:vehicle.heading,y:world.height(vehicle.x,vehicle.z) + .63};
       if (state.mode === 'bike') return {...local(vehicle,0,.10),heading:vehicle.heading,y:world.height(vehicle.x,vehicle.z) + .92};
       if (state.mode === 'sail') {
@@ -373,8 +530,9 @@
     }
 
     function syncSeat() {
-      if (state.mode !== 'train' && state.mode !== 'carousel') return;
+      if (state.mode !== 'train' && state.mode !== 'carousel' && state.mode !== 'attraction' && state.mode!=='cafe') return;
       const pose = seat();
+      if (!pose) return;
       Object.assign(actor, { x: pose.x, z: pose.z, heading: pose.heading, v: state.mode === 'train' ? train.speed : 0 });
     }
 
@@ -386,6 +544,46 @@
       }
       state.requestStop = false;
       change('walk', { ...exit, heading });
+      return true;
+    }
+
+    function enterVenue(site) {
+      if (site.price && !pay(site.price)) return;
+      Object.assign(visit,{site,time:0,score:0,lastHit:-1,won:false});
+      const mode = site.type==='cafe' ? 'cafe' : site.type==='gallery' ? 'gallery' : 'attraction';
+      change(mode,site.gate);
+      syncSeat();
+    }
+
+    function exitVenue() {
+      const site = visit.site;
+      if (!site) return false;
+      const gate = site.gate;
+      const clear = [gate, ...[-.8,.8,-1.6,1.6].map(side => local(gate,side,.38)),local(gate,0,1.4)];
+      if (!exitAt(clear,gate.heading)) return false;
+      visit.site = null;
+      return true;
+    }
+
+    function orderDish(id) {
+      const dish = Venues.dishes.find(item => item.id===id);
+      if (state.mode !== 'cafe' || !dish || state.snackTime || !pay(dish.price)) return false;
+      state.snack = dish;
+      state.snackTime = dish.seconds;
+      say(dish.title + ' · −' + dish.price + ' ₽');
+      return true;
+    }
+
+    function galleryTarget() {
+      return state.mode==='gallery' && visit.time<visit.site.duration ? Venues.targetAt(visit.time) : null;
+    }
+
+    function hitGallery(index) {
+      const target = galleryTarget();
+      if (!target || target.index!==index || target.turn===visit.lastHit) return false;
+      visit.lastHit=target.turn;
+      visit.score+=target.bonus ? 3 : 1;
+      world.playSound?.('pick');
       return true;
     }
 
@@ -497,16 +695,26 @@
     }
 
     function tick(dt, stamina) {
+      if (photoTask()?.id === 'gull') photo.time += dt;
+      if (visit.site && (state.mode==='attraction' || state.mode==='gallery') && visit.time<visit.site.duration) {
+        visit.time=Math.min(visit.site.duration,visit.time+dt);
+        if (state.mode==='gallery' && visit.time===visit.site.duration && visit.score>=10) {
+          visit.won=true;
+          state.money+=100;
+          say('Приз в тире · +100 ₽');
+        }
+      }
       if (state.mode === 'walk' && routeStep()?.id === 'fountain' && distanceTo(fountain) <= 12) {
         completeRouteStep('fountain');
       }
       if (state.messageTime > 0) state.messageTime = Math.max(0, state.messageTime - dt);
       tickChase(dt);
-      if (state.snackTime > 0 && state.mode === 'walk') {
+      if (state.snackTime > 0 && (state.mode === 'walk' || state.mode === 'cafe')) {
         state.snackTime = Math.max(0, state.snackTime - dt);
         if (!state.snackTime) {
-          actor.stamina = stamina;
-          say('Хот-дог съеден · силы восстановлены');
+          actor.stamina = state.snack ? Math.min(stamina,actor.stamina+state.snack.restore) : stamina;
+          say(state.snack ? 'Перекус окончен · силы пополнены' : 'Хот-дог съеден · силы восстановлены');
+          state.snack = null;
         }
       }
       if (state.mode === 'carousel' && state.rideTime < RIDE_TIME) {
@@ -549,12 +757,16 @@
         { id: 'bike', name: 'Велосипед', color: '#7ed691', x:bike.x, z:bike.z },
         ...vessels.map(vessel => ({id:vessel.kind,name:vessel.name,color:'#78cbff',...vessel.board})),
         { id: 'chase', name: 'Догонялки с охранником', color: '#ffad75', x:guard.x, z:guard.z },
+        { id: 'mushrooms', name: 'Лесная корзинка', color: '#e2a769', ...Challenges.basket },
+        { id: 'race', name: 'Гонка на электромобиле', color: '#adf2be', ...Challenges.raceSign },
+        { id: 'photo', name: 'Фотоохота у воды', color: '#edb997', ...photoCourse.station },
         { id: 'train', name: 'Паровозик', color: '#ffa665', ...trainPoint },
         { id: 'carousel', name: 'Свадебная карусель', color: '#ff9aa5', ...rideGate },
         { id: 'food-avenue', name: 'Хот-дог у каруселей', color: '#ffe27c', ...CentralAlley.hotdogAccess },
         { id: 'food', name: 'Хот-доги', color: '#ffe27c', ...food },
         { id: 'fish', name: 'Рыбалка', color: '#95dcaa', ...cast },
         { id: 'shore', name: 'Подход к причалу', color: '#78cbff', ...shore },
+        ...venuePlaces,
         ...(world.places || [])
       ];
     }
@@ -565,7 +777,6 @@
         ...carts.map(vehicle => ({id:'drive',point:vehicle,range:2.45,vehicle})),
         { id:'bike',point:bike,range:1.65,vehicle:bike },
         ...vessels.map(vehicle => ({id:vehicle.kind,point:vehicle.board,range:1.46,vehicle})),
-        { id:'chase',point:guard,range:2.65 },
         { id: 'carousel', point: rideGate, range: 2.35 },
         { id: 'food', point: food, range: 1.9 },
         { id: 'food', point: CentralAlley.hotdogAccess, range: 1.65 },
@@ -573,16 +784,34 @@
         ...onTrain.map(point => ({ id: 'train', point, range: 2.25 })),
         ...platforms.map(point => ({ id: 'platform', point, range: 2.1 }))
       ];
-      if (!routeStep()) targets.push(delivery.phase === 'carrying'
+      if (!huntActive() && !photo.active) targets.push({id:'chase',point:guard,range:2.65});
+      if (!routeStep() && !huntActive() && !photo.active) targets.push(delivery.phase === 'carrying'
         ? {id:'order-dropoff', point:orderDropoff, range:1.7}
         : {id:'order-pickup', point:orderPickup, range:1.6});
+      if (canStartChallenge()) {
+        targets.push({id:'race-start',point:Challenges.raceSign,range:2.6});
+        if (hunt.phase === 'idle') targets.push({id:'hunt-start',point:Challenges.basket,range:2.4});
+        if (photo.completed < Photo.tasks.length) targets.push({id:'photo-start',point:photoCourse.station,range:2.35});
+      }
+      if (hunt.phase === 'search') Challenges.mushrooms.forEach((point,index) => {
+        if (!hunt.picked.includes(index)) targets.push({id:'mushroom',point,index,range:1.25});
+      });
+      if (hunt.phase === 'return') targets.push({id:'hunt-finish',point:Challenges.basket,range:2.4});
+      targets.push(...venueTargets);
       return targets.filter(({ point, range }) => distanceTo(point) <= range)
         .sort((a, b) => Number(a.id === 'platform') - Number(b.id === 'platform') || distanceTo(a.point) - distanceTo(b.point))[0];
     }
 
     function prompt() {
       switch (state.mode) {
-        case 'drive': return { label: Math.abs(actor.v) < .35 ? 'Выйти из машинки' : 'Останови машинку, чтобы выйти', disabled: Math.abs(actor.v) >= .35 };
+        case 'attraction': return {label:visit.time<visit.site.duration?'Закончить поездку':'Сойти с аттракциона'};
+        case 'gallery': return {label:'Выйти из тира'};
+        case 'cafe': return {label:'Выйти из кафе'};
+        case 'drive': {
+          const moving = Math.abs(actor.v) >= .35;
+          if (state.vehicle === raceCart && moving) return null;
+          return {label:moving ? 'Останови машинку, чтобы выйти' : 'Выйти из машинки',disabled:moving};
+        }
         case 'bike': return { label: Math.abs(actor.v) < .35 ? 'Сойти с велосипеда' : 'Остановись, чтобы сойти', disabled: Math.abs(actor.v) >= .35 };
         case 'sail':
           if (angling.phase === 'reeling') return {id:'stow-line', label:'Смотать леску'};
@@ -607,6 +836,15 @@
         case 'boat': return {id,vehicle,label:'Сесть в лодку · ' + vehicle.price + ' ₽'};
         case 'catamaran': return {id,vehicle,label:'Сесть на катамаран · ' + vehicle.price + ' ₽'};
         case 'chase': return {id,label:'Начать догонялки · ' + CHASE_TIME + ' с'};
+        case 'hunt-start': return {id,label:'Начать «Лесную корзинку»'};
+        case 'mushroom': return {id,index:target.index,label:'Собрать грибы'};
+        case 'hunt-finish': return {id,label:'Сдать грибы · +' + MUSHROOM_REWARD + ' ₽'};
+        case 'race-start': return {id,label:'Старт гонки · бесплатно'};
+        case 'photo-start': return {id,label:photo.completed ? 'Продолжить фотоохоту' : 'Начать фотоохоту'};
+        case 'venue': {
+          const {site}=target;
+          return {id,site,label:site.type==='cafe' ? 'Меню · ' + site.title : site.title+' · '+site.price+' ₽'};
+        }
         case 'train': return { id, label: 'Сесть в паровозик · ' + TRAIN_TICKET + ' ₽' };
         case 'platform': return { id, label: 'Остановка паровозика', disabled: true };
         case 'carousel': return { id, label: 'На карусель · ' + RIDE_TICKET + ' ₽' };
@@ -615,7 +853,8 @@
         case 'order-pickup': return { id, label:'Взять заказ для проката' };
         case 'order-dropoff': return { id, label:'Отдать заказ' };
       }
-      return null;
+      const visitor = world.nearVisitor?.(actor.x,actor.z);
+      return visitor ? {id:'visitor',label:'Поговорить',visitor} : null;
     }
 
     function pay(price) {
@@ -631,11 +870,16 @@
       const action = prompt();
       if (!action || action.disabled) return;
       switch (state.mode) {
+        case 'attraction':
+        case 'gallery':
+        case 'cafe':
+          exitVenue();
+          return;
         case 'drive':
         case 'bike': {
           const vehicle = state.vehicle;
           const exits = [1,-1].flatMap(sign => [0,-.7,.72].map(back => local(vehicle,sign * (vehicle.radius + .54),back)));
-          exitAt(exits,vehicle.heading);
+          if (exitAt(exits,vehicle.heading) && vehicle === raceCart) cancelRace();
           return;
         }
         case 'sail':
@@ -691,6 +935,36 @@
         case 'chase-stop':
           finishChase('Догонялки закончены');
           break;
+        case 'hunt-start':
+          hunt.phase = 'search';
+          say('Собери грибы в шести местах и вернись к корзинке');
+          break;
+        case 'mushroom':
+          hunt.picked.push(action.index);
+          if (hunt.picked.length === Challenges.mushrooms.length) hunt.phase = 'return';
+          state.messageTime = 0;
+          world.playSound?.('pick');
+          break;
+        case 'hunt-finish':
+          hunt.phase = 'complete';
+          state.money += MUSHROOM_REWARD;
+          world.playSound?.('pick');
+          say('Лесная корзинка собрана · +' + MUSHROOM_REWARD + ' ₽');
+          break;
+        case 'race-start':
+          startRace();
+          break;
+        case 'photo-start':
+          photo.active = true;
+          photo.time = 0;
+          say('Найди точку съёмки по стрелке и открой камеру');
+          break;
+        case 'venue':
+          enterVenue(action.site);
+          break;
+        case 'visitor':
+          say(action.visitor);
+          break;
         case 'train':
           if (pay(TRAIN_TICKET)) {
             change('train', train.units[1]);
@@ -707,6 +981,7 @@
         case 'food':
           if (pay(HOT_DOG)) {
             state.snackTime = 3.5;
+            state.snack = null;
             state.hotDogs++;
             say('Хот-дог куплен · −' + HOT_DOG + ' ₽');
             completeRouteStep('food');
@@ -731,7 +1006,8 @@
 
     function trainObstacles() {
       const obstacles = state.mode === 'train' || state.vehicle ? [] : [actor];
-      for (const vehicle of landVehicles) {
+      const vehicles = state.vehicle === raceCart ? [...landVehicles,raceCart] : landVehicles;
+      for (const vehicle of vehicles) {
         for (const back of [-vehicle.axle,0,vehicle.axle]) {
           obstacles.push({...local(vehicle,0,back),trainClearance:vehicle.radius});
         }
@@ -743,7 +1019,8 @@
     return { state, begin, leaveActivity, motion, tick, act, prompt, seat, destinations, trainObstacles,
       walkBlocked, cartBlocked, waterBlocked, trainStations, ride, rideGate, cast, bobber,
       route, routeStep, startRoute, routeLength:routeSteps.length,
-      trackDelivery, cancelDelivery, deliveryStep, sailingGoal, stopWalking };
+      trackDelivery, cancelDelivery, deliveryStep, challengeStep, challengeControl, challengeAction, sailingGoal, stopWalking,
+      photoTask, openPhotoCamera, recordPhoto, orderDish, galleryTarget, hitGallery, exitVenue };
   }
 
   function clearsTree(x, z) {
@@ -752,7 +1029,7 @@
     return Math.abs(across) < 2.05 && along > -1 && along < dock.length;
   }
 
-  const api = { create, start, local, parking, bicycle, tours, dock, berths, fishingGround, dockHeight, clearsTree,
+  const api = { create, start, local, parking, bicycle, tours, dock, berths, fishingGround, photoCourse, dockHeight, clearsTree,
     cameraClearance, stops, CART_AXLE };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ParkOuting = api;

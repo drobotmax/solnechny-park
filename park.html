@@ -68,10 +68,12 @@
   #outingPlaces { font: inherit; color: #eee6d8; background: #212721; border: 1px solid #50574b; border-radius: 3px;
     padding: 4px 6px; width: 100%; max-width: 222px; margin-top: 5px; }
   #outingGoal { color: #f4efd9; margin-top: 4px; font-variant-numeric: tabular-nums; }
-  #outingRoute { margin-top: 7px; min-height: 32px; padding: 4px 7px; color: #f4d082; border-color: #685a40; }
-  #outingRoute:hover { color: #fff0cc; border-color: currentColor; }
+  #outingRoute, #outingChallengeControl { margin-top: 7px; min-height: 32px; padding: 4px 7px; color: #f4d082; border-color: #685a40; }
+  #outingRoute:hover, #outingChallengeControl:hover:not(:disabled) { color: #fff0cc; border-color: currentColor; }
+  #outingChallengeControl:disabled { opacity: .62; cursor: default; }
   body.outing-mounted #outingRoute { display: none; }
   #outingTask { color: #f4d082; margin-top: 7px; overflow-wrap: break-word; }
+  #outingRaceClock { color: #a9edca; margin-top: 4px; font-variant-numeric: tabular-nums; }
   #outingReel label { display: grid; grid-template-columns: 8em minmax(0,1fr); align-items: center; gap: 5px; margin-top: 5px; }
   #outingReel progress { width: 100%; height: 10px; accent-color: #87bd8b; }
   #outingTension.high { accent-color: #ef795e; }
@@ -94,8 +96,12 @@
     #hud .help { display: none; }
     #outingPrompt { bottom: calc(max(16px, env(safe-area-inset-bottom)) + 128px); }
     #outingAction kbd:not([hidden]) { display: none; }
-    body.outing #panel { top: 199px; }
-    #outingRoute { min-height: 44px; }
+    body.outing #panelHome #panel {
+      --panel-top: max(199px, calc(var(--park-hud-height, 175px) + 24px));
+      top: var(--panel-top);
+      max-height: calc(100vh - var(--panel-top) - 16px);
+    }
+    #outingRoute, #outingChallengeControl { min-height: 44px; }
     #compass { top: auto; bottom: 150px; }
     #place { bottom: 150px; display: none; }
   }
@@ -108,7 +114,9 @@
   body.calibration #status, body.calibration #grain,
   body.calibration #visitDetails { display: none; }
 </style>
-<link rel="stylesheet" href="park-menu.css?v=20261128-safari">
+<link rel="stylesheet" href="park-menu.css?v=20261129-photo">
+<link rel="stylesheet" href="park-photo.css?v=20261129-photo">
+<link rel="stylesheet" href="park-world.css?v=20261129-world">
 </head>
 <body class="menu-open">
 <div id="stage" tabindex="-1" inert><canvas id="c"></canvas><div id="grain"></div></div>
@@ -121,6 +129,12 @@
     <div id="outingGoal" hidden><span id="outingArrow">↑</span><span id="outingDistance"></span></div>
     <button id="outingRoute" type="button">Начать маршрут</button>
     <div id="outingTask" role="status" hidden></div>
+    <div id="outingRaceClock" aria-hidden="true" hidden></div>
+    <button id="outingChallengeControl" type="button" hidden></button>
+    <div id="outingPhotoTools" hidden>
+      <button id="photoOpen" type="button" title="F">Камера</button>
+      <button id="photoAlbumOpen" type="button" aria-haspopup="dialog">Альбом</button>
+    </div>
     <div id="outingReel" hidden>
       <label>Подмотка <progress id="outingLineProgress" max="1" value="0"></progress></label>
       <label>Натяжение <progress id="outingTension" max="1" value="0"></progress></label>
@@ -152,6 +166,51 @@
     <button id="outingDockReturn" type="button" hidden>К причалу</button>
   </div>
 </div>
+<div id="photoView" hidden>
+  <div id="photoTitle"></div>
+  <div class="photo-frame" aria-hidden="true"><span class="photo-ticks"></span></div>
+  <i class="photo-anchor" id="photoMarker" aria-hidden="true" hidden></i>
+  <i class="photo-anchor" id="photoMarkerAlt" aria-hidden="true" hidden></i>
+  <div class="photo-controls">
+    <p id="photoFeedback" role="status"></p>
+    <div class="photo-actions">
+      <button id="photoExit" type="button">Назад <kbd aria-hidden="true">F</kbd></button>
+      <div class="photo-zoom" role="group" aria-label="Приближение">
+        <button type="button" data-zoom="1" aria-label="Без приближения" aria-pressed="true">1×</button>
+        <button type="button" data-zoom="2" aria-label="Приблизить в два раза" aria-pressed="false">2×</button>
+        <button type="button" data-zoom="4" aria-label="Приблизить в четыре раза" aria-pressed="false">4×</button>
+      </div>
+      <button id="photoShoot" type="button">Снять <kbd aria-hidden="true">E</kbd></button>
+    </div>
+  </div>
+</div>
+<dialog id="photoAlbum" aria-labelledby="photoAlbumTitle">
+  <header><h2 id="photoAlbumTitle">Альбом фотоохоты</h2><form method="dialog"><button type="submit">Закрыть</button></form></header>
+  <ul id="photoAlbumList"></ul>
+</dialog>
+<div id="venueInfo" hidden>
+  <h2 id="venueName"></h2>
+  <p id="venueDetails"></p>
+  <div id="cafeDishes" hidden></div>
+  <p id="venueNotice" role="status"></p>
+  <button id="venueExit" type="button">Выйти <kbd aria-hidden="true">E</kbd></button>
+</div>
+<div id="galleryTargets" aria-label="Мишени тира" hidden></div>
+<section id="survivalHud" aria-label="Ночь заражённых" hidden>
+  <h2>Ночь заражённых</h2>
+  <p id="survivalWave"></p>
+  <p id="survivalLife"></p><progress id="survivalHealth" max="5" aria-label="Здоровье"></progress>
+  <p id="survivalScore"></p>
+  <progress id="survivalEnergy" max="4" aria-label="Выносливость"></progress>
+  <progress id="survivalCharge" max="1" aria-label="Импульс готов"></progress>
+</section>
+<div id="survivalAim" aria-hidden="true" hidden></div>
+<button type="button" id="survivalPulse" hidden>Импульс <kbd aria-hidden="true">Пробел</kbd></button>
+<section id="survivalEnd" aria-label="Итог выживания" hidden>
+  <h2>Ночь закончилась</h2><p id="survivalResult"></p>
+  <button id="survivalRestart" type="button">Сыграть ещё</button>
+  <button id="survivalHome" type="button">В меню</button>
+</section>
 <div id="panelHome">
   <div id="panel" class="box">
     <div class="head"><span>Настройки</span><button id="toggle" type="button" title="H" aria-label="Настройки игры" aria-expanded="true">−</button></div>
@@ -217,6 +276,12 @@
             <button type="button" data-start-tour="rentals" data-game-start disabled><strong>Прокат</strong><span>Машинки и велосипед</span></button>
             <button type="button" data-start-tour="boats" data-game-start disabled><strong>Причал</strong><span>Лодка и катамаран</span></button>
             <button type="button" data-start-tour="chase" data-game-start disabled><strong>Догонялки</strong><span>Охранник · 25 секунд</span></button>
+            <button type="button" data-start-tour="mushrooms" data-game-start disabled><strong>Лесная корзинка</strong><span>Сбор грибов по подсказкам</span></button>
+            <button type="button" data-start-tour="race" data-game-start disabled><strong>Гонка на время</strong><span>Электромобиль · 7 ворот</span></button>
+            <button type="button" data-start-tour="photo" data-game-start disabled><strong>Фотоохота у воды</strong><span>Три задания на причале и с воды</span></button>
+            <button type="button" data-start-tour="rides" data-game-start disabled><strong>Аттракционы</strong><span>От колеса обозрения до горок</span></button>
+            <button type="button" data-start-tour="cafe" data-game-start disabled><strong>Тропиканка</strong><span>Зайти в кафе</span></button>
+            <button type="button" data-start-tour="gallery" data-game-start disabled><strong>Тир</strong><span>Сбивай светящиеся мишени</span></button>
           </div>
           <button id="newWalk" type="button" data-game-start disabled hidden>Прогулка от входа</button>
         </div>
@@ -227,6 +292,8 @@
           <button id="visitZoo" type="button" data-game-start disabled>В зоопарк</button>
           <button id="visitBridge" type="button" data-game-start disabled>К подвесному мосту</button>
         </div>
+        <h2>Отдельный режим</h2>
+        <button id="survive" type="button" data-game-start disabled><strong>Ночь заражённых · 18+</strong><span>Выживание, волны и рекорд</span></button>
       </div>
     </section>
     <section id="menuSettings" hidden>
@@ -240,6 +307,8 @@
         <div><dt>Бег пешком</dt><dd><kbd class="key-help">Shift</kbd><span class="touch-help">Удерживай «Бег»</span></dd></div>
         <div><dt>Сесть, купить, поиграть</dt><dd><span class="key-help"><kbd>E</kbd> или </span>кнопка у объекта</dd></div>
         <div><dt>Камера</dt><dd>Потяни экран, чтобы оглядеться. <span class="key-help">Колесо меняет масштаб.</span><span class="touch-help">Сведи или разведи два пальца для масштаба.</span></dd></div>
+        <div><dt>Фотоохота</dt><dd><span class="key-help"><kbd>F</kbd> открывает камеру, <kbd>E</kbd> снимает. Наводи стрелками или перетаскиванием.</span><span class="touch-help">Открой «Камеру», потяни кадр пальцем и нажми «Снять».</span></dd></div>
+        <div><dt>Ночь заражённых</dt><dd>Потяни экран для прицела, убегай и выпускай импульсы <span class="key-help">клавишей <kbd>Пробел</kbd>.</span><span class="touch-help">кнопкой «Импульс».</span></dd></div>
         <div><dt>Пауза</dt><dd><span class="key-help"><kbd>Esc</kbd> или </span>кнопка «Пауза»</dd></div>
       </dl>
     </section>
@@ -274,25 +343,32 @@
 <script src="park-khutorok-lane.js?v=20261028-khutorok-toilet4"></script>
 <script src="park-suspension-bridge.js?v=20261102"></script>
 <script src="park-zoo.js?v=20261102"></script>
-<script src="park-outing.js?v=20261128-pier"></script>
+<script src="park-challenges.js?v=20261129-quests"></script>
+<script src="park-photo.js?v=20261129-photo"></script>
+<script src="park-venues.js?v=20261129-world"></script>
+<script src="park-survival.js?v=20261129-world"></script>
+<script src="park-outing.js?v=20261129-world"></script>
 <script src="park-opposite-bank.js?v=20261129-shore3"></script>
-<script src="park-outing-meshes.js?v=20261129-shore"></script>
+<script src="park-outing-meshes.js?v=20261129-world"></script>
 <script src="park-island.js?v=20261128-forest-contacts"></script>
 <script src="park-shore-roof.js?v=20261128-surfaces"></script>
 <script src="park-administration.js?v=20261128-surfaces"></script>
 <script src="park-rink-site.js?v=20261128-layout2"></script>
 <script src="park-planetarium.js?v=20261128-surfaces"></script>
-<script src="park-ferris.js?v=20261128-layout3"></script>
+<script src="park-ferris.js?v=20261129-surfaces"></script>
 <script src="park-east-courts.js?v=20261128-layout4"></script>
-<script src="park-meshes.js?v=20261128-lighting1"></script>
+<script src="park-facades.js?v=20261129-surfaces"></script>
+<script src="park-meshes.js?v=20261129-surfaces"></script>
 <script src="park-stroller.js?v=20261023-stroller1"></script>
 <script src="park-atmosphere.js?v=20261128-lighting1"></script>
 <script src="park-performance.js?v=20261128-tree-lod"></script>
-<script src="park-streaming.js"></script>
+<script src="park-streaming.js?v=20261129-surfaces"></script>
 <script src="small-wildlife.js?v=20261021-small-animals"></script>
 <script src="jay-voice.js?v=20261021-sonogram"></script>
 <script src="park-gaussians.js?v=20261128-scan2"></script>
 <script src="park-wake.js?v=20261128-water-detail"></script>
-<script src="park.js?v=20261129-visual1"></script>
+<script src="park-photo-ui.js?v=20261129-photo"></script>
+<script src="park-world-ui.js?v=20261129-world"></script>
+<script src="park.js?v=20261129-surfaces"></script>
 </body>
 </html>

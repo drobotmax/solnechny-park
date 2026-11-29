@@ -18,7 +18,7 @@
     this.limit = concurrency || 2; this.resident = new Map(); this.pending = new Map();
     this.loaded=0; this.evicted=0; this.failed = new Map(); this.x = 0; this.z = 0; this.radius = 0;
   }
-  Stream.prototype.distance = function (e) { return Math.hypot(e.cx-this.x,e.cz-this.z); };
+  Stream.prototype.distance = function (e) { return Math.max(0,Math.hypot(e.cx-this.x,e.cz-this.z)-(e.loadRadius||0)); };
   Stream.prototype.update = function (x,z,radius) {
     this.x=x; this.z=z; this.radius=radius;
     var self=this;
