@@ -116,7 +116,7 @@
 </style>
 <link rel="stylesheet" href="park-menu.css?v=20261129-photo">
 <link rel="stylesheet" href="park-photo.css?v=20261129-photo">
-<link rel="stylesheet" href="park-world.css?v=20261129-world">
+<link rel="stylesheet" href="park-world.css?v=20261129-survival">
 </head>
 <body class="menu-open">
 <div id="stage" tabindex="-1" inert><canvas id="c"></canvas><div id="grain"></div></div>
@@ -197,15 +197,35 @@
 </div>
 <div id="galleryTargets" aria-label="Мишени тира" hidden></div>
 <section id="survivalHud" aria-label="Ночь заражённых" hidden>
-  <h2>Ночь заражённых</h2>
+  <h2>Ночь заражённых <small>18+</small></h2>
   <p id="survivalWave"></p>
-  <p id="survivalLife"></p><progress id="survivalHealth" max="5" aria-label="Здоровье"></progress>
-  <p id="survivalScore"></p>
+  <div class="survival-health"><span id="survivalLife"></span><progress id="survivalHealth" max="5" aria-label="Здоровье"></progress></div>
   <progress id="survivalEnergy" max="4" aria-label="Выносливость"></progress>
-  <progress id="survivalCharge" max="1" aria-label="Импульс готов"></progress>
+  <p id="survivalScore"></p>
 </section>
-<div id="survivalAim" aria-hidden="true" hidden></div>
-<button type="button" id="survivalPulse" hidden>Импульс <kbd aria-hidden="true">Пробел</kbd></button>
+<div id="survivalAim" aria-hidden="true" hidden><i></i><i></i><i></i><i></i></div>
+<div id="survivalControls" hidden>
+  <div class="survival-equipment">
+    <nav id="survivalWeapons" aria-label="Оружие">
+      <button type="button" data-weapon="axe" aria-pressed="false"><kbd>1</kbd><i></i><span>Топор</span></button>
+      <button type="button" data-weapon="pistol" aria-pressed="true"><kbd>2</kbd><i></i><span>Пистолет</span></button>
+      <button type="button" data-weapon="shotgun" aria-pressed="false"><kbd>3</kbd><i></i><span>Дробовик</span></button>
+    </nav>
+    <div class="survival-readout">
+      <div id="survivalAmmo" aria-label="Патроны"><strong id="survivalMagazine"></strong><span id="survivalReserve"></span></div>
+      <div id="survivalActionNote" aria-live="polite"></div>
+      <progress id="survivalReloadProgress" max="1" aria-label="Перезарядка" hidden></progress>
+    </div>
+  </div>
+  <div class="survival-actions">
+    <button type="button" id="survivalReload">Перезарядить <kbd>R</kbd></button>
+    <button type="button" id="survivalFire"><span>Огонь</span><kbd>Пробел</kbd></button>
+  </div>
+  <div id="survivalPointerHelp">
+    <span>ЛКМ — огонь · ПКМ — обзор</span>
+    <button type="button" id="survivalMouse">Захватить мышь</button>
+  </div>
+</div>
 <section id="survivalEnd" aria-label="Итог выживания" hidden>
   <h2>Ночь закончилась</h2><p id="survivalResult"></p>
   <button id="survivalRestart" type="button">Сыграть ещё</button>
@@ -296,7 +316,7 @@
           <button id="visitBridge" type="button" data-game-start disabled>К подвесному мосту</button>
         </div>
         <h2>Отдельный режим</h2>
-        <button id="survive" type="button" data-game-start disabled><strong>Ночь заражённых · 18+</strong><span>Выживание, волны и рекорд</span></button>
+        <button id="survive" type="button" data-game-start disabled><strong>Ночь заражённых · 18+</strong><span>Шутер от первого лица · волны и рекорд</span></button>
       </div>
     </section>
     <section id="menuSettings" hidden>
@@ -311,7 +331,7 @@
         <div><dt>Сесть, купить, поиграть</dt><dd><span class="key-help"><kbd>E</kbd> или </span>кнопка у объекта</dd></div>
         <div><dt>Камера</dt><dd>Потяни экран, чтобы оглядеться. <span class="key-help">Колесо меняет масштаб.</span><span class="touch-help">Сведи или разведи два пальца для масштаба.</span></dd></div>
         <div><dt>Фотоохота</dt><dd><span class="key-help"><kbd>F</kbd> открывает камеру, <kbd>E</kbd> снимает. Наводи стрелками или перетаскиванием.</span><span class="touch-help">Открой «Камеру», потяни кадр пальцем и нажми «Снять».</span></dd></div>
-        <div><dt>Ночь заражённых</dt><dd>Потяни экран для прицела, убегай и выпускай импульсы <span class="key-help">клавишей <kbd>Пробел</kbd>.</span><span class="touch-help">кнопкой «Импульс».</span></dd></div>
+        <div><dt>Ночь заражённых</dt><dd><span class="key-help">ЛКМ или <kbd>Пробел</kbd> — атака. <kbd>1</kbd>–<kbd>3</kbd> — оружие, <kbd>R</kbd> — перезарядка. ПКМ или <kbd>Q</kbd>/<kbd>E</kbd> — обзор.</span><span class="touch-help">Потяни сцену, чтобы прицелиться, и нажми «Огонь». Оружие и перезарядка внизу.</span></dd></div>
         <div><dt>Пауза</dt><dd><span class="key-help"><kbd>Esc</kbd> или </span>кнопка «Пауза»</dd></div>
       </dl>
     </section>
@@ -349,10 +369,10 @@
 <script src="park-challenges.js?v=20261129-quests"></script>
 <script src="park-photo.js?v=20261129-photo"></script>
 <script src="park-venues.js?v=20261129-waterfront"></script>
-<script src="park-survival.js?v=20261129-world"></script>
+<script src="park-survival.js?v=20261129-survival"></script>
 <script src="park-outing.js?v=20261129-audio"></script>
 <script src="park-opposite-bank.js?v=20261129-shore3"></script>
-<script src="park-outing-meshes.js?v=20261129-waterfront"></script>
+<script src="park-outing-meshes.js?v=20261129-survival"></script>
 <script src="park-island.js?v=20261129-waterfront"></script>
 <script src="park-shore-roof.js?v=20261128-surfaces"></script>
 <script src="park-administration.js?v=20261128-surfaces"></script>
@@ -367,11 +387,11 @@
 <script src="park-performance.js?v=20261128-tree-lod"></script>
 <script src="park-streaming.js?v=20261129-surfaces"></script>
 <script src="small-wildlife.js?v=20261021-small-animals"></script>
-<script src="park-audio.js?v=20261129-audio"></script>
+<script src="park-audio.js?v=20261129-survival"></script>
 <script src="park-gaussians.js?v=20261128-scan2"></script>
 <script src="park-wake.js?v=20261128-water-detail"></script>
 <script src="park-photo-ui.js?v=20261129-photo"></script>
-<script src="park-world-ui.js?v=20261129-world"></script>
-<script src="park.js?v=20261129-audio"></script>
+<script src="park-world-ui.js?v=20261129-survival"></script>
+<script src="park.js?v=20261129-survival"></script>
 </body>
 </html>

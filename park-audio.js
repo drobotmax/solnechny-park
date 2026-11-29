@@ -15,7 +15,8 @@
     pick: [2,'fx',.38], coin: [2,'fx',.40], tick: [1,'fx',.29], bump: [2,'fx',.46],
     shutter: [2,'fx',.54], splash: [2,'fx',.49], bite: [1,'fx',.37], reel: [1,'fx',.24],
     serve: [1,'fx',.27], board: [1,'fx',.31], latch: [1,'fx',.36],
-    pulse: [1,'fx',.32], point: [1,'fx',.30], contact: [1,'fx',.43], over: [1,'fx',.42]
+    pistol: [1,'fx',.60], shotgun: [1,'fx',.67], swing: [1,'fx',.55], reload: [1,'fx',.38],
+    point: [1,'fx',.30], contact: [1,'fx',.43], over: [1,'fx',.42]
   };
   const beds = {
     wind: [20,'world'], shore: [18,'world'], fountain: [14,'world'], crowd: [18,'world'],

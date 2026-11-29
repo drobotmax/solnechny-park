@@ -42,7 +42,7 @@ and the drake cue uses a separate filtered excerpt of the mallard recording.
 | `flap` | [5ro4](<https://freesound.org/people/5ro4/sounds/611106/>) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `latch`, `shutter`, `tick` | [khenshom](<https://freesound.org/people/khenshom/sounds/516486/>) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `coin`, `point` | [altfuture](<https://freesound.org/people/altfuture/sounds/174629/>) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `bite`, `pulse`, `shore`, `splash`, `wake` | [SoundsLikeYukon](<https://freesound.org/people/SoundsLikeYukon/sounds/758708/>) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `bite`, `shore`, `splash`, `wake` | [SoundsLikeYukon](<https://freesound.org/people/SoundsLikeYukon/sounds/758708/>) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `bike`, `reel` | [stib](<https://freesound.org/people/stib/sounds/494328/>) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `serve` | [Glitchedtones](<https://freesound.org/people/Glitchedtones/sounds/343029/>) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `wind` | [Anya_Media](<https://freesound.org/people/Anya_Media/sounds/523389/>) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
@@ -50,3 +50,7 @@ and the drake cue uses a separate filtered excerpt of the mallard recording.
 | `crowd` | [xkeril](<https://freesound.org/people/xkeril/sounds/741283/>) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `ride`, `train` | [Julian_Eftei](<https://freesound.org/people/Julian_Eftei/sounds/825616/>) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `wheel` | [FOSSarts](<https://freesound.org/people/FOSSarts/sounds/740124/>) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `pistol` | [LeMudCrab, Pistol Shot](https://freesound.org/people/LeMudCrab/sounds/163456/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `shotgun` | [LeMudCrab, Shotgun Shot](https://freesound.org/people/LeMudCrab/sounds/163455/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `swing` | [gristi, snd_swing_whoosh.wav](https://freesound.org/people/gristi/sounds/562191/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `reload` | [LilMati, Shotgun, Ready 01.wav](https://freesound.org/people/LilMati/sounds/383933/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |

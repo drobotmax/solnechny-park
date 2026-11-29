@@ -4,7 +4,7 @@
 }
 #venueInfo h2, #survivalHud h2 { margin: 0 0 7px; font: inherit; font-weight: 750; font-size: 17px; }
 #venueInfo p, #survivalHud p { margin: 6px 0; }
-#venueInfo button, #survivalEnd button, #survivalPulse {
+#venueInfo button, #survivalEnd button {
   min-height: 44px; padding: 7px 12px; border: 1px solid #8c8e71; border-radius: 7px;
   background: #28382a; color: #faf1db; font: inherit; font-weight: 650; cursor: pointer;
 }
@@ -23,34 +23,142 @@ body.gallery-mode #mini { display: none; }
 }
 .gallery-target[data-lit="true"] { background: radial-gradient(circle, #fbf4ae 12%, #82db87 17% 30%, #154835 32% 54%, #98e79c 56%); box-shadow: 0 0 18px #9bff9a; }
 .gallery-target[data-bonus="true"] { background: radial-gradient(circle, #fff2be 12%, #ee9e3b 17% 30%, #613819 32% 54%, #f0bf56 56%); box-shadow: 0 0 18px #ffa841; }
-.gallery-target:focus-visible, #survivalPulse:focus-visible { outline: 2px solid #fef2b3; outline-offset: 3px; }
+.gallery-target:focus-visible { outline: 2px solid #fef2b3; outline-offset: 3px; }
 
 #survive { width: 100%; padding: 10px 12px; text-align: left; border-color: #805a92; background: #372844; }
 #survive strong { display: block; margin-bottom: 3px; }
 #survive span { color: #e6cfef; font-size: 12px; }
-body.survival #stage::after { content: ''; position: absolute; inset: 0; pointer-events: none;
-  background: radial-gradient(ellipse at 50% 48%, #2b214900 32%, #25173b86 100%),linear-gradient(#30274a35,#1e163c32); }
-body.survival-hit #stage::after { box-shadow: inset 0 0 94px #ad4c776b; }
-body.survival :is(#hud, #panelHome, #compass, #outingPrompt, #place, #mini, #pad [data-k="view"]) { display: none; }
-#survivalHud { border-color: #816a95; background: #231a32ec; width: min(232px, calc(100vw - 139px)); }
-#survivalHud progress { display: block; accent-color: #cfb4eb; width: 100%; height: 9px; margin-top: 4px; }
-#survivalHud progress:first-of-type { accent-color: #db8ba5; }
-#survivalLife { font-variant-numeric: tabular-nums; }
-#survivalPulse {
-  position: fixed; z-index: 7; bottom: max(22px, env(safe-area-inset-bottom)); left: 16px;
-  min-width: 132px; background: #50366e; border-color: #bc92da; color: #fff2ff;
+
+body.survival #stage { cursor: none; }
+body.survival #stage::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse at 50% 44%, transparent 40%, #14122186 100%);
 }
-#survivalPulse:active { background: #704b95; }
-#survivalAim { position: fixed; z-index: 5; transform: translate(-50%,-50%); width: 16px; height: 16px;
-  border: 2px solid #f1dcff; border-radius: 50%; box-shadow: 0 0 8px #312242; pointer-events: none; }
-#survivalEnd { position: fixed; z-index: 9; left: 50%; top: 48%; transform: translate(-50%,-50%);
-  width: min(380px,calc(100vw - 28px)); padding: 18px; background: #261b36f6; color: #fff3ff; border: 1px solid #937da3;
-  border-radius: 12px; text-align: center; }
+body.survival-hit #stage::after { box-shadow: inset 0 0 100px #aa303f91; }
+body.survival :is(#hud, #panelHome, #compass, #outingPrompt, #place, #mini, #pad [data-k="view"]) { display: none; }
+
+#survivalHud, .survival-equipment, #survivalPointerHelp {
+  color: #f8f0e0; background: #15171def; border: 1px solid #63647a; border-radius: 10px;
+}
+#survivalHud { width: min(230px, calc(100vw - 138px)); padding: 11px 13px; }
+#survivalHud h2 { font-size: 14px; color: #fff8ee; }
+#survivalHud h2 small { font-size: 10px; color: #e7c299; }
+#survivalHud p:last-child { margin-bottom: 0; }
+#survivalWave { color: #f0c791; font-weight: 750; }
+#survivalScore { color: #bfc2d0; font-size: 11px; }
+.survival-health { display: flex; align-items: center; gap: 8px; margin: 5px 0 3px; }
+#survivalLife { font-variant-numeric: tabular-nums; min-width: 30px; font-weight: 750; }
+#survivalHealth { accent-color: #e58682; height: 9px; width: 100%; }
+#survivalEnergy { display: block; accent-color: #e7b473; height: 7px; width: calc(100% - 38px); margin-left: 38px; }
+
+.survival-equipment, .survival-actions, #survivalPointerHelp { position: fixed; z-index: 7; }
+.survival-equipment {
+  right: max(16px, env(safe-area-inset-right)); bottom: calc(72px + env(safe-area-inset-bottom));
+  display: flex; align-items: stretch; padding: 6px; gap: 8px;
+}
+#survivalWeapons { display: flex; gap: 5px; }
+#survivalControls button, #survivalEnd button {
+  min-height: 44px; padding: 7px 11px; border: 1px solid #77788d; border-radius: 8px;
+  color: #faf2e8; background: #292b39; font: inherit; font-weight: 750; cursor: pointer; touch-action: none;
+}
+#survivalControls button:focus-visible { outline: 2px solid #ffe0a4; outline-offset: 2px; }
+#survivalControls button:disabled { opacity: .58; cursor: default; }
+#survivalWeapons button {
+  display: grid; grid-template: 24px auto / 14px auto; align-items: center; justify-items: center;
+  gap: 2px 3px; min-width: 74px; color: #d9d9e2; padding: 4px 6px; font-size: 11px;
+}
+#survivalWeapons button span { grid-column: 1 / -1; }
+#survivalWeapons button[aria-pressed="true"] {
+  color: #fff6e8; border-color: #e7b777; background: #453729; box-shadow: inset 0 -2px #e7b777;
+}
+#survivalControls kbd { font: inherit; font-size: 10px; color: #c8ac88; }
+#survivalWeapons button i { display: block; width: 35px; height: 24px; background: currentColor; opacity: .92; }
+#survivalWeapons [data-weapon="axe"] i {
+  clip-path: polygon(39% 11%,72% 2%,84% 36%,57% 44%,32% 92%,20% 87%,45% 41%,37% 36%);
+}
+#survivalWeapons [data-weapon="pistol"] i {
+  clip-path: polygon(7% 26%,13% 19%,93% 19%,94% 47%,59% 47%,55% 65%,47% 68%,39% 87%,14% 87%,26% 51%,7% 49%,7% 26%,29% 48%,45% 62%,49% 47%,29% 48%);
+}
+#survivalWeapons [data-weapon="shotgun"] i {
+  clip-path: polygon(1% 55%,23% 47%,36% 50%,46% 39%,96% 38%,96% 50%,73% 52%,67% 59%,45% 60%,30% 70%,1% 76%);
+}
+.survival-readout { display: grid; align-content: center; place-items: end; min-width: 95px; padding: 0 5px; }
+#survivalAmmo { display: flex; align-items: baseline; gap: 5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#survivalAmmo[hidden] { display: none; }
+#survivalMagazine { font-size: 25px; line-height: 1.1; }
+#survivalReserve { font-size: 14px; color: #c8ac88; }
+#survivalActionNote { color: #edc38f; min-height: 1.4em; font-size: 10px; text-align: right; }
+#survivalReloadProgress { width: 84px; height: 6px; accent-color: #f1c98d; }
+.survival-actions {
+  right: max(16px, env(safe-area-inset-right)); bottom: max(17px, env(safe-area-inset-bottom));
+  display: flex; gap: 6px;
+}
+#survivalControls #survivalFire {
+  background: #e7b779; color: #221d1a; border-color: #f5d49c; min-width: 112px;
+}
+#survivalControls #survivalFire kbd { color: #5e422b; margin-left: 5px; }
+#survivalControls #survivalFire:active { background: #fae3ab; transform: translateY(1px); }
+#survivalPointerHelp {
+  left: max(16px, env(safe-area-inset-left)); bottom: max(17px, env(safe-area-inset-bottom));
+  display: flex; gap: 9px; align-items: center; padding: 5px 7px 5px 10px; font-size: 11px;
+}
+#survivalPointerHelp[hidden] { display: none; }
+#survivalMouse { min-height: 35px !important; }
+
+#survivalAim {
+  --aim-gap: 6px; position: fixed; top: 50%; left: 50%; width: 1px; height: 1px; z-index: 5;
+  color: #fff5dd; pointer-events: none; filter: drop-shadow(0 1px 2px #100e17);
+}
+#survivalAim i, #survivalAim::before, #survivalAim::after {
+  position: absolute; display: block; border-radius: 2px; background: currentColor;
+}
+#survivalAim::before { content: ''; width: 3px; height: 3px; transform: translate(-50%,-50%); }
+#survivalAim i:nth-child(-n+2) { width: 8px; height: 2px; top: -1px; }
+#survivalAim i:nth-child(1) { right: var(--aim-gap); }
+#survivalAim i:nth-child(2) { left: var(--aim-gap); }
+#survivalAim i:nth-child(n+3) { width: 2px; height: 8px; left: -1px; }
+#survivalAim i:nth-child(3) { bottom: var(--aim-gap); }
+#survivalAim i:nth-child(4) { top: var(--aim-gap); }
+#survivalAim[data-weapon="axe"] i { opacity: .62; }
+#survivalAim[data-hit="hit"], #survivalAim[data-hit="down"] { color: #ffd59c; }
+#survivalAim[data-hit="down"] { color: #ff8378; }
+#survivalAim:is([data-hit="hit"],[data-hit="down"])::after {
+  content: ''; width: 25px; height: 25px; transform: translate(-50%,-50%) rotate(45deg);
+  clip-path: polygon(0 45%,32% 45%,32% 55%,0 55%,0 45%,45% 0,55% 0,55% 32%,45% 32%,45% 0,68% 45%,100% 45%,100% 55%,68% 55%,68% 45%,55% 68%,55% 100%,45% 100%,45% 68%,55% 68%);
+}
+
+#survivalEnd {
+  position: fixed; z-index: 9; left: 50%; top: 48%; transform: translate(-50%,-50%);
+  width: min(380px,calc(100vw - 28px)); padding: 18px; background: #191820f5; color: #fff3ed;
+  border: 1px solid #a98284; border-radius: 12px; text-align: center;
+}
 #survivalEnd h2 { margin: 0; font-size: 22px; }
+#survivalEnd p { margin: 9px 0 14px; }
 #survivalEnd button { margin: 3px; }
+
+@media (pointer: fine) and (min-width: 641px) {
+  body.survival #pad { display: none; }
+}
+@media (pointer: coarse), (max-width: 640px) {
+  body.survival #pad {
+    right: auto; left: max(12px, env(safe-area-inset-left)); bottom: max(12px, env(safe-area-inset-bottom));
+    grid-template-columns: repeat(3,44px); grid-template-rows: repeat(2,44px); gap: 5px;
+  }
+  #survivalControls kbd, #survivalPointerHelp { display: none; }
+  .survival-equipment {
+  right: max(12px, env(safe-area-inset-right)); bottom: calc(118px + env(safe-area-inset-bottom));
+    max-width: calc(100vw - 24px); gap: 5px;
+  }
+  #survivalWeapons button { grid-template: 23px auto / 1fr; min-width: 64px; padding: 4px; }
+  .survival-readout { min-width: 71px; padding: 0 3px; }
+  #survivalReloadProgress { max-width: 63px; }
+  .survival-actions {
+    right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom));
+    display: grid; justify-items: stretch;
+  }
+  #survivalControls #survivalFire { min-height: 50px; }
+}
 @media (max-width: 640px) {
   #venueInfo { width: min(240px,calc(100vw - 136px)); }
   .gallery-target { width: 41px; height: 41px; }
-  #survivalPulse kbd { display: none; }
-  #survivalPulse { min-width: 105px; }
 }

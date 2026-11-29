@@ -503,13 +503,26 @@
     shell(g,octagon(0,.02,0,.33,.20,.045),octagon(0,.46,0,.43,.24,.052),coat);
     for (const side of [-1,1]) {
       const x=side*.245;
-      g.box(x,.275,infected?-.13:0,.122,.29,.17,coat,7);
-      g.box(x,.112,infected?-.17:0,.105,.10,.104,skin,7);
+      if (!infected) {
+        g.box(x,.275,0,.122,.29,.17,coat,7);
+        g.box(x,.112,0,.105,.10,.104,skin,7);
+        continue;
+      }
+      const lift=side===1?.066:0, reach=side===1?-.42:-.36;
+      g.beam([x,.385,-.025],[x+side*.037,.264+lift,reach+.065],.075,coat,7,7);
+      g.beam([x+side*.037,.264+lift,reach+.085],[x+side*.037,.264+lift,reach+.038],.074,[.24,.21,.27],7,7);
+      g.box(x+side*.038,.219+lift,reach,.101,.087,.139,skin,7);
     }
     g.box(0,.50,0,.106,.11,.107,skin,7);
     shell(g,octagon(0,.55,0,.219,.21,.037),octagon(0,.80,0,.248,.228,.041),skin);
     g.box(0,.813,.012,.252,.058,.236,infected?[.32,.27,.39]:C.hair,7);
     for (const side of [-1,1]) g.box(side*.051,.704,-.116,.030,.019,.008,infected?[.78,1,.63]:C.dark,7);
+    if (infected) {
+      g.box(0,.594,-.109,.112,.034,.012,[.32,.37,.29],7);
+      g.tri([-.101,.698,-.108],[-.067,.634,-.116],[-.103,.613,-.106],[.43,.48,.38],7);
+      g.quad([-.11,.411,-.123],[-.019,.35,-.124],[.007,.326,-.124],[-.092,.356,-.123],[.24,.20,.26],7);
+      g.quad([.158,.25,-.12],[.112,.232,-.12],[.13,.191,-.12],[.171,.217,-.12],[.44,.33,.47],7);
+    }
   }
 
   function infectedDog(g) {
@@ -566,16 +579,92 @@
     g.box(.044,.112,-.035,.064,.039,.066,[.34,.61,.23],7);
   }
 
-  function pulseRay(g) {
-    g.box(0,0,-.5,.085,.083,1,[.68,.90,.99],7);
-    g.box(0,.023,-.5,.036,.036,.99,[.96,.96,1],7);
+  const gunmetal=[.27,.30,.34], brightSteel=[.60,.64,.67], grip=[.13,.15,.18];
+  const glove=[.30,.32,.30], sleeve=[.18,.24,.29], wood=[.47,.31,.17];
+
+  function gearHand(g,x,y,z,hand) {
+    g.beam([x+.10*hand,y-.20,z+.46],[x,y-.034,z+.032],.060,sleeve,7,7);
+    g.box(x,y-.061,z,.103,.112,.118,glove,7);
+    g.beam([x-hand*.036,y+.01,z+.023],[x-hand*.059,y+.025,z-.074],.025,[.39,.39,.33],7,6);
+    for (let i=0;i<3;i++) g.box(x+hand*.017,y-.048+i*.028,z-.058,.086,.021,.060,glove,7);
+  }
+
+  function combatPistol(g) {
+    g.box(0,.016,-.128,.119,.064,.52,grip,7);
+    g.box(0,.076,-.162,.109,.089,.52,gunmetal,7);
+    g.box(0,.159,-.168,.079,.014,.47,[.38,.42,.45],7);
+    g.box(0,-.163,.049,.092,.180,.147,grip,7);
+    g.box(0,-.171,.066,.105,.025,.16,[.21,.22,.25],7);
+    g.box(0,-.042,-.143,.075,.028,.168,gunmetal,7);
+    g.box(0,-.019,-.215,.073,.051,.034,gunmetal,7);
+    g.beam([0,.116,-.41],[0,.116,-.444],.039,brightSteel,7,12);
+    g.box(0,.091,-.447,.050,.052,.012,[.053,.06,.071],7);
+    g.box(0,.169,-.367,.034,.026,.044,grip,7);
+    for (const side of [-1,1]) {
+      g.box(side*.032,.17,.044,.020,.029,.046,grip,7);
+      g.box(side*.055,.140,-.025,.008,.019,.121,[.16,.18,.21],7);
+      for(let i=0;i<5;i++)g.box(side*.056,.080,.073-i*.021,.007,.060,.008,[.18,.20,.24],7);
+    }
+    gearHand(g,.017,-.057,.050,1);
+    gearHand(g,-.064,-.079,-.015,-1);
+  }
+
+  function combatShotgun(g) {
+    g.box(0,-.065,-.08,.155,.155,.31,gunmetal,7);
+    g.box(0,-.089,.268,.145,.158,.37,wood,7);
+    g.box(0,-.096,.455,.151,.164,.044,grip,7);
+    g.box(0,-.08,-.457,.172,.120,.35,wood,7);
+    for(let i=0;i<7;i++)g.box(0,-.055,-.306-i*.043,.178,.076,.010,[.32,.21,.12],7);
+    g.beam([0,-.028,-.24],[0,-.028,-.78],.048,gunmetal,7,10);
+    g.beam([0,.078,-.23],[0,.078,-.938],.057,[.32,.35,.37],7,12);
+    g.beam([0,.078,-.901],[0,.078,-.949],.061,gunmetal,7,12);
+    g.box(0,.041,-.951,.075,.075,.012,[.057,.061,.068],7);
+    g.box(0,.102,-.625,.033,.032,.634,gunmetal,7);
+    g.box(0,.133,-.901,.027,.020,.041,[.84,.72,.51],7);
+    g.box(0,-.112,-.075,.081,.028,.147,gunmetal,7);
+    g.box(0,-.101,-.146,.078,.079,.031,gunmetal,7);
+    gearHand(g,.018,-.081,.113,1);
+    gearHand(g,-.077,-.068,-.440,-1);
+  }
+
+  function combatAxe(g) {
+    g.beam([.039,-.26,.14],[-.029,.510,-.295],.049,wood,7,8);
+    g.beam([.042,-.23,.12],[.028,-.017,.00],.055,grip,7,8);
+    g.box(-.025,.40,-.265,.137,.149,.117,gunmetal,7);
+    const outline=[[.01,.438,-.29],[-.196,.365,-.349],[-.245,.546,-.431],[-.103,.578,-.314],[.033,.537,-.285]];
+    for(const side of [-1,1]) {
+      const face=outline.map(p=>[p[0],p[1],p[2]+side*.044]);
+      for(let i=1;i<face.length-1;i++)g.tri(face[0],face[i],face[i+1],gunmetal,7);
+    }
+    outline.forEach((a,i)=>{
+      const b=outline[(i+1)%outline.length];
+      g.quad([a[0],a[1],a[2]-.044],[b[0],b[1],b[2]-.044],[b[0],b[1],b[2]+.044],[a[0],a[1],a[2]+.044],i===1?brightSteel:gunmetal,7);
+    });
+    g.beam([-.197,.373,-.355],[-.243,.546,-.425],.015,brightSteel,7,5);
+    gearHand(g,.034,-.084,.038,1);
+  }
+
+  function combatFlash(g) {
+    for (const axis of [0,1]) {
+      const edge=axis===0?[.17,0,0]:[0,.135,0];
+      const tip=[0,0,-.34],back=[0,0,.08],p=edge,q=edge.map(v=>-v);
+      g.tri(p,tip,q,[1,.55,.19],7);
+      g.tri(q,back,p,[1,.72,.32],7);
+      g.tri(edge.map(v=>v*.43),[0,0,-.237],edge.map(v=>-v*.43),[1,1,.79],7);
+    }
+  }
+
+  function combatChip(g) {
+    g.tri([-.028,-.021,0],[.035,-.013,0],[.009,.063,.006],[.95,.71,.46],7);
+    g.tri([0,-.025,-.030],[.005,.052,0],[0,-.020,.031],[.70,.56,.46],7);
   }
 
   function models(Geometry, wheel) {
     const shapes = {body,arm,leg,seatedLegs,bicycle,cyclingLeg,rowboat,catamaran,
       catamaranBlue:g=>rentalCatamaran(g,true),catamaranWhite:g=>rentalCatamaran(g,false),fishingBuoy,hotDog,orderBox,rod,line,float,ripple,
       mushroomPatch,mushroomBasket,raceSign,raceGate,raceFinish:g=>raceGate(g,true),photoStation,
-      ridePod,cafeCup,cafeBun,cafeMeal,infectedDog,infectedBird,infectedWing,pulseRay,
+      ridePod,cafeCup,cafeBun,cafeMeal,infectedDog,infectedBird,infectedWing,
+      combatPistol,combatShotgun,combatAxe,combatFlash,combatChip,
       infectedVisitor:g=>streetVisitor(g,[.35,.27,.42],true),
       guardBody:g=>body(g,true),guardArm:g=>arm(g,true)};
     coats.forEach((color,i)=>{shapes['visitor'+i]=g=>streetVisitor(g,color);});
