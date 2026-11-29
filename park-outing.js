@@ -8,6 +8,7 @@
   const Challenges = typeof module !== 'undefined' && module.exports ? require('./park-challenges.js') : root.ParkChallenges;
   const Photo = typeof module !== 'undefined' && module.exports ? require('./park-photo.js') : root.ParkPhoto;
   const Venues = typeof module !== 'undefined' && module.exports ? require('./park-venues.js') : root.ParkVenues;
+  const Waterfront = typeof module !== 'undefined' && module.exports ? require('./park-house-surroundings.js') : root.ParkHouseSurroundings;
   const TAU = Math.PI * 2;
   const HOT_DOG = 120, RIDE_TICKET = 80, TRAIN_TICKET = 60, CART_RENTAL = 100;
   const WALK_RADIUS = .29, CART_RADIUS = .59, CART_AXLE = .73;
@@ -32,8 +33,8 @@
   const bicycle = { x:61.45,z:-154.89,heading:parkingHeading,kind:'bike',radius:.31,axle:.58,price:45 };
   const dock = { x: 221.5, z: -241.0, heading: 1.23, length: 26.7, width: 2.4 };
   const sailing = {
-    boat: { coast: .92, turn: 1.15, bank: .23, response: 5.8 },
-    catamaran: { coast: 1.58, turn: .92, bank: .085, response: 7.3 }
+    boat: { thrust:2.45, coast:.92, turn:1.15, bank:.23, response:5.8 },
+    catamaran: { thrust:1.95, coast:1.58, turn:.92, bank:.085, response:7.3 }
   };
   const guardStart = { x:37.8,z:-333.4,heading:3.1 };
   const stops = [25, 107, 143, Train.length - 23];
@@ -53,7 +54,9 @@
   ].map(vessel => ({...vessel, heading:dock.heading,
     ...local(dock, vessel.side * (dock.width / 2 + vessel.radius + .39), -vessel.along),
     board:local(dock,vessel.side * .65,-vessel.along)}));
+  const entranceBerths = Waterfront.berths.map(pose => ({...berths[1], ...pose, entrancePier:true, speed:3.45}));
   const dockTour = local(dock,0,-22.45);
+  const catamaranTour = entranceBerths[2].approach;
   const shore = local(dock,0,4);
   const fishingGround = { ...local(dock,0,-42), range:6, radius:.33 };
   const photoCourse = Photo.course(dock,fishingGround,local);
@@ -61,7 +64,8 @@
     rentals:[61.15,-168.15,3.33], boats:[dockTour.x,dockTour.z,dock.heading],
     shore:[shore.x,shore.z,dock.heading], chase:[38.2,-331.83,6.03],
     safari:[39.8,-192.2,1.48], mushrooms:[114.25,189.4,-1.09], race:[66.4,-150.65,2.75],
-    photo:[photoCourse.entrance.x,photoCourse.entrance.z,dock.heading]
+    photo:[photoCourse.entrance.x,photoCourse.entrance.z,dock.heading],
+    catamarans:[catamaranTour.x,catamaranTour.z,Waterfront.pier.heading]
   });
 
   function dockPosition(x, z) {
@@ -71,7 +75,8 @@
   }
 
   function dockHeight(x, z) {
-    if (x < dock.x - 2 || x > dock.x + dock.length + 2 || z < dock.z - 12 || z > dock.z + 2) return null;
+    if (x < dock.x - 2 || x > dock.x + dock.length + 2 || z < dock.z - 12 || z > dock.z + 2)
+      return Waterfront.heightAt(x,z);
     const { across, along } = dockPosition(x, z);
     return Math.abs(across) <= dock.width / 2 && along >= 0 && along <= dock.length
       ? .23 * Math.min(1, along / 2.2) : null;
@@ -111,7 +116,7 @@
     const cart = carts[0];
     const bike = {...bicycle,travel:0,steer:0};
     const landVehicles = [...carts,bike];
-    const vessels = berths.map(home => ({...home,home,travel:0,roll:0}));
+    const vessels = [...berths,...entranceBerths].map(home => ({...home,home,travel:0,roll:0}));
     const guard = {...guardStart,travel:0,speed:0};
     const chase = {active:false,lead:0,remaining:0,wins:0};
     const delivery = {phase:'idle',remaining:0};
@@ -447,14 +452,25 @@
       const paddle = Number(!!keys.up) - Number(!!keys.down);
       const steering = Number(!!keys.right) - Number(!!keys.left);
       const target = keys.turbo ? 0 : paddle < 0 ? -1.45 : paddle * vessel.speed * speedMul;
-      actor.v = approach(actor.v, target, (keys.turbo ? 6.2 : paddle ? 2.5 : handling.coast) * dt);
+      const thrust = paddle * actor.v < 0 ? 2.9 : handling.thrust;
+      actor.v = approach(actor.v, target, (keys.turbo ? 6.2 : paddle ? thrust : handling.coast) * dt);
       actor.steer = approach(actor.steer,steering,3.5 * dt);
-      const heading = actor.heading + actor.steer * handling.turn * dt;
+      const speedFraction = Math.min(1, Math.abs(actor.v) / vessel.speed);
+      const rudder = (.37 + .63 * speedFraction) * (actor.v < -.15 ? -1 : 1);
+      const heading = actor.heading + actor.steer * handling.turn * rudder * dt;
       const turning = actor.steer && !waterBlocked(vessel, actor.x, actor.z, heading);
       if (turning) actor.heading = heading;
-      const distance = actor.v ? move(Math.sin(actor.heading) * actor.v * dt,-Math.cos(actor.heading) * actor.v * dt,
-        (x,z) => waterBlocked(vessel,x,z,actor.heading)) : 0;
-      actor.v = Math.sign(actor.v) * distance / dt;
+      let distance = 0;
+      if (actor.v) {
+        const x = actor.x + Math.sin(actor.heading) * actor.v * dt;
+        const z = actor.z - Math.cos(actor.heading) * actor.v * dt;
+        if (waterBlocked(vessel,x,z,actor.heading)) actor.v = 0;
+        else {
+          distance = Math.abs(actor.v) * dt;
+          Object.assign(actor,{x,z});
+          actor.odo += distance;
+        }
+      }
       const fraction = Math.min(1, Math.abs(actor.v) / vessel.speed);
       const bank = turning ? -actor.steer * Math.sign(actor.v) * handling.bank * fraction ** 2 : 0;
       vessel.roll += (bank - vessel.roll) * response;
@@ -595,8 +611,10 @@
 
     function dockVessel() {
       const vessel = state.vehicle;
-      const candidates = [vessel.board, ...[0,-.72,.72].map(offset => local(dock,0,-vessel.along + offset))];
-      if (!exitAt(candidates,dock.heading)) return false;
+      if (vessel.entrancePier && !entranceMooringReady(vessel)) return false;
+      const candidates = vessel.entrancePier ? [vessel.board,vessel.approach] :
+        [vessel.board,...[0,-.72,.72].map(offset => local(dock,0,-vessel.along + offset))];
+      if (!exitAt(candidates,vessel.home.heading)) return false;
       Object.assign(vessel,vessel.home,{travel:0,roll:0});
       stowWaterLine();
       state.messageTime = 0;
@@ -656,7 +674,12 @@
 
     function sailingGoal() {
       if (state.mode !== 'sail' || angling.phase !== 'idle') return null;
+      if (state.vehicle.entrancePier) return state.vehicle.home;
       return angling.landed ? state.vehicle.board : fishingGround;
+    }
+
+    function entranceMooringReady(vessel) {
+      return distanceTo(vessel.home) <= 2.75 && Math.abs(actor.v) <= .40;
     }
 
     function finishChase(message) {
@@ -766,6 +789,7 @@
         { id: 'food', name: 'Хот-доги', color: '#ffe27c', ...food },
         { id: 'fish', name: 'Рыбалка', color: '#95dcaa', ...cast },
         { id: 'shore', name: 'Подход к причалу', color: '#78cbff', ...shore },
+        { id: 'catamarans', name: 'Катамараны у моста', color: '#80ddf5', ...Waterfront.pier },
         ...venuePlaces,
         ...(world.places || [])
       ];
@@ -820,6 +844,11 @@
             const moving = Math.abs(actor.v) > .35;
             return {id:'water-cast', label:moving ? 'Затормози, чтобы забросить' : 'Забросить удочку с борта',
               disabled:moving};
+          }
+          if (state.vehicle.entrancePier) {
+            const near = distanceTo(state.vehicle.home) <= 2.75;
+            return {label:entranceMooringReady(state.vehicle) ? 'Пришвартовать катамаран' :
+              near ? 'Сбавь ход для швартовки' : 'Вернись к своему месту стоянки', disabled:!entranceMooringReady(state.vehicle)};
           }
           return {label:'Вернуться к причалу'};
         case 'train': return train.stopIndex >= 0 ? { label: 'Выйти из паровозика' }
@@ -1024,12 +1053,13 @@
   }
 
   function clearsTree(x, z) {
-    if (x < dock.x - 3 || x > dock.x + dock.length + 3 || z < dock.z - 13 || z > dock.z + 3) return false;
+    if (x < dock.x - 3 || x > dock.x + dock.length + 3 || z < dock.z - 13 || z > dock.z + 3)
+      return Waterfront.heightAt(x,z) !== null;
     const { across, along } = dockPosition(x, z);
     return Math.abs(across) < 2.05 && along > -1 && along < dock.length;
   }
 
-  const api = { create, start, local, parking, bicycle, tours, dock, berths, fishingGround, photoCourse, dockHeight, clearsTree,
+  const api = { create, start, local, parking, bicycle, tours, dock, berths, entranceBerths, fishingGround, photoCourse, dockHeight, clearsTree,
     cameraClearance, stops, CART_AXLE };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ParkOuting = api;

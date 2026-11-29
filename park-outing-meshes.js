@@ -230,16 +230,33 @@
     }
   }
 
-  function catamaran(g) {
+  function catamaran(g, hull = C.yellow, trim = [.96,.78,.31], deck = [.90,.78,.39]) {
+    const upholstery = [.13,.47,.64];
     for (const x of [-.625,.625]) {
-      shell(g,octagon(x,-.10,0,.37,2.60,.16),octagon(x,.31,0,.48,3.12,.21),C.yellow,2);
-      g.box(x,.31,0,.33,.085,2.18,[.96,.78,.31],2);
+      shell(g,octagon(x,-.10,0,.37,2.60,.16),octagon(x,.31,0,.48,3.12,.21),hull,2);
+      g.box(x,.31,0,.33,.085,2.18,trim,2);
     }
-    g.box(0,.32,.09,1.30,.135,1.83,[.90,.78,.39],7);
-    g.box(0,.47,.34,1.10,.104,.43,[.13,.47,.64],7);
-    g.box(0,.56,.56,1.10,.29,.126,[.13,.47,.64],7);
+    g.box(0,.32,.09,1.30,.135,1.83,deck,7);
+    g.box(0,.47,.34,1.10,.104,.43,upholstery,7);
+    g.box(0,.56,.56,1.10,.29,.126,upholstery,7);
     for (const x of [-.29,.29]) g.box(x,.445,-.46,.218,.07,.27,C.dark,7);
     g.beam([0,.46,-.46],[0,.77,-.52],.029,C.dark,2,6);
+  }
+
+  function rentalCatamaran(g, blue) {
+    const bluePaint = [.13,.43,.70], ivory = [.87,.90,.87], steel = [.56,.60,.61];
+    catamaran(g,blue ? bluePaint : ivory,ivory,[.81,.84,.83]);
+    for (const x of [-.68,.68]) {
+      g.beam([x,.43,.76],[x,1.65,.68],.025,steel,2,5);
+      g.beam([x,.42,-.86],[x,1.65,-.78],.024,steel,2,5);
+      g.beam([x,1.65,.74],[x,1.65,-.83],.022,steel,2,5);
+    }
+    g.box(0,1.64,-.04,1.58,.047,1.62,blue ? [.73,.85,.87] : bluePaint,7);
+    for (let i = 0; i < 10; i++) {
+      const a=i*Math.PI/5,b=(i+1)*Math.PI/5;
+      g.beam([.126*Math.cos(a),.78+.126*Math.sin(a),-.52],
+        [.126*Math.cos(b),.78+.126*Math.sin(b),-.52],.012,C.dark,2,4);
+    }
   }
 
   function hotDog(g) {
@@ -555,7 +572,8 @@
   }
 
   function models(Geometry, wheel) {
-    const shapes = {body,arm,leg,seatedLegs,bicycle,cyclingLeg,rowboat,catamaran,fishingBuoy,hotDog,orderBox,rod,line,float,ripple,
+    const shapes = {body,arm,leg,seatedLegs,bicycle,cyclingLeg,rowboat,catamaran,
+      catamaranBlue:g=>rentalCatamaran(g,true),catamaranWhite:g=>rentalCatamaran(g,false),fishingBuoy,hotDog,orderBox,rod,line,float,ripple,
       mushroomPatch,mushroomBasket,raceSign,raceGate,raceFinish:g=>raceGate(g,true),photoStation,
       ridePod,cafeCup,cafeBun,cafeMeal,infectedDog,infectedBird,infectedWing,pulseRay,
       infectedVisitor:g=>streetVisitor(g,[.35,.27,.42],true),

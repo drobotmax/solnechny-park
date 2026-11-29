@@ -4,7 +4,27 @@
 const House=typeof module!=='undefined'&&module.exports?require('./park-upside-down-house.js'):root.ParkUpsideDownHouse;
 const C={wood:[.28,.23,.22],dark:[.12,.14,.17],white:[.89,.91,.88],glass:[.17,.23,.25],steel:[.48,.54,.56],red:[.75,.17,.07],concrete:[.57,.56,.51],blue:[.12,.47,.70]};
 const sites={policePost:{x:-10,d:-1.2,w:3.5,depth:2.25,h:2.65},shoreTicket:{x:7.8,d:-.65,w:2.2,depth:1.85,h:2.75}};
-const boats=[{x:8.5,d:-16.2},{x:12.6,d:-16.8},{x:16.7,d:-17.4},{x:20.8,d:-18}];
+// The entrance landing and crossbar are traced from World Imagery.
+const landing={x:-12.45,z:-410.10}, head={x:-36.36,z:-442.34};
+const dx=head.x-landing.x,dz=head.z-landing.z,reach=Math.hypot(dx,dz);
+const pier={...landing,heading:Math.atan2(dx,-dz),reach,width:1.95,span:19.35,headWidth:2.3,rise:.28,ramp:3.8};
+const forwardX=dx/reach,forwardZ=dz/reach,rightX=-forwardZ,rightZ=forwardX;
+function atPier(across,along){return {x:landing.x+across*rightX+along*forwardX,z:landing.z+across*rightZ+along*forwardZ};}
+function heightAt(x,z){
+ if(x< -46||x> -10||z< -451||z> -408)return null;
+ const offX=x-landing.x,offZ=z-landing.z;
+ const across=offX*rightX+offZ*rightZ,along=offX*forwardX+offZ*forwardZ;
+ if(Math.abs(along-reach)<=pier.headWidth/2&&Math.abs(across)<=pier.span/2)return pier.rise;
+ if(along>=0&&along<reach&&Math.abs(across)<=pier.width/2)return pier.rise*Math.min(1,along/pier.ramp);
+ return null;
+}
+const berths=[
+ [-7.25,1],[-2.45,1],[2.45,1],[7.25,1],[-6.5,-1],[5.8,-1]
+].map(([across,side],i)=>({
+ ...atPier(across,reach+side*3.25),heading:pier.heading+(side<0?Math.PI:0),
+ board:atPier(across,reach+side*.63),approach:atPier(across,reach),
+ model:i%2?'catamaranWhite':'catamaranBlue',along:reach+i*1.7,
+}));
 function rect(f,x,d,w,depth){return [[x-w/2,d-depth/2],[x+w/2,d-depth/2],[x+w/2,d+depth/2],[x-w/2,d+depth/2]].map(p=>{const q=f.at(p[0],0,p[1]);return [q[0],q[2]];});}
 function orientCabin(e,p){
  // Quarter-turn toward the house, around the police cabin's existing centre.
@@ -87,43 +107,35 @@ function stairs(g,e){
  // Horizontal frame cross braces stay outside the walking treads.
  for(const u of [x-.7,x+.7])beam([u,.25,end],[u,top-.1,end-1.4],.027,steel);
 }
-function mooring(g,e){
- const {box,beam,quad,at}=tools(g,e.house);
- // Low pontoon along the shoreline, reached from the open rental forecourt.
- box(14.5,.035,-13.0,19,.17,1.4,[.45,.43,.37],1);
- for(let x=5.2;x<24;x+=.48)beam([x,.215,-12.3],[x,.215,-13.7],.012,[.29,.30,.28],7,3);
- for(let x=5.4;x<=23.8;x+=3.1){
-  beam([x,.20,-12.20],[x,1.12,-12.20],.025,C.blue);
-  if(x<22)beam([x,1.12,-12.20],[x+3.1,1.12,-12.20],.021,[.79,.64,.19]);
+function mooring(g){
+ const point=(across,y,along)=>{const p=atPier(across,along);return [p.x,y,p.z];};
+ const deck=[.44,.41,.35], frame=[.25,.28,.29], trim=[.70,.57,.21];
+ function plank(a,b,c,d,shade){g.quad(a,b,c,d,deck.map(channel=>channel*shade),12);}
+ const half=pier.width/2, side=pier.span/2, end=pier.headWidth/2;
+ const length=reach-end, count=Math.ceil(length/.32);
+ for(let i=0;i<count;i++){
+  const a=i*length/count,b=(i+1)*length/count;
+  const low=pier.rise*Math.min(1,a/pier.ramp),high=pier.rise*Math.min(1,b/pier.ramp);
+  plank(point(-half,low,a),point(half,low,a),point(half,high,b),point(-half,high,b),.92+(i%5)*.042);
  }
- for(let n=0;n<boats.length;n++){
-  const b=boats[n],color=n%2?C.white:C.blue;
-  // Two slender floats with pointed bows and a raised passenger deck.
-  for(const side of [-1,1]){
-   const x=b.x+side*.76;
-   const p=[[-.25,-1.4],[.25,-1.4],[.34,.95],[0,1.55],[-.34,.95]];
-   for(let i=0;i<p.length;i++){
-    const a=p[i],c=p[(i+1)%p.length];
-    quad([x+a[0],.035,b.d+a[1]],[x+c[0],.035,b.d+c[1]],[x+c[0],.38,b.d+c[1]],[x+a[0],.38,b.d+a[1]],color,10);
-    g.tri(at(x,.38,b.d),at(x+a[0],.38,b.d+a[1]),at(x+c[0],.38,b.d+c[1]),C.white,10);
-   }
+ const panelCount=Math.ceil(pier.span/.32);
+ for(let i=0;i<panelCount;i++){
+  const a=i*pier.span/panelCount-side,b=(i+1)*pier.span/panelCount-side;
+  plank(point(a,pier.rise,reach-end),point(b,pier.rise,reach-end),
+    point(b,pier.rise,reach+end),point(a,pier.rise,reach+end),.92+(i%7)*.032);
+ }
+ for(const sign of [-1,1]){
+  for(let along=4;along<length-1;along+=3.4){
+   const u=sign*(half-.065);
+   g.beam(point(u,.05,along),point(u,1.17,along),.038,C.blue,2,4);
+   if(along+3.4<length)g.beam(point(u,1.17,along),point(u,1.17,along+3.4),.022,trim,2,4);
   }
-  box(b.x,.34,b.d-.05,1.53,.14,1.90,C.white,10);
-  box(b.x,.47,b.d-.72,1.40,.18,.46,C.blue,10);
-  box(b.x,.65,b.d-.90,1.40,.49,.13,C.blue,10);
-  for(const side of [-1,1]){
-   box(b.x+side*.71,.49,b.d-.42,.08,.32,1.03,color,10);
-   beam([b.x+side*.64,.48,b.d-1.05],[b.x+side*.64,1.63,b.d-.85],.023,C.steel);
-   beam([b.x+side*.64,1.63,b.d-.85],[b.x+side*.64,1.63,b.d+.65],.023,C.steel);
+  for(let across=-side+.55;across<side;across+=2.05){
+   const a=reach+sign*(end-.10);
+   g.beam(point(across,.035,a),point(across,.27,a),.13,frame,7,8);
+   g.beam(point(across,.28,a),point(across,.38,a),.032,frame,2,5);
+   g.beam(point(across-.13,.38,a),point(across+.13,.38,a),.024,frame,2,5);
   }
-  box(b.x,1.63,b.d-.08,1.60,.045,1.66,n%2?C.blue:[.69,.82,.86],10);
-  beam([b.x,.50,b.d+.33],[b.x,.84,b.d+.08],.021,C.dark);
-  for(let k=0;k<10;k++){
-   const a=k*Math.PI/5,c=(k+1)*Math.PI/5;
-   beam([b.x+Math.cos(a)*.17,.84+Math.sin(a)*.17,b.d+.08],[b.x+Math.cos(c)*.17,.84+Math.sin(c)*.17,b.d+.08],.014,C.dark);
-  }
-  // Mooring line between each bow and the pontoon.
-  beam([b.x,.28,b.d+1.50],[b.x,.26,-13.63],.010,[.58,.55,.41],7,3);
  }
 }
 function applyGround(cats,park,entries){
@@ -147,6 +159,6 @@ function atlas(){
  c.save();c.translate(512,192);c.rotate(Math.PI);c.fillStyle='#edcf6f';c.font='bold 112px Arial, sans-serif';c.fillText('КАССА',0,0);c.restore();
  return canvas;
 }
-const api={sites,boats,layout,footprint,cabin,stairs,mooring,applyGround,atlas};
+const api={sites,pier,berths,atPier,heightAt,layout,footprint,cabin,stairs,mooring,applyGround,atlas};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.ParkHouseSurroundings=api;
 })(typeof window!=='undefined'?window:globalThis);

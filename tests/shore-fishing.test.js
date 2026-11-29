@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const Outing = require('../park-outing.js');
 const Train = require('../park-avenue-train.js');
 
-function board(kind = 'boat') {
+function board(kind = 'boat', entrance = false) {
   const actor = { odo:0, stamina:4 };
   const rules = { blockExit:false, blockWater:false };
   const outing = Outing.create(actor,Train.make(),{cx:36,cz:-375},{
@@ -11,7 +11,7 @@ function board(kind = 'boat') {
     changed:() => {}, water:() => !rules.blockWater
   });
   outing.begin();
-  const vessel = outing.state.vessels.find(item => item.kind === kind);
+  const vessel = outing.state.vessels.find(item => item.kind === kind && !!item.entrancePier === entrance);
   Object.assign(actor,vessel.board);
   outing.act();
   assert.equal(outing.state.vehicle,vessel);
@@ -63,6 +63,35 @@ test('the rowboat coasts farther than the catamaran at equal entry speed', () =>
   assert(row.actor.v > cat.actor.v && cat.actor.v > 0);
   assert.equal(braking.actor.v, 0);
   assert(traveled(cat) > traveled(braking) + 1);
+});
+
+test('the entrance catamaran docks at its own berth only at low speed', () => {
+  const {actor,outing,vessel,rules}=board('catamaran',true);
+  const far=Outing.local(vessel.home,0,-8);
+  Object.assign(actor,far);
+  assert.equal(outing.sailingGoal(),vessel.home);
+  assert(outing.prompt().disabled);
+  assert(!outing.leaveActivity());
+  const adjacent=Outing.entranceBerths[1], wrongBerth=Outing.local(adjacent,2.1,0);
+  Object.assign(actor,wrongBerth,{v:0});
+  assert(Math.hypot(actor.x-adjacent.x,actor.z-adjacent.z)<2.75);
+  assert(Math.hypot(actor.x-vessel.home.x,actor.z-vessel.home.z)>2.75);
+  assert(outing.prompt().disabled);
+  outing.act();
+  assert.equal(outing.state.vehicle,vessel);
+  Object.assign(actor,vessel.home,{v:1.05});
+  assert(outing.prompt().disabled);
+  outing.act();
+  assert.equal(outing.state.vehicle,vessel);
+  actor.v=.3;
+  rules.blockExit=true;
+  assert(!outing.leaveActivity());
+  rules.blockExit=false;
+  assert(outing.leaveActivity());
+  assert.equal(outing.state.mode,'walk');
+  assert.deepEqual([actor.x,actor.z],[vessel.board.x,vessel.board.z]);
+  assert.deepEqual([vessel.x,vessel.z],[vessel.home.x,vessel.home.z]);
+  assert.equal(outing.state.money,600-vessel.price);
 });
 
 test('moving boats bank with accepted steering and carry the rider through the same roll', () => {

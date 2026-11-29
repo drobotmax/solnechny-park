@@ -216,14 +216,14 @@
     in float vDist;
     in float vRampHeight;
     uniform int uRampPass;
-    uniform sampler2D uGround,uAlbedo,uShadow,uAsphaltDetail,uEarthDetail,uForestDistance,uForestContacts;
+    uniform sampler2D uGround,uAlbedo,uShadow,uAsphaltDetail,uEarthDetail,uPavementDistance,uForestContacts;
     uniform sampler2D uWaterMirror;
     uniform vec2 uScenePixel;
     uniform float uMirrorStrength;
     uniform vec4 uWakeRegion,uWakeSamples[${ParkWake.capacity}];
     uniform vec3 uEye;
     uniform vec4 uStroller;
-    uniform vec4 uTrainContact[4],uFrame,uForestFrame,uForestContactFrame;
+    uniform vec4 uTrainContact[4],uFrame,uPavementFrame,uForestContactFrame;
     uniform vec4 uRampFrame,uRampShape;
     uniform float uTime,uFogNear,uFogFar,uLight;
   ` + COLOR + ParkAtmosphere.glsl + `
@@ -288,10 +288,27 @@
       if(trail!=2)color*=1.-asphaltCrack(vXZ,pixel)*.15*detail;
       return color;
     }
+    vec3 vergeColor(int cat,vec3 sat,float near,float h,float canopy){
+      vec3 base=cat==8?mix(vec3(.26,.25,.15),sat,.25)*(.85+.3*h*near):
+        mix(vec3(.33,.50,.22),sat,.45)*(.92+.16*h*near);
+      if(uNatural<.5){
+        if(cat==8&&h>.88)base=mix(base,h>.96?vec3(.78,.55,.22):vec3(.52,.40,.20),near*.6);
+        return base;
+      }
+      vec2 t=texture(uEarthDetail,mat2(.93,.37,-.37,.93)*vXZ/2.35).rg;
+      float field=skyNoise(vXZ*.28);
+      vec3 turf=mix(vec3(.25,.36,.16),vec3(.38,.49,.215),field);
+      vec3 earth=mix(vec3(.22,.245,.13),vec3(.33,.34,.18),field);
+      vec3 leaf=mix(vec3(.42,.29,.13),vec3(.64,.50,.24),t.x);
+      float cover=smoothstep(.12,.64,canopy);
+      vec3 undergrowth=mix(mix(turf,earth,cover),leaf,t.y*mix(.24,.85,cover));
+      return mix(undergrowth*(.82+.34*t.x),sat,.15);
+    }
     void main(){
       vec2 uv=(vXZ-uFrame.xy)/uFrame.zw;
       int cell=groundCell(uv),cat=cell&31,trail=cell>>5;
       if(uRampPass==1&&(vRampHeight<.002||cat==4))discard;
+      vec3 shading=texture(uShadow,uv).rgb;
       // Collision cells are wider than the rail meshes; keep their exposed edges asphalt.
       vec2 bridgeDelta=vXZ-uRampFrame.xy;
       float bridgeS=dot(bridgeDelta,uRampFrame.zw);
@@ -304,25 +321,26 @@
       float grain=(hash(floor(vXZ/.06))-.5)*(1.-smoothstep(.025,.12,pixel));
       float h=hash(floor(vXZ/.15));
       vec3 c=sat*(.94+grain*.15);
-      if(cat==2||cat==11){
-        vec2 size=cat==11?vec2(.48,.48):vec2(.6,.3);
+      int paintCat=trail>=6&&!paved(cat)?(trail==6?3:2):cat;
+      if(paintCat==2||paintCat==11){
+        vec2 size=paintCat==11?vec2(.48,.48):vec2(.6,.3);
         vec2 p=vXZ;
         p.x+=mod(floor(p.y/size.y),2.)*size.x*.5;
         vec2 cell=floor(p/size),edge=min(fract(p/size),1.-fract(p/size))*size;
         float joint=1.-smoothstep(.009,.009+max(pixel,.004),min(edge.x,edge.y));
         float jointFade=1.-smoothstep(.06,.25,pixel);
         float tile=hash(cell);
-        vec3 stone=cat==11?mix(vec3(.58,.54,.48),vec3(.72,.68,.59),tile):mix(vec3(.62,.61,.55),vec3(.77,.73,.65),tile);
+        vec3 stone=paintCat==11?mix(vec3(.58,.54,.48),vec3(.72,.68,.59),tile):mix(vec3(.62,.61,.55),vec3(.77,.73,.65),tile);
         // A sparse warm tile colour variation, without a repeated chessboard.
         stone=mix(stone,vec3(.57,.43,.34),step(.91,tile)*.35);
         c=mix(vec3(.67,.64,.57),stone,jointFade);
         c*=1.-joint*.25*jointFade;
         c+=grain*.10;
-      }else if(cat==3||cat==9){
+      }else if(paintCat==3||paintCat==9){
         float wear=hash(floor(vXZ/2.8));
         float fine=hash(floor(vXZ/.09))-.5;
         c=vec3(.43,.44,.45)*(.96+.07*wear)+fine*.018*(1.-smoothstep(.08,.2,pixel));
-        if(cat==3&&uNatural>.5){
+        if(paintCat==3&&uNatural>.5){
           float weight=recordedAsphalt(vXZ,bridgeS,bridgeL);
           if(weight>.001){
             float aggregate=texture(uAsphaltDetail,vXZ/1.24).r-.5;
@@ -331,7 +349,7 @@
           }
         }
         bool entrance=vXZ.x>-24.&&vXZ.x<60.&&vXZ.y>-444.&&vXZ.y< -365.;
-        if(cat==3&&entrance&&vDist<45.){
+        if(paintCat==3&&entrance&&vDist<45.){
           float detail=1.-smoothstep(25.,45.,vDist);
           c*=1.-.23*asphaltCrack(vXZ,pixel)*detail;
         }
@@ -370,60 +388,33 @@
           c=mix(c,vec3(.19,.30,.23),min(1.,shore)*.28);
         }
         c=mix(c,vec3(.57,.73,.72),boatWake(vXZ,pixel)*.40);
-      }else if(cat==8){
-        c=mix(vec3(.26,.25,.15),sat,.25)*(.85+.3*h*near);
-        if(h>.88)c=mix(c,h>.96?vec3(.78,.55,.22):vec3(.52,.40,.20),near*.6);
-      }else if(cat==1){
-        c=mix(vec3(.33,.50,.22),sat,.45)*(.92+.16*h*near);
       }else if(cat==7)c=mix(sat,vec3(.25,.58,.28),.3)*(mod(floor(vXZ.x/4.),2.)>.5?1.:.9);
-      if(trail==1||trail==3)c=trailAsphalt(trail,pixel,grain);
-      else if(trail==4){
-        float mask=skyNoise(vXZ*2.2);
-        c=mix(vec3(.36,.33,.24),vec3(.30,.40,.19),smoothstep(.22,.66,mask));
-        c+=grain*.055;
-      }else if(trail==5){
-        vec2 p=vXZ*5.1;
-        p.x+=.5*mod(floor(p.y),2.);
-        vec2 tile=floor(p),seam=min(fract(p),1.-fract(p));
-        float tone=hash(tile),joint=1.-smoothstep(.033,.13,min(seam.x,seam.y));
-        float detail=1.-smoothstep(.05,.22,pixel);
-        c=mix(vec3(.44,.38,.33),mix(vec3(.39,.30,.25),vec3(.57,.52,.47),tone),detail);
-        c*=1.-joint*.26*detail;
+      if(trail==0||trail==4){
+        if(cat==1||cat==8||trail==4)c=vergeColor(cat,sat,near,h,shading.r);
+      }else{
+        float distance=textureLod(uPavementDistance,(vXZ-uPavementFrame.xy)/uPavementFrame.zw,0.).r*2.-1.;
+        float edge=clamp(pixel*.65,.055,.26), coverage=smoothstep(-edge,edge,distance);
+        bool pavedJunction=cat==9||(cat==11&&trail!=1)||(trail==1&&cat==3)||(trail==3&&cat==2)||(trail==5&&cat==3);
+        vec3 surface=c;
+        if(coverage>0.){
+          if(trail<4)surface=trailAsphalt(trail,pixel,grain);
+          else if(trail==5){
+            vec2 p=vXZ*5.1;
+            p.x+=.5*mod(floor(p.y),2.);
+            vec2 seam=min(fract(p),1.-fract(p));
+            float tone=hash(floor(p)),joint=1.-smoothstep(.033,.13,min(seam.x,seam.y));
+            float detail=1.-smoothstep(.05,.22,pixel);
+            surface=mix(vec3(.44,.38,.33),mix(vec3(.39,.30,.25),vec3(.57,.52,.47),tone),detail);
+            surface*=1.-joint*.26*detail;
+          }else{
+            float curb=smoothstep(-.05,edge,distance)*(1.-smoothstep(.11,.23+edge,distance));
+            surface=mix(surface,vec3(.57,.55,.49),curb*.54*(1.-smoothstep(22.,52.,vDist)));
+          }
+        }
+        vec3 border=trail<6&&pavedJunction?c:surface;
+        if(coverage<1.&&!(trail<6&&pavedJunction))border=vergeColor(cat,sat,near,h,shading.r);
+        c=mix(border,surface,coverage);
       }
-      if(uNatural>.5&&(cat==1||cat==8||trail==4)){
-        vec2 t=texture(uEarthDetail,mat2(.93,.37,-.37,.93)*vXZ/2.35).rg;
-        float variationField=skyNoise(vXZ*.28);
-        vec3 turf=mix(vec3(.25,.36,.16),vec3(.38,.49,.215),variationField);
-        vec3 earth=mix(vec3(.22,.245,.13),vec3(.33,.34,.18),variationField);
-        vec3 leaf=mix(vec3(.42,.29,.13),vec3(.64,.50,.24),t.x);
-        vec3 surface=mix(turf,earth,cat==8?1.:trail==4?.36:0.);
-        surface=mix(surface,leaf,t.y*(cat==8?.85:.24));
-        float variation=.82+.34*t.x;
-        if(trail==0||trail==4) c=mix(surface*variation,sat,.15);
-      }
-      // Sample the existing surface map: borders never alter walkable geometry.
-      if(trail==0&&(paved(cat)||cat==1||cat==8)&&vDist<55.){
-        vec2 off=vec2(.38)/uFrame.zw;
-        int a=category(uv+vec2(off.x,0.)),b=category(uv-vec2(off.x,0.));
-        int d=category(uv+vec2(0.,off.y)),e=category(uv-vec2(0.,off.y));
-        bool green=a==1||a==8||b==1||b==8||d==1||d==8||e==1||e==8;
-        bool way=paved(a)||paved(b)||paved(d)||paved(e);
-        float fade=1.-smoothstep(30.,55.,vDist);
-        if(paved(cat)&&green){
-          float segment=fract((vXZ.x+vXZ.y)*1.25);
-          vec3 curb=vec3(.59,.58,.51)*(segment<.035?.77:1.);
-          c=mix(c,curb,fade*.75);
-        }else if((cat==1||cat==8)&&way)c=mix(c,vec3(.35,.32,.20),fade*.38);
-      }
-      vec2 forest=vXZ-uForestFrame.xy;
-      if(trail!=5&&(cat==1||cat==2||cat==3||cat==8||cat==11)&&
-        all(greaterThanEqual(forest,vec2(0.)))&&all(lessThan(forest,uForestFrame.zw))){
-        float distance=textureLod(uForestDistance,forest/uForestFrame.zw,0.).r*2.-1.;
-        float edge=clamp(pixel*.65,.07,.45);
-        float coverage=smoothstep(-edge,edge,distance);
-        if(coverage>0.)c=mix(c,trailAsphalt(2,pixel,grain),coverage);
-      }
-      vec3 shading=texture(uShadow,uv).rgb;
       float contact=shading.b;
       for(int i=0;i<4;i++){
         vec2 d=(vXZ-uTrainContact[i].xy)/uTrainContact[i].zw;
@@ -662,7 +653,7 @@
     return u;
   }
   var P = program(PTS_VS, PTS_FS, ['uModel', 'uFocal', 'uMaxPt', 'uAnim', 'uInstanced', 'uDensity', 'uPointSun', 'uRound', 'uFoliage']);
-  var G = program(GROUND_VS, GROUND_FS, ['uGround', 'uAlbedo', 'uShadow', 'uAsphaltDetail', 'uEarthDetail', 'uForestDistance', 'uForestFrame', 'uForestContacts', 'uForestContactFrame', 'uEye', 'uStroller', 'uFrame', 'uTrainContact', 'uRampFrame', 'uRampShape', 'uRampPass', 'uWaterMirror', 'uScenePixel', 'uMirrorStrength', 'uWakeRegion', 'uWakeSamples']);
+  var G = program(GROUND_VS, GROUND_FS, ['uGround', 'uAlbedo', 'uShadow', 'uAsphaltDetail', 'uEarthDetail', 'uPavementDistance', 'uPavementFrame', 'uForestContacts', 'uForestContactFrame', 'uEye', 'uStroller', 'uFrame', 'uTrainContact', 'uRampFrame', 'uRampShape', 'uRampPass', 'uWaterMirror', 'uScenePixel', 'uMirrorStrength', 'uWakeRegion', 'uWakeSamples']);
   var M = program(MESH_VS, MESH_FS, ['uEye', 'uModel', 'uTicketAtlas', 'uRideAtlas', 'uShoreAtlas', 'uVerandaAtlas', 'uPlanetariumAtlas', 'uCanopyShade', 'uShadeFrame', 'uMeshCoverage']);
   gl.useProgram(M.prog);
   gl.uniform1f(M.uMeshCoverage, 1);
@@ -1039,9 +1030,9 @@
     });
 
     park.rides.forEach(function (ride,index) {
-      // Retain the old colour draw when replacing the mapped mushroom ride.
+      // Keep the old palette draws so removing point models does not move neighbouring scenery.
       if(index===3||index===8||index===23||index===28||index===29||index===45||index===46){r();return;}
-      if (ride.name !== 'Круговой обзор' && ParkMeshes.rideIds.indexOf(index)===-1) buildRide(cl, r, ride);
+      if (ride.name !== 'Круговой обзор' && ParkMeshes.rideIds.indexOf(index)===-1) r();
     });
     park.fences.forEach(function (f) {
       polyline(f.pts, 0.3, function (x, z, s) {
@@ -1186,61 +1177,6 @@
 
   // Unidentified rides retain their OSM footprints but use open, low structures.
   // The old solid striped roofs hid paths and neighbouring attractions.
-  function buildRide(cl, r, ride) {
-    var p = ride.pts, n = p.length, i, s, y;
-    var cx = 0, cz = 0, area = 0;
-    for (i = 0; i < n; i++) { cx += p[i][0]; cz += p[i][1]; var q = p[(i + 1) % n]; area += p[i][0] * q[1] - q[0] * p[i][1]; }
-    cx /= n; cz /= n; area = Math.abs(area) / 2;
-    var rad = 0; for (i = 0; i < n; i++) rad += Math.hypot(p[i][0] - cx, p[i][1] - cz); rad /= n;
-    var rideColors = [[176, 92, 72], [203, 160, 91], [93, 137, 137], [133, 119, 149]];
-    var accent = rideColors[Math.floor(r() * rideColors.length)];
-    var steel = [165, 170, 164], deck = [75, 78, 72];
-    if (ride.kind === 'coaster') {
-      var ring = p.concat([p[0]]).map(function (q) { var d = Math.hypot(q[0] - cx, q[1] - cz) || 1, k = Math.max(0, d - 2.5) / d; return [cx + (q[0] - cx) * k, cz + (q[1] - cz) * k]; });
-      polyline(ring, 0.25, function (x, z, d) {
-        var ht = 3 + 5 * (0.5 + 0.5 * Math.sin(d * 2 * Math.PI / 38)) + 2.5 * Math.pow(Math.sin(d * 2 * Math.PI / 13), 2);
-        cl.add(x, ht, z, [228, 52, 42], 0.22, false);
-        cl.add(x, ht + 0.25, z, [240, 240, 240], 0.1, false);
-        if (d % 3 < 0.25) for (y = 0; y < ht; y += 0.3) cl.add(x, y, z, [235, 235, 230], 0.1, false);
-      });
-      return;
-    }
-    if (area / (Math.PI * rad * rad) > 0.7) {
-      var R = Math.max(1.5, Math.min(rad * 0.82, 12));
-      for (var a = 0; a < 6.283; a += 0.28 / R) {
-        cl.add(cx + Math.cos(a) * R, 0.18, cz + Math.sin(a) * R, deck, 0.28, false);
-        cl.add(cx + Math.cos(a) * R, 0.95, cz + Math.sin(a) * R, steel, 0.075, false);
-      }
-      for (y = 0.2; y < 3.1; y += 0.22) cl.add(cx, y, cz, steel, 0.18, false);
-      for (var arm = 0; arm < 8; arm++) {
-        var angle = arm * Math.PI / 4, ux = Math.cos(angle), uz = Math.sin(angle);
-        for (s = 0.4; s <= R * 0.64; s += 0.3) cl.add(cx + ux * s, 1.3, cz + uz * s, steel, 0.12, false);
-        var sx = cx + ux * R * 0.66, sz = cz + uz * R * 0.66;
-        for (var dx = -0.35; dx <= 0.35; dx += 0.35) for (var dz = -0.3; dz <= 0.3; dz += 0.3)
-          cl.add(sx + dx, 0.55, sz + dz, arm % 2 ? accent : [214, 205, 184], 0.34, false);
-        cl.add(sx, 1.0, sz, [54, 59, 57], 0.34, false);
-      }
-      return;
-    }
-    var bb = bbox(p);                                             // open platform
-    for (var gx = bb[0]; gx <= bb[2]; gx += 0.8) for (var gz = bb[1]; gz <= bb[3]; gz += 0.8) {
-      if (!inside(p, gx, gz)) continue;
-      cl.add(gx, 0.2, gz, deck, 0.36, false);
-    }
-    polyline(p.concat([p[0]]), 0.35, function (x, z, d) {
-      if (d > 2 && d < 3.5) return;                              // entrance gap
-      cl.add(x, 0.95, z, steel, 0.075, false);
-      if (d % 2.8 < 0.35) for (y = 0.2; y < 1; y += 0.2) cl.add(x, y, z, steel, 0.09, false);
-    });
-    for (i = 0; i < n; i += Math.max(1, Math.floor(n / 6))) {
-      var q = p[i], tx = cx + (q[0] - cx) * 0.48, tz = cz + (q[1] - cz) * 0.48;
-      for (s = 0; s < 1; s += 0.12) cl.add(cx + (tx - cx) * s, 1.45, cz + (tz - cz) * s, steel, 0.11, false);
-      cl.add(tx, 0.55, tz, accent, 0.5, false);
-      cl.add(tx, 1.0, tz, [53, 58, 56], 0.35, false);
-    }
-    for (y = 0.2; y < 2.4; y += 0.2) cl.add(cx, y, cz, steel, 0.2, false);
-  }
-
   function buildLandmark(cl, r, lm) {
     var x = lm.at[0], z = lm.at[1], y, a, k;
     if (lm.kind === 'fountain') {
@@ -1314,7 +1250,7 @@
   }
 
   var park = null, cats = null, groundTex = null, albedoTex = null, shadowTex = null, foliageTex = null, ticketAtlasTex = null, rideAtlasTex = null, shoreAtlasTex = null, verandaAtlasTex = null, planetariumAtlasTex = null, groundVAO = null, rampVAO = null, rampVertexCount = 0, world = null, stroller = null;
-  var asphaltDetailTex = null, earthDetailTex = null, forestDistanceTex = null, forestContactTex = null;
+  var asphaltDetailTex = null, earthDetailTex = null, pavementDistanceTex = null, forestContactTex = null;
   var ferris = null, jets = null, bottleGPU = null;
   var scanStream = null, scanRadius = 156;
   var gulls = { birds: [] }, gullGPU = null, gullWingGPU = null, nextGullCry = 0;
@@ -1604,7 +1540,7 @@
   var keys = {};
   var game = { mode: 'menu', milk: MILK_START, found: 0, time: 0, bottles: [], starveT: 0, lastTick: 0 };
   var outing = null, outingGPU = null, carouselGPU = null, horizonGPU = null, pausedMode = null;
-  var venues = null, visitors = [], visitorTime = 0, survival = null, pulseQueued = false;
+  var venues = null, orbiter = null, visitors = [], visitorTime = 0, survival = null, pulseQueued = false;
   var photoInput = Object.freeze({});
   var photoUI = ParkPhotoUI.create(canvas,{
     outing:function () { return outing; }, enabled:function () { return game.mode === 'walk' && !calibrationMode; },
@@ -2140,13 +2076,16 @@
   var shoreReflections = new URLSearchParams(location.search).get('reflections') !== '0';
   var shoreMirror = null;
   var waterWake = ParkWake.create();
-  var reflectedMeshKinds = new Set(['forest', 'outingShore', 'shoreRoof', 'building', 'facadeSector', 'suspensionBridge', 'islandDetail']);
+  var reflectedMeshKinds = new Set(['forest', 'outingShore', 'shoreRoof', 'shoreMooring', 'building', 'facadeSector', 'suspensionBridge', 'islandDetail']);
   var t0 = performance.now();
 
   function vesselBob(time,vessel) { return .035 + .024 * Math.sin(time * 2.05 + vessel.along); }
   function vesselModel(time, vessel) {
     var base = yawMat(vessel.heading, vessel.x, vesselBob(time, vessel), vessel.z);
     return vessel.roll ? mat4mul(base, rollMat(vessel.roll)) : base;
+  }
+  function vesselMesh(vessel) {
+    return outingGPU[vessel.model || (vessel.kind === 'boat' ? 'rowboat' : 'catamaran')];
   }
   function seatedModel(seated) {
     var base = yawMat(seated.heading, seated.x, seated.y, seated.z);
@@ -2187,14 +2126,14 @@
     return shoreMirror;
   }
 
-  function drawShoreReflection(view, fov, aspect, time, vessels, rider) {
+  function drawShoreReflection(view, fov, aspect, time, dock, far, vessels, rider) {
     var target = shoreMirrorTarget();
     if (!target) return null;
     // Multiplying the view by the y=0 mirror keeps its projection aligned with the water pixels.
     var mirrored = view.slice();
     for (var column = 4; column < 8; column++) mirrored[column] = -mirrored[column];
-    var far = 105, projection = perspective(fov, aspect, .30, far);
-    var dock = ParkOuting.dock, light = outbreakScene() ? .65 : state.night ? .5 : 1, calls = 0, triangles = 0, points = 0;
+    var projection = perspective(fov, aspect, .30, far);
+    var light = outbreakScene() ? .65 : state.night ? .5 : 1, calls = 0, triangles = 0, points = 0;
     function nearby(x, z) { return Math.hypot(x - dock.x, z - dock.z) < far; }
     function visible(x, y, z, radius) { return ParkPerformance.visible(mirrored, x, y, z, radius, fov, aspect, far); }
     function part(mesh, transform, count) {
@@ -2224,7 +2163,7 @@
     });
     vessels.forEach(function (vessel) {
       if (!nearby(vessel.x, vessel.z) || !visible(vessel.x, .5, vessel.z, 2.2)) return;
-      var mesh = outingGPU[vessel.kind === 'boat' ? 'rowboat' : 'catamaran'];
+      var mesh = vesselMesh(vessel);
       part(mesh, vesselModel(time, vessel), mesh.n);
     });
     if (rider && visible(rider.x, rider.y, rider.z, 1.2)) {
@@ -2334,8 +2273,17 @@
     if (shoreReflections && state.natural && !topView && !calibrationMode && !doomMode) {
       var shoreDistance = Math.hypot(eye[0] - ParkOuting.dock.x, eye[2] - ParkOuting.dock.z);
       mirrorStrength = .84 * Math.max(0, Math.min(1, (90 - shoreDistance) / 32));
+      var reflectionCenter = ParkOuting.dock, reflectionRange = 105;
+      var entrance = ParkHouseSurroundings.pier;
+      var entranceDistance = Math.hypot(eye[0] - entrance.x, eye[2] - entrance.z);
+      if (entranceDistance < 66 && ParkPerformance.visible(view, entrance.x, 0, entrance.z, 44, fov, aspect, 76)) {
+        reflectionCenter = entrance;
+        reflectionRange = 80;
+        mirrorStrength = .74 * Math.min(1, (66 - entranceDistance) / 23);
+      }
       if (mirrorStrength > 0) {
-        reflection = drawShoreReflection(view, fov, aspect, time, walkingMode ? outing.state.vessels : [], sailing ? seated : null);
+        reflection = drawShoreReflection(view, fov, aspect, time, reflectionCenter, reflectionRange,
+          outing.state.vessels, sailing ? seated : null);
       }
     }
     window.__stats.reflection = reflection;
@@ -2368,7 +2316,7 @@
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, shadowTex); gl.uniform1i(G.uShadow, 2);
     gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, asphaltDetailTex); gl.uniform1i(G.uAsphaltDetail, 3);
     gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, earthDetailTex); gl.uniform1i(G.uEarthDetail, 4);
-    gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, forestDistanceTex);
+    gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, pavementDistanceTex);
     gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, forestContactTex);
     gl.uniform1f(G.uMirrorStrength, reflection ? mirrorStrength : 0);
     if (reflection) {
@@ -2413,6 +2361,29 @@
       gl.bindVertexArray(m.vao);gl.drawArrays(gl.TRIANGLES,0,count);meshTriangles+=count/3;calls++;
       if (item.entry.kind==='facadeSector' || item.entry.kind==='approachWall') facadeTriangles+=count/3;
     });
+    outing.state.vessels.forEach(function(vessel){
+      if(!ParkPerformance.visible(view,vessel.x,.7,vessel.z,2.3,fov,aspect,Math.min(130,fogFar+30)))return;
+      var part=vesselMesh(vessel);
+      gl.uniformMatrix4fv(M.uModel,false,vesselModel(time,vessel));
+      gl.bindVertexArray(part.vao);gl.drawArrays(gl.TRIANGLES,0,part.n);
+      meshTriangles+=part.n/3;calls++;
+    });
+    if(orbiter && ParkPerformance.visible(view,orbiter.ride.x,2.5,orbiter.ride.z,7,fov,aspect,fogFar+30)){
+      var ride=orbiter.ride, visit=outing.state.visit;
+      var frame=ParkVenues.orbitFrame(ride,visit.site===ride?visit.time:0);
+      var hub=yawMat(0,ride.x,frame.y,ride.z);
+      var rotor=mat4mul(mat4mul(hub,rollMat(frame.tilt)),yawMat(frame.angle,0,0,0));
+      gl.uniformMatrix4fv(M.uModel,false,rotor);
+      gl.bindVertexArray(orbiter.mesh.vao);gl.drawArrays(gl.TRIANGLES,0,orbiter.mesh.n);
+      meshTriangles+=orbiter.mesh.n/3;calls++;
+      if(frame.y>.82){
+        var post=[1,0,0,0,0,frame.y-.62,0,0,0,0,1,0,ride.x,.62,ride.z,1];
+        gl.uniformMatrix4fv(M.uModel,false,post);
+        gl.bindVertexArray(orbiter.post.vao);gl.drawArrays(gl.TRIANGLES,0,orbiter.post.n);
+        meshTriangles+=orbiter.post.n/3;calls++;
+      }
+    }
+    gl.uniformMatrix4fv(M.uModel,false,IDENT);
     if (shoreView > 0 && ParkPerformance.visible(view, horizonGPU.center[0], horizonGPU.center[1], horizonGPU.center[2],
       horizonGPU.radius, fov, canvas.width / canvas.height, fogFar + 30)) {
       gl.bindVertexArray(horizonGPU.vao);
@@ -2863,7 +2834,7 @@
       });
     }
     var attraction=activity.visit.site;
-    if (activity.mode==='attraction' && attraction.type!=='wheel' && attraction.type!=='jump' && attraction.type!=='slide') {
+    if (activity.mode==='attraction' && attraction.model!=='orbiter' && attraction.type!=='wheel' && attraction.type!=='jump' && attraction.type!=='slide') {
       var cartModel=outingGPU[attraction.type==='water' ? 'rowboat' : 'ridePod'];
       part(cartModel,yawMat(seated.heading,seated.x,seated.y-.50,seated.z));
     }
@@ -2884,11 +2855,6 @@
     if (ParkPerformance.visible(view,bike.x,bikeHeight + .5,bike.z,1.23,fov,aspect,fogFar + 30)) {
       part(outingGPU.bicycle,yawMat(bike.heading,bike.x,bikeHeight,bike.z));
     }
-    activity.vessels.forEach(function (vessel) {
-      if (!ParkPerformance.visible(view,vessel.x,.5,vessel.z,2.2,fov,aspect,fogFar + 30)) return;
-      var mesh = vessel.kind === 'boat' ? outingGPU.rowboat : outingGPU.catamaran;
-      part(mesh, vesselModel(time, vessel));
-    });
     var buoy = ParkOuting.fishingGround;
     if (ParkPerformance.visible(view,buoy.x,.5,buoy.z,1.12,fov,aspect,fogFar + 30)) {
       part(outingGPU.fishingBuoy,yawMat(0,buoy.x,ParkPhoto.buoyLift(time),buoy.z));
@@ -3200,7 +3166,8 @@
       ? 'Отпусти W или ↑, чтобы ослабить леску'
       : 'Удерживай W или ↑, чтобы тянуть рыбу');
     else if (atSea && (!photoTask || angling.phase !== 'idle')) {
-      var waterTask = angling.phase === 'waiting' ? (prompt?.bite ? 'Подсекай сейчас' : 'Жди поклёвки')
+      var waterTask = activity.vehicle.entrancePier && angling.phase === 'idle' ? 'Метка показывает место стоянки'
+        : angling.phase === 'waiting' ? (prompt?.bite ? 'Подсекай сейчас' : 'Жди поклёвки')
         : angling.landed ? 'Возвращайся к причалу' : 'Подплыви к рыболовному бую';
       setText(task,waterTask);
     }
@@ -3675,7 +3642,7 @@
       loadImage('park/ground.png?v=20261020-approach2'),
       loadImage('park/albedo.jpg'),
       fetch('park/scans.json').then(function (r) { if (!r.ok) throw new Error('scans.json ' + r.status); return r.json(); }),
-      fetch('park/stream-manifest.json?v=20261129-surfaces').then(function(r) {if(!r.ok) throw new Error('stream manifest '+r.status);return r.json();}),
+      fetch('park/stream-manifest.json?v=20261129-waterfront').then(function(r) {if(!r.ok) throw new Error('stream manifest '+r.status);return r.json();}),
       loadImage('park/recorded-asphalt.webp').catch(function () { return null; }),
     ]);
     park = res[0];
@@ -3766,19 +3733,20 @@
     }
     ParkScannedLandmarks.applySiteGround(cats,park);
     ParkRinkSite.applyGround(cats,park,park.buildings[2].pts);
+    ParkVenues.clearRetiredGround(cats,park,inside);
     ParkAdministration.applyGround(cats,park);
     ParkShoreRoof.applyGround(cats,park);
     ParkEastCourts.applyGround(cats,park);
     ParkPlanetarium.applyGround(cats,park,meshEntries.find(function (e) { return e.kind==='planetarium'; }));
-    groundTex = texture(0, gl.R8, gl.RED, park.w, park.h, ParkIsland.groundImage(cats,park));
-    var forest = ParkIsland.forestDistance(cats,park);
-    forestDistanceTex = texture(5, gl.R8, gl.RED, forest.w, forest.h, forest.data);
+    var pavement = ParkIsland.pavementMap(cats,park);
+    groundTex = texture(0, gl.R8, gl.RED, park.w, park.h, pavement.pixels);
+    pavementDistanceTex = texture(5, gl.R8, gl.RED, pavement.w, pavement.h, pavement.data);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
     gl.useProgram(G.prog);
     gl.uniform1i(G.uWaterMirror, 8);
-    gl.uniform1i(G.uForestDistance,5);
-    gl.uniform4f(G.uForestFrame,forest.x0,forest.z0,forest.w*park.mpp,forest.h*park.mpp);
+    gl.uniform1i(G.uPavementDistance,5);
+    gl.uniform4f(G.uPavementFrame,pavement.x0,pavement.z0,pavement.w*park.mpp,pavement.h*park.mpp);
     var contacts = ParkAtmosphere.contactMap(ParkIsland.forestContactFootprints());
     forestContactTex = texture(6, gl.R8, gl.RED, contacts.width, contacts.height, contacts.data);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
@@ -3979,6 +3947,14 @@
     });
     var newModels = ParkOutingMeshes.models(ParkMeshes.Geometry,trainParts.wheel);
     outingGPU = Object.fromEntries(Object.entries(newModels).map(function (entry) { return [entry[0], uploadMeshData(entry[1])]; }));
+    var orbitRide=venues.rides.find(function(ride){return ride.model==='orbiter';});
+    if(orbitRide){
+      var rotorMesh=new ParkMeshes.Geometry(),postMesh=new ParkMeshes.Geometry();
+      ParkVenues.orbitRotor(rotorMesh,orbitRide);
+      postMesh.box(0,0,0,.40,1,.53,[.53,.58,.55],2);
+      orbiter={ride:orbitRide,mesh:uploadMeshData({data:new Float32Array(rotorMesh.data),n:rotorMesh.data.length/10}),
+        post:uploadMeshData({data:new Float32Array(postMesh.data),n:postMesh.data.length/10})};
+    }
     carouselGPU = uploadMeshData(ParkMeshes.build({ cx: 0, cz: 0, kind: 'weddingCarousel', part: 'rotor' }));
     horizonGPU = uploadMeshData(ParkMeshes.build({ cx: 624, cz: -126, kind: 'outingHorizon' }));
     var venueOptions=document.createElement('optgroup');

@@ -10,8 +10,17 @@ const wheel={x:-58.27,z:-260.44,hub:18,radius:16,yaw:-.087};
 const world={blocked:()=>false,surface:()=>2,height:()=>0,changed:()=>{}};
 const catalog=Venues.catalog(Park,Meshes.entries(Park),wheel,world);
 
-test('all mapped attraction sites have a playable family or the existing wedding ride',()=>{
-  assert.deepEqual([...catalog.rides.map(ride=>ride.index),36].sort((a,b)=>a-b),Park.rides.map((_,index)=>index));
+test('each retained mapped attraction has a playable family and a solid model',()=>{
+  const expected=Park.rides.map((_,index)=>index).filter(index=>!Venues.retired.has(index));
+  assert.deepEqual([...catalog.rides.map(ride=>ride.index),36].sort((a,b)=>a-b),expected);
+  const groups=Meshes.entries(Park).filter(entry=>entry.kind==='venueGroup');
+  const newModels=groups.flatMap(entry=>entry.members.map(model=>model.index));
+  assert.deepEqual([...newModels,...Meshes.rideIds,16].sort((a,b)=>a-b),expected);
+  assert(groups.length < newModels.length);
+  for(const entry of groups) {
+    const mesh=Meshes.build(entry);
+    assert(mesh.n>0 && mesh.data.every(Number.isFinite),entry.id);
+  }
   assert.equal(catalog.cafes.length,5);
   for(const ride of catalog.rides.filter(ride=>ride.type!=='gallery')) {
     const from=Venues.ridePose(ride,0);

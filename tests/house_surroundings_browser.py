@@ -18,6 +18,7 @@ poses={
     'right':{'x':-29,'z':-384,'y':1.7,'heading':-.99,'pitch':.09},
     'police':{'x':-50.5,'z':-379.2,'y':1.7,'heading':-1.15,'pitch':.035},
     'overview':{'x':-17,'z':-365,'y':23,'heading':-.90,'pitch':-.50},
+    'pier':{'x':-5.8,'z':-410,'y':13,'heading':-.76,'pitch':-.34},
 }
 
 def ready(page,query='calibrate=1&x=-42&z=-372&heading=-.396&sound=0&grain=0'):
@@ -62,7 +63,7 @@ with sync_playwright() as p:
     regions={'police':('police',(560,374,928,621),20),
              'stairs':('front',(1000,440,1080,642),8),
              'ticket':('right',(440,455,655,645),20),
-             'catamarans':('right',(955,526,1416,601),8)}
+             'pontoon':('pier',(390,305,1060,750),3)}
     for name,(view,roi,threshold) in regions.items():
         pose(control,view)
         delta=sum(ImageStat.Stat(ImageChops.difference(originals[view].crop(roi),frame(control).crop(roi))).mean)/3

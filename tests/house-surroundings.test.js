@@ -15,7 +15,15 @@ test('the large halls become a small police cabin and an open mooring; the kiosk
  const mooring=Meshes.build(shore);let high=0;
  for(let i=1;i<mooring.data.length;i+=10)high=Math.max(high,mooring.data[i]);
  assert(high<1.8,'no tall concrete shell remains at the waterfront');
- assert.equal(Shore.boats.length,4);
+ assert.equal(Shore.berths.length,6);
+ for(const vessel of Shore.berths){
+  assert.equal(Shore.heightAt(vessel.board.x,vessel.board.z),Shore.pier.rise);
+  assert.equal(Shore.heightAt(vessel.x,vessel.z),null);
+ }
+ for(const along of [.1,2,4,18,35,Shore.pier.reach]){
+  const at=Shore.atPier(0,along);
+  assert(Math.abs(Meshes.terrainHeight(at.x,at.z)-Shore.pier.rise*Math.min(1,along/Shore.pier.ramp))<1e-7);
+ }
 });
 
 test('both old halls and the former kiosk are walkable while the new cabins and stairs block the stroller',()=>{

@@ -3,7 +3,7 @@
 (function (root) {
 'use strict';
 
-const EAST = 1, FOREST = 2, WEST = 3, VERGE = 4, COBBLE = 5;
+const EAST = 1, FOREST = 2, WEST = 3, VERGE = 4, COBBLE = 5, ASPHALT_EDGE = 6, TILE_EDGE = 7;
 const eastTrail = [[270.60,-100.80],[275.59,-86.96],[286.82,-32.71],[281.95,82.06],[277.57,172.56],
   [265.19,353.33],[243.21,451.28],[198.56,541.21],[196.74,544.55],[194.39,546.44],
   [189.42,547.75],[174.35,548.05],[142.83,548.17],[135.39,548.32]];
@@ -18,11 +18,10 @@ const forestTrail = [[82.12,-81.27],[83.81,-72.55],[94.61,18.24],[116.51,189.64]
   [7.15,440.18],[-12.09,429.35],[-26.85,420.97],[-49.87,406.50],[-58.35,397.40],
   [-60.36,384.52],[-56.17,375.67],[-45.44,361.45],[-44.97,350.56],[-45.23,329.23]];
 const kurenApproach = [[42.78,381.78],[11.92,409.94],[8.12,412.76],[2.33,409.00],[-12.09,429.35]];
-const forestRoute = { points: forestTrail, width: 5.8, material: FOREST };
 const routes = [
-  { points: eastTrail, width: 2.42, material: EAST },
-  { points: westTrail, width: 5.1, material: WEST },
-  forestRoute,
+  { points: eastTrail, width: 2.42, material: EAST, trim: 4.1, oldSurfaces: [2,11] },
+  { points: westTrail, width: 4, material: WEST, trim: 3.7, oldSurfaces: [3] },
+  { points: forestTrail, width: 5.8, material: FOREST },
   { points: kurenApproach, width: 3.2, material: COBBLE }
 ];
 
@@ -55,63 +54,75 @@ function trailBounds(park, a, b, radius) {
   };
 }
 
-function trailGround(raw) {
-  const cat = raw & 31;
-  return (raw & 64) && (cat === 1 || cat === 2 || cat === 3 || cat === 8 || cat === 11);
-}
+function paved(cat) { return cat === 2 || cat === 3 || cat === 9 || cat === 11; }
+function verge(cat) { return cat === 1 || cat === 8; }
+function encodeDistance(meters) { return Math.max(1, Math.min(255, Math.round((1 + meters) * 127.5))); }
 
-function groundImage(cats, park) {
-  // The upper three bits store render-only styles. Forest asphalt uses a distance field.
+function pavementMap(cats, park) {
   const pixels = cats.map(value => value & 31);
-  for (const {points, width, material} of routes) {
-    if (material === FOREST) continue;
-    const half = width / 2, range = material === EAST ? 4.1 : half;
+  let left = park.w, right = -1, top = park.h, bottom = -1;
+  for (let row = 0; row < park.h; row++) {
+    for (let col = 0; col < park.w; col++) {
+      const index = row*park.w + col, cat = pixels[index];
+      if (!(cats[index] & 64) || !(paved(cat) || verge(cat))) continue;
+      left = Math.min(left,col);
+      right = Math.max(right,col);
+      top = Math.min(top,row);
+      bottom = row;
+    }
+  }
+  if (right < 0) return {pixels,data:new Uint8Array(1),w:1,h:1,x0:park.x0,z0:park.z0};
+  const w = right-left+1, h = bottom-top+1;
+  const data = new Uint8Array(w*h);
+
+  // The centerlines define the continuous edge. The category map still drives collisions.
+  for (const {points,width,material,trim,oldSurfaces} of routes) {
+    const half = width/2, range = trim ?? half+1;
     for (let i = 1; i < points.length; i++) {
-      const a = points[i - 1], b = points[i];
-      const {minCol, maxCol, minRow, maxRow} = trailBounds(park, a, b, range);
-      for (let row = minRow; row <= maxRow; row++) {
-        const z = park.z0 + (row + .5)*park.mpp;
-        for (let col = minCol; col <= maxCol; col++) {
-          const index = row*park.w + col, cat = cats[index] & 31;
-          if (!trailGround(cats[index])) continue;
-          const x = park.x0 + (col + .5)*park.mpp;
-          const distance = distanceToSegment(x, z, a, b);
-          if (distance <= half) pixels[index] = cat | material << 5;
-          else if (material === EAST && distance <= range && (cat === 2 || cat === 11) && !(pixels[index] >> 5))
+      const a = points[i-1], b = points[i];
+      const {minCol,maxCol,minRow,maxRow} = trailBounds(park,a,b,range);
+      for (let row = Math.max(top,minRow); row <= Math.min(bottom,maxRow); row++) {
+        const z = park.z0+(row+.5)*park.mpp;
+        for (let col = Math.max(left,minCol); col <= Math.min(right,maxCol); col++) {
+          const index = row*park.w+col, cat = pixels[index] & 31;
+          if (!(cats[index] & 64) || !(verge(cat) || paved(cat))) continue;
+          const x = park.x0+(col+.5)*park.mpp;
+          const distance = distanceToSegment(x,z,a,b), field = (row-top)*w+col-left;
+          if (distance <= half+1) {
+            const value = encodeDistance(half-distance);
+            if (value <= data[field]) continue;
+            data[field] = value;
+            pixels[index] = cat | material << 5;
+          } else if (oldSurfaces?.includes(cat) && distance <= range && !(pixels[index] >> 5)) {
             pixels[index] = cat | VERGE << 5;
+          }
         }
       }
     }
   }
-  return pixels;
-}
 
-function forestDistance(cats, park) {
-  const {points, width} = forestRoute;
-  const half = width / 2, range = half + 1;
-  const xs = points.map(p => p[0]), zs = points.map(p => p[1]);
-  const bounds = trailBounds(park, [Math.min(...xs), Math.min(...zs)],
-    [Math.max(...xs), Math.max(...zs)], range + park.mpp);
-  const w = Math.max(1, bounds.maxCol - bounds.minCol + 1);
-  const h = Math.max(1, bounds.maxRow - bounds.minRow + 1);
-  const data = new Uint8Array(w * h);
-  for (let i = 1; i < points.length; i++) {
-    const a = points[i - 1], b = points[i];
-    const {minCol, maxCol, minRow, maxRow} = trailBounds(park, a, b, range);
-    for (let row = minRow; row <= maxRow; row++) {
-      const z = park.z0 + (row + .5) * park.mpp;
-      for (let col = minCol; col <= maxCol; col++) {
-        if (!trailGround(cats[row * park.w + col])) continue;
-        const x = park.x0 + (col + .5) * park.mpp;
-        const inside = half - distanceToSegment(x, z, a, b);
-        // Map the signed distance from -1 m to +1 m into one linear-filtered channel.
-        const value = Math.round((1 + Math.min(1, inside)) * 127.5);
-        const index = (row - bounds.minRow) * w + col - bounds.minCol;
-        if (value > data[index]) data[index] = value;
+  // Cache the ordinary verge transition once. Paved junctions have no curb across their mouth.
+  const inside = encodeDistance(park.mpp/2), outside = encodeDistance(-park.mpp/2);
+  for (let row = Math.max(1,top); row <= Math.min(park.h-2,bottom); row++) {
+    for (let col = Math.max(1,left); col <= Math.min(park.w-2,right); col++) {
+      const index = row*park.w+col, field = (row-top)*w+col-left;
+      const cat = pixels[index] & 31;
+      if (!(cats[index] & 64) || pixels[index] >> 5 || !(paved(cat) || verge(cat))) continue;
+      const a = pixels[index-1] & 31, b = pixels[index+1] & 31;
+      const c = pixels[index-park.w] & 31, d = pixels[index+park.w] & 31;
+      if (paved(cat)) {
+        const edge = verge(a) || verge(b) || verge(c) || verge(d);
+        data[field] = edge ? inside : 255;
+        if (edge) pixels[index] |= (cat===3 || cat===9 ? ASPHALT_EDGE : TILE_EDGE) << 5;
+      } else {
+        const adjacent = paved(a) ? a : paved(b) ? b : paved(c) ? c : paved(d) ? d : 0;
+        if (!adjacent) continue;
+        data[field] = outside;
+        pixels[index] |= (adjacent===3 || adjacent===9 ? ASPHALT_EDGE : TILE_EDGE) << 5;
       }
     }
   }
-  return {data, w, h, x0: park.x0 + bounds.minCol * park.mpp, z0: park.z0 + bounds.minRow * park.mpp};
+  return {pixels,data,w,h,x0:park.x0+left*park.mpp,z0:park.z0+top*park.mpp};
 }
 
 function frame(x, z, heading) {
@@ -491,7 +502,7 @@ function clearsTree(x, z) {
   return Math.hypot(x - gateAt[0],z - gateAt[1]) < 2.35;
 }
 
-const api = {routes,tours,groundImage,forestDistance,forestContactFootprints,entries,build,solid,replacesFence,replacesLamp,clearsTree};
+const api = {routes,tours,pavementMap,forestContactFootprints,entries,build,solid,replacesFence,replacesLamp,clearsTree};
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 else root.ParkIsland = api;
 })(typeof window !== 'undefined' ? window : globalThis);

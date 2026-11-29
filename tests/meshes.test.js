@@ -2,11 +2,12 @@ const {test}=require('node:test'),assert=require('node:assert/strict');
 const {entries,build,buildingIds,rideIds,landingZone,terrainHeight,terrainSpec}=require('../park-meshes.js');
 const park=require('../park/park.json');
 test('detailed landmarks contain finite nondegenerate triangles, unit normals and bounded geometry',()=>{
- let total=0, outing=0;
+ let total=0, outing=0, venues=0;
  for(const e of entries(park)){
   const g=build(e);assert(g.n>0);assert.equal(g.n%3,0);
   if(e.kind==='suspensionBridge')assert(g.data.byteLength<1.6*1024*1024,'the suspension bridge has its own 1.6 MiB budget');
   else if(e.kind==='outingShore'||e.kind==='outingLights'||e.kind==='outingParking')outing+=g.data.byteLength;
+  else if(e.kind==='venueGroup')venues+=g.data.byteLength;
   else total+=g.n;
   for(let i=0;i<g.data.length;i+=10){
    const v=Array.from(g.data.subarray(i,i+10));assert(v.every(Number.isFinite),e.id);
@@ -17,10 +18,12 @@ test('detailed landmarks contain finite nondegenerate triangles, unit normals an
  }
  assert(total*40<19*1024*1024,'landmark mesh payload including the pavilion, stair station and rear garden must stay below 19 MiB');
  assert(outing<.5*1024*1024,'the new dock and avenue props must stay below 0.5 MiB together');
+ assert(venues<1024*1024,'the solid replacements for point rides must stay below 1 MiB');
 });
 test('mapped models retain their footprints; plaza stage uses the corrected smaller placement',()=>{
  const models=entries(park);assert.equal(new Set(models.map(e=>e.id)).size,models.length);
- for(const e of models.filter(e=>e.id[0]==='b'||e.id[0]==='r')){
+ const groupedRides=models.filter(e=>e.kind==='venueGroup').flatMap(e=>e.members);
+ for(const e of models.concat(groupedRides).filter(e=>/^([br])\d+$/.test(e.id))){
   const source=e.id[0]==='b'?park.buildings[+e.id.slice(1)]:park.rides[+e.id.slice(1)];
   if(e.id==='b68'){assert.deepEqual(e.mappedPts,source.pts);assert.deepEqual(e.pts,require('../park-avenue-junction').pavilionFootprint(source.pts));}
   else assert.deepEqual(e.pts,source.pts);
@@ -36,7 +39,7 @@ test('mapped models retain their footprints; plaza stage uses the corrected smal
  assert(models.some(e=>e.id==='alleylights'&&e.kind==='outingLights'));
  assert(models.some(e=>e.id==='outing-parking'&&e.kind==='outingParking'));
  for(const id of ['gagarin-bust','shore-roof','east-courts']) assert(models.some(e=>e.id===id));
- assert.equal(models.length,buildingIds.length+rideIds.length+26);
+ assert.equal(models.filter(e=>e.kind!=='venueGroup').length,buildingIds.length+rideIds.length+26);
 });
 test('bike cafe entrance glazing faces the bridge landing and plaza',()=>{
  const cafe=entries(park).find(e=>e.kind==='bikeCafe'),mesh=build(cafe);
