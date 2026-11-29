@@ -93,6 +93,55 @@
     return {width, height, data};
   }
 
+  // Share one filtered lookup for canopy shade, solid casts and static contacts.
+  function sceneShadeMap(park, trees, casters, contacts, size = 1536) {
+    const canopy=shadowMap(park,trees,size), {width,height}=canopy;
+    const data=new Uint8Array(width*height*3);
+    for (let i=0; i<canopy.data.length; i++) data[i*3]=canopy.data[i];
+    const sx=park.w*park.mpp/width, sz=park.h*park.mpp/height;
+    function stamp(left,top,right,bottom,channel,sample) {
+      const col0=Math.max(0,Math.floor((left-park.x0)/sx)), col1=Math.min(width,Math.ceil((right-park.x0)/sx));
+      const row0=Math.max(0,Math.floor((top-park.z0)/sz)), row1=Math.min(height,Math.ceil((bottom-park.z0)/sz));
+      for (let row=row0; row<row1; row++) {
+        const z=park.z0+(row+.5)*sz;
+        for (let col=col0; col<col1; col++) {
+          const i=(row*width+col)*3+channel, x=park.x0+(col+.5)*sx;
+          data[i]=Math.max(data[i],sample(x,z));
+        }
+      }
+    }
+    for (const {pts,h} of casters) {
+      const dx=h*.45/.82,dz=h*.32/.82;
+      const edges=pts.map(([ax,az],i)=>{
+        const [bx,bz]=pts[(i+1)%pts.length],ex=bx-ax,ez=bz-az,det=dz*ex-dx*ez;
+        return {ax,az,ex,ez,inv:Math.abs(det)>1e-8?1/det:0};
+      });
+      function inCast(x,z) {
+        let inside=false;
+        for (const {ax,az,ex,ez,inv} of edges) {
+          if ((az>z)!==(az+ez>z) && x<ax+ex*(z-az)/ez) inside=!inside;
+          if (!inv) continue;
+          const fromX=ax-x, fromZ=az-z;
+          const t=(fromX*ez-fromZ*ex)*inv, u=(dx*fromZ-dz*fromX)*inv;
+          if (t>=0 && t<=1 && u>=0 && u<=1) return 1;
+        }
+        return Number(inside);
+      }
+      const xs=pts.map(p=>p[0]),zs=pts.map(p=>p[1]);
+      const tapX=sx*.27,tapZ=sz*.27;
+      stamp(Math.min(...xs)-tapX,Math.min(...zs)-tapZ,Math.max(...xs)+dx+tapX,Math.max(...zs)+dz+tapZ,1,
+        (x,z)=>40*(inCast(x-tapX,z-tapZ)+inCast(x+tapX,z-tapZ)+inCast(x-tapX,z+tapZ)+inCast(x+tapX,z+tapZ)));
+    }
+    for (const [x,z,rx,rz] of contacts) {
+      stamp(x-rx*1.3,z-rz*1.3,x+rx*1.3,z+rz*1.3,2,(px,pz)=>{
+        const distance=Math.hypot((px-x)/rx,(pz-z)/rz);
+        const edge=Math.max(0,Math.min(1,(1.3-distance)/.65));
+        return Math.round(51*edge*edge*(3-2*edge));
+      });
+    }
+    return {width,height,data};
+  }
+
   // Footprints use world X/Z, two local radii, a heading and peak opacity.
   function contactMap(footprints, mpp = .08) {
     if (!footprints.length) return {width:1,height:1,x0:0,z0:0,mpp,data:new Uint8Array(1)};
@@ -159,7 +208,7 @@
     return {width:size,height:size,data};
   }
 
-  const api = {glsl, skyVS, skyFS, foliageMask, shadowMap, contactMap, earthDetail};
+  const api = {glsl, skyVS, skyFS, foliageMask, shadowMap, sceneShadeMap, contactMap, earthDetail};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ParkAtmosphere = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,7 +1,7 @@
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
-const {shadowMap, contactMap, foliageMask} = require('../park-atmosphere.js');
-const {forestEntries, bridgeEntries, bridgeFrame, bridgeSpec, bridgeWalkRise, applyBridgeGround, build, terrainHeight} = require('../park-meshes.js');
+const {shadowMap, sceneShadeMap, contactMap, foliageMask} = require('../park-atmosphere.js');
+const {forestEntries, bridgeEntries, bridgeFrame, bridgeSpec, bridgeWalkRise, applyBridgeGround, build, terrainHeight, entries, shadowCasters} = require('../park-meshes.js');
 const park = require('../park/park.json');
 
 test('contact shadows follow rotated footprints and take the strongest overlap', () => {
@@ -39,6 +39,46 @@ test('canopy shade projects away from the sun, has soft edges and capped overlap
   assert.equal(sample(x + 9, z), 0);
   assert(one.data.every(v => v <= 190));
   assert(shadowMap(frame, [], 32).data.every(v => v === 0));
+});
+
+test('building shadows follow their height and keep canopy and contact shade independent', () => {
+  const frame={x0:-10,z0:-10,w:20,h:20,mpp:1};
+  const trees=[[3,-3,4,1.5]];
+  const outer={pts:[[-1,-1],[1,-1],[1,1],[-1,1]],h:4};
+  const beyondTexture={pts:[[-11,4],[-10.2,4],[-10.2,4.9],[-11,4.9]],h:3};
+  const contacts=[[0,0,1.1,1.1]];
+  const map=sceneShadeMap(frame,trees,[outer,beyondTexture],contacts,120);
+  const {data,width}=map;
+  const at=(x,z,channel)=>(Math.floor((z+10)*6)*width+Math.floor((x+10)*6))*3+channel;
+  assert.deepEqual(data.filter((_,i)=>i%3===0),shadowMap(frame,trees,120).data);
+  assert.equal(data[at(2.25,1.5,1)],160);
+  assert.equal(data[at(-1.7,-1.7,1)],0);
+  assert.equal(data[at(3.5,2,1)],0);
+  assert(data[at(-9.4,5.1,1)]>0,'a caster whose base is outside the texture can shade inside');
+  assert.equal(data[at(0,0,2)],51);
+  assert.equal(data[at(2.25,1.5,2)],0,'static contacts cannot extend along the sun projection');
+  assert(data.some((value,index)=>index%3===1&&value>0&&value<160),'the edges retain partial coverage');
+});
+
+test('solid shade uses the relocated facade footprints and clears the former rink', () => {
+  const models=entries(park), casts=shadowCasters(park,models);
+  const house=models.find(e=>e.kind==='upsideDownHouse');
+  assert.deepEqual(casts.find(e=>e.id===house.id).pts,require('../park-upside-down-house').footprint(house));
+  assert.deepEqual(casts.find(e=>e.id==='b68').pts,models.find(e=>e.id==='b68').pts);
+  assert(!casts.some(e=>e.id==='b2'));
+  assert(casts.some(e=>e.id==='planetarium-entry'&&e.h>2));
+});
+
+test('the park-facing coast keeps a low silhouette within the distant geometry budget', () => {
+  const bank=require('../park-opposite-bank.js');
+  const {data,n}=build({kind:'outingHorizon',cx:624,cz:-126});
+  const ids=bank.buildings.map(([id])=>id);
+  assert.equal(new Set(ids).size,ids.length);
+  assert(bank.buildings.some(([id,,,shelter])=>id===1003883213&&shelter===1));
+  assert(bank.paths.some(path=>path.length>=19));
+  assert(n/3<5200);
+  assert(data.every(Number.isFinite));
+  for(let i=1;i<data.length;i+=10)assert(data[i]<12,'this part of the shore is low-rise');
 });
 
 test('foliage texture contains separate leaves, soft coverage and stable lighting', () => {

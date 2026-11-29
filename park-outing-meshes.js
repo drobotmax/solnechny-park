@@ -4,10 +4,11 @@
 
   const Outing = typeof module !== 'undefined' && module.exports ? require('./park-outing.js') : root.ParkOuting;
   const Train = typeof module !== 'undefined' && module.exports ? require('./park-avenue-train.js') : root.ParkAvenueTrain;
+  const OppositeBank = typeof module !== 'undefined' && module.exports ? require('./park-opposite-bank.js') : root.ParkOppositeBank;
   const C = {
     jacket: [.12, .39, .53], collar: [.10, .23, .30], seams: [.21, .55, .66], jeans: [.26, .30, .40],
     skin: [.76, .53, .39], hair: [.24, .16, .12], dark: [.10, .13, .15], white: [.92, .90, .82],
-    strap: [.29, .24, .18], pack: [.73, .41, .16], bun: [.85, .57, .27], sausage: [.66, .23, .15],
+    strap: [.27, .22, .17], pack: [.72, .43, .20], bun: [.85, .57, .27], sausage: [.66, .23, .15],
     yellow: [.96, .73, .21], red: [.80, .20, .16], green: [.11, .34, .25], timber: [.44, .36, .26],
     uniform:[.18,.25,.23], uniformTrim:[.31,.37,.31]
   };
@@ -24,9 +25,17 @@
   }
 
   function shell(g, bottom, top, color, material = 7) {
-    for (let i = 0; i < bottom.length; i++) {
-      const j = (i + 1) % bottom.length;
-      g.quad(bottom[j], bottom[i], top[i], top[j], color, material);
+    loft(g,[bottom,top],color,material);
+  }
+
+  function loft(g, rings, color, material = 7) {
+    const bottom=rings[0],top=rings[rings.length-1];
+    for (let level=1; level<rings.length; level++) {
+      const a=rings[level-1],b=rings[level];
+      for (let i=0; i<a.length; i++) {
+        const j=(i+1)%a.length;
+        g.quad(a[j],a[i],b[i],b[j],color,material);
+      }
     }
     for (let i = 1; i < top.length - 1; i++) {
       g.tri(top[0], top[i + 1], top[i], color, material);
@@ -35,20 +44,37 @@
   }
 
   function body(g, guard = false) {
-    shell(g, octagon(0, 0, 0, .36, .25, .04), octagon(0, .17, 0, .37, .25, .05), C.jeans);
-    shell(g, octagon(0, .13, 0, .34, .25, .045), octagon(0, .52, 0, .44, .28, .065), guard ? C.uniform : C.jacket);
-    g.box(0, .14, -.139, .025, .35, .023, guard ? C.uniformTrim : C.seams, 7);
-    g.box(0, .49, 0, .24, .076, .23, guard ? C.uniformTrim : C.collar, 7);
-    g.box(0, .54, 0, .125, .09, .13, C.skin, 7);
-    shell(g, octagon(0, .61, -.014, .175, .172, .04), octagon(0, .806, -.008, .226, .214, .043), C.skin);
-    shell(g, octagon(0, .778, .011, .237, .237, .05), octagon(0, .875, .014, .21, .218, .055), C.hair);
-    g.box(0, .688, .079, .185, .108, .065, C.hair, 7);
+    const trim=guard?C.uniformTrim:C.collar;
+    shell(g,octagon(0,0,0,.36,.25,.04),octagon(0,.17,0,.37,.25,.05),C.jeans,20);
+    loft(g,[octagon(0,.13,0,.350,.253,.045),octagon(0,.19,-.002,.363,.263,.055),
+      octagon(0,.415,-.007,.435,.287,.060),octagon(0,.48,-.004,.437,.266,.066),
+      octagon(0,.533,.004,.253,.222,.050)],guard?C.uniform:C.jacket,20);
+    shell(g,octagon(0,.132,0,.348,.254,.044),octagon(0,.158,0,.358,.261,.045),trim,20);
+    shell(g,octagon(0,.506,.006,.211,.216,.045),octagon(0,.566,.006,.19,.190,.041),trim,20);
+    g.beam([0,.153,-.132],[0,.411,-.151],.009,guard?C.uniformTrim:C.seams,7,4);
+    g.beam([0,.407,-.151],[0,.544,-.105],.009,guard?C.uniformTrim:C.seams,7,4);
+    g.box(.013,.465,-.143,.015,.039,.010,[.47,.53,.53],2);
+    shell(g,octagon(0,.558,.002,.114,.121,.028),octagon(0,.638,-.008,.136,.142,.031),C.skin);
+    loft(g,[octagon(0,.618,-.014,.137,.151,.035),octagon(0,.655,-.020,.192,.175,.039),
+      octagon(0,.744,-.010,.221,.215,.043),octagon(0,.807,.001,.216,.206,.053),
+      octagon(0,.838,.006,.189,.184,.049)],C.skin);
+    const hairline=[.799,.803,.764,.717,.703,.702,.717,.766];
+    const edge=octagon(0,.77,.008,.229,.226,.044).map(([x,,z],i)=>[x,hairline[i],z]);
+    loft(g,[edge,octagon(0,.822,.008,.241,.233,.050),octagon(0,.868,.012,.180,.180,.052)],C.hair);
+    g.tri([0,.763,-.116],[-.021,.708,-.110],[0,.708,-.145],[.80,.57,.42],7);
+    g.tri([0,.763,-.116],[0,.708,-.145],[.021,.708,-.110],[.70,.46,.33],7);
+    g.tri([0,.708,-.145],[-.021,.708,-.110],[.018,.700,-.109],C.skin,7);
+    g.beam([-.024,.674,-.116],[.024,.677,-.116],.004,[.42,.27,.24],7,4);
     for (const side of [-1, 1]) {
-      g.box(side * .112, .682, -.011, .036, .063, .047, C.skin, 7);
-      g.box(side * .047, .727, -.122, .025, .014, .012, C.dark, 7);
+      shell(g,octagon(side*.106,.694,-.012,.030,.050,.009),octagon(side*.113,.742,-.011,.037,.037,.010),C.skin);
+      g.box(side*.049,.743,-.120,.026,.010,.006,C.dark,7);
+      g.beam([side*.033,.763,-.117],[side*.071,.766,-.114],.005,C.hair,7,4);
       if (!guard) {
-        g.beam([side * .135, .48, -.144], [side * .112, .15, -.135], .018, C.strap, 7, 4);
-        g.beam([side * .135, .48, -.144], [side * .130, .53, .173], .018, C.strap, 7, 4);
+        const strap=[[side*.108,.174,-.135],[side*.136,.358,-.155],
+          [side*.155,.487,-.132],[side*.126,.541,-.066],[side*.115,.523,.088],[side*.114,.458,.179]];
+        for(let i=1;i<strap.length;i++)g.beam(strap[i-1],strap[i],.019,C.strap,20,5);
+        g.box(side*.122,.263,-.166,.041,.035,.019,[.20,.21,.19],2);
+        g.beam([side*.052,.232,-.141],[side*.135,.255,-.148],.006,C.collar,20,4);
       }
     }
     if (guard) {
@@ -57,28 +83,51 @@
       g.box(-.124,.40,-.144,.075,.071,.022,C.yellow,7);
       return;
     }
-    shell(g, octagon(0, .176, .193, .28, .225, .055), octagon(0, .474, .197, .27, .222, .06), C.pack);
-    g.box(0, .232, .315, .195, .115, .035, [.59, .32, .13], 7);
-    g.box(0, .412, .315, .235, .022, .028, C.strap, 7);
+    const base=octagon(0,.161,.197,.229,.149,.037);
+    const lower=octagon(0,.209,.208,.285,.217,.047);
+    loft(g,[base,lower,octagon(0,.406,.200,.286,.222,.050),octagon(0,.466,.188,.235,.192,.053),
+      octagon(0,.483,.182,.170,.156,.042)],C.pack,20);
+    shell(g,base,octagon(0,.181,.201,.264,.185,.040),[.46,.29,.17],20);
+    loft(g,[octagon(0,.199,.313,.155,.045,.016),octagon(0,.229,.321,.220,.065,.020),
+      octagon(0,.341,.319,.208,.061,.022),octagon(0,.358,.316,.166,.052,.017)],[.66,.38,.17],20);
+    const zipper=[[-.108,.323,.345],[-.078,.354,.351],[.074,.354,.351],[.108,.323,.345]];
+    for(let i=1;i<zipper.length;i++)g.beam(zipper[i-1],zipper[i],.006,C.strap,20,4);
+    g.beam([.067,.354,.355],[.081,.327,.359],.006,[.78,.72,.58],2,4);
+    g.box(-.061,.275,.354,.049,.028,.008,[.86,.73,.48],20);
+    for (const side of [-1,1]) {
+      g.box(side*.132,.206,.222,.031,.112,.081,[.39,.29,.22],20);
+      g.beam([side*.082,.466,.202],[side*.049,.518,.209],.012,C.strap,20,5);
+    }
+    g.beam([-.049,.518,.209],[.049,.518,.209],.012,C.strap,20,5);
   }
 
   function arm(g, guard = false) {
-    const sleeve = guard ? C.uniform : C.jacket;
-    shell(g, octagon(0, -.272, 0, .111, .119, .026), octagon(0, .021, 0, .146, .155, .033), sleeve);
-    g.box(0, -.365, -.035, .102, .114, .107, sleeve, 7);
-    g.box(0, -.448, -.039, .091, .096, .10, C.skin, 7);
-    g.box(0, -.363, -.035, .112, .035, .117, C.collar, 7);
+    const sleeve=guard?C.uniform:C.jacket, cuff=guard?C.uniformTrim:C.collar;
+    loft(g,[octagon(0,-.366,-.033,.093,.105,.025),octagon(0,-.245,-.012,.115,.128,.028),
+      octagon(0,-.111,-.002,.132,.149,.033),octagon(0,-.035,.002,.145,.153,.037),
+      octagon(0,.034,.004,.105,.117,.036)],sleeve,20);
+    shell(g,octagon(0,-.370,-.033,.100,.112,.025),octagon(0,-.339,-.032,.103,.116,.026),cuff,20);
+    loft(g,[octagon(0,-.456,-.041,.073,.074,.026),octagon(0,-.415,-.049,.088,.094,.024),
+      octagon(0,-.361,-.033,.074,.081,.023)],C.skin);
   }
 
   function shoe(g) {
-    shell(g, octagon(0, -.83, -.047, .15, .275, .036), octagon(0, -.785, -.047, .15, .275, .036), C.white);
-    shell(g, octagon(0, -.785, -.047, .147, .27, .036), octagon(0, -.727, -.01, .125, .22, .034), C.dark);
-    g.box(0, -.736, -.095, .103, .011, .035, C.white, 7);
+    shell(g,octagon(0,-.83,-.047,.144,.271,.037),octagon(0,-.812,-.049,.151,.284,.039),[.27,.28,.26]);
+    shell(g,octagon(0,-.812,-.049,.151,.284,.039),octagon(0,-.781,-.048,.150,.278,.038),C.white);
+    loft(g,[octagon(0,-.781,-.048,.147,.271,.039),octagon(0,-.754,-.032,.142,.235,.040),
+      octagon(0,-.718,.001,.117,.170,.030)],C.dark,20);
+    for(let i=0;i<3;i++){
+      const y=-.738+i*.007,z=-.116+i*.023;
+      g.beam([-.035,y,z],[.035,y,z+.002],.0045,C.white,7,4);
+    }
+    g.box(0,-.771,.076,.049,.035,.012,C.collar,20);
   }
 
   function leg(g) {
-    shell(g, octagon(0, -.432, .015, .136, .146, .029), octagon(0, .045, 0, .174, .20, .037), C.jeans);
-    shell(g, octagon(0, -.739, .009, .115, .126, .024), octagon(0, -.397, .015, .14, .15, .031), C.jeans);
+    loft(g,[octagon(0,-.744,.009,.114,.126,.024),octagon(0,-.679,.007,.118,.134,.025),
+      octagon(0,-.406,.007,.137,.151,.030),octagon(0,-.18,.008,.162,.182,.036),
+      octagon(0,.045,0,.174,.20,.037)],C.jeans,20);
+    shell(g,octagon(0,-.736,.010,.119,.132,.026),octagon(0,-.704,.010,.121,.135,.027),[.22,.25,.32],20);
     shoe(g);
   }
 
@@ -192,18 +241,17 @@
     g.beam([0,.46,-.46],[0,.77,-.52],.029,C.dark,2,6);
   }
 
-  function wake(g) {
-    for (const side of [-1,1]) {
-      g.quad([side * .31,0,1.34],[side * .39,0,1.46],[side * .94,0,3.1],[side * .84,0,2.89],[.48,.68,.66],7);
-      g.quad([side * .66,0,2.35],[side * .74,0,2.54],[side * 1.12,0,3.66],[side * 1.02,0,3.40],[.41,.60,.59],7);
-    }
-  }
-
   function hotDog(g) {
     const bottom = octagon(0, -.025, 0, .098, .215, .028);
     shell(g, bottom, octagon(0, .034, 0, .12, .241, .035), C.bun);
     shell(g, octagon(0, .03, 0, .058, .223, .024), octagon(0, .064, 0, .069, .239, .03), C.sausage);
     for (let i = 0; i < 6; i++) g.beam([-.021, .065, -.099 + i * .037], [.021, .067, -.077 + i * .037], .006, C.yellow, 7, 4);
+  }
+
+  function orderBox(g) {
+    g.box(0, -.018, 0, .22, .145, .17, [.69,.48,.29], 7);
+    g.box(0, .112, 0, .23, .025, .18, [.77,.57,.36], 7);
+    g.box(0, .137, 0, .048, .004, .179, C.white, 7);
   }
 
   const rodTip = [.15, 2.16, -2.32];
@@ -280,7 +328,28 @@
     }
     g.quad(at(d.length, -half, .11), at(d.length, half, .11), at(d.length, half, .23), at(d.length, -half, .23), C.strap, 12);
     for (const side of [-1, 1]) {
+      // Edge strips follow the ramp and the level deck.
+      const outer = side * half, inner = side * (half - .065);
+      const left = Math.min(inner,outer), right = Math.max(inner,outer);
+      for (const [a,b] of [[.4,2.2],[2.2,d.length]]) {
+        g.quad(at(a,left,height(a)+.002),at(a,right,height(a)+.002),
+          at(b,right,height(b)+.002),at(b,left,height(b)+.002),C.strap,12);
+      }
       const berth = Outing.berths.find(vessel => vessel.side === side);
+      for (const offset of [-1.3,1.3]) {
+        const along = berth.along + offset, cross = side * (half - .12);
+        g.beam(at(along,cross,.23),at(along,cross,.31),.036,C.dark,2,6);
+        g.beam(at(along-.12,cross,.31),at(along+.12,cross,.31),.026,C.dark,2,7);
+        g.beam(at(along,side*(half+.045),.045),at(along,side*(half+.045),.17),.092,C.dark,7,9);
+      }
+      for (let i = 0; i < 11; i++) {
+        const along = 12.1 + (i * 7 % 13) * .19, cross = side * (1.63 + i * .29);
+        const radius = .075 + (i % 4) * .028;
+        const [x,,z] = at(along,cross,0), top = .038 + (i % 3) * .026;
+        const shade = .30 + (i % 5) * .022;
+        shell(g,octagon(x,.002,z,radius*2,radius*1.6,radius*.28),
+          octagon(x+.018,top,z-.009,radius*1.22,radius*.95,radius*.18),[shade,shade+.02,shade-.013]);
+      }
       for (let j = 0; j < 68; j++) {
         const along = 16.7 + j % 19 * .30, across = side * (1.69 + (j * 13 % 11) * .14);
         if (Math.abs(along - berth.along) < berth.axle + berth.radius + .38) continue;
@@ -312,6 +381,14 @@
     g.beam([bin.x, .63, bin.z], [bin.x, .69, bin.z], .222, C.dark, 2, 12);
   }
 
+  function fishingBuoy(g) {
+    g.beam([0,-.055,0],[0,.13,0],.33,C.red,7,16);
+    g.beam([0,.13,0],[0,.29,0],.25,C.white,7,14);
+    g.beam([0,.29,0],[0,.46,0],.17,C.red,7,12);
+    g.beam([0,.45,0],[0,.90,0],.035,C.dark,2,8);
+    g.beam([0,.84,0],[0,.98,0],.079,C.yellow,7,10);
+  }
+
   function buildLights(g) {
     for (const [x, y, z] of lightPosts) g.beam([x, 0, z], [x, y + .14, z], .042, C.dark, 2, 7);
     for (const [a, b] of lightLines) {
@@ -323,43 +400,6 @@
         if (i % 2 === 0) {
           g.beam(p, [p[0], p[1] - .13, p[2]], .015, C.dark, 2, 4);
           g.beam([p[0], p[1] - .12, p[2]], [p[0], p[1] - .205, p[2]], .039, [.96, .80, .46], 10, 7);
-        }
-      }
-    }
-  }
-
-  // The shoreline follows outer OSM way 26940355. Buildings are skyline
-  // silhouettes from the shoreline panorama, beyond the playable map.
-  const farShore = [[541, -478], [551, -374], [581, -336], [589, -294], [589, -257],
-    [593, -168], [582, -144], [581, -117], [586, -70], [580.2, -55], [589.6, -19.4], [585.7, 16.2],
-    [575.3, 67.1], [585.2, 138.8], [569.1, 161.8], [570.3, 171.5], [572, 185.9], [585.3, 191.3], [587.3, 226.8]];
-  function buildHorizon(g) {
-    for (let i = 1; i < farShore.length; i++) {
-      const [x1, z1] = farShore[i - 1], [x2, z2] = farShore[i];
-      g.quad([x1, -.006, z1], [x2, -.006, z2], [x2 + 9, .7, z2], [x1 + 9, .7, z1], [.41, .39, .26], 1);
-      g.quad([x1 + 9, .7, z1], [x2 + 9, .7, z2], [x2 + 172, 1.1, z2], [x1 + 172, 1.1, z1], [.31, .39, .28], 1);
-      const n = Math.ceil((z2 - z1) / 5);
-      for (let j = 0; j < n; j++) {
-        const x = x1 + (x2 - x1) * j / n + 4 + (j * 11 % 17);
-        const z = z1 + (z2 - z1) * j / n + 2;
-        const h = 3.3 + (j * 31 % 13) * .57;
-        shell(g, octagon(x, .4, z, 5.6, 8, 1.6), octagon(x + .4, h, z, 3.8, 4.3, 1.1),
-          j % 3 ? [.21, .32, .23] : [.36, .41, .25], 16);
-      }
-    }
-    const houses = [
-      [599, -400, 19, 46, 39, [.73, .70, .60]], [615, -379, 18, 19, 15, [.64, .63, .57]],
-      [626, -309, 21, 41, 37, [.56, .41, .34]], [630, -259, 18, 36, 38, [.61, .44, .37]],
-      [637, -222, 18, 20, 32, [.64, .46, .39]], [640, -169, 18, 22, 54, [.61, .37, .29]],
-      [647, -135, 17, 46, 44, [.63, .43, .35]], [654, -98, 18, 28, 39, [.67, .46, .38]]
-    ];
-    for (const [x, z, w, d, h, color] of houses) {
-      g.box(x, .7, z, w, h, d, color, 1);
-      g.box(x, h + .7, z, w + .6, .75, d + .65, [.33, .32, .30], 1);
-      for (let row = 2.2; row < h - 1; row += 3.05) {
-        for (let col = -d / 2 + 1.5; col < d / 2 - 1; col += 4.0) {
-          g.quad([x - w / 2 - .04, row, z + col], [x - w / 2 - .04, row, z + col + 2.0],
-            [x - w / 2 - .04, row + 1.1, z + col + 2.0], [x - w / 2 - .04, row + 1.1, z + col], [.38, .45, .47], 7);
         }
       }
     }
@@ -385,7 +425,7 @@
   }
 
   function models(Geometry, wheel) {
-    const shapes = {body,arm,leg,seatedLegs,bicycle,cyclingLeg,rowboat,catamaran,wake,hotDog,rod,line,float,ripple,
+    const shapes = {body,arm,leg,seatedLegs,bicycle,cyclingLeg,rowboat,catamaran,fishingBuoy,hotDog,orderBox,rod,line,float,ripple,
       guardBody:g=>body(g,true),guardArm:g=>arm(g,true)};
     for (const [name,colors] of Object.entries(carColors)) {
       shapes[name] = g => car(g,colors);
@@ -399,7 +439,7 @@
       }));
   }
 
-  const api = { models, rodTip, entries, staticBlocked, buildShore, buildLights, buildHorizon, buildParking };
+  const api = { models, rodTip, entries, staticBlocked, buildShore, buildLights, buildHorizon: OppositeBank.build, buildParking };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ParkOutingMeshes = api;
 })(typeof window !== 'undefined' ? window : globalThis);

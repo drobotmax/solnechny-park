@@ -22,7 +22,10 @@ function frame(g,x=0,z=0,a=0){const c=Math.cos(a),s=Math.sin(a),at=(u,y,v)=>[x+c
  function oval(u,y,v,rx,ry,rz,col,mat=16){const p=(i,j)=>{const a=i*Math.PI/4,b=-Math.PI/2+j*Math.PI/3;return [u+Math.cos(a)*Math.cos(b)*rx,y+Math.sin(b)*ry,v+Math.sin(a)*Math.cos(b)*rz];};for(let j=0;j<3;j++)for(let i=0;i<8;i++)q(p(i,j),p(i+1,j),p(i+1,j+1),p(i,j+1),col,mat);}
  return {at,q,tri,box,cone,oval,beam:(a,b,r,col=C.dark,mat=7,n=6)=>g.beam(at(...a),at(...b),r,col,mat,n)};
 }
-function blossom(t,x,y,z,col,r=.13){for(let i=0;i<5;i++){const a=i*Math.PI*.4,b=a+.85;t.tri([x,y+.025,z],[x+Math.cos(a)*r,y,z+Math.sin(a)*r],[x+Math.cos(b)*r,y,z+Math.sin(b)*r],col);}t.cone(x,y+.026,z,r*.20,.025,C.yellow,5,0,7);}
+function blossom(t,x,y,z,col,r=.13){
+ for(let i=0;i<5;i++){const a=i*Math.PI*.4,b=a+.85;t.tri([x,y+.025,z],[x+Math.cos(a)*r,y,z+Math.sin(a)*r],[x+Math.cos(b)*r,y,z+Math.sin(b)*r],col);}
+ t.tri([x-r*.20,y+.026,z-r*.14],[x,y+.045,z+r*.21],[x+r*.20,y+.026,z-r*.14],C.yellow);
+}
 function shrub(t,x,y,z,r,col=C.green){t.oval(x,y+r*.50,z,r,r*.48,r*.85,col);}
 function thuja(t,x,z,h,r){for(let i=0;i<4;i++)t.cone(x,.16+i*h*.19,z,r*(1-i*.19),h*(.60-i*.045),i%2?[.12,.28,.14]:[.10,.25,.12],12,0,16);
  for(let i=0;i<8;i++){const y=.5+i*h/10,a=i*2.4,rr=r*(1-y/(h+.4))*.85,size=.13*(1-y/h)+.045;t.oval(x+Math.cos(a)*rr,y,z+Math.sin(a)*rr,size,size*1.6,size,[.15,.30,.15],16);}}
@@ -36,7 +39,19 @@ function stoneEdge(g,a,b,raisedEnds=false){const len=Math.hypot(b[0]-a[0],b[1]-a
   if(i===0)t.q([ua,.39,-.205],[ua,ha,-.205],[ua,ha,.205],[ua,.39,.205],[.59,.48,.37],1);
  }
 }
-function flowerRibbon(t,a,b,n,rows=2){for(let i=0;i<n;i++){const u=(i+.3)/n,x=a[0]+(b[0]-a[0])*u,z=a[1]+(b[1]-a[1])*u;for(let j=0;j<rows;j++){const xx=x-.35-j*.40,zz=z+j*.12,r=.24+(i%3)*.035;shrub(t,xx,.17,zz,r,i%3?[.25,.40,.20]:[.48,.54,.42]);for(let k=0;k<3;k++)blossom(t,xx+(k-1)*.15,.45+(i%2)*.035,zz+Math.sin(k*2+i)*.13,[C.white,C.yellow,C.pink,[.78,.25,.35]][(i+j)%4],.12);}}}
+function flowerRibbon(t,a,b,n,rows=2){
+ for(let i=0;i<n;i++){
+  const u=(i+.3)/n,x=a[0]+(b[0]-a[0])*u,z=a[1]+(b[1]-a[1])*u;
+  for(let j=0;j<rows;j++){
+   const xx=x-.35-j*.40,zz=z+j*.12,r=.24+(i%3)*.035;
+   // Only the foliage above the raised stone bed is visible along this ribbon.
+   const rim=k=>[xx+Math.cos(k*Math.PI/4)*r,.17+r*.31,zz+Math.sin(k*Math.PI/4)*r*.85];
+   const top=[xx,.17+r*.98,zz],leaves=i%3?[.25,.40,.20]:[.48,.54,.42];
+   for(let k=0;k<8;k++)t.tri(rim(k),top,rim(k+1),leaves,16);
+   for(let k=0;k<3;k++)blossom(t,xx+(k-1)*.15,.45+(i%2)*.035,zz+Math.sin(k*2+i)*.13,[C.white,C.yellow,C.pink,[.78,.25,.35]][(i+j)%4],.12);
+  }
+ }
+}
 function bench(g,x,z){const t=frame(g,x,z,-.24);for(let i=0;i<4;i++){t.box(0,.45,-.21+i*.12,1.95,.065,.095,C.wood,12);t.box(0,.64+i*.115,.24,1.95,.075,.06,C.wood,12);}for(const u of [-.75,.75]){t.beam([u,.03,-.16],[u,.46,-.16],.045);t.beam([u,.03,.19],[u,1.04,.27],.045);}}
 function garden(g){const t=frame(g);
  // Clad the existing foreground bed, then continue with a separate bed and a bench gap.

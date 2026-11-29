@@ -217,11 +217,14 @@
     in float vRampHeight;
     uniform int uRampPass;
     uniform sampler2D uGround,uAlbedo,uShadow,uAsphaltDetail,uEarthDetail,uForestDistance,uForestContacts;
+    uniform sampler2D uWaterMirror;
+    uniform vec2 uScenePixel;
+    uniform float uMirrorStrength;
+    uniform vec4 uWakeRegion,uWakeSamples[${ParkWake.capacity}];
     uniform vec3 uEye;
     uniform vec4 uStroller;
-    uniform vec4 uContact[32],uFrame,uForestFrame,uForestContactFrame;
+    uniform vec4 uTrainContact[4],uFrame,uForestFrame,uForestContactFrame;
     uniform vec4 uRampFrame,uRampShape;
-    uniform int uContactN;
     uniform float uTime,uFogNear,uFogFar,uLight;
   ` + COLOR + ParkAtmosphere.glsl + `
     out vec4 o;
@@ -229,6 +232,29 @@
     int groundCell(vec2 uv){return int(texture(uGround,uv).r*255.+.5);}
     int category(vec2 uv){return groundCell(uv)&31;}
     bool paved(int c){return c==2||c==3||c==9||c==11;}
+    float boatWake(vec2 p,float pixel){
+      vec2 domain=p-uWakeRegion.xy;
+      if(uWakeRegion.w<=0.||dot(domain,domain)>uWakeRegion.z)return 0.;
+      float wake=0.;
+      for(int i=0;i<${ParkWake.capacity};i++){
+        if(float(i)>=uWakeRegion.w)break;
+        vec4 samplePoint=uWakeSamples[i];
+        vec2 delta=p-samplePoint.xy;
+        if(dot(delta,delta)>5.)continue;
+        float age=samplePoint.w;
+        vec2 direction=vec2(sin(samplePoint.z),-cos(samplePoint.z));
+        float across=abs(dot(delta,vec2(-direction.y,direction.x))),back=-dot(delta,direction);
+        float spread=.32+age*.76;
+        float curve=across*across/(across+.18);
+        float crest=abs(back-.07-age*.28+curve*.33);
+        float fade=1.-smoothstep(.08,${ParkWake.lifetime},age);
+        float side=(1.-smoothstep(spread*.44,spread,across))*(.32+.68*smoothstep(.03,.24,across));
+        float width=.026+age*.023;
+        float a=(1.-smoothstep(width,width+max(.027,pixel*.65),crest))*side*fade;
+        wake=max(wake,a);
+      }
+      return wake*(1.-smoothstep(.08,.29,pixel));
+    }
     float recordedAsphalt(vec2 p,float along,float across){
       float bridge=smoothstep(uRampShape.x-9.,uRampShape.x+2.,along)*
         (1.-smoothstep(22.,32.,along))*(1.-smoothstep(6.5,11.,across));
@@ -317,13 +343,21 @@
           float distortion=skyNoise(vXZ*.13)*3.;
           float a=dot(vXZ,vec2(.74,.32))*2.1+uTime*.75+distortion;
           float b=dot(vXZ,vec2(-.38,.93))*3.7-uTime*1.1+distortion*.7;
-          float ripple=dot(vXZ,vec2(.31,-.84))*6.2+uTime*1.3;
-          float detail=1.-smoothstep(45.,125.,vDist);
+          float ripple=dot(vXZ,vec2(.31,-.84))*6.2+uTime*1.3+distortion*1.6;
+          float detail=(1.-smoothstep(45.,125.,vDist))*(1.-smoothstep(.13,.56,pixel));
           vec3 n=normalize(vec3((cos(a)*.013+cos(b)*.009+sin(ripple)*.006)*detail,1.,
             (sin(a)*.016+cos(b)*.007+cos(ripple)*.006)*detail));
           float fresnel=.025+.975*pow(1.-max(0.,dot(n,v)),5.);
           vec3 reflection=daylightSky(reflect(-v,n),uTime);
           reflection=mix(vec3(.035,.055,.075),reflection,uDay);
+          if(uMirrorStrength>0. && vDist<100.){
+            vec2 mirrorUV=gl_FragCoord.xy*uScenePixel;
+            vec2 border=min(mirrorUV,1.-mirrorUV);
+            float rippleScale=smoothstep(0.,.035,min(border.x,border.y));
+            vec4 mirror=texture(uWaterMirror,mirrorUV+n.xz*.37*rippleScale);
+            // Transparent target edges are premultiplied by bilinear filtering.
+            reflection+=(mirror.rgb-reflection*mirror.a)*uMirrorStrength*(1.-smoothstep(45.,100.,vDist));
+          }
           vec3 deep=mix(vec3(.08,.23,.21),sat,.15);
           c=mix(deep,reflection,.22+.75*fresnel);
           float glint=pow(max(0.,dot(n,normalize(v+SUN))),190.);
@@ -335,6 +369,7 @@
             (category(uv-vec2(0.,off.y))!=4?1.:0.);
           c=mix(c,vec3(.19,.30,.23),min(1.,shore)*.28);
         }
+        c=mix(c,vec3(.57,.73,.72),boatWake(vXZ,pixel)*.40);
       }else if(cat==8){
         c=mix(vec3(.26,.25,.15),sat,.25)*(.85+.3*h*near);
         if(h>.88)c=mix(c,h>.96?vec3(.78,.55,.22):vec3(.52,.40,.20),near*.6);
@@ -388,20 +423,32 @@
         float coverage=smoothstep(-edge,edge,distance);
         if(coverage>0.)c=mix(c,trailAsphalt(2,pixel,grain),coverage);
       }
-      float contact=0.;for(int i=0;i<32;i++){if(i>=uContactN)break;vec2 d=(vXZ-uContact[i].xy)/uContact[i].zw;contact=max(contact,(1.-smoothstep(.65,1.3,length(d)))*.20);}
+      vec3 shading=texture(uShadow,uv).rgb;
+      float contact=shading.b;
+      for(int i=0;i<4;i++){
+        vec2 d=(vXZ-uTrainContact[i].xy)/uTrainContact[i].zw;
+        contact=max(contact,(1.-smoothstep(.65,1.3,length(d)))*.20);
+      }
       float furnitureShade=0.;
       vec2 contactUV=vXZ-uForestContactFrame.xy;
       if(cat!=4&&all(greaterThanEqual(contactUV,vec2(0.)))&&all(lessThan(contactUV,uForestContactFrame.zw))){
         furnitureShade=textureLod(uForestContacts,contactUV/uForestContactFrame.zw,0.).r;
       }
       if(uNatural>.5&&cat!=4){
-        float shade=texture(uShadow,uv).r;
         float dapple=.78+.22*skyNoise(vXZ*1.7+vec2(sin(uTime*.5)*.12,0.));
-        c*=mix(vec3(1.04,1.02,.97),vec3(.54,.63,.76),shade*dapple*uDay);
-        vec2 d=vXZ-uStroller.xy;
-        d=mat2(cos(uStroller.z),-sin(uStroller.z),sin(uStroller.z),cos(uStroller.z))*d;
+        float occlusion=max(shading.r*dapple,shading.g);
+        c*=mix(vec3(1.04,1.02,.97),vec3(.54,.63,.76),occlusion*uDay);
+        vec2 actorDelta=vXZ-uStroller.xy;
+        vec2 d=mat2(cos(uStroller.z),-sin(uStroller.z),sin(uStroller.z),cos(uStroller.z))*actorDelta;
         vec2 footprint=uStroller.w<.5?vec2(.42,.78):uStroller.w<1.5?vec2(.38,.35):vec2(.73,1.18);
         float actorShade=(1.-smoothstep(.35,1.,length(d/footprint)))*.27;
+        if(uStroller.w>.5&&uStroller.w<1.5&&dot(actorDelta,actorDelta)<2.4){
+          vec2 away=normalize(-SUN.xz);
+          float reach=clamp(dot(actorDelta,away),0.,1.14);
+          float width=mix(.20,.31,reach/1.14);
+          float softShadow=(1.-smoothstep(.08,width,length(actorDelta-away*reach)))*.32*uDay;
+          actorShade=max(actorShade,softShadow);
+        }
         if(uStroller.w<2.5)contact+=actorShade*(1.-contact);
       }
       c*=1.-max(contact,furnitureShade);
@@ -427,8 +474,9 @@
     flat in float vMaterial;
     in float vDistance;
     uniform vec3 uEye;
-    uniform sampler2D uTicketAtlas,uRideAtlas,uShoreAtlas,uVerandaAtlas;
-    uniform float uFogNear,uFogFar,uLight,uTime;
+    uniform sampler2D uTicketAtlas,uRideAtlas,uShoreAtlas,uVerandaAtlas,uPlanetariumAtlas,uCanopyShade;
+    uniform vec4 uShadeFrame;
+    uniform float uFogNear,uFogFar,uLight,uTime,uMeshCoverage;
   ` + COLOR + ParkAtmosphere.glsl + `
     out vec4 o;
     float noise(vec3 p){return fract(sin(dot(floor(p),vec3(17.1,89.7,43.2)))*43758.5453);}
@@ -454,6 +502,7 @@
       if(vMaterial==9.){c=texture(uRideAtlas,vColor.rg).rgb;shade=.88+.12*max(0.,dot(n,light));}
       if(vMaterial==13.){c=texture(uShoreAtlas,vColor.rg).rgb;shade=.94;}
       if(vMaterial==15.){c=texture(uVerandaAtlas,vColor.rg).rgb;shade=.94;}
+      if(vMaterial==19.){c=texture(uPlanetariumAtlas,vColor.rg).rgb;shade=.96;}
       if(vMaterial==14.){
         vec3 across=normalize(vec3(n.z,0.,-n.x));
         float row=vPos.y*7.,u=dot(vPos,across)*3.2+floor(row)*.5;
@@ -496,6 +545,43 @@
         c*=.95+.04*noise(vLocal*390.)-.08*groove;
         shade=.72+.28*max(0.,dot(n,light));
       }
+      if(vMaterial==20.){
+        float visibleThread=1.-smoothstep(.002,.009,length(fwidth(vLocal)));
+        float twill=sin((vLocal.y+vLocal.x*.45)*660.)*cos((vLocal.z-vLocal.x*.55)*550.);
+        float textureTone=.98+.06*(noise(vLocal*155.)-.5)+twill*.055;
+        c*=mix(1.,textureTone,visibleThread);
+        shade=.73+.27*max(0.,dot(n,light));
+      }
+      if(vMaterial==21.||vMaterial==22.){
+        vec3 tangent=vec3(n.z,0.,-n.x);
+        tangent/=max(.0001,length(tangent));
+        vec2 roof=vec2(dot(vPos,tangent),dot(vPos,cross(tangent,n)));
+        vec2 grid=roof*(vMaterial==21.?vec2(3.7,3.15):vec2(1.85,.45));
+        float roofDetail=1.-smoothstep(.23,.65,length(fwidth(grid)));
+        vec3 roofNormal=n;
+        if(vMaterial==21.){
+          float row=floor(grid.y),strip=grid.x+.5*mod(row,2.);
+          float lap=1.-smoothstep(.045,.19,fract(grid.y));
+          float join=1.-smoothstep(.012,.073,abs(fract(strip)-.5));
+          float tile=noise(vec3(floor(strip+.5),row,21.));
+          c*=1.+roofDetail*(.18*(tile-.5)-.17*lap-.10*join);
+          roofNormal=normalize(n+tangent*sin(strip*6.283)*.18*roofDetail);
+        }else{
+          float seam=1.-smoothstep(.018,.062,abs(fract(grid.x)-.5));
+          float panel=noise(vec3(floor(grid.x+.5),floor(grid.y),22.));
+          c*=1.+roofDetail*(.105*(panel-.5)-.18*seam);
+          roofNormal=normalize(n+tangent*sin(grid.x*6.283)*.055*roofDetail);
+        }
+        shade=.64+.36*max(0.,dot(roofNormal,light));
+        shade+=.07*roofDetail*pow(max(0.,dot(reflect(-light,roofNormal),normalize(uEye-vPos))),24.)*uDay;
+      }
+      if(vMaterial==23.){
+        float rain=skyNoise(vec2((vPos.x*.81+vPos.z*.64)*4.0,vPos.y*.48));
+        float patina=skyNoise(vPos.xz*.62+vec2(vPos.y*.18,-vPos.y*.27));
+        c*=1.-(.25*smoothstep(.36,.77,rain)+.14*patina)*detail;
+        c=mix(c,c*vec3(1.06,1.015,.91),patina*.6*detail);
+        shade+=.13*pow(max(0.,dot(reflect(-light,n),normalize(uEye-vPos))),15.)*uDay;
+      }
       if(vMaterial==8.){
         vec3 v=normalize(uEye-vPos);
         vec3 reflection=mix(vec3(.07,.09,.11),daylightSky(reflect(-v,n),uTime),uDay);
@@ -504,8 +590,52 @@
         shade=.76+.24*max(0.,dot(n,light));
         c+=vec3(1.,.96,.88)*.32*pow(max(0.,dot(n,normalize(light+v))),65.)*uDay;
       }
+      if(uNatural>.5&&uDay>.5&&vDistance<78.){
+        vec2 shadowUV=(vPos.xz-uShadeFrame.xy)/uShadeFrame.zw;
+        float canopy=texture(uCanopyShade,shadowUV).r*(1.-smoothstep(3.,18.,vPos.y));
+        float weight=canopy*(1.-smoothstep(46.,78.,vDistance));
+        c*=mix(vec3(1.),vec3(.65,.75,.87),weight);
+      }
       c*=shade*(.78+.22*smoothstep(0.,1.2,vPos.y))*uLight;
-      o=vec4(colorize(c,smoothstep(uFogNear,uFogFar,vDistance)),1.);
+      o=vec4(colorize(c,smoothstep(uFogNear,uFogFar,vDistance)),uMeshCoverage);
+    }
+  `;
+
+  var MIRROR_MESH_FS = `#version 300 es
+    precision highp float;
+    in vec3 vPos,vNormal,vColor;
+    uniform float uLight;
+    out vec4 o;
+    void main(){
+      if(vPos.y<0.)discard;
+      vec3 n=normalize(vNormal);
+      if(!gl_FrontFacing)n=-n;
+      float shade=.65+.35*max(0.,dot(n,normalize(vec3(-.45,.82,-.32))));
+      o=vec4(vColor*shade*uLight,1.);
+    }
+  `;
+  var MIRROR_POINT_VS = `#version 300 es
+    layout(location=0) in vec3 aPos;
+    layout(location=1) in vec4 aColor;
+    layout(location=2) in float aSize;
+    uniform mat4 uView,uProj;
+    uniform float uFocal,uLight;
+    out vec3 vColor;
+    void main(){
+      gl_Position=uProj*uView*vec4(aPos,1.);
+      gl_PointSize=clamp(3.35*aSize*uFocal/max(gl_Position.w,.01),1.,15.);
+      if(aPos.y<0.)gl_Position=vec4(0.,0.,2.,1.);
+      vColor=aColor.rgb*uLight;
+    }
+  `;
+  var MIRROR_POINT_FS = `#version 300 es
+    precision highp float;
+    in vec3 vColor;
+    out vec4 o;
+    void main(){
+      vec2 p=gl_PointCoord*2.-1.;
+      if(dot(p,p)>1.)discard;
+      o=vec4(vColor,1.);
     }
   `;
 
@@ -527,8 +657,12 @@
     return u;
   }
   var P = program(PTS_VS, PTS_FS, ['uModel', 'uFocal', 'uMaxPt', 'uAnim', 'uInstanced', 'uDensity', 'uPointSun', 'uRound', 'uFoliage']);
-  var G = program(GROUND_VS, GROUND_FS, ['uGround', 'uAlbedo', 'uShadow', 'uAsphaltDetail', 'uEarthDetail', 'uForestDistance', 'uForestFrame', 'uForestContacts', 'uForestContactFrame', 'uEye', 'uStroller', 'uFrame', 'uContact', 'uContactN', 'uRampFrame', 'uRampShape', 'uRampPass']);
-  var M = program(MESH_VS, MESH_FS, ['uEye', 'uModel', 'uTicketAtlas', 'uRideAtlas', 'uShoreAtlas', 'uVerandaAtlas']);
+  var G = program(GROUND_VS, GROUND_FS, ['uGround', 'uAlbedo', 'uShadow', 'uAsphaltDetail', 'uEarthDetail', 'uForestDistance', 'uForestFrame', 'uForestContacts', 'uForestContactFrame', 'uEye', 'uStroller', 'uFrame', 'uTrainContact', 'uRampFrame', 'uRampShape', 'uRampPass', 'uWaterMirror', 'uScenePixel', 'uMirrorStrength', 'uWakeRegion', 'uWakeSamples']);
+  var M = program(MESH_VS, MESH_FS, ['uEye', 'uModel', 'uTicketAtlas', 'uRideAtlas', 'uShoreAtlas', 'uVerandaAtlas', 'uPlanetariumAtlas', 'uCanopyShade', 'uShadeFrame', 'uMeshCoverage']);
+  gl.useProgram(M.prog);
+  gl.uniform1f(M.uMeshCoverage, 1);
+  var mirrorMesh = program(MESH_VS, MIRROR_MESH_FS, ['uModel']);
+  var mirrorPoint = program(MIRROR_POINT_VS, MIRROR_POINT_FS, ['uFocal']);
   var F = null;
   if (new URLSearchParams(location.search).get('scan') !== 'points') {
     try {
@@ -548,7 +682,7 @@
     }
   `, ['uForward','uRight','uUp','uAspect','uTanFov']);
   var skyVAO=gl.createVertexArray();
-  var meshes=null, meshContacts=null, groundContacts=null, avenueTrain=null, trainMeshes=null, trainMeshBytes=0;
+  var meshes=null, trainContacts=new Float32Array(16), avenueTrain=null, trainMeshes=null, trainMeshBytes=0;
 
   // Point cloud under construction: position, RGBA, world size.
   function Cloud() { this.pos = []; this.col = []; this.size = []; }
@@ -891,7 +1025,8 @@
     park.buildings.forEach(function (b, index) {
       if(ParkMeshes.buildingIds.indexOf(index)!==-1){
         // Preserve the removed point models' palette draws for neighbouring colours.
-        if([4,47,48,67,68,76,77,94,113,115,122,123,125,126,128].indexOf(index)>=0){r();r();}
+        if([2,4,26,47,48,67,68,76,77,94,113,115,122,123,125,126,128].indexOf(index)>=0){r();r();}
+        if(b.dome) for (var draw = 0; draw < 5202; draw++) r();
         return;
       }
       var p = b.pts, h = b.h, wall = WALLS[Math.floor(r() * WALLS.length)], roof = ROOFS[Math.floor(r() * ROOFS.length)];
@@ -910,6 +1045,7 @@
         cl.add(x,h,z,mul(wall,1.12),0.20,false);
         cl.add(x,0.22,z,[112,109,100],0.20,false);
       });
+      if (index === ParkMeshes.shoreRoof.buildingIndex) return;
       var bb = bbox(p);
       if (b.dome) {
         var cx = (bb[0] + bb[2]) / 2, cz = (bb[1] + bb[3]) / 2, R = Math.min(bb[2] - bb[0], bb[3] - bb[1]) / 2;
@@ -1006,7 +1142,9 @@
         cl.add(x, 3.95, z, [255, 210, 130], 0.22, true);
       }
     });
-    park.landmarks.forEach(function (lm) { buildLandmark(cl, r, lm); });
+    park.landmarks.forEach(function (lm) {
+      if (!ParkMeshes.planetarium.isBust(lm)) buildLandmark(cl, r, lm);
+    });
     buildEntranceDetails(cl, r, park.approach);
     return cl.upload();
   }
@@ -1152,26 +1290,12 @@
 
   // The Ferris wheel turns, so it gets its own cloud and a model matrix.
   function buildWheel(lm, r) {
-    var R = lm.d / 2, frame = new Cloud(), wheel = new Cloud(), a, y, k;
-    for (var side = -1; side <= 1; side += 2) {
-      for (y = 0; y < R + 2; y += 0.25) {                         // A-frame legs
-        var spread = (R + 2 - y) * 0.35;
-        frame.add(-spread, y, side * 2.2, [210, 210, 215], 0.2, false);
-        frame.add(spread, y, side * 2.2, [210, 210, 215], 0.2, false);
-      }
-      for (a = 0; a < 6.283; a += 0.3 / R) wheel.add(Math.cos(a) * R, Math.sin(a) * R, side * 1.2, [235, 235, 240], 0.18, false);
-      for (k = 0; k < 16; k++) { var t = k / 16 * 6.283; for (var s = 0; s < R; s += 0.4) wheel.add(Math.cos(t) * s, Math.sin(t) * s, side * 1.2, [200, 200, 205], 0.1, false); }
-    }
-    for (k = 0; k < 24; k++) {
-      var tt = k / 24 * 6.283, cc = BRIGHT[k % BRIGHT.length];
-      for (var j = 0; j < 40; j++) {
-        var u = r() * 2 - 1, th = r() * 6.283, sn = Math.sqrt(1 - u * u);
-        wheel.add(Math.cos(tt) * R + Math.cos(th) * sn * 1.1, Math.sin(tt) * R + u * 1.1, Math.sin(th) * sn * 1.1, cc, 0.35, false);
-      }
-      wheel.add(Math.cos(tt) * R, Math.sin(tt) * R, 0, [255, 230, 160], 0.25, true);
-    }
-    for (a = 0; a < 6.283; a += 0.5) wheel.add(Math.cos(a) * 0.8, Math.sin(a) * 0.8, 0, [240, 240, 240], 0.4, false);
-    return { frame: frame.upload(), wheel: wheel.upload(), x: lm.at[0], z: lm.at[1], hub: R + 2, yaw: 0.55 };
+    var parts = ParkFerris.build(new Cloud(), new Cloud(), function () { return new Cloud(); }, lm.d / 2);
+    // Preserve the generator state consumed by the original 24 cabins.
+    for (var i = 0; i < 24 * 40 * 2; i++) r();
+    return { frame:parts.frame.upload(), wheel:parts.wheel.upload(),
+      cabins:parts.cabins.map(function (cloud) { return cloud.upload(); }),
+      x:lm.at[0], z:lm.at[1], hub:parts.hub, radius:parts.radius, yaw:ParkFerris.yaw };
   }
   function buildFountainJets(lm, r) {
     var cl = new Cloud();
@@ -1214,7 +1338,7 @@
     return false;
   }
 
-  var park = null, cats = null, groundTex = null, albedoTex = null, shadowTex = null, foliageTex = null, ticketAtlasTex = null, rideAtlasTex = null, shoreAtlasTex = null, verandaAtlasTex = null, groundVAO = null, rampVAO = null, rampVertexCount = 0, world = null, stroller = null;
+  var park = null, cats = null, groundTex = null, albedoTex = null, shadowTex = null, foliageTex = null, ticketAtlasTex = null, rideAtlasTex = null, shoreAtlasTex = null, verandaAtlasTex = null, planetariumAtlasTex = null, groundVAO = null, rampVAO = null, rampVertexCount = 0, world = null, stroller = null;
   var asphaltDetailTex = null, earthDetailTex = null, forestDistanceTex = null, forestContactTex = null;
   var ferris = null, jets = null, bottleGPU = null;
   var scanStream = null, scanRadius = 156;
@@ -1501,7 +1625,7 @@
   // ---------------------------------------------------------- simulation ---
 
   var car = { x: 0, z: 0, heading: 0, v: 0, odo: 0, wheelTravel: 0, steer: 0, stamina: STAMINA };
-  var cam = { yaw: 0, orbit: 0, pitch: 0.28, dist: 4.4, top: false, shake: 0, fov: FOV0 };
+  var cam = { yaw: 0, orbit: 0, pitch: 0.28, dist: 4.4, top: false, shake: 0, fov: FOV0, footReach: 1 };
   var keys = {};
   var game = { mode: 'menu', milk: MILK_START, found: 0, time: 0, bottles: [], starveT: 0, lastTick: 0 };
   var outing = null, outingGPU = null, carouselGPU = null, horizonGPU = null, pausedMode = null;
@@ -1514,6 +1638,7 @@
   function clearKeys() {
     Object.keys(keys).forEach(function (k) { keys[k] = false; });
     document.querySelectorAll('#pad button.on').forEach(function (b) { b.classList.remove('on'); });
+    if (outing && (game.mode === 'walk' || pausedMode === 'walk')) outing.stopWalking();
   }
 
   function respawn() {
@@ -1528,6 +1653,24 @@
       ParkZoo.solid(x, z, radius) || ParkOutingMeshes.staticBlocked(x, z, radius) ||
       ParkIsland.solid(x, z, radius) ||
       avenueTrain && ParkAvenueTrain.blockedAt(avenueTrain, x, z, radius) || nearTrunk(x, z, radius + .25);
+  }
+
+  function walkCameraBlocked(x, y, z, radius) {
+    var above = y - ParkMeshes.terrainHeight(x, z);
+    if (above < radius) return true;
+    if (above > 7 + radius) return false;
+    // Use taller building footprints and a lower height for fences and kiosks.
+    var minCol = Math.max(0, Math.floor((x - radius - park.x0) / park.mpp));
+    var maxCol = Math.min(park.w - 1, Math.floor((x + radius - park.x0) / park.mpp));
+    var minRow = Math.max(0, Math.floor((z - radius - park.z0) / park.mpp));
+    var maxRow = Math.min(park.h - 1, Math.floor((z + radius - park.z0) / park.mpp));
+    for (var row = minRow; row <= maxRow; row++) {
+      for (var col = minCol; col <= maxCol; col++) {
+        var surface = cats[row * park.w + col] & 31;
+        if (surface === BUILDING || (surface === FENCE && above < 2.8 + radius)) return true;
+      }
+    }
+    return nearTrunk(x, z, .24 + radius);
   }
 
   function openWater(x,z,radius) {
@@ -1556,17 +1699,19 @@
       cam.top = false;
       cam.pitch = { train:.145, carousel:.33, fish:.27, sail:.22 }[mode] || .25;
       cam.dist = { walk:4.35, drive:5.7, bike:4.65, sail:6.15, train:4.95, carousel:5.1, fish:4.55 }[mode];
+      cam.footReach = 1;
     }
     $('outingTitle').textContent = mode === 'sail' ? outing.state.vehicle.name : outingLabels[mode];
     $('outingHelp').textContent = {
       drive:'W / S — газ и тормоз · A / D — руль',
       bike:'W / S — ход и тормоз · A / D — руль',
-      sail:'W / S — ход · A / D — поворот · E — вернуться к причалу',
+      sail:'W / S — ход · A / D — поворот · Shift — тормоз',
       walk:'WASD / стрелки · Shift — бег · E — действие'
     }[mode] || '';
-    $('pad').querySelector('[data-k="turbo"]').textContent = mode === 'walk' ? 'бег' : 'турбо';
+    $('pad').querySelector('[data-k="turbo"]').textContent = mode === 'sail' ? 'стоп' : mode === 'walk' ? 'бег' : 'турбо';
     document.body.classList.toggle('outing-drive', steerable(mode));
     document.body.classList.toggle('outing-mounted', mode !== 'walk');
+    document.body.classList.toggle('outing-sail', mode === 'sail');
     clearKeys();
   }
 
@@ -1574,7 +1719,7 @@
     document.body.classList.toggle('outing', active);
     $('outingInfo').hidden = !active;
     if (!active) {
-      document.body.classList.remove('outing-drive', 'outing-mounted');
+      document.body.classList.remove('outing-drive', 'outing-mounted', 'outing-sail');
       $('outingPrompt').hidden = true;
       $('pad').querySelector('[data-k="turbo"]').textContent = 'турбо';
     }
@@ -1690,14 +1835,19 @@
   }
 
   function walkTour(id) {
+    if (id === 'planetarium') return ParkMeshes.planetarium.tour;
+    if (id === 'administration') return ParkAdministration.tour;
+    if (id === 'rink') return ParkRinkSite.tour;
+    if (id === 'courts') return ParkEastCourts.tour;
     if (Object.hasOwn(ParkOuting.tours,id)) return ParkOuting.tours[id];
     return Object.hasOwn(ParkIsland.tours,id) ? ParkIsland.tours[id] : null;
   }
 
-  function positionWalkTour(stop) {
+  function positionWalkTour(stop, id) {
     if (!stop || outing.walkBlocked(stop[0],stop[1])) return;
     Object.assign(car,{x:stop[0],z:stop[1],heading:stop[2]});
     Object.assign(cam,{yaw:car.heading,orbit:0,pitch:.18,dist:5,top:false});
+    if (id === 'safari') outing.trackDelivery();
   }
 
   function gameOver() {
@@ -1960,15 +2110,131 @@
 
   var optimized = new URLSearchParams(location.search).get('optimize') !== '0';
   var calibrationMode = new URLSearchParams(location.search).get('calibrate') === '1';
+  var shoreReflections = new URLSearchParams(location.search).get('reflections') !== '0';
+  var shoreMirror = null;
+  var waterWake = ParkWake.create();
+  var reflectedMeshKinds = new Set(['forest', 'outingShore', 'shoreRoof', 'building', 'suspensionBridge', 'islandDetail']);
   var t0 = performance.now();
+
   function vesselBob(time,vessel) { return .035 + .024 * Math.sin(time * 2.05 + vessel.along); }
-  function draw(now) {
+  function vesselModel(time, vessel) {
+    var base = yawMat(vessel.heading, vessel.x, vesselBob(time, vessel), vessel.z);
+    return vessel.roll ? mat4mul(base, rollMat(vessel.roll)) : base;
+  }
+  function seatedModel(seated) {
+    var base = yawMat(seated.heading, seated.x, seated.y, seated.z);
+    return seated.roll ? mat4mul(base, rollMat(seated.roll)) : base;
+  }
+
+  function shoreMirrorTarget() {
+    var scale = Math.min(.5, 640 / canvas.width, 384 / canvas.height);
+    var width = Math.max(1, Math.round(canvas.width * scale)), height = Math.max(1, Math.round(canvas.height * scale));
+    if (shoreMirror && shoreMirror.width === width && shoreMirror.height === height) return shoreMirror;
+    if (shoreMirror) {
+      gl.deleteFramebuffer(shoreMirror.framebuffer);
+      gl.deleteRenderbuffer(shoreMirror.depth);
+      gl.deleteTexture(shoreMirror.color);
+    }
+    var color = texture(8, gl.RGBA8, gl.RGBA, width, height, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    var depth = gl.createRenderbuffer(), framebuffer = gl.createFramebuffer();
+    gl.bindRenderbuffer(gl.RENDERBUFFER, depth);
+    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, width, height);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, color, 0);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
+    var complete = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.bindRenderbuffer(gl.RENDERBUFFER, null);
+    if (!complete) {
+      gl.deleteFramebuffer(framebuffer);
+      gl.deleteRenderbuffer(depth);
+      gl.deleteTexture(color);
+      gl.bindTexture(gl.TEXTURE_2D, shadowTex);
+      shoreReflections = false;
+      shoreMirror = null;
+      return null;
+    }
+    shoreMirror = { width: width, height: height, framebuffer: framebuffer, color: color, depth: depth };
+    return shoreMirror;
+  }
+
+  function drawShoreReflection(view, fov, aspect, time, vessels, rider) {
+    var target = shoreMirrorTarget();
+    if (!target) return null;
+    // Multiplying the view by the y=0 mirror keeps its projection aligned with the water pixels.
+    var mirrored = view.slice();
+    for (var column = 4; column < 8; column++) mirrored[column] = -mirrored[column];
+    var far = 105, projection = perspective(fov, aspect, .30, far);
+    var dock = ParkOuting.dock, light = state.night ? .5 : 1, calls = 0, triangles = 0, points = 0;
+    function nearby(x, z) { return Math.hypot(x - dock.x, z - dock.z) < far; }
+    function visible(x, y, z, radius) { return ParkPerformance.visible(mirrored, x, y, z, radius, fov, aspect, far); }
+    function part(mesh, transform, count) {
+      gl.uniformMatrix4fv(mirrorMesh.uModel, false, transform);
+      gl.bindVertexArray(mesh.vao);
+      gl.drawArrays(gl.TRIANGLES, 0, count);
+      calls++;
+      triangles += count / 3;
+    }
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
+    gl.viewport(0, 0, target.width, target.height);
+    gl.clearColor(0, 0, 0, 0);
+    gl.enable(gl.DEPTH_TEST);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.frontFace(gl.CW);  // The reflection reverses winding.
+    gl.useProgram(mirrorMesh.prog);
+    gl.uniformMatrix4fv(mirrorMesh.uView, false, mirrored);
+    gl.uniformMatrix4fv(mirrorMesh.uProj, false, projection);
+    gl.uniform1f(mirrorMesh.uLight, light);
+    meshes.resident.forEach(function (item) {
+      var mesh = item.value, center = mesh.center;
+      if (reflectedMeshKinds.has(item.entry.kind) && nearby(center[0], center[2]) &&
+        visible(center[0], center[1], center[2], mesh.radius)) {
+        part(mesh, IDENT, mesh.forestLod ? mesh.forestLod.trunkVertices : mesh.n);
+      }
+    });
+    vessels.forEach(function (vessel) {
+      if (!nearby(vessel.x, vessel.z) || !visible(vessel.x, .5, vessel.z, 2.2)) return;
+      var mesh = outingGPU[vessel.kind === 'boat' ? 'rowboat' : 'catamaran'];
+      part(mesh, vesselModel(time, vessel), mesh.n);
+    });
+    if (rider && visible(rider.x, rider.y, rider.z, 1.2)) {
+      var body = seatedModel(rider);
+      part(outingGPU.body, body, outingGPU.body.n);
+      part(outingGPU.seatedLegs, body, outingGPU.seatedLegs.n);
+    }
+    gl.frontFace(gl.CCW);
+
+    gl.useProgram(mirrorPoint.prog);
+    gl.uniformMatrix4fv(mirrorPoint.uView, false, mirrored);
+    gl.uniformMatrix4fv(mirrorPoint.uProj, false, projection);
+    gl.uniform1f(mirrorPoint.uFocal, target.height / (2 * Math.tan(fov / 2)));
+    gl.uniform1f(mirrorPoint.uLight, light);
+    world.resident.forEach(function (item) {
+      var cloud = item.value, center = cloud.center;
+      if (!nearby(cloud.cx, cloud.cz) || !visible(center[0], center[1], center[2], cloud.radius)) return;
+      var count = Math.ceil(cloud.n / 4);
+      gl.bindVertexArray(cloud.vaos[4]);
+      gl.drawArrays(gl.POINTS, 0, count);
+      calls++;
+      points += count;
+    });
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    return { calls: calls, triangles: triangles, points: points, size: [target.width, target.height] };
+  }
+
+  function draw(now, dt) {
     var renderStart = performance.now(), submitted = 0, calls = 1, batches = new Map();
     var time = (now - t0) / 1000;
     var sp = Math.abs(car.v), walkingMode = game.mode === 'walk' || pausedMode === 'walk';
+    var footCamera = walkingMode && outing.state.mode === 'walk' && !cam.top && !calibrationMode;
     var bob = sp > 0.1 ? 0.012 * Math.sin(car.odo * 9) : 0;
     var seated = walkingMode ? outing.seat() : null;
-    if (seated && outing.state.mode === 'sail') seated.y += vesselBob(time,outing.state.vehicle);
+    var sailing = seated && outing.state.mode === 'sail';
+    if (sailing) seated.y += vesselBob(time, outing.state.vehicle);
     var groundY = ParkMeshes.terrainHeight(car.x, car.z);
     var fx = Math.sin(car.heading), fz = -Math.cos(car.heading);
     var rise = ParkMeshes.terrainHeight(car.x + fx * 0.6, car.z + fz * 0.6) -
@@ -1979,12 +2245,20 @@
 
     var yaw = cam.yaw + cam.orbit, pitch = cam.top ? 1.2 : cam.pitch;
     var dist = cam.top ? Math.max(cam.dist * 8, 45) : cam.dist + Math.min(sp, 8) * 0.18;
-    var look = cam.top || seated && !steerable(outing.state.mode) ? 0 : Math.min(sp, 8) * (walkingMode ? .19 : .25);
+    var look = footCamera || cam.top || seated && !steerable(outing.state.mode) ? 0 : Math.min(sp, 8) * (walkingMode ? .19 : .25);
     var targetY = walkingMode ? seated ? seated.y + .38 : groundY + 1.04 : groundY + .6;
     var tgt = [car.x + fx * look, targetY, car.z + fz * look];
     var cfx = Math.sin(yaw), cfz = -Math.cos(yaw), cp = Math.cos(pitch);
     var sh = cam.shake;
     var eye = [tgt[0] - cfx * dist * cp + (Math.random() - 0.5) * sh, Math.max(0.3, tgt[1] + dist * Math.sin(pitch)) + (Math.random() - 0.5) * sh, tgt[2] - cfz * dist * cp];
+    var playerCoverage = 1;
+    if (footCamera) {
+      var allowed = ParkOuting.cameraClearance(tgt, eye, walkCameraBlocked);
+      cam.footReach = Math.min(allowed, cam.footReach + (pausedMode ? 0 : dt * 2.6));
+      eye = tgt.map(function (origin, axis) { return origin + (eye[axis] - origin) * cam.footReach; });
+      var reach = Math.hypot(eye[0] - tgt[0], eye[1] - tgt[1], eye[2] - tgt[2]);
+      playerCoverage = Math.max(0, Math.min(1, (reach - .75) / .65));
+    } else cam.footReach = 1;
     if (calibrationMode && window.__calibrationCamera) {
       var ref = window.__calibrationCamera;
       eye = [ref.x, ref.y === undefined ? 1.65 : ref.y, ref.z];
@@ -2003,9 +2277,23 @@
     var fogFar = localFog + 385 * shoreView;
     fogNear += 175 * shoreView;
     if (cam.top) { localFog *= 2; fogFar *= 2; fogNear *= 2; }
-    var fov = cam.fov;
-    var proj = perspective(fov, canvas.width / canvas.height, 0.08, fogFar + 30);
+    var fov = cam.fov, aspect = canvas.width / canvas.height;
+    var proj = perspective(fov, aspect, 0.08, fogFar + 30);
     var focal = canvas.height / 2 / Math.tan(fov / 2);
+
+    var mirrorStrength = 0, reflection = null;
+    if (shoreReflections && state.natural && !cam.top && !calibrationMode && !doomMode) {
+      var shoreDistance = Math.hypot(eye[0] - ParkOuting.dock.x, eye[2] - ParkOuting.dock.z);
+      mirrorStrength = .84 * Math.max(0, Math.min(1, (90 - shoreDistance) / 32));
+      if (mirrorStrength > 0) {
+        reflection = drawShoreReflection(view, fov, aspect, time, walkingMode ? outing.state.vessels : [], sailing ? seated : null);
+      }
+    }
+    window.__stats.reflection = reflection;
+    if (reflection) {
+      calls += reflection.calls;
+      submitted += reflection.points;
+    }
 
     var cc = clearColor();
     gl.clearColor(cc[0], cc[1], cc[2], 1);
@@ -2015,14 +2303,17 @@
     colorUniforms(G);
     gl.uniformMatrix4fv(G.uView, false, view);
     gl.uniformMatrix4fv(G.uProj, false, proj);
-    avenueTrain.units.forEach(function(p,i){var c=Math.abs(Math.cos(p.heading)),s=Math.abs(Math.sin(p.heading)),l=ParkAvenueTrain.spec.lengths[i]*.42;groundContacts.set([p.x,p.z,c*.62+s*l,s*.62+c*l],meshContacts.length+i*4);});
-    gl.uniform1i(G.uContactN,groundContacts.length/4);gl.uniform4fv(G.uContact,groundContacts);
+    avenueTrain.units.forEach(function(p,i){var c=Math.abs(Math.cos(p.heading)),s=Math.abs(Math.sin(p.heading)),l=ParkAvenueTrain.spec.lengths[i]*.42;trainContacts.set([p.x,p.z,c*.62+s*l,s*.62+c*l],i*4);});
+    gl.uniform4fv(G.uTrainContact,trainContacts);
     gl.uniform4f(G.uFrame, park.x0, park.z0, park.w * park.mpp, park.h * park.mpp);
     gl.uniform1f(G.uTime, time);
     gl.uniform1f(G.uFogNear, fogNear); gl.uniform1f(G.uFogFar, fogFar);
     gl.uniform3fv(G.uEye,eye);
     var shadowKind = !walkingMode ? 0 : outing.state.mode === 'drive' ? 2 : seated ? 3 : 1;
     gl.uniform4f(G.uStroller,car.x,car.z,car.heading,shadowKind);
+    waterWake.update(time,sailing ? outing.state.vehicle : null,car.v);
+    gl.uniform4fv(G.uWakeRegion,waterWake.region);
+    if (waterWake.region[3]>0) gl.uniform4fv(G.uWakeSamples,waterWake.samples,0,waterWake.region[3]*4);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, groundTex); gl.uniform1i(G.uGround, 0);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, albedoTex); gl.uniform1i(G.uAlbedo, 1);
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, shadowTex); gl.uniform1i(G.uShadow, 2);
@@ -2030,6 +2321,11 @@
     gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, earthDetailTex); gl.uniform1i(G.uEarthDetail, 4);
     gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, forestDistanceTex);
     gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, forestContactTex);
+    gl.uniform1f(G.uMirrorStrength, reflection ? mirrorStrength : 0);
+    if (reflection) {
+      gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D, shoreMirror.color);
+      gl.uniform2f(G.uScenePixel, 1 / canvas.width, 1 / canvas.height);
+    }
     var slope=ParkMeshes.terrainSpec;
     gl.uniform4f(G.uRampFrame,slope.anchor[0],slope.anchor[1],slope.direction[0],slope.direction[1]);
     gl.uniform4f(G.uRampShape,slope.cityS,slope.parkS,slope.deckHeight,0);
@@ -2047,6 +2343,7 @@
     gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,rideAtlasTex);gl.uniform1i(M.uRideAtlas,5);
     gl.activeTexture(gl.TEXTURE6);gl.bindTexture(gl.TEXTURE_2D,shoreAtlasTex);gl.uniform1i(M.uShoreAtlas,6);
     gl.activeTexture(gl.TEXTURE7);gl.bindTexture(gl.TEXTURE_2D,verandaAtlasTex);gl.uniform1i(M.uVerandaAtlas,7);
+    gl.activeTexture(gl.TEXTURE9);gl.bindTexture(gl.TEXTURE_2D,planetariumAtlasTex);
     gl.uniformMatrix4fv(M.uView,false,view);gl.uniformMatrix4fv(M.uProj,false,proj);
     gl.uniformMatrix4fv(M.uModel,false,IDENT);
     gl.uniform3fv(M.uEye,eye);gl.uniform1f(M.uFogNear,fogNear);gl.uniform1f(M.uFogFar,fogFar);
@@ -2110,7 +2407,7 @@
     window.__stats.zoo={animals:zoo.animals.length,visible:zooVisible,bytes:zooMeshBytes,triangles:zooTriangles};
     gl.uniformMatrix4fv(M.uModel,false,IDENT);
     window.__stats.train={distance:avenueTrain.distance,speed:avenueTrain.speed,waiting:avenueTrain.waiting,phase:avenueTrain.units[0].phase,units:avenueTrain.units.map(function(p){return {x:p.x,z:p.z,heading:p.heading};}),visible:trainVisible,triangles:trainTriangles,bytes:trainMeshBytes};
-    window.__stats.mesh={triangles:meshTriangles+trainTriangles+zooTriangles,resident:meshes.resident.size,
+    window.__stats.mesh={triangles:meshTriangles+trainTriangles+zooTriangles+(reflection ? reflection.triangles : 0),resident:meshes.resident.size,
       bytes:meshBytes+trainMeshBytes+zooMeshBytes,farTreeSectors:farTreeSectors,savedTreeTriangles:savedTreeTriangles};
 
     gl.useProgram(P.prog);
@@ -2306,10 +2603,16 @@
         }
       });
     }
-    if (ferris) {
-      var base = yawMat(ferris.yaw, ferris.x, 0, ferris.z);
+    if (ferris && (!optimized || ParkPerformance.visible(view, ferris.x, ferris.hub, ferris.z,
+      ferris.radius + 4, fov, canvas.width / canvas.height, fogFar + 30))) {
+      var base = yawMat(ferris.yaw, ferris.x, 0, ferris.z), phase = time * .05;
       drawCloud(ferris.frame, base, 48);
-      drawCloud(ferris.wheel, mat4mul(mat4mul(base, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, ferris.hub, 0, 1]), rollMat(time * 0.05)), 48);
+      drawCloud(ferris.wheel, mat4mul(yawMat(ferris.yaw, ferris.x, ferris.hub, ferris.z), rollMat(phase)), 48);
+      for (var i = 0; i < ParkFerris.cabinCount; i++) {
+        var offset = ParkFerris.cabinOffset(ferris.radius, phase, i);
+        drawCloud(ferris.cabins[i % ferris.cabins.length], yawMat(ferris.yaw,
+          ferris.x + base[0] * offset[0], ferris.hub + offset[1], ferris.z + base[2] * offset[0]), 24);
+      }
     }
     flushClouds();
     if (jets) { gl.uniform1f(P.uAnim, 1); drawCloud(jets.cloud, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, jets.x, 0, jets.z, 1], 8, true); gl.uniform1f(P.uAnim, 0); }
@@ -2332,7 +2635,7 @@
     gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
     if (!calibrationMode && walkingMode) {
       gl.useProgram(M.prog);
-      var drawn = drawOuting(time, groundY, seated, view, fov, fogFar);
+      var drawn = drawOuting(time, groundY, seated, view, fov, fogFar, playerCoverage);
       calls += drawn.calls;
       window.__stats.mesh.triangles += drawn.triangles;
     }
@@ -2416,7 +2719,7 @@
     return [1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, x, y, z, 1];
   }
 
-  function drawOuting(time, groundY, seated, view, fov, fogFar) {
+  function drawOuting(time, groundY, seated, view, fov, fogFar, playerCoverage) {
     var activity = outing.state, n = 0, tris = 0;
     function part(mesh, transform) {
       gl.uniformMatrix4fv(M.uModel, false, transform);
@@ -2451,11 +2754,12 @@
     activity.vessels.forEach(function (vessel) {
       if (!ParkPerformance.visible(view,vessel.x,.5,vessel.z,2.2,fov,aspect,fogFar + 30)) return;
       var mesh = vessel.kind === 'boat' ? outingGPU.rowboat : outingGPU.catamaran;
-      part(mesh,yawMat(vessel.heading,vessel.x,vesselBob(time,vessel),vessel.z));
-      if (activity.vehicle === vessel && car.v > .65) {
-        part(outingGPU.wake,yawMat(vessel.heading,vessel.x,.021,vessel.z));
-      }
+      part(mesh, vesselModel(time, vessel));
     });
+    var buoy = ParkOuting.fishingGround;
+    if (ParkPerformance.visible(view,buoy.x,.5,buoy.z,1.12,fov,aspect,fogFar + 30)) {
+      part(outingGPU.fishingBuoy,yawMat(0,buoy.x,.034 + Math.sin(time * 2.0) * .023,buoy.z));
+    }
     var guard = activity.guard, guardHeight = ParkMeshes.terrainHeight(guard.x,guard.z);
     if (ParkPerformance.visible(view,guard.x,guardHeight + .85,guard.z,1.15,fov,aspect,fogFar + 30)) {
       var guardSwing = Math.sin(guard.travel * 5.4) * Math.min(.62,guard.speed * .21);
@@ -2467,13 +2771,23 @@
       });
     }
 
-    var fishing = activity.mode === 'fish', biking = activity.mode === 'bike';
+    // Keep the scene visible even if the camera retracts into the player's body.
+    if (playerCoverage === 0) return { calls: n, triangles: tris };
+    if (playerCoverage < 1) {
+      gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+      gl.uniform1f(M.uMeshCoverage, playerCoverage);
+    }
+    var waterLine = activity.angling.bobber;
+    var fishing = activity.mode === 'fish' || !!waterLine, biking = activity.mode === 'bike';
     var snack = activity.mode === 'walk' && activity.snackTime > 0;
-    var stride = Math.min(.65, car.v * .20), phase = car.odo * (car.v > 3 ? 4.8 : 5.6);
+    var carrying = activity.mode === 'walk' && activity.delivery.phase === 'carrying';
+    var stride = Math.min(.65, Math.abs(car.v) * .20), phase = activity.gaitPhase;
     var waist = .83 + Math.abs(Math.sin(phase)) * stride * .07;
-    var body = seated ? yawMat(seated.heading, seated.x, seated.y, seated.z)
+    var body = seated ? seatedModel(seated)
       : yawMat(car.heading, car.x, groundY + waist, car.z);
-    part(outingGPU.body, body);
+    var lean = activity.mode === 'walk' ? -.13 * Math.min(1, Math.abs(car.v) / 4.9) : 0;
+    var torso = lean ? mat4mul(body, pitchAt(lean, 0, 0, 0)) : body;
+    part(outingGPU.body, torso);
     if (seated && !biking) part(outingGPU.seatedLegs, body);
     [-1, 1].forEach(function (side) {
       var swing = side * Math.sin(phase) * stride;
@@ -2482,23 +2796,38 @@
         var pedal = side * Math.sin(bike.travel * 4.4) * .29;
         part(outingGPU.cyclingLeg,mat4mul(body,pitchAt(pedal,side * .103,.022,0)));
       }
-      var armPitch = biking ? 1.37 : seated ? .76 : fishing ? side > 0 ? .99 : .52 : snack && side > 0 ? 1.18 : -.78 * swing;
-      var arm = mat4mul(body, pitchAt(armPitch, side * .235, .47, 0));
+      var holdingOrder = carrying && side < 0;
+      var holdingSnack = snack && side > 0;
+      var walkPitch = holdingOrder ? .9 : holdingSnack ? 1.18 : -.78 * swing;
+      var armPitch = biking ? 1.37 : fishing ? side > 0 ? .99 : .52 : seated ? .76 : walkPitch;
+      var arm = mat4mul(torso, pitchAt(armPitch, side * .235, .47, 0));
       part(outingGPU.arm, arm);
-      if (snack && side > 0) part(outingGPU.hotDog, mat4mul(arm, pitchAt(-.55, .013, -.433, -.083)));
+      if (holdingSnack) part(outingGPU.hotDog, mat4mul(arm, pitchAt(-.55, .013, -.433, -.083)));
+      if (holdingOrder) part(outingGPU.orderBox, mat4mul(arm, pitchAt(-.55, -.013, -.442, -.084)));
     });
+    if (playerCoverage < 1) {
+      gl.uniform1f(M.uMeshCoverage, 1);
+      gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+    }
     if (fishing) {
-      var at = outing.bobber, bite = activity.fishTime >= activity.biteAt;
+      var at = waterLine || outing.bobber;
+      var bite = activity.angling.phase === 'reeling' || activity.fishTime >= activity.biteAt;
       var floatY = .014 + Math.sin(time * (bite ? 15 : 3)) * (bite ? .065 : .018);
-      var fishingRoot = yawMat(car.heading, car.x, groundY, car.z);
-      var tip = ParkOutingMeshes.rodTip, tipXZ = ParkOuting.local(car, tip[0], tip[2]), tipY = groundY + tip[1];
-      var delta = [at.x - tipXZ.x, floatY + .102 - tipY, at.z - tipXZ.z];
+      var fishingRoot = waterLine ? mat4mul(body, pitchAt(0, 0, -.72, 0)) : yawMat(car.heading, car.x, groundY, car.z);
+      var tip = ParkOutingMeshes.rodTip;
+      var tipPosition = [0, 1, 2].map(function (axis) {
+        return fishingRoot[axis] * tip[0] + fishingRoot[4 + axis] * tip[1] +
+          fishingRoot[8 + axis] * tip[2] + fishingRoot[12 + axis];
+      });
+      var pull = .8 * activity.angling.progress;
+      var floatX = at.x + (tipPosition[0] - at.x) * pull, floatZ = at.z + (tipPosition[2] - at.z) * pull;
+      var delta = [floatX - tipPosition[0], floatY + .102 - tipPosition[1], floatZ - tipPosition[2]];
       var fwd = norm(delta), right = norm(cross([0, 1, 0], fwd)), up = cross(fwd, right);
       part(outingGPU.rod, fishingRoot);
       part(outingGPU.line, [right[0], right[1], right[2], 0, up[0], up[1], up[2], 0,
-        delta[0], delta[1], delta[2], 0, tipXZ.x, tipY, tipXZ.z, 1]);
-      part(outingGPU.float, yawMat(0, at.x, floatY, at.z));
-      if (bite) part(outingGPU.ripple, yawMat(time * .32, at.x, .023, at.z));
+        delta[0], delta[1], delta[2], 0, tipPosition[0], tipPosition[1], tipPosition[2], 1]);
+      part(outingGPU.float, yawMat(0, floatX, floatY, floatZ));
+      if (bite) part(outingGPU.ripple, yawMat(time * .32, floatX, .023, floatZ));
     }
     return { calls: n, triangles: tris };
   }
@@ -2586,7 +2915,7 @@
       if (!drag && Math.abs(car.v) > 0.3 && game.mode !== 'menu') cam.orbit *= Math.exp(-dt * 1.5);
     }
     cam.shake *= Math.exp(-dt * 10);
-    var turboFov = keys.turbo && car.stamina > 0 && keys.up ? 1 : 0;
+    var turboFov = mode === 'walk' ? outing.state.sprinting : !!(mode !== 'sail' && keys.turbo && car.stamina > 0 && keys.up);
     cam.fov += (FOV0 + (8 * Math.min(1, Math.abs(car.v) / 7) + 4 * turboFov) * Math.PI / 180 - cam.fov) * Math.min(1, dt * 4);
     duckTick(dt);
     syncDoomMusic();
@@ -2607,7 +2936,7 @@
         $('doomKills').textContent = doomKills;
       } else Pigeons.update(pigeons, dt, car, flapSound, dogs.dogs);
     }
-    draw(now);
+    draw(now, dt);
     hud(now);
     fpsFrames++;
     if (!fpsSince) fpsSince = now;
@@ -2629,7 +2958,13 @@
   var shownPlace = '';
   function hud(now) {
     $('speed').textContent = Math.round(Math.abs(car.v) * 3.6);
-    $('stamBar').firstElementChild.style.width = (car.stamina / STAMINA * 100) + '%';
+    var staminaBar = $('stamBar'), fatigue = $('walkingFatigue');
+    var exhausted = game.mode === 'walk' && outing.state.mode === 'walk' && outing.state.exhausted;
+    staminaBar.firstElementChild.style.width = (car.stamina / STAMINA * 100) + '%';
+    if (fatigue.hidden === exhausted) {
+      fatigue.hidden = !exhausted;
+      staminaBar.classList.toggle('exhausted', exhausted);
+    }
     if (game.mode === 'play' || game.mode === 'over') {
       $('milkS').textContent = Math.ceil(game.milk);
       $('found').textContent = game.found;
@@ -2663,6 +2998,7 @@
     var button = $('outingAction'), notice = $('outingMessage');
     $('outingPrompt').hidden = !prompt && !activeMessage;
     button.hidden = !prompt;
+    $('outingDockReturn').hidden = prompt?.id !== 'water-cast';
     notice.hidden = !activeMessage;
     if (prompt) {
       button.disabled = !!prompt.disabled;
@@ -2676,13 +3012,33 @@
     setText($('outingMoney'), activity.money + ' ₽');
     setText($('outingCatch'), 'Улов ' + activity.caught);
     var route = outing.route, step = outing.routeStep();
-    var tag = activity.chase;
-    $('outingRoute').hidden = route.started || tag.active;
+    var tag = activity.chase, delivery = outing.deliveryStep();
+    var atSea = activity.mode === 'sail', angling = activity.angling, reeling = angling.phase === 'reeling';
+    var routeButton = $('outingRoute');
+    routeButton.hidden = tag.active || (route.started && !delivery);
+    setText(routeButton,delivery ? 'Отменить доставку' : 'Начать маршрут');
+    $('outingPlaces').hidden = !!delivery || atSea;
+    $('outingHelp').hidden = angling.phase !== 'idle';
+    $('outingReel').hidden = !reeling;
+    if (reeling) {
+      $('outingLineProgress').value = angling.progress;
+      $('outingTension').value = angling.tension;
+      $('outingTension').classList.toggle('high',angling.tension >= .76);
+    }
     var task = $('outingTask');
-    task.hidden = !route.started && !tag.active;
+    task.hidden = !route.started && !tag.active && !delivery && !atSea;
     if (tag.active) setText(task,tag.lead > 0
       ? 'Охранник стартует через ' + Math.ceil(tag.lead) + ' с'
       : 'Убегай от охранника · ' + Math.ceil(tag.remaining) + ' с');
+    else if (reeling) setText(task,angling.tension >= .76
+      ? 'Отпусти W или ↑, чтобы ослабить леску'
+      : 'Удерживай W или ↑, чтобы тянуть рыбу');
+    else if (atSea) {
+      var waterTask = angling.phase === 'waiting' ? (prompt?.bite ? 'Подсекай сейчас' : 'Жди поклёвки')
+        : angling.landed ? 'Возвращайся к причалу' : 'Подплыви к рыболовному бую';
+      setText(task,waterTask);
+    }
+    else if (delivery) setText(task,delivery.label);
     else if (route.started) setText(task, step
       ? (route.completed + 1) + '/' + outing.routeLength + ' · ' + step.label
       : 'Маршрут пройден');
@@ -2697,7 +3053,9 @@
 
   function outingTarget() {
     if (outing.state.chase.active) return null;
-    if (outing.state.mode === 'sail') return outing.state.vehicle.board;
+    if (outing.state.mode === 'sail') return outing.sailingGoal();
+    var delivery = outing.deliveryStep();
+    if (delivery) return delivery.point;
     var id = $('outingPlaces').value;
     if (id) return outing.destinations().find(function (d) { return d.id === id; });
     return outing.routeStep()?.point;
@@ -2908,9 +3266,14 @@
   $('newGame').addEventListener('click',function () { setStartOptions($('menuStarts').hidden); });
   $('newWalk').addEventListener('click',function () { startGame('walk'); });
   $('outingAction').addEventListener('click', function () { if (game.mode === 'walk') outing.act(); });
+  $('outingDockReturn').addEventListener('click',function () {
+    if (game.mode === 'walk' && outing.state.mode === 'sail' && outing.state.angling.phase === 'idle') outing.leaveActivity();
+  });
   $('outingRoute').addEventListener('click', function (e) {
     e.currentTarget.blur();
-    if (game.mode === 'walk' && outing.startRoute()) $('outingPlaces').value = '';
+    if (game.mode !== 'walk') return;
+    if (outing.deliveryStep()) outing.cancelDelivery();
+    else if (outing.startRoute()) $('outingPlaces').value = '';
   });
   $('outingPlaces').addEventListener('change', function (e) { e.target.blur(); });
   $('play').addEventListener('click', function (e) { e.target.blur(); startGame('play'); });
@@ -2931,10 +3294,10 @@
   });
   document.querySelectorAll('#card [data-start-tour]').forEach(function (button) {
     button.addEventListener('click',function () {
-      var stop = walkTour(button.dataset.startTour);
+      var id = button.dataset.startTour, stop = walkTour(id);
       if (!stop || !outing) return;
       startGame('walk');
-      positionWalkTour(stop);
+      positionWalkTour(stop,id);
     });
   });
 
@@ -3073,17 +3436,17 @@
       loadImage('park/ground.png?v=20261020-approach2'),
       loadImage('park/albedo.jpg'),
       fetch('park/scans.json').then(function (r) { if (!r.ok) throw new Error('scans.json ' + r.status); return r.json(); }),
-      fetch('park/stream-manifest.json?v=20261128-menu').then(function(r) {if(!r.ok) throw new Error('stream manifest '+r.status);return r.json();}),
+      fetch('park/stream-manifest.json?v=20261129-visual1').then(function(r) {if(!r.ok) throw new Error('stream manifest '+r.status);return r.json();}),
       loadImage('park/recorded-asphalt.webp').catch(function () { return null; }),
     ]);
     park = res[0];
     var meshEntries=ParkMeshes.entries(park);
-    meshContacts=new Float32Array(meshEntries.filter(function(e){
-      return ['khutorokAnnex','khutorokTealHut','khutorokVineShed','gardenKiosk','gardenPavilion','khutorok','building','bikeCafe','tutCoffee','ticketOffice','upsideDownHouse','policePost','shoreTicket','veranda','verandaGazebo','transylvania','bumper','carousel','coaster','carCarousel','toyCarousel','weddingCarousel','kiddieCarousel','serviceKiosk','alleyCafe','arcade','rideBooth'].indexOf(e.kind)>=0;
-    }).flatMap(function(e){
-      var p=e.kind==='upsideDownHouse'?ParkUpsideDownHouse.footprint(e):e.kind==='policePost'||e.kind==='shoreTicket'?ParkHouseSurroundings.footprint(e):e.kind==='verandaGazebo'?ParkVeranda.footprint(e):ParkCentralAlley.footprint(e);
-      var b=bbox(p);return [e.cx,e.cz,Math.max(1,(b[2]-b[0])/2),Math.max(1,(b[3]-b[1])/2)];
-    }));
+    var meshContacts=meshEntries.filter(function(e){
+      return ['khutorokAnnex','khutorokTealHut','khutorokVineShed','gardenKiosk','gardenPavilion','khutorok','building','bikeCafe','tutCoffee','ticketOffice','upsideDownHouse','policePost','shoreTicket','veranda','verandaGazebo','transylvania','bumper','carousel','coaster','carCarousel','toyCarousel','weddingCarousel','kiddieCarousel','serviceKiosk','alleyCafe','arcade','rideBooth','administration','planetarium','shoreRoof'].includes(e.kind);
+    }).map(function(e){
+      var b=bbox(ParkMeshes.modelFootprint(e));
+      return [(b[0]+b[2])/2,(b[1]+b[3])/2,Math.max(1,(b[2]-b[0])/2),Math.max(1,(b[3]-b[1])/2)];
+    });
     park.scans = res[3].scans;
     // Replace the former guessed fountain and clear generated vegetation at
     // the supplied real scan locations before creating geometry or collisions.
@@ -3163,12 +3526,18 @@
       if (ix>=0 && iz>=0 && ix<park.w && iz<park.h) cats[iz*park.w+ix]=BUILDING|IN_PARK;
     }
     ParkScannedLandmarks.applySiteGround(cats,park);
+    ParkRinkSite.applyGround(cats,park,park.buildings[2].pts);
+    ParkAdministration.applyGround(cats,park);
+    ParkShoreRoof.applyGround(cats,park);
+    ParkEastCourts.applyGround(cats,park);
+    ParkPlanetarium.applyGround(cats,park,meshEntries.find(function (e) { return e.kind==='planetarium'; }));
     groundTex = texture(0, gl.R8, gl.RED, park.w, park.h, ParkIsland.groundImage(cats,park));
     var forest = ParkIsland.forestDistance(cats,park);
     forestDistanceTex = texture(5, gl.R8, gl.RED, forest.w, forest.h, forest.data);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
     gl.useProgram(G.prog);
+    gl.uniform1i(G.uWaterMirror, 8);
     gl.uniform1i(G.uForestDistance,5);
     gl.uniform4f(G.uForestFrame,forest.x0,forest.z0,forest.w*park.mpp,forest.h*park.mpp);
     var contacts = ParkAtmosphere.contactMap(ParkIsland.forestContactFootprints());
@@ -3209,10 +3578,12 @@
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.REPEAT);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.generateMipmap(gl.TEXTURE_2D);
-    var shade=ParkAtmosphere.shadowMap(park,park.trees.concat(oakSites.map(function(o){return [o.at[0],o.at[1],22,9];})));
-    shadowTex=texture(2,gl.R8,gl.RED,shade.width,shade.height,shade.data);
+    var shade=ParkAtmosphere.sceneShadeMap(park,park.trees.concat(oakSites.map(function(o){return [o.at[0],o.at[1],22,9];})),
+      ParkMeshes.shadowCasters(park,meshEntries),meshContacts);
+    shadowTex=texture(2,gl.RGB8,gl.RGB,shade.width,shade.height,shade.data);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+    gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D, shadowTex);
     var leaves=ParkAtmosphere.foliageMask();
     foliageTex=texture(3,gl.RG8,gl.RG,leaves.width,leaves.height,leaves.data);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
@@ -3229,6 +3600,13 @@
     verandaAtlasTex=texture(7,gl.RGBA8,gl.RGBA,0,0,null,ParkVeranda.atlas());
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.generateMipmap(gl.TEXTURE_2D);
+    planetariumAtlasTex=texture(9,gl.RGBA8,gl.RGBA,0,0,null,ParkPlanetarium.atlas());
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.generateMipmap(gl.TEXTURE_2D);
+    gl.useProgram(M.prog);
+    gl.uniform1i(M.uPlanetariumAtlas,9);
+    gl.uniform1i(M.uCanopyShade,2);
+    gl.uniform4f(M.uShadeFrame,park.x0,park.z0,park.w*park.mpp,park.h*park.mpp);
     rgba=null; cv.width=cv.height=1; res[1]=res[2]=null;
 
     var X0 = park.x0, Z0 = park.z0, X1 = park.x0 + park.w * park.mpp, Z1 = park.z0 + park.h * park.mpp;
@@ -3326,6 +3704,10 @@
     var islandPlaces = Object.entries(ParkIsland.tours).map(function ([id,at]) {
       return { id:id, name:islandNames[id], color:'#a8dca1', x:at[0], z:at[1] };
     });
+    [['planetarium', 'Планетарий', ParkPlanetarium.tour], ['administration', 'Администрация', ParkAdministration.tour],
+      ['rink', 'Бывший каток', ParkRinkSite.tour], ['courts', 'Спортплощадки', ParkEastCourts.tour]].forEach(function ([id,name,at]) {
+        islandPlaces.push({id:id, name:name, color:'#a8dca1', x:at[0], z:at[1]});
+    });
     outing = ParkOuting.create(car, avenueTrain, carousel, {
       blocked: blockedCircle, height: ParkMeshes.terrainHeight, surface: catAt, water:openWater, changed: outingChanged,
       places: islandPlaces, fountain: park.scans[1].at
@@ -3336,7 +3718,6 @@
     horizonGPU = uploadMeshData(ParkMeshes.build({ cx: 624, cz: -126, kind: 'outingHorizon' }));
     outing.destinations().forEach(function (target) { $('outingPlaces').add(new Option(target.name, target.id)); });
     if (new URLSearchParams(location.search).get('outingtest') === '1') window.__outing = outing;
-    groundContacts=new Float32Array(meshContacts.length+16);groundContacts.set(meshContacts);
 
     buildPigeons();
     buildDogs();
@@ -3354,7 +3735,7 @@
     if (tour === 'fountains') visitScans(true);
     if (tour === 'walk' || tour === 'route' || islandStop) startGame('walk');
     if (tour === 'route') outing.startRoute();
-    positionWalkTour(islandStop);
+    positionWalkTour(islandStop,tour);
     if (benchmark || streamTest) startGame('free');
     if(tour==='details') visitDetails();
     var preview=new URLSearchParams(location.search).get('preview');

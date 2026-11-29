@@ -25,6 +25,8 @@
   #milkBar.low > i { background: #e4342a; }
   #stamBar { height: 5px; }
   #stamBar > i { background: #e8b13a; }
+  #stamBar.exhausted > i { background: #ef9176; }
+  #walkingFatigue { margin-top: 4px; color: #ffb8a1; }
   #milkRow { display: flex; justify-content: space-between; margin-top: 6px; }
   #compass { position: fixed; left: 50%; top: 12px; transform: translateX(-50%); padding: 6px 12px; color: #ececec; z-index: 5; display: flex; align-items: center; gap: 8px; }
   #arrow { display: inline-block; width: 18px; text-align: center; font-size: 16px; color: #f4f1e8; }
@@ -54,6 +56,7 @@
   #pad [data-k=view] { grid-column: 1; grid-row: 1; font-size: 12px; }
   body.free #milkBlock, body.free #compass { display: none; }
   body.outing .legacy-help, body.outing .speed-line, body.outing-mounted #stamBar, body.outing-mounted #pad [data-k=turbo] { display: none; }
+  body.outing-sail #pad [data-k=turbo] { display: block; }
   body.outing-drive .speed-line { display: block; font-size: 14px; margin-top: 4px; }
   body.outing-mounted:not(.outing-drive) #pad { grid-template-columns: 56px; grid-template-rows: 56px; }
   body.outing-mounted:not(.outing-drive) #pad button:not([data-k=view]) { display: none; }
@@ -69,12 +72,16 @@
   #outingRoute:hover { color: #fff0cc; border-color: currentColor; }
   body.outing-mounted #outingRoute { display: none; }
   #outingTask { color: #f4d082; margin-top: 7px; overflow-wrap: break-word; }
+  #outingReel label { display: grid; grid-template-columns: 8em minmax(0,1fr); align-items: center; gap: 5px; margin-top: 5px; }
+  #outingReel progress { width: 100%; height: 10px; accent-color: #87bd8b; }
+  #outingTension.high { accent-color: #ef795e; }
   #outingArrow { display: inline-block; margin-right: 4px; color: #f4d082; }
   #outingPrompt { position: fixed; left: 50%; transform: translateX(-50%); bottom: 61px; z-index: 6;
     display: grid; justify-items: center; gap: 7px; width: max-content; max-width: calc(100vw - 32px); pointer-events: none; }
   #outingPrompt[hidden] { display: none; }
   #outingMessage { background: #222b20ee; color: #f8ecd9; padding: 5px 10px; text-align: center; border-radius: 4px; }
-  #outingAction { pointer-events: auto; border: 1px solid #d9bf84; border-radius: 5px; background: #262d24f4; color: #fff1d7;
+  .outing-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+  .outing-actions button { pointer-events: auto; border: 1px solid #d9bf84; border-radius: 5px; background: #262d24f4; color: #fff1d7;
     min-height: 44px; padding: 7px 12px; font-size: 13px; }
   #outingAction:disabled { opacity: .9; border-color: #66725f; color: #d4d6c7; cursor: default; }
   #outingAction.bite { background: #476d32; color: #fff; border-color: #c6ee97; }
@@ -101,7 +108,7 @@
   body.calibration #status, body.calibration #grain,
   body.calibration #visitDetails { display: none; }
 </style>
-<link rel="stylesheet" href="park-menu.css?v=20261128-menu">
+<link rel="stylesheet" href="park-menu.css?v=20261128-safari">
 </head>
 <body class="menu-open">
 <div id="stage" tabindex="-1" inert><canvas id="c"></canvas><div id="grain"></div></div>
@@ -114,6 +121,10 @@
     <div id="outingGoal" hidden><span id="outingArrow">↑</span><span id="outingDistance"></span></div>
     <button id="outingRoute" type="button">Начать маршрут</button>
     <div id="outingTask" role="status" hidden></div>
+    <div id="outingReel" hidden>
+      <label>Подмотка <progress id="outingLineProgress" max="1" value="0"></progress></label>
+      <label>Натяжение <progress id="outingTension" max="1" value="0"></progress></label>
+    </div>
     <div id="outingHelp" class="help dim">WASD / стрелки · Shift — бег · E — действие</div>
   </div>
   <div class="big speed-line"><span id="speed">0</span> <span class="dim">км/ч</span></div>
@@ -122,6 +133,7 @@
     <div class="bar" id="milkBar"><i></i></div>
   </div>
   <div class="bar" id="stamBar" title="турбо"><i></i></div>
+  <div id="walkingFatigue" role="status" hidden>Восстановление сил</div>
   <div id="doomScore" hidden>DOOM · Задавлено: <b id="doomKills">0</b></div>
   <div class="help dim legacy-help" style="margin-top:6px">WASD / стрелки - ехать · Shift - турбо<br>V - вид сверху · колесо - зум · тянуть - осмотреться</div>
 </div>
@@ -135,7 +147,10 @@
 </div>
 <div id="outingPrompt" hidden>
   <p id="outingMessage" role="status" hidden></p>
-  <button id="outingAction" type="button" hidden><kbd aria-hidden="true">E</kbd><span></span></button>
+  <div class="outing-actions">
+    <button id="outingAction" type="button" hidden><kbd aria-hidden="true">E</kbd><span></span></button>
+    <button id="outingDockReturn" type="button" hidden>К причалу</button>
+  </div>
 </div>
 <div id="panelHome">
   <div id="panel" class="box">
@@ -198,6 +213,7 @@
         <div id="menuQuickStart">
           <h2>Место старта</h2>
           <div class="menu-destinations">
+            <button type="button" data-start-tour="safari" data-game-start disabled><strong>Сафари</strong><span>Доставка у зоопарка</span></button>
             <button type="button" data-start-tour="rentals" data-game-start disabled><strong>Прокат</strong><span>Машинки и велосипед</span></button>
             <button type="button" data-start-tour="boats" data-game-start disabled><strong>Причал</strong><span>Лодка и катамаран</span></button>
             <button type="button" data-start-tour="chase" data-game-start disabled><strong>Догонялки</strong><span>Охранник · 25 секунд</span></button>
@@ -243,7 +259,7 @@
 <script src="park-upside-down-house.js?v=20261022-shore1"></script>
 <script src="park-house-surroundings.js?v=20261022-shore2"></script>
 <script src="park-veranda.js?v=20261022-veranda2"></script>
-<script src="park-avenue-gardens.js?v=20261023-verge1"></script>
+<script src="park-avenue-gardens.js?v=20261128-layout5"></script>
 <script src="park-central-alley.js?v=20261128-recorded-route"></script>
 <script src="park-avenue-junction.js?v=20261028-yesenin-layout2"></script>
 <script src="park-safari-avenue.js?v=20261027-picnic2"></script>
@@ -258,17 +274,25 @@
 <script src="park-khutorok-lane.js?v=20261028-khutorok-toilet4"></script>
 <script src="park-suspension-bridge.js?v=20261102"></script>
 <script src="park-zoo.js?v=20261102"></script>
-<script src="park-outing.js?v=20261128-safari-rentals"></script>
-<script src="park-outing-meshes.js?v=20261128-safari-rentals"></script>
+<script src="park-outing.js?v=20261128-pier"></script>
+<script src="park-opposite-bank.js?v=20261129-shore3"></script>
+<script src="park-outing-meshes.js?v=20261129-shore"></script>
 <script src="park-island.js?v=20261128-forest-contacts"></script>
-<script src="park-meshes.js?v=20261128-rentals"></script>
+<script src="park-shore-roof.js?v=20261128-surfaces"></script>
+<script src="park-administration.js?v=20261128-surfaces"></script>
+<script src="park-rink-site.js?v=20261128-layout2"></script>
+<script src="park-planetarium.js?v=20261128-surfaces"></script>
+<script src="park-ferris.js?v=20261128-layout3"></script>
+<script src="park-east-courts.js?v=20261128-layout4"></script>
+<script src="park-meshes.js?v=20261128-lighting1"></script>
 <script src="park-stroller.js?v=20261023-stroller1"></script>
-<script src="park-atmosphere.js?v=20261128-forest-contacts"></script>
+<script src="park-atmosphere.js?v=20261128-lighting1"></script>
 <script src="park-performance.js?v=20261128-tree-lod"></script>
 <script src="park-streaming.js"></script>
 <script src="small-wildlife.js?v=20261021-small-animals"></script>
 <script src="jay-voice.js?v=20261021-sonogram"></script>
 <script src="park-gaussians.js?v=20261128-scan2"></script>
-<script src="park.js?v=20261128-menu"></script>
+<script src="park-wake.js?v=20261128-water-detail"></script>
+<script src="park.js?v=20261129-visual1"></script>
 </body>
 </html>

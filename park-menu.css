@@ -110,7 +110,7 @@ body.menu-open #gameUI { visibility: hidden; }
 #newGame, #newWalk { width: 100%; margin-top: 8px; padding: 7px 12px; }
 
 #menuHome h2 { margin: 19px 0 8px; color: var(--menu-muted); font-size: 13px; font-weight: 650; }
-.menu-destinations { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.menu-destinations { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 #card .menu-destinations button {
   display: flex;
   flex-direction: column;
@@ -174,5 +174,6 @@ body.menu-open #gameUI { visibility: hidden; }
   #settingsSlot #panel { max-height: none; }
   #settingsSlot #panel label { min-height: 44px; }
   #settingsSlot #panel { grid-template-columns: minmax(0, 1fr); }
+  .menu-destinations { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #card .menu-destinations button { padding: 8px; }
 }

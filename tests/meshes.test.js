@@ -35,7 +35,8 @@ test('mapped models retain their footprints; plaza stage uses the corrected smal
  assert(models.some(e=>e.id==='shore-dock'&&e.kind==='outingShore'));
  assert(models.some(e=>e.id==='alleylights'&&e.kind==='outingLights'));
  assert(models.some(e=>e.id==='outing-parking'&&e.kind==='outingParking'));
- assert.equal(models.length,buildingIds.length+rideIds.length+23);
+ for(const id of ['gagarin-bust','shore-roof','east-courts']) assert(models.some(e=>e.id===id));
+ assert.equal(models.length,buildingIds.length+rideIds.length+26);
 });
 test('bike cafe entrance glazing faces the bridge landing and plaza',()=>{
  const cafe=entries(park).find(e=>e.kind==='bikeCafe'),mesh=build(cafe);

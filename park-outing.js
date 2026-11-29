@@ -8,8 +8,11 @@
   const TAU = Math.PI * 2;
   const HOT_DOG = 120, RIDE_TICKET = 80, TRAIN_TICKET = 60, CART_RENTAL = 100;
   const WALK_RADIUS = .29, CART_RADIUS = .59, CART_AXLE = .73;
+  const WALK_SPEED = 2.4, SPRINT_SPEED = 4.9, WALK_ACCELERATION = 15, WALK_BRAKE = 28;
   const RIDE_TIME = 17, BITE_TIME = 2.2, ROUTE_REWARD = 250;
+  const BOAT_CATCH_REWARD = 100, REEL_LIMIT = 15;
   const CHASE_TIME = 25, CHASE_REWARD = 80;
+  const DELIVERY_TIME = 30, DELIVERY_REWARD = CART_RENTAL;
   const start = { x: 29.65, z: -330.45, heading: 2.92 };
   // West verge of the avenue, south of the Safari food stalls and court turnoff.
   const parkingHeading = 1.38;
@@ -22,6 +25,10 @@
   ];
   const bicycle = { x:61.45,z:-154.89,heading:parkingHeading,kind:'bike',radius:.31,axle:.58,price:45 };
   const dock = { x: 221.5, z: -241.0, heading: 1.23, length: 26.7, width: 2.4 };
+  const sailing = {
+    boat: { coast: .92, turn: 1.15, bank: .23, response: 5.8 },
+    catamaran: { coast: 1.58, turn: .92, bank: .085, response: 7.3 }
+  };
   const guardStart = { x:37.8,z:-333.4,heading:3.1 };
   const stops = [25, 107, 143, Train.length - 23];
 
@@ -41,8 +48,12 @@
     ...local(dock, vessel.side * (dock.width / 2 + vessel.radius + .39), -vessel.along),
     board:local(dock,vessel.side * .65,-vessel.along)}));
   const dockTour = local(dock,0,-22.45);
+  const shore = local(dock,0,4);
+  const fishingGround = { ...local(dock,0,-42), range:6, radius:.33 };
   const tours = Object.freeze({
-    rentals:[61.15,-168.15,3.33], boats:[dockTour.x,dockTour.z,dock.heading], chase:[38.2,-331.83,6.03]
+    rentals:[61.15,-168.15,3.33], boats:[dockTour.x,dockTour.z,dock.heading],
+    shore:[shore.x,shore.z,dock.heading], chase:[38.2,-331.83,6.03],
+    safari:[39.8,-192.2,1.48]
   });
 
   function dockPosition(x, z) {
@@ -69,6 +80,22 @@
     return value + Math.max(-delta, Math.min(delta, target - value));
   }
 
+  function cameraClearance(target, eye, blocked) {
+    const dx = eye[0] - target[0], dy = eye[1] - target[1], dz = eye[2] - target[2];
+    const distance = Math.hypot(dx,dy,dz);
+    if (!distance) return 1;
+    const steps = Math.ceil(distance / .24), step = distance / steps;
+    // The padding covers the space between probes, including grazing corners.
+    const radius = .14 + step / 2;
+    for (let i = 0; i < steps; i++) {
+      const t = (i + .5) / steps;
+      if (blocked(target[0]+dx*t,target[1]+dy*t,target[2]+dz*t,radius)) {
+        return Math.min(1,Math.max(.10,i*step-.025) / distance);
+      }
+    }
+    return 1;
+  }
+
   function create(actor, train, carousel, world) {
     const ride = { x: carousel.cx, z: carousel.cz };
     const carts = parking.map(pose => ({...pose,kind:'cart',radius:CART_RADIUS,axle:CART_AXLE,
@@ -76,14 +103,20 @@
     const cart = carts[0];
     const bike = {...bicycle,travel:0,steer:0};
     const landVehicles = [...carts,bike];
-    const vessels = berths.map(home => ({...home,home,travel:0,steer:0}));
+    const vessels = berths.map(home => ({...home,home,travel:0,roll:0}));
     const guard = {...guardStart,travel:0,speed:0};
     const chase = {active:false,lead:0,remaining:0,wins:0};
+    const delivery = {phase:'idle',remaining:0};
+    const angling = {phase:'idle',bobber:null,tension:0,progress:0,landed:false};
     const state = { mode: 'walk', money: 600, caught: 0, hotDogs: 0, angle: 0, rideTime: 0, requestStop: false,
       fishTime: 0, biteAt: 0, snackTime: 0, message: '', messageTime: 0,
-      cart, carts, bike, vessels, vehicle:null, guard, chase };
+      gaitPhase:0, sprinting:false, exhausted:false,
+      cart, carts, bike, vessels, vehicle:null, guard, chase, delivery, angling };
+    let walkVX = 0, walkVZ = 0;
     const rideGate = { x: ride.x, z: ride.z - 4.05 };
     const food = { x: Safari.hotdog.x - Safari.hotdog.d / 2 - .9, z: Safari.hotdog.z };
+    const orderPickup = { x: food.x, z: food.z + 1.75 };
+    const orderDropoff = { x: 61.2, z: -173.5 };
     const cast = local(dock, .04, -dock.length + 1);
     const bobber = local(dock, .08, -dock.length - 3.5);
     const fountain = world.fountain && {x:world.fountain[0], z:world.fountain[1]};
@@ -105,7 +138,14 @@
       state.messageTime = 3.6;
     }
 
+    function stopWalking() {
+      walkVX = walkVZ = 0;
+      state.sprinting = false;
+      if (state.mode === 'walk') actor.v = 0;
+    }
+
     function change(mode, pose, vehicle = null) {
+      stopWalking();
       state.mode = mode;
       state.vehicle = vehicle;
       if (pose) Object.assign(actor, { x: pose.x, z: pose.z, heading: pose.heading });
@@ -119,7 +159,7 @@
     }
 
     function startRoute() {
-      if (!fountain || route.started || state.mode !== 'walk' || chase.active) return false;
+      if (!fountain || route.started || state.mode !== 'walk' || chase.active || delivery.phase !== 'idle') return false;
       route.started = true;
       return true;
     }
@@ -133,14 +173,37 @@
       }
     }
 
+    function trackDelivery() {
+      if (delivery.phase !== 'idle' || routeStep() || chase.active || state.mode !== 'walk') return false;
+      delivery.phase = 'pickup';
+      return true;
+    }
+
+    function cancelDelivery() {
+      Object.assign(delivery, {phase:'idle',remaining:0});
+    }
+
+    function deliveryStep() {
+      if (delivery.phase === 'pickup') return {point:orderPickup, label:'Возьми заказ у киоска'};
+      if (delivery.phase === 'carrying') return {
+        point:orderDropoff,
+        label:'Доставь заказ к прокату · ' + Math.ceil(delivery.remaining) + ' с'
+      };
+      return null;
+    }
+
     function begin() {
       Object.assign(route, { started:false, completed:0 });
+      cancelDelivery();
+      stowWaterLine();
+      angling.landed = false;
       carts.forEach((vehicle,i) => Object.assign(vehicle, parking[i], {travel:0,steer:0}));
       Object.assign(bike,bicycle,{travel:0,steer:0});
-      vessels.forEach(vessel => Object.assign(vessel,vessel.home,{travel:0,steer:0}));
+      vessels.forEach(vessel => Object.assign(vessel,vessel.home,{travel:0,roll:0}));
       Object.assign(guard,guardStart,{travel:0,speed:0});
       Object.assign(chase,{active:false,lead:0,remaining:0,wins:0});
       Object.assign(state, { money: 600, caught: 0, hotDogs: 0, angle: 0, rideTime: 0, requestStop: false,
+        gaitPhase:0, exhausted:false,
         fishTime: 0, biteAt: 0, snackTime: 0, message: '', messageTime: 0 });
       Object.assign(train, Train.make(stops[0]), { stopIndex: 0, dwell: 34 });
       change('walk', start);
@@ -180,6 +243,7 @@
       return [-vessel.axle,0,vessel.axle].some(back => {
         const at = local(pose,0,back);
         return !world.water(at.x,at.z,r) ||
+          Math.hypot(at.x-fishingGround.x,at.z-fishingGround.z) < r + fishingGround.radius ||
           vessels.some(other => other !== vessel && inVehicle(other,at.x,at.z,r));
       });
     }
@@ -199,21 +263,39 @@
     }
 
     function walk(dt, keys, yaw, speedMul, stamina) {
+      if (!dt) return;
       const forward = Number(!!keys.up) - Number(!!keys.down), right = Number(!!keys.right) - Number(!!keys.left);
       const moving = Math.hypot(forward, right);
-      const running = !!(keys.turbo && moving && actor.stamina > .1);
-      actor.stamina = Math.max(0, Math.min(stamina, actor.stamina + (running ? -1 : .65) * dt));
-      if (!moving) {
-        actor.v = 0;
-        return;
+      state.exhausted = actor.stamina <= 0 || (state.exhausted && actor.stamina < stamina * .30);
+      const wantsSprint = !!(keys.turbo && moving && !state.exhausted);
+      const speed = (wantsSprint ? SPRINT_SPEED : WALK_SPEED) * speedMul / (moving || 1);
+      const sin = Math.sin(yaw), cos = Math.cos(yaw);
+      const targetX = (forward * sin + right * cos) * speed;
+      const targetZ = (-forward * cos + right * sin) * speed;
+      const vx = targetX-walkVX, vz = targetZ-walkVZ;
+      const braking = !moving || walkVX*targetX + walkVZ*targetZ < 0;
+      const amount = Math.min(1,(braking ? WALK_BRAKE : WALK_ACCELERATION) * dt / (Math.hypot(vx,vz) || 1));
+      walkVX += vx * amount;
+      walkVZ += vz * amount;
+      if (moving) {
+        const direction = Math.atan2(targetX,-targetZ);
+        const difference = Math.atan2(Math.sin(direction-actor.heading), Math.cos(direction-actor.heading));
+        actor.heading += approach(0,difference,dt * 15);
       }
-      const s = Math.sin(yaw), c = Math.cos(yaw);
-      const dx = forward * s + right * c, dz = -forward * c + right * s;
-      const speed = (running ? 4.9 : 2.4) * speedMul;
-      const direction = Math.atan2(dx, -dz);
-      const difference = Math.atan2(Math.sin(direction - actor.heading), Math.cos(direction - actor.heading));
-      actor.heading += approach(0, difference, dt * 15);
-      actor.v = move(dx / moving * speed * dt, dz / moving * speed * dt, walkBlocked) / dt;
+      const x = actor.x, z = actor.z;
+      const distance = walkVX || walkVZ ? move(walkVX * dt,walkVZ * dt,walkBlocked) : 0;
+      // Use the velocity that survived collision so blocked input cannot accumulate momentum.
+      walkVX = (actor.x-x) / dt;
+      walkVZ = (actor.z-z) / dt;
+      actor.v = distance / dt;
+      state.sprinting = wantsSprint && actor.v > WALK_SPEED * speedMul + .04;
+      actor.stamina = Math.max(0,Math.min(stamina,actor.stamina + (state.sprinting ? -1 : .65) * dt));
+      if (actor.stamina === 0) {
+        state.exhausted = true;
+        state.sprinting = false;
+      }
+      const cadence = 5.6 - .8 * Math.min(1,actor.v / (SPRINT_SPEED * speedMul || 1));
+      state.gaitPhase = (state.gaitPhase + distance * cadence) % TAU;
     }
 
     function drive(dt, keys, speedMul) {
@@ -239,15 +321,28 @@
     }
 
     function sail(dt, keys, speedMul) {
-      const vessel = state.vehicle;
+      if (!dt) return;
+      const vessel = state.vehicle, handling = sailing[vessel.kind];
+      const response = 1 - Math.exp(-handling.response * dt);
+      if (angling.phase !== 'idle') {
+        vessel.roll *= 1 - response;
+        if (angling.phase === 'reeling') reelFish(dt,keys.up && !keys.down);
+        return;
+      }
       const paddle = Number(!!keys.up) - Number(!!keys.down);
       const steering = Number(!!keys.right) - Number(!!keys.left);
-      actor.v = approach(actor.v,paddle < 0 ? -1.45 : paddle * vessel.speed * speedMul,(paddle ? 2.5 : 1.7) * dt);
-      const heading = actor.heading + steering * (vessel.kind === 'boat' ? 1.15 : .92) * dt;
-      if (steering && !waterBlocked(vessel,actor.x,actor.z,heading)) actor.heading = heading;
+      const target = keys.turbo ? 0 : paddle < 0 ? -1.45 : paddle * vessel.speed * speedMul;
+      actor.v = approach(actor.v, target, (keys.turbo ? 6.2 : paddle ? 2.5 : handling.coast) * dt);
+      actor.steer = approach(actor.steer,steering,3.5 * dt);
+      const heading = actor.heading + actor.steer * handling.turn * dt;
+      const turning = actor.steer && !waterBlocked(vessel, actor.x, actor.z, heading);
+      if (turning) actor.heading = heading;
       const distance = actor.v ? move(Math.sin(actor.heading) * actor.v * dt,-Math.cos(actor.heading) * actor.v * dt,
         (x,z) => waterBlocked(vessel,x,z,actor.heading)) : 0;
       actor.v = Math.sign(actor.v) * distance / dt;
+      const fraction = Math.min(1, Math.abs(actor.v) / vessel.speed);
+      const bank = turning ? -actor.steer * Math.sign(actor.v) * handling.bank * fraction ** 2 : 0;
+      vessel.roll += (bank - vessel.roll) * response;
       vessel.travel += distance;
       Object.assign(vessel,{x:actor.x,z:actor.z,heading:actor.heading});
     }
@@ -262,7 +357,11 @@
       const vehicle = state.vehicle;
       if (state.mode === 'drive') return {...local(vehicle,-.27,.21),heading:vehicle.heading,y:world.height(vehicle.x,vehicle.z) + .63};
       if (state.mode === 'bike') return {...local(vehicle,0,.10),heading:vehicle.heading,y:world.height(vehicle.x,vehicle.z) + .92};
-      if (state.mode === 'sail') return {...local(vehicle,0,.33),heading:vehicle.heading,y:vehicle.seat};
+      if (state.mode === 'sail') {
+        const roll = vehicle.roll;
+        return { ...local(vehicle, -Math.sin(roll) * vehicle.seat, .33),
+          heading: vehicle.heading, y: Math.cos(roll) * vehicle.seat, roll };
+      }
       if (state.mode === 'train') {
         const coach = train.units[1];
         return { ...local(coach, -.21, .68), heading: coach.heading, y: world.height(coach.x, coach.z) + .70 };
@@ -300,9 +399,66 @@
       const vessel = state.vehicle;
       const candidates = [vessel.board, ...[0,-.72,.72].map(offset => local(dock,0,-vessel.along + offset))];
       if (!exitAt(candidates,dock.heading)) return false;
-      Object.assign(vessel,vessel.home,{travel:0,steer:0});
+      Object.assign(vessel,vessel.home,{travel:0,roll:0});
+      stowWaterLine();
       state.messageTime = 0;
       return true;
+    }
+
+    function waitForBite() {
+      state.fishTime = 0;
+      state.biteAt = 2.3 + Math.random() * 2.5;
+      say('Жди поклёвки');
+    }
+
+    function linePrompt() {
+      return state.fishTime >= state.biteAt
+        ? {id:'hook', label:'Клюёт! Подсекай', bite:true}
+        : {id:'stow-line', label:'Смотать леску'};
+    }
+
+    function catchFish(reward) {
+      const fish = ['Карась', 'Плотва', 'Окунь'][state.caught % 3];
+      state.caught++;
+      state.money += reward;
+      say(fish + ' · улов +' + reward + ' ₽');
+      completeRouteStep('fish');
+    }
+
+    function stowWaterLine() {
+      Object.assign(angling,{phase:'idle',bobber:null,tension:0,progress:0});
+      state.fishTime = 0;
+    }
+
+    function castFromBoat() {
+      const at = local(state.vehicle,.55,-3.8);
+      if (!world.water(at.x,at.z,.15)) {
+        say('Поверни удочку в сторону открытой воды');
+        return;
+      }
+      actor.v = actor.steer = 0;
+      Object.assign(angling,{phase:'waiting',bobber:at});
+      waitForBite();
+    }
+
+    function reelFish(dt,pulling) {
+      state.fishTime += dt;
+      angling.tension = Math.max(0,angling.tension + (pulling ? .34 : -.52) * dt);
+      angling.progress = Math.max(0,angling.progress + (pulling ? .33 : -.04) * dt);
+      if (angling.tension >= 1 || state.fishTime >= REEL_LIMIT) {
+        const snapped = angling.tension >= 1;
+        stowWaterLine();
+        say(snapped ? 'Леска порвалась · тяни с паузами' : 'Рыба ушла');
+      } else if (angling.progress >= 1) {
+        stowWaterLine();
+        angling.landed = true;
+        catchFish(BOAT_CATCH_REWARD);
+      }
+    }
+
+    function sailingGoal() {
+      if (state.mode !== 'sail' || angling.phase !== 'idle') return null;
+      return angling.landed ? state.vehicle.board : fishingGround;
     }
 
     function finishChase(message) {
@@ -363,13 +519,21 @@
         state.requestStop = false;
         trainExit();
       }
-      if (state.mode === 'fish') {
+      if (state.mode === 'fish' || angling.phase === 'waiting') {
         const before = state.fishTime;
         state.fishTime += dt;
         if (before < state.biteAt && state.fishTime >= state.biteAt) state.messageTime = 0;
         if (state.fishTime > state.biteAt + BITE_TIME) {
           say('Рыба сорвалась');
-          change('walk');
+          if (state.mode === 'fish') change('walk');
+          else stowWaterLine();
+        }
+      }
+      if (delivery.phase === 'carrying') {
+        delivery.remaining = Math.max(0, delivery.remaining - dt);
+        if (!delivery.remaining) {
+          delivery.phase = 'pickup';
+          say('Время вышло · вернись за новым заказом');
         }
       }
     }
@@ -390,6 +554,7 @@
         { id: 'food-avenue', name: 'Хот-дог у каруселей', color: '#ffe27c', ...CentralAlley.hotdogAccess },
         { id: 'food', name: 'Хот-доги', color: '#ffe27c', ...food },
         { id: 'fish', name: 'Рыбалка', color: '#95dcaa', ...cast },
+        { id: 'shore', name: 'Подход к причалу', color: '#78cbff', ...shore },
         ...(world.places || [])
       ];
     }
@@ -408,6 +573,9 @@
         ...onTrain.map(point => ({ id: 'train', point, range: 2.25 })),
         ...platforms.map(point => ({ id: 'platform', point, range: 2.1 }))
       ];
+      if (!routeStep()) targets.push(delivery.phase === 'carrying'
+        ? {id:'order-dropoff', point:orderDropoff, range:1.7}
+        : {id:'order-pickup', point:orderPickup, range:1.6});
       return targets.filter(({ point, range }) => distanceTo(point) <= range)
         .sort((a, b) => Number(a.id === 'platform') - Number(b.id === 'platform') || distanceTo(a.point) - distanceTo(b.point))[0];
     }
@@ -416,11 +584,19 @@
       switch (state.mode) {
         case 'drive': return { label: Math.abs(actor.v) < .35 ? 'Выйти из машинки' : 'Останови машинку, чтобы выйти', disabled: Math.abs(actor.v) >= .35 };
         case 'bike': return { label: Math.abs(actor.v) < .35 ? 'Сойти с велосипеда' : 'Остановись, чтобы сойти', disabled: Math.abs(actor.v) >= .35 };
-        case 'sail': return { label:'Вернуться к причалу' };
+        case 'sail':
+          if (angling.phase === 'reeling') return {id:'stow-line', label:'Смотать леску'};
+          if (angling.phase === 'waiting') return linePrompt();
+          if (distanceTo(fishingGround) <= fishingGround.range) {
+            const moving = Math.abs(actor.v) > .35;
+            return {id:'water-cast', label:moving ? 'Затормози, чтобы забросить' : 'Забросить удочку с борта',
+              disabled:moving};
+          }
+          return {label:'Вернуться к причалу'};
         case 'train': return train.stopIndex >= 0 ? { label: 'Выйти из паровозика' }
           : state.requestStop ? { label: 'Выход на ближайшей остановке', disabled: true } : { label: 'Выйти на следующей остановке' };
         case 'carousel': return state.rideTime < RIDE_TIME ? { label: 'Карусель крутится', disabled: true } : { label: 'Сойти с карусели' };
-        case 'fish': return state.fishTime >= state.biteAt ? { label: 'Клюёт! Подсекай', bite: true } : { label: 'Смотать леску' };
+        case 'fish': return linePrompt();
       }
       if (chase.active) return {id:'chase-stop',label:'Закончить догонялки'};
       const target = nearest(), id = target?.id;
@@ -436,6 +612,8 @@
         case 'carousel': return { id, label: 'На карусель · ' + RIDE_TICKET + ' ₽' };
         case 'food': return { id, label: state.snackTime ? 'Хот-дог в руке' : 'Купить хот-дог · ' + HOT_DOG + ' ₽', disabled: !!state.snackTime };
         case 'fish': return { id, label: 'Забросить удочку' };
+        case 'order-pickup': return { id, label:'Взять заказ для проката' };
+        case 'order-dropoff': return { id, label:'Отдать заказ' };
       }
       return null;
     }
@@ -461,7 +639,12 @@
           return;
         }
         case 'sail':
-          dockVessel();
+          if (action.id === 'water-cast') castFromBoat();
+          else if (action.id === 'hook') {
+            Object.assign(angling,{phase:'reeling',tension:.25,progress:0});
+            state.fishTime = 0;
+          } else if (action.id === 'stow-line') stowWaterLine();
+          else dockVessel();
           return;
         case 'train':
           if (train.stopIndex >= 0) trainExit();
@@ -472,13 +655,8 @@
             { x: rideGate.x + .85, z: rideGate.z - .55 }], 0)) completeRouteStep('carousel');
           return;
         case 'fish':
-          if (state.fishTime >= state.biteAt) {
-            const fish = ['Карась', 'Плотва', 'Окунь'][state.caught % 3];
-            state.caught++;
-            state.money += 55;
-            say(fish + ' · улов +55 ₽');
-            completeRouteStep('fish');
-          } else say('Крючок пуст');
+          if (action.id === 'hook') catchFish(55);
+          else say('Крючок пуст');
           change('walk');
           return;
       }
@@ -500,7 +678,10 @@
             say('Место посадки занято');
             return;
           }
-          if (pay(vessel.price)) change('sail',vessel,vessel);
+          if (pay(vessel.price)) {
+            angling.landed = false;
+            change('sail',vessel,vessel);
+          }
           break;
         }
         case 'chase':
@@ -531,12 +712,19 @@
             completeRouteStep('food');
           }
           break;
+        case 'order-pickup':
+          Object.assign(delivery, {phase:'carrying',remaining:DELIVERY_TIME});
+          say('Заказ у тебя · ' + DELIVERY_TIME + ' с на доставку');
+          break;
+        case 'order-dropoff':
+          cancelDelivery();
+          state.money += DELIVERY_REWARD;
+          say('Заказ доставлен · +' + DELIVERY_REWARD + ' ₽');
+          break;
         case 'fish':
           if (walkBlocked(cast.x, cast.z)) return;
-          state.biteAt = 2.3 + Math.random() * 2.5;
-          state.fishTime = 0;
           change('fish', { ...cast, heading: headingTo(cast, bobber) });
-          say('Жди поклёвки');
+          waitForBite();
           break;
       }
     }
@@ -554,7 +742,8 @@
 
     return { state, begin, leaveActivity, motion, tick, act, prompt, seat, destinations, trainObstacles,
       walkBlocked, cartBlocked, waterBlocked, trainStations, ride, rideGate, cast, bobber,
-      route, routeStep, startRoute, routeLength:routeSteps.length };
+      route, routeStep, startRoute, routeLength:routeSteps.length,
+      trackDelivery, cancelDelivery, deliveryStep, sailingGoal, stopWalking };
   }
 
   function clearsTree(x, z) {
@@ -563,7 +752,8 @@
     return Math.abs(across) < 2.05 && along > -1 && along < dock.length;
   }
 
-  const api = { create, start, local, parking, bicycle, tours, dock, berths, dockHeight, clearsTree, stops, CART_AXLE };
+  const api = { create, start, local, parking, bicycle, tours, dock, berths, fishingGround, dockHeight, clearsTree,
+    cameraClearance, stops, CART_AXLE };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ParkOuting = api;
 })(typeof window !== 'undefined' ? window : globalThis);
