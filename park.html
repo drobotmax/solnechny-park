@@ -116,7 +116,7 @@
 </style>
 <link rel="stylesheet" href="park-menu.css?v=20261129-photo">
 <link rel="stylesheet" href="park-photo.css?v=20261129-photo">
-<link rel="stylesheet" href="park-world.css?v=20261129-survival">
+<link rel="stylesheet" href="park-world.css?v=20261130-controls">
 </head>
 <body class="menu-open">
 <div id="stage" tabindex="-1" inert><canvas id="c"></canvas><div id="grain"></div></div>
@@ -202,9 +202,15 @@
   <div class="survival-health"><span id="survivalLife"></span><progress id="survivalHealth" max="5" aria-label="Здоровье"></progress></div>
   <progress id="survivalEnergy" max="4" aria-label="Выносливость"></progress>
   <p id="survivalScore"></p>
+  <div id="survivalPrep" aria-label="Подготовка к волне" hidden>
+    <p id="survivalSupplies"></p>
+    <button type="button" id="survivalRearm" hidden>Перезарядить всё</button>
+    <button type="button" id="survivalNext"><span>Начать волну</span> <kbd>Enter</kbd></button>
+  </div>
 </section>
 <div id="survivalAim" aria-hidden="true" hidden><i></i><i></i><i></i><i></i></div>
 <div id="survivalControls" hidden>
+  <div id="survivalStick" role="group" aria-label="Джойстик движения"><i aria-hidden="true"></i></div>
   <div class="survival-equipment">
     <nav id="survivalWeapons" aria-label="Оружие">
       <button type="button" data-weapon="axe" aria-pressed="false"><kbd>1</kbd><i></i><span>Топор</span></button>
@@ -218,11 +224,12 @@
     </div>
   </div>
   <div class="survival-actions">
+    <button type="button" id="survivalPrecision" aria-pressed="false">Прицел <kbd>F</kbd></button>
     <button type="button" id="survivalReload">Перезарядить <kbd>R</kbd></button>
     <button type="button" id="survivalFire"><span>Огонь</span><kbd>Пробел</kbd></button>
   </div>
   <div id="survivalPointerHelp">
-    <span>ЛКМ — огонь · ПКМ — обзор</span>
+    <span>Край экрана — поворот · ПКМ — обзор</span>
     <button type="button" id="survivalMouse">Захватить мышь</button>
   </div>
 </div>
@@ -254,6 +261,7 @@
     <fieldset>
       <legend>Игра</legend>
       <label>Скорость <input id="speedMul" type="range" min="0.5" max="2" step="0.1"><span class="val" id="speedMulV"></span></label>
+      <label>Чувствительность прицела <input id="aimSensitivity" type="range" min="40" max="180" step="5"><span class="val" id="aimSensitivityV"></span></label>
       <label>Карта <input id="miniOn" type="checkbox"></label>
       <label>Звук <input id="sound" type="checkbox"></label>
       <label>Громкость <input id="masterVolume" type="range" min="0" max="100" step="1"><span class="val" id="masterVolumeV"></span></label>
@@ -331,7 +339,7 @@
         <div><dt>Сесть, купить, поиграть</dt><dd><span class="key-help"><kbd>E</kbd> или </span>кнопка у объекта</dd></div>
         <div><dt>Камера</dt><dd>Потяни экран, чтобы оглядеться. <span class="key-help">Колесо меняет масштаб.</span><span class="touch-help">Сведи или разведи два пальца для масштаба.</span></dd></div>
         <div><dt>Фотоохота</dt><dd><span class="key-help"><kbd>F</kbd> открывает камеру, <kbd>E</kbd> снимает. Наводи стрелками или перетаскиванием.</span><span class="touch-help">Открой «Камеру», потяни кадр пальцем и нажми «Снять».</span></dd></div>
-        <div><dt>Ночь заражённых</dt><dd><span class="key-help">ЛКМ или <kbd>Пробел</kbd> — атака. <kbd>1</kbd>–<kbd>3</kbd> — оружие, <kbd>R</kbd> — перезарядка. ПКМ или <kbd>Q</kbd>/<kbd>E</kbd> — обзор.</span><span class="touch-help">Потяни сцену, чтобы прицелиться, и нажми «Огонь». Оружие и перезарядка внизу.</span></dd></div>
+        <div><dt>Ночь заражённых</dt><dd><span class="key-help">Мышь — обзор, ЛКМ — огонь, ПКМ при захвате мыши или <kbd>F</kbd> — прицел. Колесо и <kbd>1</kbd>–<kbd>3</kbd> меняют оружие, <kbd>R</kbd> перезаряжает.</span><span class="touch-help">Стик слева — движение. Веди правым пальцем по сцене для обзора или веди по кнопке «Огонь», чтобы целиться во время стрельбы.</span></dd></div>
         <div><dt>Пауза</dt><dd><span class="key-help"><kbd>Esc</kbd> или </span>кнопка «Пауза»</dd></div>
       </dl>
     </section>
@@ -369,8 +377,8 @@
 <script src="park-challenges.js?v=20261129-quests"></script>
 <script src="park-photo.js?v=20261129-photo"></script>
 <script src="park-venues.js?v=20261129-waterfront"></script>
-<script src="park-survival.js?v=20261129-survival"></script>
-<script src="park-outing.js?v=20261129-audio"></script>
+<script src="park-survival.js?v=20261130-controls"></script>
+<script src="park-outing.js?v=20261130-controls"></script>
 <script src="park-opposite-bank.js?v=20261129-shore3"></script>
 <script src="park-outing-meshes.js?v=20261129-survival"></script>
 <script src="park-island.js?v=20261129-waterfront"></script>
@@ -391,7 +399,7 @@
 <script src="park-gaussians.js?v=20261128-scan2"></script>
 <script src="park-wake.js?v=20261128-water-detail"></script>
 <script src="park-photo-ui.js?v=20261129-photo"></script>
-<script src="park-world-ui.js?v=20261129-survival"></script>
-<script src="park.js?v=20261129-survival"></script>
+<script src="park-world-ui.js?v=20261130-controls"></script>
+<script src="park.js?v=20261130-controls"></script>
 </body>
 </html>

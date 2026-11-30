@@ -8,9 +8,11 @@
     const health=get('survivalHealth'), stamina=get('survivalEnergy');
     const survivors=get('survivalHud'), controls=get('survivalControls'), end=get('survivalEnd'), aim=get('survivalAim');
     const fire=get('survivalFire'), reload=get('survivalReload'), reloadBar=get('survivalReloadProgress');
+    const stick=get('survivalStick'), precision=get('survivalPrecision');
+    const prep=get('survivalPrep'), supplies=get('survivalSupplies'), next=get('survivalNext'), rearm=get('survivalRearm');
     const weaponButtons=[...get('survivalWeapons').querySelectorAll('[data-weapon]')];
     const reloadNote=get('survivalActionNote'), pointerHelp=get('survivalPointerHelp'), capture=get('survivalMouse');
-    let triggerPointer=null, currentNight=null;
+    let triggerPointer=null, stickPointer=null, currentNight=null;
     let targetPoints=null, targetSite=null;
     function set(element,value) { if (element.textContent!==value) element.textContent=value; }
 
@@ -36,34 +38,90 @@
     get('survive').addEventListener('click',game.startSurvival);
     get('survivalRestart').addEventListener('click',game.startSurvival);
     get('survivalHome').addEventListener('click',game.home);
-    weaponButtons.forEach(button=>button.addEventListener('click',()=>game.select(button.dataset.weapon)));
-    reload.addEventListener('click',game.reload);
+    function action(button,callback) {
+      button.addEventListener('click',event=>{
+        callback();
+        if (event.pointerType==='mouse') game.focus();
+      });
+    }
+    weaponButtons.forEach(button=>action(button,()=>game.select(button.dataset.weapon)));
+    action(reload,game.reload);
+    action(precision,game.precision);
+    action(next,game.nextWave);
+    action(rearm,game.rearm);
     capture.addEventListener('click',game.captureMouse);
+
+    function capturePointer(element,id) {
+      try { element.setPointerCapture(id); } catch (error) { /* The pointer may have ended. */ }
+    }
     fire.addEventListener('pointerdown',event=>{
       if (triggerPointer!==null || event.button!==0) return;
       event.preventDefault();
-      triggerPointer=event.pointerId;
-      try { fire.setPointerCapture(event.pointerId); } catch (error) { /* A cancelled touch may already be gone. */ }
-      game.trigger(true);
+      const touch=event.pointerType!=='mouse';
+      triggerPointer={id:event.pointerId,x:event.clientX,y:event.clientY,touch};
+      fire.classList.add('held');
+      capturePointer(fire,event.pointerId);
+      game.trigger(true,false,touch);
+    });
+    fire.addEventListener('pointermove',event=>{
+      if (!triggerPointer?.touch || triggerPointer.id!==event.pointerId) return;
+      game.look(event.clientX-triggerPointer.x,event.clientY-triggerPointer.y);
+      triggerPointer.x=event.clientX;triggerPointer.y=event.clientY;
     });
     for (const type of ['pointerup','pointercancel','lostpointercapture']) {
       fire.addEventListener(type,event=>{
-        if (event.pointerId!==triggerPointer) return;
+        if (event.pointerId!==triggerPointer?.id) return;
         triggerPointer=null;
+        fire.classList.remove('held');
         game.trigger(false,type!=='pointerup');
       });
     }
     fire.addEventListener('click',event=>{ if (event.detail===0) { game.trigger(true);game.trigger(false); } });
 
-    function resetTrigger() {
-      const pointer=triggerPointer;
+    function moveStick(event) {
+      if (event.pointerId!==stickPointer?.id) return;
+      const dx=event.clientX-stickPointer.x,dy=event.clientY-stickPointer.y;
+      const distance=Math.hypot(dx,dy),radius=stickPointer.radius, ratio=Math.min(1,radius/(distance||1));
+      const push=Math.max(0,(Math.min(1,distance/radius)-.13)/.87)/(distance||1);
+      const forward=-dy*push,right=dx*push,sprint=forward>.80 && distance>=radius;
+      stick.style.setProperty('--stick-x',dx*ratio+'px');
+      stick.style.setProperty('--stick-y',dy*ratio+'px');
+      stick.classList.toggle('sprint',sprint);
+      game.move(right,forward,sprint);
+    }
+    stick.addEventListener('pointerdown',event=>{
+      if (stickPointer || event.button!==0) return;
+      event.preventDefault();
+      const box=stick.getBoundingClientRect();
+      stickPointer={id:event.pointerId,x:box.left+box.width/2,y:box.top+box.height/2,radius:box.width*.34};
+      stick.classList.add('held');
+      capturePointer(stick,event.pointerId);
+      moveStick(event);
+    });
+    stick.addEventListener('pointermove',moveStick);
+    for (const type of ['pointerup','pointercancel','lostpointercapture']) {
+      stick.addEventListener(type,event=>{ if (event.pointerId===stickPointer?.id) restStick(); });
+    }
+
+    function restStick() {
+      stickPointer=null;
+      stick.classList.remove('held','sprint');
+      stick.style.removeProperty('--stick-x');stick.style.removeProperty('--stick-y');
+      game.move(0,0,false);
+    }
+
+    function resetInputs() {
+      const fireId=triggerPointer?.id,stickId=stickPointer?.id;
       triggerPointer=null;
-      if (pointer!==null && fire.hasPointerCapture(pointer)) fire.releasePointerCapture(pointer);
+      fire.classList.remove('held');
+      restStick();
+      if (fireId!==undefined && fire.hasPointerCapture(fireId)) fire.releasePointerCapture(fireId);
+      if (stickId!==undefined && stick.hasPointerCapture(stickId)) stick.releasePointerCapture(stickId);
     }
 
     function hide() {
       panel.hidden=targets.hidden=survivors.hidden=controls.hidden=end.hidden=aim.hidden=true;
-      resetTrigger();
+      resetInputs();
       currentNight=null;
       document.body.classList.remove('venue-mode','gallery-mode','survival','survival-hit');
     }
@@ -106,7 +164,7 @@
       });
     }
 
-    function survival(state,energy,capacity,locked,canCapture) {
+    function survival(state,energy,capacity,input,aiming) {
       currentNight=state;
       document.body.classList.toggle('survival-hit',state.impact>0 && !state.over);
       survivors.hidden=false;
@@ -120,8 +178,18 @@
         'Волна '+state.wave+' · зомби '+state.enemies.length+' · '+Math.ceil(state.left)+' с');
       set(get('survivalLife'),state.health+'/'+ParkSurvival.health);
       set(get('survivalScore'),state.score+' очк. · рекорд '+Math.max(state.best,state.score));
+      prep.hidden=state.over || state.wait<=.10;
+      if (!prep.hidden) {
+        const rest=state.rest, gains=[];
+        if (rest?.refilled) gains.push('патроны +'+rest.refilled);
+        if (rest?.healed) gains.push('здоровье +1');
+        set(supplies,rest ? (rest.cleared?'Волна отбита':'Время вышло')+(gains.length?' · '+gains.join(' · '):'') : '');
+        supplies.hidden=!rest;
+        rearm.hidden=!game.canRearm();
+        set(next.firstElementChild,state.wave?'Следующая волна':'Начать волну');
+      }
       if (state.over) {
-        resetTrigger();
+        if (triggerPointer || stickPointer) resetInputs();
         set(get('survivalResult'),state.score+' очк. · волна '+state.wave);
         return;
       }
@@ -130,9 +198,13 @@
         const selected=String(button.dataset.weapon===state.weapon);
         if (button.getAttribute('aria-pressed')!==selected) button.setAttribute('aria-pressed',selected);
       });
-      pointerHelp.hidden=locked;
-      capture.hidden=!canCapture;
-      reload.hidden=get('survivalAmmo').hidden=!ammo;
+      pointerHelp.hidden=input.locked;
+      pointerHelp.dataset.capture=input.lockDenied?'fallback':input.lockRequest?'pending':'available';
+      capture.hidden=!input.canCapture;
+      capture.disabled=!!input.lockRequest;
+      precision.hidden=reload.hidden=get('survivalAmmo').hidden=!ammo;
+      const pressed=String(aiming);
+      if (precision.getAttribute('aria-pressed')!==pressed) precision.setAttribute('aria-pressed',pressed);
       reloadBar.hidden=!state.reloading;
       if (ammo) {
         set(get('survivalMagazine'),String(ammo.rounds));
@@ -154,7 +226,7 @@
       aim.dataset.weapon=currentNight.weapon;
       aim.dataset.hit=currentNight.hit>0?(currentNight.down?'down':'hit'):'';
     }
-    return {hide,venue,projectGallery,survival,placeAim,resetTrigger};
+    return {hide,venue,projectGallery,survival,placeAim,resetInputs};
   }
 
   root.ParkWorldUI={create};

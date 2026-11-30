@@ -13,7 +13,7 @@ function advance(run,time,look=null) {
 
 function wave(options={}) {
   const run=Survival.create({...open,...options});
-  advance(run,2.65);
+  advance(run,run.state.wait+.05);
   return run;
 }
 
@@ -148,4 +148,32 @@ test('outrunning a wave can advance play when some infected remain behind scener
   assert.equal(state.score,12);
   advance(run,state.wait+step);
   assert.equal(state.wave,2);
+});
+
+test('the player can start early and refill both magazines from one intermission',()=>{
+  const run=Survival.create(open), state=run.state;
+  advance(run,3);
+  assert.equal(state.wave,0);
+  assert(run.nextWave());
+  assert(!run.nextWave());
+  advance(run,.13);
+  assert.equal(state.wave,1);
+  assert(!run.rearm());
+  Object.assign(state.ammo.pistol,{rounds:5,reserve:1});
+  Object.assign(state.ammo.shotgun,{rounds:1,reserve:0});
+  state.left=.02;
+  advance(run,.04);
+  assert(state.wait>11);
+  assert.deepEqual(state.rest,{cleared:false,healed:false,refilled:7});
+  assert(run.reload());
+  assert(run.rearm());
+  assert.equal(state.reloading,0);
+  assert.deepEqual(state.ammo.pistol,{rounds:10,reserve:1});
+  assert.deepEqual(state.ammo.shotgun,{rounds:3,reserve:0});
+  assert(!run.rearm());
+  assert(run.nextWave());
+  advance(run,.12);
+  assert.equal(state.wave,2);
+  assert.equal(state.rest,null);
+  assert.equal(state.ammo.pistol.reserve,1);
 });

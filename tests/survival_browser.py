@@ -21,8 +21,22 @@ def open_mode(page, touch=False):
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.goto(base + "?outingtest=1&grain=0&sound=1", wait_until="domcontentloaded")
     page.wait_for_function("window.__survival && !document.querySelector('#survive').disabled", timeout=60000)
+    if not touch:
+        page.evaluate("""() => {
+          window.__lockRequests=0;
+          document.querySelector('#stage').requestPointerLock=()=>{
+            __lockRequests++;
+            return Promise.reject(new DOMException('Pointer capture denied by host','SecurityError'));
+          };
+        }""")
     start = page.locator("#survive")
     start.tap() if touch else start.click()
+    if not touch:
+        page.locator('#survivalPointerHelp[data-capture="fallback"]').wait_for()
+        assert page.evaluate('__lockRequests') == 1
+    assert ammo(page,"pistol") == 10
+    ready = page.locator("#survivalNext")
+    ready.tap() if touch else ready.click()
     page.wait_for_function("__survival.state.enemies.length>0", timeout=12000)
     page.evaluate("""() => {
       window.__testInfected=Object.fromEntries(__survival.state.enemies.map(e=>[e.kind,{...e}]));
@@ -39,7 +53,7 @@ def center(page, kind="visitor", depth=4.4, ndc_x=0):
       const side=depth*Math.tan(__cam.fov/2)*canvas.width/canvas.height*ndcX;
       Object.assign(e,{pace:0,x:__car.x+Math.sin(yaw)*depth+Math.cos(yaw)*side,
         z:__car.z-Math.cos(yaw)*depth+Math.sin(yaw)*side,heading:yaw+Math.PI});
-      Object.assign(__survival.state,{enemies:[e],wait:0,left:35,shot:null,hit:0});
+      Object.assign(__survival.state,{enemies:[e],wait:0,left:35,rest:null,shot:null,hit:0});
     }""", {"kind": kind,"depth": depth,"ndcX": ndc_x})
 
 
@@ -56,11 +70,34 @@ def touch_event(session, type, x=0, y=0):
     session.send("Input.dispatchTouchEvent", {"type": type, "touchPoints": points})
 
 
+def touch_points(session, type, *touches):
+    session.send("Input.dispatchTouchEvent", {"type":type, "touchPoints":[{"id":i,"x":x,"y":y} for i,x,y in touches]})
+
+
 with sync_playwright() as p:
     browser = p.chromium.launch(channel="chrome", headless=True)
     page = browser.new_page(viewport={"width": 1280, "height": 800})
     open_mode(page)
     page.screenshot(path=str(out / "pistol.png"))
+
+    yaw=page.evaluate("__cam.yaw")
+    page.mouse.move(1220, 370)
+    page.wait_for_function("yaw=>__cam.yaw-yaw>.15",arg=yaw)
+    page.mouse.move(640, 378)
+    still=page.evaluate("__cam.yaw")
+    page.wait_for_timeout(180)
+    assert abs(page.evaluate("__cam.yaw")-still)<.035
+    page.mouse.wheel(0,120)
+    page.wait_for_function("__survival.state.weapon==='shotgun'")
+    page.wait_for_timeout(220)
+    page.mouse.wheel(0,-120)
+    page.wait_for_function("__survival.state.weapon==='pistol'")
+    wait_ready(page)
+    page.keyboard.press("f")
+    page.wait_for_function("__cam.fov<.75")
+    assert page.locator("#survivalPrecision").get_attribute('aria-pressed')=='true'
+    page.keyboard.press("f")
+    page.wait_for_function("__cam.fov>.93")
 
     # Visible-cursor aiming with a target offset from the camera's central ray.
     center(page, ndc_x=.24)
@@ -86,23 +123,31 @@ with sync_playwright() as p:
       return Math.hypot(e.x-from.x,e.z-from.z)>.25 && e.fall>.5;
     }""", arg=thrown)
 
-    # Capture is explicit and stays usable alongside ordinary cursor input.
+    # The break has an ammo action and can be skipped without waiting out its timer.
+    page.locator("#survivalRearm").click()
+    page.wait_for_function("__survival.state.ammo.pistol.rounds===10")
+    assert page.evaluate('__survival.state.wait>5')
+    page.keyboard.press("Enter")
+    page.wait_for_function("__survival.state.wave===2 && !__survival.state.rest")
+
+    # A deliberate retry leaves the cursor and the current magazine usable.
     before = ammo(page, "pistol")
     page.locator("#survivalMouse").click()
-    page.wait_for_function("document.pointerLockElement===document.querySelector('#stage') || document.querySelector('#survivalMouse').hidden", timeout=3500)
-    locked = page.evaluate("document.pointerLockElement===document.querySelector('#stage')")
+    assert page.evaluate('__lockRequests') == 2
     assert ammo(page, "pistol") == before
     yaw = page.evaluate("__cam.yaw")
-    if not locked:
-        page.mouse.move(x, y)
-        page.mouse.down(button="right")
+    page.mouse.move(x,y)
+    page.mouse.down(button="right")
     page.mouse.move(x+65,y+10)
-    if not locked:
-        page.mouse.up(button="right")
+    page.mouse.up(button="right")
     page.wait_for_function("yaw=>Math.abs(__cam.yaw-yaw)>.02", arg=yaw)
     page.keyboard.press("Escape")
     page.locator("#overlay").wait_for()
     assert page.evaluate("!document.pointerLockElement")
+    page.locator('[data-menu-view="settings"]').click()
+    page.locator("#aimSensitivity").fill("130")
+    assert page.evaluate("JSON.parse(localStorage.getItem('pixel-park')).aimSensitivity") == 130
+    page.locator('[data-menu-view="home"]').click()
     page.locator("#walk").click()
     assert ammo(page, "pistol") == before
 
@@ -125,6 +170,14 @@ with sync_playwright() as p:
     page.wait_for_timeout(520)
     page.keyboard.up("Space")
     assert ammo(page, "pistol") == after_blur
+
+    # Deliver the browser's blur event while the movement key is still held.
+    page.keyboard.down("w")
+    page.wait_for_function("__car.v>.35",timeout=3000)
+    position=page.evaluate("() => {window.dispatchEvent(new Event('blur'));return __car.odo;}")
+    page.wait_for_timeout(300)
+    assert page.evaluate("__car.v") == 0 and abs(page.evaluate("__car.odo")-position)<.01
+    page.keyboard.up("w")
     assert page.evaluate("document.querySelector('#c').getContext('webgl2').getError()===0")
     page.close()
 
@@ -138,6 +191,10 @@ with sync_playwright() as p:
     phone.wait_for_function("yaw=>Math.abs(__cam.yaw-yaw)>.04", arg=yaw)
     phone.locator('#survivalWeapons [data-weapon="shotgun"]').tap()
     wait_ready(phone)
+    phone.locator('#survivalPrecision').tap()
+    phone.wait_for_function("__cam.fov<.75")
+    phone.locator('#survivalPrecision').tap()
+    phone.wait_for_function("__cam.fov>.93")
     center(phone,depth=2.85)
     phone.screenshot(path=str(out / "shotgun-mobile.png"))
     first = ammo(phone, "shotgun")
@@ -152,34 +209,65 @@ with sync_playwright() as p:
     phone.wait_for_timeout(810)
     assert ammo(phone, "shotgun") == first-1
 
-    # Losing the fire button's capture while the finger is still down stops the hold.
+    # The left thumb can keep walking as the right thumb aims and fires.
     phone.evaluate("""() => {
       const fire=document.querySelector('#survivalFire');
       fire.addEventListener('gotpointercapture',event=>window.__firePointer=event.pointerId);
       fire.addEventListener('lostpointercapture',()=>window.__fireCaptureLost=true);
     }""")
-    touch_event(session, "touchStart", math.floor(rect["x"]+rect["width"]/2),
-                math.floor(rect["y"]+rect["height"]/2))
-    touch_event(session, "touchMove", math.floor(rect["x"]+rect["width"]/2)+13,
-                math.floor(rect["y"]+rect["height"]/2))
+    stick=phone.locator("#survivalStick").bounding_box()
+    sx=math.floor(stick["x"]+stick["width"]/2)
+    sy=math.floor(stick["y"]+stick["height"]/2)
+    fx=math.floor(rect["x"]+rect["width"]/2)
+    fy=math.floor(rect["y"]+rect["height"]/2)
+    touch_points(session,"touchStart",(1,sx,sy))
+    touch_points(session,"touchMove",(1,sx,sy-25))
+    phone.wait_for_function("__car.v>.35")
+    yaw=phone.evaluate("__cam.yaw")
+    past=phone.evaluate("__car.odo")
+    touch_points(session,"touchStart",(1,sx,sy-25),(2,fx,fy))
+    touch_points(session,"touchMove",(1,sx,sy-25),(2,fx+20,fy))
     phone.wait_for_function("Number.isInteger(window.__firePointer)")
+    phone.wait_for_function("yaw=>__cam.yaw-yaw>.045",arg=yaw)
     phone.wait_for_function("first=>__survival.state.ammo.shotgun.rounds===first-2",arg=first)
+    assert phone.evaluate("__car.odo")>past
+
+    # Releasing the right capture stops its actions while the left contact keeps moving.
     phone.evaluate("document.querySelector('#survivalFire').releasePointerCapture(__firePointer)")
-    touch_event(session, "touchMove", 215, 425)
+    touch_points(session,"touchMove",(1,sx,sy-25),(2,215,425))
     phone.wait_for_function("window.__fireCaptureLost===true")
+    past=phone.evaluate("__car.odo")
+    yaw=phone.evaluate("__cam.yaw")
     phone.wait_for_timeout(800)
     assert ammo(phone, "shotgun") == first-2
+    assert phone.evaluate("__car.odo")>past+.15
+    assert abs(phone.evaluate("__cam.yaw")-yaw)<.01
+
+    # Pausing releases the remaining movement, even while the finger stays down.
+    phone.keyboard.press("Escape")
+    phone.locator("#overlay").wait_for()
+    past=phone.evaluate("__car.odo")
+    phone.keyboard.press("Escape")
+    phone.wait_for_function("__game.mode==='survival'")
+    touch_points(session,"touchMove",(1,sx+6,sy-31),(2,229,412))
+    phone.wait_for_timeout(330)
+    assert abs(phone.evaluate("__car.odo")-past)<.01
+    assert ammo(phone,"shotgun") == first-2
     touch_event(session, "touchEnd")
 
-    assert phone.evaluate("""() => {
+    fit_controls="""() => {
       const a=document.querySelector('#survivalWeapons').getBoundingClientRect();
       const b=document.querySelector('#survivalFire').getBoundingClientRect();
-      const d=document.querySelector('#pad').getBoundingClientRect();
+      const d=document.querySelector('#survivalStick').getBoundingClientRect();
       return a.left>=0 && b.right<=innerWidth && a.bottom<=b.top && d.right<=b.left &&
-        document.documentElement.scrollWidth===innerWidth;
-    }""")
+        d.width>80 && document.documentElement.scrollWidth===innerWidth;
+    }"""
+    assert phone.evaluate(fit_controls)
+    phone.set_viewport_size({"width":844,"height":390})
+    phone.wait_for_function(fit_controls)
     assert not errors, errors
     browser.close()
 
-print(json.dumps({"mouseRay":True,"mouseLock":locked,"pauseAndBlur":True,"axe":True,
-                  "touchDragAndCancel":True,"lostFireCapture":True,"shotgun":True,"screenshots":str(out)}))
+print(json.dumps({"mouseRay":True,"lockDeniedFallback":True,"edgeLook":True,"wheelSwap":True,
+                  "precisionAndSensitivity":True,"wavePrep":True,"pauseAndBlur":True,"movementBlur":True,"axe":True,
+                  "twoThumbs":True,"lostFireCapture":True,"shotgun":True,"screenshots":str(out)}))

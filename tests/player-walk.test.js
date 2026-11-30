@@ -49,6 +49,16 @@ test('a held sprint settles into a walk until enough stamina returns', () => {
   assert(outing.state.sprinting && actor.v > 3);
 });
 
+test('partial stick input walks slowly while a diagonal push stays within full speed', () => {
+  const {actor,step} = walking();
+  step({moveForward:.4},84);
+  assert(Math.abs(actor.v-.96)<.001);
+  step({moveForward:1,moveRight:1},84);
+  assert(Math.abs(actor.v-2.4)<.001);
+  step({},30);
+  assert.equal(actor.v,0);
+});
+
 test('wall sliding and input cancellation discard impact and drift', () => {
   const {actor,outing,step} = walking((x,z) => x > .6);
   step({up:true,right:true},120);

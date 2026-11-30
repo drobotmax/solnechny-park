@@ -47,8 +47,9 @@
     mono: ['000000', 'ffffff'],
   };
   var SPREAD = { pico8: 0.18, gameboy: 0.3, cga: 0.45, mono: 0.6 };
-  var DEFAULTS = { pix: 1, adaptive: true, speedMul: 1, palette: 'source', accent: '#e4342a', dither: false, natural: true, night: false, grain: false, mini: true, sound: true, masterVolume:82, environmentVolume:72 };
+  var DEFAULTS = { pix: 1, adaptive: true, speedMul: 1, palette: 'source', accent: '#e4342a', dither: false, natural: true, night: false, grain: false, mini: true, sound: true, masterVolume:82, environmentVolume:72, aimSensitivity:100 };
   var state = Object.assign({}, DEFAULTS, readSaved(), readQuery());
+  state.aimSensitivity=Number.isFinite(state.aimSensitivity)?Math.max(40,Math.min(180,state.aimSensitivity)):100;
   var doomMode = false, cheatBuffer = '', cheatAt = 0, doomHorde = null, doomCorpses = [], doomKills = 0, doomGunGPU = null, doomBarrelGPU = null, doomFlameGPU = null;
   var doomMusic = new Audio();
   doomMusic.loop = true; doomMusic.volume = 0.32; doomMusic.preload = 'none';
@@ -1517,22 +1518,36 @@
   var game = { mode: 'menu', milk: MILK_START, found: 0, time: 0, bottles: [], starveT: 0, lastTick: 0 };
   var outing = null, outingGPU = null, carouselGPU = null, horizonGPU = null, pausedMode = null;
   var venues = null, orbiter = null, visitors = [], visitorTime = 0, survival = null;
-  var combat = { pitch:-.10, x:0, y:0, drag:null, locked:false, canCapture:!!stage.requestPointerLock, fire:new Set(), queued:null };
+  var combat = {pitch:-.10,x:0,y:0,drag:null,inside:false,locked:false,canCapture:!!stage.requestPointerLock,
+    lockRequest:null,lockDenied:false,fire:new Set(),queued:null,precision:false,rightAim:false,wheelAt:0,wheelDelta:0};
   var photoInput = Object.freeze({});
   var photoUI = ParkPhotoUI.create(canvas,{
     outing:function () { return outing; }, enabled:function () { return game.mode === 'walk' && !calibrationMode; },
     bearing:function () { return cam.yaw + cam.orbit; }, clearInput:clearKeys, sound:sfx
   });
   var worldUI = ParkWorldUI.create({
-    outing:function () { return outing; }, startSurvival:function () { startGame('survival'); },
+    outing:function () { return outing; }, startSurvival:function (event) {
+      startGame('survival');
+      if (isMouseActivation(event)) captureCombatMouse();
+    },
     home:function () { game.mode='menu'; pausedMode=null; showMenu(); },
-    trigger:function (pressed,cancelled) {
+    trigger:function (pressed,cancelled,touch) {
+      if (pressed && touch) { combat.x=combat.y=0;combat.inside=false; }
       combatTrigger('button',pressed);
       if (cancelled && combatActive()) { combat.queued=null;survival.cancelAttack(); }
     },
-    select:function (id) { if (combatActive()) survival.select(id); },
+    select:selectCombatWeapon,
     reload:function () { if (combatActive()) survival.reload(); },
-    captureMouse:captureCombatMouse
+    precision:toggleCombatPrecision,
+    captureMouse:function () { captureCombatMouse(true); },
+    move:function (right,forward,sprint) {
+      keys.moveRight=right;keys.moveForward=forward;keys.moveSprint=sprint;
+    },
+    look:function (dx,dy) { if (combatActive()) turnCombat(dx,dy,true); },
+    nextWave:function () { if (combatActive()) survival.nextWave(); },
+    rearm:function () { if (combatActive()) survival.rearm(); },
+    canRearm:function () { return survival.canRearm(); },
+    focus:function () { stage.focus({preventScroll:true}); }
   });
   var outingLabels = { walk: 'Пешком', drive: 'Электромобиль', bike:'Велосипед', train: 'Паровозик', carousel: 'Карусель', fish: 'Рыбалка',
     cafe:'Кафе',gallery:'Тир',attraction:'Аттракцион' };
@@ -1543,6 +1558,20 @@
   function inPark() { return game.mode === 'play' || game.mode === 'free' || playerMode(); }
   function steerable(mode) { return mode === 'drive' || mode === 'bike' || mode === 'sail'; }
   function combatActive() { return game.mode==='survival' && survival && !survival.state.over; }
+
+  function combatPrecision() {
+    return combatActive() && survival.state.weapon!=='axe' && (combat.precision || combat.rightAim);
+  }
+
+  function toggleCombatPrecision() {
+    if (combatActive() && survival.state.weapon!=='axe') combat.precision=!combat.precision;
+  }
+
+  function selectCombatWeapon(id) {
+    if (!combatActive() || !survival.select(id)) return;
+    combat.precision=combat.rightAim=false;
+    combat.queued=null;
+  }
 
   function combatEye(ground) {
     var bob=car.v>.1 ? .017*Math.sin(outing.state.gaitPhase*2) : 0;
@@ -1564,8 +1593,10 @@
   function clearKeys() {
     Object.keys(keys).forEach(function (k) { keys[k] = false; });
     combat.queued=combat.drag=null;
+    combat.inside=combat.precision=combat.rightAim=false;
+    combat.wheelDelta=combat.wheelAt=0;
     combat.fire.clear();
-    worldUI?.resetTrigger();
+    worldUI?.resetInputs();
     if (survival) survival.cancelAttack();
     document.querySelectorAll('#pad button.on').forEach(function (b) { b.classList.remove('on'); });
     if (outing && (playerMode() || pausedMode === 'walk' || pausedMode==='survival')) outing.stopWalking();
@@ -1771,7 +1802,7 @@
     audio();
   }
 
-  function resumeGame() {
+  function resumeGame(event) {
     if (!pausedMode) return;
     game.mode = pausedMode;
     pausedMode = null;
@@ -1783,6 +1814,7 @@
     setMenuOpen(false);
     audio();
     syncDoomMusic();
+    if (game.mode==='survival' && isMouseActivation(event)) captureCombatMouse();
   }
 
   function walkTour(id) {
@@ -2663,7 +2695,7 @@
       calls += detailedScans.length;
     }
     if (infectedWorld && !calibrationMode && !survival.state.over) {
-      var gear=drawCombatGear(proj,aspect);
+      var gear=drawCombatGear(aspect);
       calls+=gear.calls;
       window.__stats.mesh.triangles+=gear.triangles;
     }
@@ -2729,16 +2761,18 @@
     return [c,s,0,0,-s,c,0,0,0,0,1,0,0,0,0,1];
   }
 
-  function drawCombatGear(proj,aspect) {
+  function drawCombatGear(aspect) {
     var night=survival.state, gun=night.weapon, spec=ParkSurvival.weapons[gun], axe=gun==='axe';
     var shot=night.shot?.weapon===gun?night.shot:null;
     var kick=shot&&!axe?Math.exp(-shot.age*15)*(gun==='shotgun'?.26:.13):0;
     var swing=shot&&axe?Math.sin(Math.min(1,shot.age/.42)*Math.PI):0;
     var load=night.reloading?Math.sin(Math.PI*(1-night.reloading/spec.reload)):0;
     var dip=night.equip*1.55+.16*load, walk=outing.state.gaitPhase;
-    var bob=Math.min(1,car.v/3)*.022, side=Math.min(.30,.245*aspect)+(axe?.10:0);
+    var zoom=axe?0:Math.max(0,Math.min(1,(FOV0-cam.fov)/(FOV0-.70)));
+    var bob=Math.min(1,car.v/3)*.022*(1-zoom*.6);
+    var side=(Math.min(.30,.245*aspect)+(axe?.10:0))*(1-zoom*.68);
     var pose=yawMat(combat.x*.46+swing*.62,side+combat.x*.084-swing*.36+Math.cos(walk)*bob*.46,
-      (axe?-.35:-.265)+combat.y*.034-dip+Math.sin(walk*2)*bob-kick*.19,-.66+kick*.37-swing*.16);
+      (axe?-.35:-.265)+zoom*.063+combat.y*.034-dip+Math.sin(walk*2)*bob-kick*.19,-.66+kick*.37-swing*.16);
     pose=mat4mul(pose,pitchAt(kick+combat.y*.27-load*.42-swing*.33,0,0,0));
     pose=mat4mul(pose,twist(axe?.28+swing*1.53:load*.38-combat.x*.08));
     var size=aspect<.86?.80:.91;
@@ -2747,7 +2781,7 @@
     // Weapon geometry in camera space never clips through a wall or enters the aim calculation.
     gl.useProgram(M.prog);
     gl.clear(gl.DEPTH_BUFFER_BIT);
-    gl.uniformMatrix4fv(M.uView,false,IDENT);gl.uniformMatrix4fv(M.uProj,false,proj);
+    gl.uniformMatrix4fv(M.uView,false,IDENT);gl.uniformMatrix4fv(M.uProj,false,perspective(FOV0,aspect,.08,12));
     gl.uniform3f(M.uEye,0,0,0);gl.uniform1f(M.uFogNear,8);gl.uniform1f(M.uFogFar,12);
     gl.uniform1f(M.uLight,shot&&!axe&&shot.age<.072?1.6:1.32);
     var calls=0,triangles=0;
@@ -3025,7 +3059,7 @@
         if (walking) {
           if (surviving && !survival.state.over && (keys.lookLeft || keys.lookRight)) {
             turnCombat(((keys.lookRight?1:0)-(keys.lookLeft?1:0))*STEP*340,0);
-          }
+          } else if (combatActive()) turnAtEdge(STEP);
           if (!surviving || !survival.state.over) outing.motion(STEP,photoUI.camera.open || photoUI.album.open ? photoInput : keys,cam.yaw + cam.orbit,state.speedMul,STAMINA);
           if (surviving && !survival.state.over) {
             var attack=combat.queued || (combat.fire.size ? combatAim() : null);
@@ -3033,6 +3067,7 @@
             survival.tick(STEP,car,attack || (survival.state.windup>0 ? combatAim() : null),!!attack);
             if (survival.state.over) {
               clearKeys();
+              combat.lockRequest=null;
               if (document.pointerLockElement===stage) document.exitPointerLock();
             }
           }
@@ -3060,7 +3095,8 @@
     }
     cam.shake *= Math.exp(-dt * 10);
     var turboFov = mode === 'walk' ? outing.state.sprinting : !!(mode !== 'sail' && keys.turbo && car.stamina > 0 && keys.up);
-    cam.fov += (FOV0 + (8 * Math.min(1, Math.abs(car.v) / 7) + 4 * turboFov) * Math.PI / 180 - cam.fov) * Math.min(1, dt * 4);
+    var fovTarget=combatPrecision() ? .70 : FOV0 + (8 * Math.min(1, Math.abs(car.v) / 7) + 4 * turboFov) * Math.PI / 180;
+    cam.fov += (fovTarget-cam.fov)*Math.min(1,dt*(surviving?12:4));
     mixParkAudio(dt,mode);
     duckTick(dt);
     syncDoomMusic();
@@ -3132,7 +3168,7 @@
     if (name !== shownPlace) { shownPlace = name; $('place').textContent = name; $('place').style.opacity = name ? '1' : '0'; }
     if (popT && now - popT > 900) { $('pop').style.opacity = '0'; $('pop').style.top = '38%'; popT = 0; }
     if (game.mode==='walk') {outingHud();worldUI.venue();}
-    if (game.mode==='survival') worldUI.survival(survival.state,car.stamina,STAMINA,combat.locked,combat.canCapture);
+    if (game.mode==='survival') worldUI.survival(survival.state,car.stamina,STAMINA,combat,combatPrecision());
     if (state.mini && now - miniAt >= 65) { drawMini(); miniAt = now; }
   }
 
@@ -3370,8 +3406,12 @@
         if (!e.repeat) combatTrigger('space',true);
       }
       if (combatActive() && !e.repeat) {
-        if (/^(Digit|Numpad)[1-3]$/.test(e.code)) survival.select(ParkSurvival.slots[Number(e.code.slice(-1))-1]);
+        if (/^(Digit|Numpad)[1-3]$/.test(e.code)) selectCombatWeapon(ParkSurvival.slots[Number(e.code.slice(-1))-1]);
         if (e.code==='KeyR') survival.reload();
+        if (e.code==='KeyF') toggleCombatPrecision();
+        if (e.code==='Enter' && !e.target.closest('button')) {
+          if (survival.nextWave()) e.preventDefault();
+        }
       }
       if (e.code==='KeyQ') keys.lookLeft=true;
       if (e.code==='KeyE') keys.lookRight=true;
@@ -3410,41 +3450,82 @@
     b.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   });
 
-  function turnCombat(dx,dy) {
-    cam.yaw+=dx*.0043;
-    combat.pitch=Math.max(-.91,Math.min(.84,combat.pitch-dy*.0039));
+  function combatLookGain() {
+    return state.aimSensitivity/100*(combatPrecision() ? .57 : 1);
+  }
+
+  function turnCombat(dx,dy,touch) {
+    var gain=combatLookGain();
+    cam.yaw+=dx*(touch?.0064:.0043)*gain;
+    combat.pitch=Math.max(-.91,Math.min(.84,combat.pitch-dy*(touch?.0055:.0039)*gain));
     combat.x=combat.y=0;
+    combat.inside=false;
+  }
+
+  function turnAtEdge(dt) {
+    if (!combat.inside || combat.locked || combat.drag) return;
+    var edge=Math.max(0,(Math.abs(combat.x)-.80)/.18);
+    cam.yaw+=Math.sign(combat.x)*edge*edge*2.7*combatLookGain()*dt;
   }
 
   function pointCombat(e) {
     var rect=stage.getBoundingClientRect();
     combat.x=Math.max(-.98,Math.min(.98,2*(e.clientX-rect.left)/rect.width-1));
     combat.y=Math.max(-.96,Math.min(.96,1-2*(e.clientY-rect.top)/rect.height));
+    combat.inside=true;
   }
 
-  function captureCombatMouse() {
-    if (!combatActive() || !combat.canCapture || document.pointerLockElement===stage) return;
-    try { stage.requestPointerLock()?.catch(combatCaptureUnavailable); } catch (error) { combatCaptureUnavailable(); }
+  function isMouseActivation(event) {
+    return event?.isTrusted && (event.pointerType==='mouse' ||
+      (!event.pointerType && matchMedia('(pointer:fine)').matches));
   }
 
-  function combatCaptureUnavailable() { combat.canCapture=false; }
+  function captureCombatMouse(explicit) {
+    if (!combatActive() || !combat.canCapture || combat.lockRequest || document.pointerLockElement===stage) return;
+    if (combat.lockDenied && !explicit) return;
+    var request=combat.lockRequest={};
+    stage.focus({preventScroll:true});
+    function failed() { if (combat.lockRequest===request) combatCaptureUnavailable(); }
+    try { stage.requestPointerLock()?.catch(failed); } catch (error) { failed(); }
+  }
+
+  function combatCaptureUnavailable() {
+    if (!combat.lockRequest) return;
+    combat.lockRequest=null;
+    combat.lockDenied=true;
+  }
   document.addEventListener('pointerlockerror',combatCaptureUnavailable);
 
   document.addEventListener('pointerlockchange',function () {
     var wasLocked=combat.locked;
+    var requested=combat.lockRequest;
+    combat.lockRequest=null;
     combat.locked=document.pointerLockElement===stage;
     if (!wasLocked && !combat.locked) return;
     clearKeys();
     combat.x=combat.y=0;
-    if (combat.locked && !combatActive()) document.exitPointerLock();
-    else if (wasLocked && !combat.locked && combatActive()) showMenu();
+    if (combat.locked) {
+      if (!combatActive() || !requested) { combat.locked=false;document.exitPointerLock(); }
+      else combat.lockDenied=false;
+    } else if (wasLocked && combatActive()) showMenu();
   });
   document.addEventListener('mousemove',function (e) {
     if (combatActive() && combat.locked) turnCombat(e.movementX,e.movementY);
   });
+  stage.addEventListener('mousedown',function (e) {
+    if (!combatActive() || !combat.locked) return;
+    if (e.button===0) combatTrigger('mouse',true);
+    if (e.button===2) combat.rightAim=true;
+    e.preventDefault();
+  });
+  window.addEventListener('mouseup',function (e) {
+    if (e.button===0) combatTrigger('mouse',false);
+    if (e.button===2) combat.rightAim=false;
+  });
 
   function combatPointerDown(e) {
     if (!combatActive()) return;
+    if (combat.locked && e.pointerType==='mouse') return;
     if (e.pointerType==='mouse' && e.button===0) {
       e.preventDefault();
       stage.focus({preventScroll:true});
@@ -3454,6 +3535,7 @@
       e.preventDefault();
       combat.drag={id:e.pointerId,x:e.clientX,y:e.clientY};
       combat.x=combat.y=0;
+      combat.inside=false;
       try { stage.setPointerCapture(e.pointerId); } catch (error) { /* The pointer may have ended. */ }
     }
   }
@@ -3462,15 +3544,17 @@
     if (!combatActive() || combat.locked) return;
     var look=combat.drag;
     if (look?.id===e.pointerId) {
-      turnCombat(e.clientX-look.x,e.clientY-look.y);
+      turnCombat(e.clientX-look.x,e.clientY-look.y,e.pointerType!=='mouse');
       look.x=e.clientX;look.y=e.clientY;
     } else if (!look && e.pointerType==='mouse') pointCombat(e);
   }
 
   function releaseCombatPointer(e) {
-    if (e.type==='pointercancel') { clearKeys();return; }
     if (combat.drag?.id===e.pointerId) combat.drag=null;
-    if (e.pointerType==='mouse' && e.button===0) combatTrigger('mouse',false);
+    if (e.pointerType==='mouse' && (e.button===0 || e.type==='pointercancel')) {
+      combatTrigger('mouse',false);
+      if (e.type==='pointercancel') { combat.queued=null;survival.cancelAttack(); }
+    }
   }
 
   window.addEventListener('pointerup',function (e) {
@@ -3478,6 +3562,11 @@
   });
   stage.addEventListener('lostpointercapture',function (e) {
     if (combat.drag?.id===e.pointerId) combat.drag=null;
+  });
+  stage.addEventListener('pointerleave',function (e) {
+    if (!combatActive() || combat.locked || e.pointerType!=='mouse' || combat.drag) return;
+    combat.inside=false;
+    combat.x=combat.y=0;
   });
   stage.addEventListener('contextmenu',function (e) {
     if (game.mode==='survival') e.preventDefault();
@@ -3529,7 +3618,19 @@
   stage.addEventListener('pointercancel', release);
   stage.addEventListener('wheel',function (e) {
     e.preventDefault();
-    if (game.mode==='survival') return;
+    if (game.mode==='survival') {
+      if (!combatActive() || !e.deltaY) return;
+      var now=performance.now();
+      if (now-combat.wheelAt<115) return;
+      var delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?stage.clientHeight:1);
+      if (Math.sign(delta)!==Math.sign(combat.wheelDelta)) combat.wheelDelta=0;
+      combat.wheelDelta+=delta;
+      if (Math.abs(combat.wheelDelta)<32) return;
+      var slots=ParkSurvival.slots,index=slots.indexOf(survival.state.weapon);
+      selectCombatWeapon(slots[(index+Math.sign(combat.wheelDelta)+slots.length)%slots.length]);
+      combat.wheelAt=now;combat.wheelDelta=0;
+      return;
+    }
     var scale = Math.exp(e.deltaY * .0015);
     if (photoUI.camera.open) photoUI.zoom(photoUI.camera.zoom / scale);
     else cam.dist = clampDist(cam.dist * scale);
@@ -3542,6 +3643,7 @@
   function syncUI() {
     $('pix').value = state.pix; $('pixV').textContent = state.pix;
     $('speedMul').value = state.speedMul; $('speedMulV').textContent = '×' + Number(state.speedMul).toFixed(1);
+    $('aimSensitivity').value=state.aimSensitivity; $('aimSensitivityV').textContent=state.aimSensitivity+'%';
     $('palette').value = state.palette;
     $('dither').checked = state.dither;
     $('natural').checked = state.natural;
@@ -3570,6 +3672,7 @@
   }
   bind('pix', 'pix', function (t) { return Number(t.value); });
   bind('speedMul', 'speedMul', function (t) { return Number(t.value); });
+  bind('aimSensitivity','aimSensitivity',function(t){return Number(t.value);});
   bind('palette', 'palette', function (t) { return t.value; });
   bind('dither', 'dither', function (t) { return t.checked; });
   bind('natural', 'natural', function (t) { return t.checked; });
@@ -3582,8 +3685,8 @@
   bind('environmentVolume','environmentVolume',function(t){return Number(t.value);});
   $('toggle').addEventListener('click', togglePanel);
   $('menu').addEventListener('click',showMenu);
-  $('walk').addEventListener('click',function () {
-    if (pausedMode) resumeGame();
+  $('walk').addEventListener('click',function (event) {
+    if (pausedMode) resumeGame(event);
     else startGame('walk');
   });
   $('newGame').addEventListener('click',function () { setStartOptions($('menuStarts').hidden); });
@@ -3665,7 +3768,10 @@
     document.body.classList.toggle('menu-open',open);
     $('gameUI').inert = open;
     stage.inert = open;
-    if (open && document.pointerLockElement===stage) document.exitPointerLock();
+    if (open) {
+      combat.lockRequest=null;
+      if (document.pointerLockElement===stage) document.exitPointerLock();
+    }
     drag = null;
     pointers.clear();
     pinch0 = 0;
@@ -3769,7 +3875,7 @@
       loadImage('park/ground.png?v=20261020-approach2'),
       loadImage('park/albedo.jpg'),
       fetch('park/scans.json').then(function (r) { if (!r.ok) throw new Error('scans.json ' + r.status); return r.json(); }),
-      fetch('park/stream-manifest.json?v=20261129-survival').then(function(r) {if(!r.ok) throw new Error('stream manifest '+r.status);return r.json();}),
+      fetch('park/stream-manifest.json?v=20261130-controls').then(function(r) {if(!r.ok) throw new Error('stream manifest '+r.status);return r.json();}),
       loadImage('park/recorded-asphalt.webp').catch(function () { return null; }),
     ]);
     park = res[0];

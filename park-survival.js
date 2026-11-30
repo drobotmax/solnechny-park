@@ -15,6 +15,7 @@
     shotgun:{capacity:4,supply:12,reload:1.60,range:24,interval:.70,damage:32,impulse:8.3,spread:.108}
   };
   const slots=Object.keys(weapons);
+  const breakTime=12;
   const shotPattern=[[0,0],[-.86,-.22],[.71,.28],[-.33,.67],[.43,-.67],[.15,.89],[-.57,-.65]];
   const normal=(x,y,z)=>{const l=Math.hypot(x,y,z)||1;return [x/l,y/l,z/l];};
   const clamp=(value,lo,hi)=>Math.max(lo,Math.min(hi,value));
@@ -52,7 +53,7 @@
         const spec=weapons[id];
         return [id,{rounds:spec.capacity,reserve:spec.supply}];
       }));
-      Object.assign(state,{wave:0,wait:2.6,left:0,health,score:0,time:0,shield:0,impact:0,
+      Object.assign(state,{wave:0,wait:6,left:0,health,score:0,time:0,shield:0,impact:0,rest:null,
         weapon:'pistol',ammo,cooldown:0,reloading:0,equip:0,windup:0,shot:null,hit:0,down:false,
         enemies:[],fallen:[],over:false});
       angle=0;
@@ -76,8 +77,34 @@
       return true;
     }
 
+    function fillMagazine(id) {
+      const ammo=state.ammo[id], rounds=Math.min(ammo.reserve,weapons[id].capacity-ammo.rounds);
+      ammo.rounds+=rounds;
+      ammo.reserve-=rounds;
+      return rounds;
+    }
+
+    function canRearm() {
+      return !!state.rest && state.wait>0 && !state.over && Object.entries(state.ammo).some(([id,ammo])=>ammo.reserve && ammo.rounds<weapons[id].capacity);
+    }
+
+    function rearm() {
+      if (!canRearm()) return false;
+      for (const id of Object.keys(state.ammo)) fillMagazine(id);
+      state.reloading=0;
+      world.signal?.('latch',{volume:.68});
+      return true;
+    }
+
+    function nextWave() {
+      if (state.over || state.wait<=.10) return false;
+      state.wait=.10;
+      return true;
+    }
+
     function spawn(actor) {
       const wave=++state.wave, size=Math.min(18,5+wave*2);
+      state.rest=null;
       state.left=44;
       for (let i=0;i<size;i++) {
         const form=forms[i%forms.length];
@@ -100,12 +127,17 @@
       state.enemies.length=0;
       state.left=0;
       state.score+=state.wave*(cleared?35:12);
-      if (cleared) state.health=Math.min(health,state.health+1);
+      const healed=cleared && state.health<health;
+      if (healed) state.health++;
+      let refilled=0;
       for (const [id,ammo] of Object.entries(state.ammo)) {
         const supply=weapons[id].supply;
-        ammo.reserve=Math.min(supply,ammo.reserve+Math.ceil(supply*(cleared?.28:.14)));
+        const added=Math.min(supply-ammo.reserve,Math.ceil(supply*(cleared?.28:.14)));
+        ammo.reserve+=added;
+        refilled+=added;
       }
-      state.wait=3.6;
+      state.rest={cleared,healed,refilled};
+      state.wait=breakTime;
     }
 
     function stopAt(origin,direction,limit) {
@@ -280,9 +312,7 @@
       if (state.reloading>0) {
         state.reloading=Math.max(0,state.reloading-dt);
         if (!state.reloading) {
-          const ammo=state.ammo[state.weapon], rounds=Math.min(ammo.reserve,weapons[state.weapon].capacity-ammo.rounds);
-          ammo.rounds+=rounds;
-          ammo.reserve-=rounds;
+          fillMagazine(state.weapon);
           world.signal?.('latch',{volume:.68});
         }
       }
@@ -310,7 +340,7 @@
     function cancelAttack() {
       if (state.windup>0) { state.windup=0;state.shot=null; }
     }
-    return {state,begin,tick,select,reload,cancelAttack};
+    return {state,begin,tick,select,reload,canRearm,rearm,nextWave,cancelAttack};
   }
 
   const api={create,health,weapons,slots,cameraRay,birdLift};

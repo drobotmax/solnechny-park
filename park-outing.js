@@ -384,11 +384,12 @@
 
     function walk(dt, keys, yaw, speedMul, stamina) {
       if (!dt) return;
-      const forward = Number(!!keys.up) - Number(!!keys.down), right = Number(!!keys.right) - Number(!!keys.left);
+      const forward = Number(!!keys.up) - Number(!!keys.down) + (keys.moveForward || 0);
+      const right = Number(!!keys.right) - Number(!!keys.left) + (keys.moveRight || 0);
       const moving = Math.hypot(forward, right);
       state.exhausted = actor.stamina <= 0 || (state.exhausted && actor.stamina < stamina * .30);
-      const wantsSprint = !!(keys.turbo && moving && !state.exhausted);
-      const speed = (wantsSprint ? SPRINT_SPEED : WALK_SPEED) * speedMul / (moving || 1);
+      const wantsSprint = !!((keys.turbo || keys.moveSprint) && moving && !state.exhausted);
+      const speed = (wantsSprint ? SPRINT_SPEED : WALK_SPEED) * speedMul / Math.max(1,moving);
       const sin = Math.sin(yaw), cos = Math.cos(yaw);
       const targetX = (forward * sin + right * cos) * speed;
       const targetZ = (-forward * cos + right * sin) * speed;

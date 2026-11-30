@@ -35,7 +35,7 @@ body.survival #stage::after {
   background: radial-gradient(ellipse at 50% 44%, transparent 40%, #14122186 100%);
 }
 body.survival-hit #stage::after { box-shadow: inset 0 0 100px #aa303f91; }
-body.survival :is(#hud, #panelHome, #compass, #outingPrompt, #place, #mini, #pad [data-k="view"]) { display: none; }
+body.survival :is(#hud, #panelHome, #compass, #outingPrompt, #place, #mini, #pad) { display: none; }
 
 #survivalHud, .survival-equipment, #survivalPointerHelp {
   color: #f8f0e0; background: #15171def; border: 1px solid #63647a; border-radius: 10px;
@@ -50,6 +50,10 @@ body.survival :is(#hud, #panelHome, #compass, #outingPrompt, #place, #mini, #pad
 #survivalLife { font-variant-numeric: tabular-nums; min-width: 30px; font-weight: 750; }
 #survivalHealth { accent-color: #e58682; height: 9px; width: 100%; }
 #survivalEnergy { display: block; accent-color: #e7b473; height: 7px; width: calc(100% - 38px); margin-left: 38px; }
+#survivalPrep { border-top: 1px solid #484858; margin-top: 8px; padding-top: 8px; }
+#survivalPrep p { margin: 0 0 6px; color: #d7c6ac; font-size: 11px; }
+#survivalPrep button { width: 100%; text-align: left; }
+#survivalPrep button + button { margin-top: 5px; }
 
 .survival-equipment, .survival-actions, #survivalPointerHelp { position: fixed; z-index: 7; }
 .survival-equipment {
@@ -57,11 +61,11 @@ body.survival :is(#hud, #panelHome, #compass, #outingPrompt, #place, #mini, #pad
   display: flex; align-items: stretch; padding: 6px; gap: 8px;
 }
 #survivalWeapons { display: flex; gap: 5px; }
-#survivalControls button, #survivalEnd button {
+#survivalControls button, #survivalEnd button, #survivalPrep button {
   min-height: 44px; padding: 7px 11px; border: 1px solid #77788d; border-radius: 8px;
   color: #faf2e8; background: #292b39; font: inherit; font-weight: 750; cursor: pointer; touch-action: none;
 }
-#survivalControls button:focus-visible { outline: 2px solid #ffe0a4; outline-offset: 2px; }
+#survivalControls button:focus-visible, #survivalPrep button:focus-visible { outline: 2px solid #ffe0a4; outline-offset: 2px; }
 #survivalControls button:disabled { opacity: .58; cursor: default; }
 #survivalWeapons button {
   display: grid; grid-template: 24px auto / 14px auto; align-items: center; justify-items: center;
@@ -97,7 +101,20 @@ body.survival :is(#hud, #panelHome, #compass, #outingPrompt, #place, #mini, #pad
   background: #e7b779; color: #221d1a; border-color: #f5d49c; min-width: 112px;
 }
 #survivalControls #survivalFire kbd { color: #5e422b; margin-left: 5px; }
-#survivalControls #survivalFire:active { background: #fae3ab; transform: translateY(1px); }
+#survivalControls #survivalFire:active, #survivalControls #survivalFire.held { background: #fae3ab; }
+#survivalPrecision[aria-pressed="true"] { border-color: #e7b779; background: #443729; }
+#survivalStick {
+  position: fixed; z-index: 7; left: max(12px, env(safe-area-inset-left)); bottom: max(13px, env(safe-area-inset-bottom));
+  display: none; width: min(108px, 29vmin); aspect-ratio: 1; touch-action: none;
+  border: 1px solid #ded7c66e; border-radius: 50%; background: #101318a8; box-shadow: inset 0 0 0 9px #c0c8df14;
+}
+#survivalStick i {
+  pointer-events: none; position: absolute; left: 50%; top: 50%; width: 40%; height: 40%;
+  transform: translate(calc(-50% + var(--stick-x, 0px)), calc(-50% + var(--stick-y, 0px)));
+  border: 1px solid #f6e6c696; border-radius: 50%; background: #4e525cdb;
+}
+#survivalStick.held i { background: #767782e8; }
+#survivalStick.sprint i { background: #b88b58e8; }
 #survivalPointerHelp {
   left: max(16px, env(safe-area-inset-left)); bottom: max(17px, env(safe-area-inset-bottom));
   display: flex; gap: 9px; align-items: center; padding: 5px 7px 5px 10px; font-size: 11px;
@@ -136,17 +153,11 @@ body.survival :is(#hud, #panelHome, #compass, #outingPrompt, #place, #mini, #pad
 #survivalEnd p { margin: 9px 0 14px; }
 #survivalEnd button { margin: 3px; }
 
-@media (pointer: fine) and (min-width: 641px) {
-  body.survival #pad { display: none; }
-}
 @media (pointer: coarse), (max-width: 640px) {
-  body.survival #pad {
-    right: auto; left: max(12px, env(safe-area-inset-left)); bottom: max(12px, env(safe-area-inset-bottom));
-    grid-template-columns: repeat(3,44px); grid-template-rows: repeat(2,44px); gap: 5px;
-  }
-  #survivalControls kbd, #survivalPointerHelp { display: none; }
+  #survivalStick { display: block; }
+  #survivalControls kbd, #survivalPrep kbd, #survivalPointerHelp { display: none; }
   .survival-equipment {
-  right: max(12px, env(safe-area-inset-right)); bottom: calc(118px + env(safe-area-inset-bottom));
+    right: max(12px, env(safe-area-inset-right)); bottom: calc(128px + env(safe-area-inset-bottom));
     max-width: calc(100vw - 24px); gap: 5px;
   }
   #survivalWeapons button { grid-template: 23px auto / 1fr; min-width: 64px; padding: 4px; }
@@ -154,9 +165,9 @@ body.survival :is(#hud, #panelHome, #compass, #outingPrompt, #place, #mini, #pad
   #survivalReloadProgress { max-width: 63px; }
   .survival-actions {
     right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom));
-    display: grid; justify-items: stretch;
+    display: grid; grid-auto-flow: column; grid-template-rows: auto auto;
   }
-  #survivalControls #survivalFire { min-height: 50px; }
+  #survivalControls #survivalFire { min-height: 51px; grid-row: 2; grid-column: 1 / 3; }
 }
 @media (max-width: 640px) {
   #venueInfo { width: min(240px,calc(100vw - 136px)); }
