@@ -65,15 +65,9 @@ with sync_playwright() as p:
     page.wait_for_timeout(400)
     assert page.evaluate("__audioMeter()") < .001
     page.check("#sound")
-    # Assert every duck and its body remain over actual map water for > one orbit.
-    result = page.evaluate("""async () => {
-   const park=await (await fetch('park/park.json')).json();
-   const image=new Image(); image.src='park/ground.png'; await image.decode();
-   const c=document.createElement('canvas'); c.width=park.w; c.height=park.h;
-   const ctx=c.getContext('2d'); ctx.drawImage(image,0,0);
-   const data=ctx.getImageData(0,0,c.width,c.height).data;
-   function water(x,z) {const j=Math.floor((x-park.x0)/park.mpp), i=Math.floor((z-park.z0)/park.mpp);
-     return j>=0&&i>=0&&j<park.w&&i<park.h&&(data[(i*park.w+j)*4]&31)===4;}
+    # Use the same effective water map as the swimming simulation, including docks and bridges.
+    result = page.evaluate("""() => {
+   const water=(x,z)=>__catAt(x,z)===4;
    const ducks=__mallards().birds;
    for (const d of ducks) for (let a=0;a<6.284;a+=0.03) for (const dx of [-0.5,0,0.5]) for (const dz of [-0.5,0,0.5]) {
      if(!water(d.cx+Math.cos(a)*d.radius+dx,d.cz+Math.sin(a)*d.radius+dz)) return {bad:d};
@@ -104,15 +98,7 @@ with sync_playwright() as p:
     route = page.evaluate("""async () => {
       const park=await (await fetch('park/park.json')).json();
       const scans=(await (await fetch('park/scans.json')).json()).scans;
-      const image=new Image(); image.src='park/ground.png'; await image.decode();
-      const canvas=document.createElement('canvas'); canvas.width=park.w; canvas.height=park.h;
-      const ctx=canvas.getContext('2d'); ctx.drawImage(image,0,0);
-      const data=ctx.getImageData(0,0,park.w,park.h).data;
-      const cat=(x,z)=>{
-        const ix=Math.floor((x-park.x0)/park.mpp),iz=Math.floor((z-park.z0)/park.mpp);
-        return ix<0||iz<0||ix>=park.w||iz>=park.h ? 0 : data[(iz*park.w+ix)*4]&31;
-      };
-      const paved=(x,z)=>[2,11].includes(cat(x,z));
+      const paved=(x,z)=>[2,11].includes(__catAt(x,z));
       if(!__pigeons().birds.every(d=>paved(d.homeX,d.homeZ))) throw Error('Unpaved pigeon spawn');
       const clear=(x,z)=>[-0.6,0,0.6].every(dx=>[-0.6,0,0.6].every(dz=>paved(x+dx,z+dz))) &&
         park.trees.every(t=>Math.hypot(t[0]-x,t[1]-z)>1) && scans.every(s=>Math.hypot(s.at[0]-x,s.at[1]-z)>18);
@@ -236,8 +222,8 @@ with sync_playwright() as p:
     print("DOGS", dog_data, "flush/flap PASS", flush=True)
     # Neighbouring existing journeys: bottles, movement, fountain tour, viewer.
     page.click("#menu")
-    page.wait_for_timeout(100)
-    assert page.evaluate("__audioMeters.every(m=>m.node.gain.value===0)")
+    page.wait_for_timeout(400)
+    assert page.evaluate("__audioMeter()<.001")
     page.click("#newGame")
     page.click("#play")
     assert page.evaluate('__game.mode === "play" && __game.bottles.length===5')

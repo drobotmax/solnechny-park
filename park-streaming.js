@@ -8,7 +8,7 @@
     if (bytes.byteLength !== 16 + n * 20) throw new Error('Invalid cloud length');
     // Copy only when a transport supplies an unaligned byte view.
     if (bytes.byteOffset % 4) return decode(bytes.slice());
-    return {pos: new Float32Array(bytes.buffer, bytes.byteOffset + 16, n * 3),
+    return {n:n,pos: new Float32Array(bytes.buffer, bytes.byteOffset + 16, n * 3),
       col: new Uint8Array(bytes.buffer, bytes.byteOffset + 16 + n * 12, n * 4),
       size: new Float32Array(bytes.buffer, bytes.byteOffset + 16 + n * 16, n),
       length: v.getFloat32(8, true), width: v.getFloat32(12, true)};
@@ -16,14 +16,14 @@
   function Stream(entries, load, release, concurrency) {
     this.entries = entries; this.load = load; this.release = release;
     this.limit = concurrency || 2; this.resident = new Map(); this.pending = new Map();
-    this.loaded=0; this.evicted=0; this.failed = new Map(); this.x = 0; this.z = 0; this.radius = 0;
+    this.loaded=0; this.evicted=0; this.points=0; this.failed = new Map(); this.x = 0; this.z = 0; this.radius = 0;
   }
   Stream.prototype.distance = function (e) { return Math.max(0,Math.hypot(e.cx-this.x,e.cz-this.z)-(e.loadRadius||0)); };
   Stream.prototype.update = function (x,z,radius) {
     this.x=x; this.z=z; this.radius=radius;
     var self=this;
     this.resident.forEach(function (item,key) {
-      if (self.distance(item.entry)>radius+96) {self.release(item.value);self.evicted++;self.resident.delete(key);}
+      if (self.distance(item.entry)>radius+96) {self.release(item.value);self.evicted++;self.points-=item.value.n;self.resident.delete(key);}
     });
     this.pending.forEach(function (item) {
       if (self.distance(item.entry)>radius+96) item.controller.abort();
@@ -38,14 +38,13 @@
     this.pending.set(entry.id,{entry:entry,controller:controller});
     Promise.resolve().then(function () {return self.load(entry,controller.signal);}).then(function (value) {
       if (controller.signal.aborted || self.distance(entry)>self.radius+96) self.release(value);
-      else {self.loaded++;self.resident.set(entry.id,{entry:entry,value:value});self.failed.delete(entry.id);}
+      else {self.loaded++;self.points+=value.n;self.resident.set(entry.id,{entry:entry,value:value});self.failed.delete(entry.id);}
     }).catch(function (err) {
       if (err.name!=='AbortError') self.failed.set(entry.id,Date.now()+30000);
     }).finally(function () {self.pending.delete(entry.id);});
   };
   Stream.prototype.stats = function () {
-    var points=0;this.resident.forEach(function (item) {points+=item.value.n;});
-    return {chunks:this.resident.size,pending:this.pending.size,failures:this.failed.size,points:points,bytes:points*20,loaded:this.loaded,evicted:this.evicted};
+    return {chunks:this.resident.size,pending:this.pending.size,failures:this.failed.size,points:this.points,bytes:this.points*20,loaded:this.loaded,evicted:this.evicted};
   };
   var api={decode:decode,Stream:Stream};
   if (typeof module!=='undefined'&&module.exports) module.exports=api;else root.ParkStreaming=api;

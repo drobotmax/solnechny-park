@@ -37,12 +37,26 @@ test('all shipped sectors and stroller decode with finite attributes and matchin
  let count=0;
  for(const entry of [...manifest.chunks,manifest.stroller]) {
   const data=decode(new Uint8Array(zlib.gunzipSync(fs.readFileSync(require.resolve('../'+entry.src)))));
-  assert.equal(data.size.length,entry.n);
+  assert.equal(data.size.length,entry.n);assert.equal(data.n,entry.n);
   for(const value of data.pos) assert(Number.isFinite(value));
   for(const value of data.size) assert(Number.isFinite(value)&&value>0);
   if(entry.id!==undefined) count+=data.size.length;
  }
  assert.equal(count,manifest.worldPoints);
+});
+test('all shipped mesh sectors decode with bounded indices and valid metadata',()=>{
+ const manifest=JSON.parse(fs.readFileSync(require.resolve('../park/stream-manifest.json')));
+ const meshFormat=require('../park-mesh-format.js');
+ assert(manifest.meshes.length>400);
+ assert.equal(Object.keys(manifest.scanPreviews).length,2);
+ for(const entry of manifest.meshes) {
+  const mesh=meshFormat.decode(new Uint8Array(zlib.gunzipSync(fs.readFileSync(require.resolve('../'+entry.src)))));
+  assert.equal(mesh.n,entry.n,entry.id);assert.equal(mesh.n%3,0,entry.id);
+  assert.equal(mesh.data.length,mesh.vertexCount*meshFormat.stride);
+  assert(Number.isFinite(mesh.radius)&&mesh.radius>0,entry.id);
+  for(const index of mesh.indices)assert(index<mesh.vertexCount,entry.id);
+  if(mesh.forestLod)assert(mesh.forestLod.trunkVertices<=mesh.n,entry.id);
+ }
 });
 test('published stroller scan and packed model omit the baby face',()=>{
  const raw=zlib.gunzipSync(fs.readFileSync(require.resolve('../karasunsky.spz')));
