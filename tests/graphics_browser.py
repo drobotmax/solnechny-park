@@ -46,6 +46,8 @@ with sync_playwright() as p:
     assert page.locator("#natural").is_checked()
     assert page.evaluate("__stats.mesh.triangles") > 30000, "solid trunks and bridge rails must render"
     assert page.evaluate("__stats.fps") >= 24
+    assert page.evaluate("__stats.water.level") == -.5
+    assert page.evaluate("__stats.water.vertices") < 500000
     page.screenshot(path=str(out / "entrance-natural.png"))
     report["desktop"] = page.evaluate("JSON.parse(JSON.stringify(__stats))")
     report["desktop"]["context"] = check_gl(page)
@@ -84,6 +86,12 @@ with sync_playwright() as p:
         page.select_option("#palette", palette)
         page.wait_for_timeout(80)
         check_gl(page)
+
+    ready(page, "tour=fountains&sound=0&grain=0")
+    page.wait_for_function("__stats.detailedScanStreaming.pending === 0 && __stats.gaussianScans.length > 0", timeout=30000)
+    report["gaussians"] = page.evaluate("JSON.parse(JSON.stringify(__stats.gaussianScans))")
+    check_gl(page)
+    page.screenshot(path=str(out / "fountains-detailed.png"))
 
     ready(page, "preview=entrance&sound=0&grain=0")
     page.keyboard.type("iddqd")

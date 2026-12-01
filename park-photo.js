@@ -2,6 +2,8 @@
 (function (root) {
   'use strict';
 
+  const Water = typeof module !== 'undefined' && module.exports ? require('./park-water.js') : root.ParkWater;
+
   const tasks = [
     {id:'buoy',title:'Буй крупным планом',hint:'С конца настила сними красный буй крупным планом'},
     {id:'gull',title:'Чайка над водой',hint:'Дождись, когда чайка взлетит с буйка'},
@@ -16,7 +18,7 @@
       water:{...at(15,36),range:8}, pierEnds:[[dock.x,.14,dock.z],[edge.x,.23,edge.z]]};
   }
 
-  function buoyLift(time) { return .034 + Math.sin(time * 2) * .023; }
+  function buoyLift(time) { return Water.LEVEL + .034 + Math.sin(time * 2) * .023; }
 
   function gullPose(course, seconds, time) {
     const elapsed = seconds % 10;

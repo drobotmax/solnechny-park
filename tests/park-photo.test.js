@@ -20,7 +20,7 @@ function viewAt(actor, [x,y,z], {mode = 'walk',zoom = 1,aspect = 16/9,bird = nul
 }
 
 test('buoy needs the dock tip and an actual close-up at wide and narrow aspect ratios', () => {
-  const target = [course.buoy.x,.51,course.buoy.z];
+  const target = [course.buoy.x,.48+Photo.buoyLift(0),course.buoy.z];
   for (const aspect of [16/9,390/844]) {
     assert(!Photo.grade('buoy',course,viewAt(course.tip,target,{aspect})).ready);
     const close = viewAt(course.tip,target,{aspect,zoom:4});
