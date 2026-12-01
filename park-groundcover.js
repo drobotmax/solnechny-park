@@ -12,7 +12,7 @@
   }
 
   // Retain one bit per terrain cell. A path painted over a lawn still excludes plants.
-  function surfaceSampler(park, cats, pavement, mushrooms = []) {
+  function surfaceSampler(park, cats, pavement, mushrooms = [], excludes) {
     const {w, h, x0, z0, mpp} = park;
     const bits = new Uint8Array(Math.ceil(cats.length / 8));
     const left = Math.round((pavement.x0 - x0) / mpp);
@@ -38,6 +38,7 @@
       }
     }
     return function surfaceAt(x, z, radius = 0) {
+      if(excludes?.(x,z,radius+.06))return 0;
       const l = Math.floor((x - radius - x0) / mpp), r = Math.floor((x + radius - x0) / mpp);
       const t = Math.floor((z - radius - z0) / mpp), b = Math.floor((z + radius - z0) / mpp);
       if (l < 0 || t < 0 || r >= w || b >= h) return 0;

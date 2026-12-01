@@ -61,9 +61,12 @@ with sync_playwright() as p:
     pose(page,poses['entrance']);actual=frame(page);check_gl(page)
 
     control=browser.new_page(viewport={'width':1440,'height':900})
-    control.add_init_script("""let meshes;Object.defineProperty(window,'ParkMeshes',{
-      get(){return meshes;},set(value){const build=value.build;value.build=e=>e.kind==='bridgeRails'?
-      {data:new Float32Array(0),n:0,center:[e.cx,5,e.cz],radius:100}:build(e);meshes=value;}});""")
+    def without_rails(route):
+        response=route.fetch()
+        manifest=response.json()
+        manifest['meshes']=[entry for entry in manifest['meshes'] if entry['kind']!='bridgeRails']
+        route.fulfill(response=response,json=manifest)
+    control.route('**/park/stream-manifest.json*',without_rails)
     ready(control,'calibrate=1&x=8.5&z=-430&heading=-.205&grain=0&sound=0');pose(control,poses['entrance'])
     roi=(190,360,1250,770)
     report['rails_control_rgb_delta']=sum(ImageStat.Stat(ImageChops.difference(actual.crop(roi),frame(control).crop(roi))).mean)/3
@@ -75,7 +78,14 @@ with sync_playwright() as p:
     def drive(name,s,l,heading,blocked=False):
         x,z=point(s,l)
         page.evaluate('p=>{__car.x=p.x;__car.z=p.z;__car.heading=p.h;__car.v=0;__car.steer=0;}',{'x':x,'z':z,'h':heading})
-        page.keyboard.down('w');page.wait_for_timeout(500);page.keyboard.up('w')
+        page.keyboard.down('w')
+        try:
+            if blocked:
+                page.evaluate('async()=>{for(let i=0;i<14;i++)await new Promise(requestAnimationFrame);}')
+            else:
+                page.wait_for_function('p=>Math.hypot(__car.x-p.x,__car.z-p.z)>.1',arg={'x':x,'z':z},timeout=8000)
+        finally:
+            page.keyboard.up('w')
         state=page.evaluate('({x:__car.x,z:__car.z,y:__stats.car.y,cat:__stats.car.cat})')
         moved=math.dist([x,z],[state['x'],state['z']]);report['physics'][name]={'metres':moved,**state}
         assert moved<.01 if blocked else moved>.1,(name,moved)

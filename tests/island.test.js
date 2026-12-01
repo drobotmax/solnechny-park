@@ -37,8 +37,10 @@ function sampleDistance(field, mpp, px, pz) {
 }
 
 test('each calibrated trail uses its continuous width through the terrain grid', () => {
-  for (const route of Island.routes) {
-    const [a,b]=route.points;
+  for (const route of Island.routes.filter(route=>!route.connector)) {
+    const segments=route.points.slice(1).map((b,i)=>[route.points[i],b]);
+    const lengthOf=([a,b])=>Math.hypot(b[0]-a[0],b[1]-a[1]);
+    const [a,b]=segments.reduce((longest,segment)=>lengthOf(segment)>lengthOf(longest)?segment:longest);
     const x=(a[0]+b[0])/2, z=(a[1]+b[1])/2;
     const length=Math.hypot(b[0]-a[0],b[1]-a[1]), nx=(b[1]-a[1])/length, nz=(a[0]-b[0])/length;
     const grid={x0:x-7.13,z0:z-6.24,mpp:.4,w:36,h:31};
@@ -113,5 +115,94 @@ test('the panorama furniture and vegetation build into bounded stream sectors', 
     assert(mesh.data.every(Number.isFinite));
     assert(mesh.n > 0 && mesh.n < 25000,entry.id);
     assert(mesh.radius < 55,entry.id);
+  }
+});
+
+test('concrete edging follows the smoothed park surface and stays out of paved junction mouths',()=>{
+  const grid={x0:400,z0:-630,mpp:.4,w:24,h:24},cats=new Uint8Array(24*24).fill(65);
+  for(let row=8;row<=16;row++)for(let col=0;col<24;col++)cats[row*24+col]=67;
+  for(let row=0;row<12;row++)for(let col=9;col<=15;col++)cats[row*24+col]=66;
+  cats[5*24+3]=66;
+  const pavement=Island.pavementMap(cats,grid);
+  const curb=Island.curbField(cats,grid,pavement,Meshes.Geometry,()=>0);
+  assert(curb.data[(5*24+3)*4]<128,'a lone tile on grass is removed from the visible surface');
+  assert(curb.data[(7*24+5)*4]<128&&curb.data[(8*24+5)*4]>128);
+  assert(curb.meshes.length>0);
+  for(const {data} of curb.meshes)for(let i=0;i<data.length;i+=10){
+    const x=data[i]-grid.x0,z=data[i+2]-grid.z0;
+    assert(!(x>4.1&&x<6&&z>2.9&&z<3.6),'no edging across the crossing');
+    if(Math.abs(data[i+1]-.065)<.001&&Math.abs(data[i+4])>.99)assert(data[i+4]>0);
+  }
+  assert.equal(cats[5*24+3],66,'the visual cleanup leaves routing cells intact');
+});
+
+test('forest infill removes raster islands and path flares while preserving real routes',()=>{
+  const grid={x0:400,z0:-630,mpp:.4,w:50,h:45},cats=new Uint8Array(50*45).fill(72);
+  for(let z=6;z<40;z++)for(let x=28;x<35;x++)cats[z*50+x]=67;
+  for(let z=14;z<31;z++)for(let x=10;x<18;x++)cats[z*50+x]=75;
+  for(let z=22;z<27;z++)for(let x=35;x<42;x++)cats[z*50+x]=75;
+  const count=Island.removeForestPaving(cats,grid);
+  assert.equal(count,2);
+  assert.equal(cats[21*50+13],72);
+  assert.equal(cats[24*50+39],72);
+  assert.equal(cats[24*50+30],67);
+});
+
+test('detached tile islands on grass disappear without removing a connected footway or a building apron',()=>{
+  const grid={x0:400,z0:-630,mpp:.4,w:36,h:35},cats=new Uint8Array(36*35).fill(65);
+  const fill=(x,z,w,h,cat)=>{for(let j=z;j<z+h;j++)for(let i=x;i<x+w;i++)cats[j*grid.w+i]=cat;};
+  fill(4,4,3,3,75);
+  fill(10,11,8,7,66);
+  fill(16,16,2,2,75);
+  fill(25,2,4,30,67);
+  fill(20,18,5,4,66);
+  fill(5,25,5,4,75);
+  fill(8,28,2,2,69);
+  assert.equal(Island.removeDetachedPaving(cats,grid),2);
+  assert.equal(cats[5*36+5],65);
+  assert.equal(cats[16*36+16],65);
+  assert.equal(cats[20*36+22],66);
+  assert.equal(cats[26*36+7],75);
+  const pavement=Island.pavementMap(cats,grid),curbs=Island.curbField(cats,grid,pavement,Meshes.Geometry,()=>0);
+  assert(curbs.data[(5*36+5)*4]<128);
+  assert(curbs.data[(16*36+16)*4]<128);
+});
+
+test('the curb pass drops an orphan created by the straightened route footprint',()=>{
+  const grid={x0:400,z0:-630,mpp:.4,w:36,h:35},cats=new Uint8Array(36*35).fill(65);
+  for(let z=8;z<33;z++)for(let x=10;x<18;x++)cats[z*36+x]=67;
+  for(let z=15;z<20;z++)for(let x=17;x<29;x++)cats[z*36+x]=75;
+  const pavement=Island.pavementMap(cats,grid);
+  for(let z=8;z<33;z++)for(let x=10;x<24;x++){
+    pavement.precise[z*36+x]=x<18?200:32;
+    pavement.style[z*36+x]=2;
+  }
+  const curbs=Island.curbField(cats,grid,pavement,Meshes.Geometry,()=>0);
+  assert.equal(curbs.retired,1);
+  assert(curbs.data[(17*36+27)*4]<128);
+  assert(curbs.data[(17*36+17)*4]>=128);
+});
+
+test('all shared nodes of authored routes keep their paved junction open on every arm',()=>{
+  const junctions=new Map();
+  for(const route of Island.routes){
+    for(let i=0;i<route.points.length;i++){
+      const point=route.points[i],key=point.join(',');
+      if(!junctions.has(key))junctions.set(key,{point,routes:new Set(),arms:[]});
+      const junction=junctions.get(key);
+      junction.routes.add(route);
+      for(const next of [route.points[i-1],route.points[i+1]])if(next)junction.arms.push(next);
+    }
+  }
+  for(const {point:[x,z],routes,arms} of junctions.values()){
+    if(routes.size<2)continue;
+    const grid={x0:x-8,z0:z-8,mpp:.4,w:40,h:40};
+    const field=Island.pavementMap(new Uint8Array(1600).fill(72),grid);
+    for(const [u,v] of arms){
+      const length=Math.hypot(u-x,v-z);
+      for(const distance of [0,.5,1,1.5]){
+        assert(sampleDistance(field,grid.mpp,x+distance*(u-x)/length,z+distance*(v-z)/length)>0,`${x},${z}`);
+      }
+    }
   }
 });

@@ -118,3 +118,15 @@ test('guard tag gives a head start, catches idle players and grants one timed re
   outing.tick(1,4);
   assert.equal(outing.state.money,680);
 });
+
+test('the rowboat sweeps and feathers its oars while rowing, then settles on braking',()=>{
+  const {actor,outing}=game();
+  const vessel=outing.state.vessels.find(v=>v.kind==='boat');
+  Object.assign(actor,vessel.board);outing.act();
+  const rest=Outing.oarPose(vessel,1),poses=[];
+  for(let i=0;i<120;i++){outing.motion(1/120,{up:true},0,1,4);poses.push(Outing.oarPose(vessel,1));}
+  assert(Math.max(...poses.map(p=>p.yaw))-Math.min(...poses.map(p=>p.yaw))>.6);
+  assert(Math.max(...poses.map(p=>p.tilt))-Math.min(...poses.map(p=>p.tilt))>.4);
+  for(let i=0;i<180;i++)outing.motion(1/120,{turbo:true},0,1,4);
+  assert(Math.abs(Outing.oarPose(vessel,1).tilt-rest.tilt)<.003);
+});

@@ -6,6 +6,7 @@ test('detailed landmarks contain finite nondegenerate triangles, unit normals an
  for(const e of entries(park)){
   const g=build(e);assert(g.n>0);assert.equal(g.n%3,0);
   if(e.kind==='suspensionBridge')assert(g.data.byteLength<1.6*1024*1024,'the suspension bridge has its own 1.6 MiB budget');
+  else if(e.kind==='titanOak')assert(g.data.byteLength<1.2*1024*1024,'Titan has its own 1.2 MiB source geometry budget');
   else if(e.kind==='outingShore'||e.kind==='outingLights'||e.kind==='outingParking')outing+=g.data.byteLength;
   else if(e.kind==='venueGroup')venues+=g.data.byteLength;
   else total+=g.n;
@@ -13,7 +14,7 @@ test('detailed landmarks contain finite nondegenerate triangles, unit normals an
    const v=Array.from(g.data.subarray(i,i+10));assert(v.every(Number.isFinite),e.id);
    assert(Math.abs(Math.hypot(...v.slice(3,6))-1)<1e-5,e.id);
    assert(Math.hypot(v[0]-e.cx,v[1]-5,v[2]-e.cz)<=g.radius+.001);
-   assert(v[1]>=-.001&&v[1]<20,e.id);
+   assert(e.kind==='titanOak'?v[1]>=-.07&&v[1]<27:e.kind==='shortPier'?v[1]>=-.70&&v[1]<.35:v[1]>=-.001&&v[1]<20,e.id);
   }
  }
  assert(total*40<19*1024*1024,'landmark mesh payload including the pavilion, stair station and rear garden must stay below 19 MiB');
@@ -39,7 +40,9 @@ test('mapped models retain their footprints; plaza stage uses the corrected smal
  assert(models.some(e=>e.id==='alleylights'&&e.kind==='outingLights'));
  assert(models.some(e=>e.id==='outing-parking'&&e.kind==='outingParking'));
  for(const id of ['gagarin-bust','shore-roof','east-courts']) assert(models.some(e=>e.id===id));
- assert.equal(models.filter(e=>e.kind!=='venueGroup').length,buildingIds.length+rideIds.length+26);
+ const oak=models.find(e=>e.kind==='titanOak');
+ assert.deepEqual([oak.cx,oak.cz],park.landmarks.find(lm=>lm.kind==='oak').at);
+ assert.equal(models.filter(e=>e.kind!=='venueGroup').length,buildingIds.length+rideIds.length+28);
 });
 test('bike cafe entrance glazing faces the bridge landing and plaza',()=>{
  const cafe=entries(park).find(e=>e.kind==='bikeCafe'),mesh=build(cafe);

@@ -223,7 +223,8 @@ function avenue(g){const t=frame(g,0,0);
  }
  // Low stone border, white gravel, clipped evergreens and seasonal flowers.
  for(let i=0;i<bed.length;i++){const a=bed[i],b=bed[(i+1)%bed.length];t.beam([a[0],.18,a[1]],[b[0],.18,b[1]],.18,[.59,.50,.40],1,4);t.beam([a[0],.38,a[1]],[b[0],.38,b[1]],.08,C.white,1,4);}
- const f=frame(g,13,-351.5,-.23);f.box(0,.015,0,10,.035,27,[.86,.86,.78],1);
+ const gravel=bed.map(([x,z])=>[x,.05,z]);
+ for(let i=1;i<gravel.length-1;i++)t.tri(gravel[0],gravel[i+1],gravel[i],[.86,.86,.78],1);
  for(let i=0;i<5;i++){const x=8+i*2.15,z=-361+i*5.5,h=4.6+(i%2)*.8;t.cone(x,.14,z,.91,h,[.09,.26,.12],16,.035,16);
   for(let j=0;j<32;j++){const y=.3+j*h/34,a=j*2.4,r=.90*(1-y/(h+.3));t.quad([x+Math.cos(a)*r,y,z+Math.sin(a)*r],[x+Math.cos(a+.34)*(r+.12),y-.12,z+Math.sin(a+.34)*(r+.12)],[x+Math.cos(a+.08)*(r+.04),y+.21,z+Math.sin(a+.08)*(r+.04)],[x+Math.cos(a-.22)*r,y-.10,z+Math.sin(a-.22)*r],[.12,.29,.14],16);}
  }
@@ -250,6 +251,7 @@ function applyGround(cats,park,entries){
   if(old===5&&targets.some(e=>['rideBooth','serviceKiosk'].includes(e.kind)&&inside(e.pts,x,z)))cats[index]=75;
   if(old===12&&(targets.some(e=>e.kind==='kiddieCarousel'&&inside(e.pts,x,z))||(air&&inside(air.pts,x,z))))cats[index]=65;
   if(![4,5,12,13].includes(cats[index]&31)&&(nearest(axis,x,z).distance<4.5||nearest(sidePath,x,z).distance<1.6))cats[index]=67;
+  if(![4,5,12,13].includes(cats[index]&31)&&nearest(bed.slice(0,3),x,z).distance<3.3)cats[index]=67;
   if(inside(bed,x,z))cats[index]=77;
   if(![4,5,12,13].includes(cats[index]&31)&&nearest(westPath,x,z).distance<1.6)cats[index]=67;
   if(x>9&&x<24.5&&z> -337&&z< -326.5&&![4,5,12,13].includes(cats[index]&31))cats[index]=67;

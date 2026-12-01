@@ -82,18 +82,20 @@
     });
     var trees = habitats.order(park.trees.filter(function (t, i) { return i % 3 === 0 && forest.canForage(t[0] + 3, t[1] + 2); })
       .map(function (t) { return { x: t[0] + 3, z: t[1] + 2, tree: t }; }), park.start);
-    var perches = trees.map(function (s) { return { x: s.tree[0] + 1.1, z: s.tree[1] + 0.9, tree: s.tree }; })
+    var meshes = typeof module !== 'undefined' && module.exports ? require('./park-meshes.js') : root.ParkMeshes;
+    var perches = trees.flatMap(function (s) { return meshes.treePerches(s.tree); })
       .filter(function (s) { return forest.canFly(s.x, s.z); });
+    var occupied = new Set();
     trees.forEach(function (site) {
       if (titGroups.length < 80 && titGroups.every(function (g) { return Math.hypot(g.x - site.x, g.z - site.z) > 32; })) {
-        var list = [], count = 2 + Math.floor(random() * 4);
-        for (var i = 0; i < count; i++) {
-          var choices = perches.filter(function (p) { return Math.hypot(p.x - site.x, p.z - site.z) < 10; });
-          if (!choices.length) continue;
-          var perch = choices[(i + Math.floor(random() * choices.length)) % choices.length];
+        var local = perches.filter(function (p) { return Math.hypot(p.x - site.x, p.z - site.z) < 20; });
+        var choices = local.filter(function (p) { return Math.hypot(p.x - site.x, p.z - site.z) < 10 && !occupied.has(p); });
+        var list = [], count = Math.min(choices.length, 2 + Math.floor(random() * 4));
+        for (var i = 0; count >= 2 && i < count; i++) {
+          var perch = choices.splice(Math.floor(random() * choices.length),1)[0];
           var d = bird('tit', perch.x, perch.z);
-          d.y = 2 + random() * 2; d.tree = perch.tree;
-          list.push(d); tits.push(d);
+          d.y = perch.y; d.heading = perch.heading; d.perch = perch; d.choices = local;
+          occupied.add(perch); list.push(d); tits.push(d);
         }
         if (list.length >= 2) titGroups.push({ x: site.x, z: site.z, birds: list });
       }
@@ -102,7 +104,7 @@
       }
     });
     return { sparrows: sparrows, tits: tits, titGroups: titGroups, wagtails: wagtails, squirrels: squirrels,
-      forestTrees: perches, birds: sparrows.birds.concat(tits, wagtails), forest: forest, paved: paved, random: random,
+      forestTrees: perches, occupied: occupied, birds: sparrows.birds.concat(tits, wagtails), forest: forest, paved: paved, random: random,
       calls: { sparrow: 2, tit: 3, wagtail: 5 } };
   }
   function update(pop, dt, car, dogs, onCall, birdsActive) {
@@ -130,20 +132,20 @@
         if (length < 0.03) d.walk = null;
       });
       pop.tits.forEach(function (d) {
-        if (d.dead) return;
+        if (d.dead) { pop.occupied.delete(d.perch); return; }
         d.phase += dt * 35; d.pause -= dt;
         if (d.flight) {
           var f = d.flight; f.t = Math.min(1, f.t + dt / f.duration);
           var ease = f.t * f.t * (3 - 2 * f.t);
           d.x = f.x + (f.tx - f.x) * ease; d.z = f.z + (f.tz - f.z) * ease;
           d.y = f.y + (f.ty - f.y) * ease + Math.sin(f.t * Math.PI) * 0.7;
-          if (f.t === 1) { d.flight = null; d.pause = 0.6 + random() * 2.4; }
+          if (f.t === 1) { d.flight = null; d.heading = d.perch.heading; d.pause = 0.9 + random() * 3.8; }
           return;
         }
         var threat = threats.find(function (s) { return Math.hypot(d.x - s.x, d.z - s.z) < 7; });
         if (d.pause > 0 && !threat) return;
         // Choose another real tree in the same local flock's woodland.
-        var choices = pop.forestTrees.filter(function (tree) { return Math.hypot(tree.x - d.anchorX, tree.z - d.anchorZ) < 20 && Math.hypot(tree.x - d.x, tree.z - d.z) > 2; });
+        var choices = d.choices.filter(function (p) { return !pop.occupied.has(p) && p.tree !== d.perch.tree && Math.hypot(p.x - d.x, p.z - d.z) > 2; });
         var t = null;
         for (var i = 0; i < 16 && choices.length; i++) {
           var tree = choices[Math.floor(random() * choices.length)];
@@ -151,7 +153,9 @@
         }
         if (!t) { d.pause = 1; return; }
         d.heading = Math.atan2(t.x - d.x, -(t.z - d.z));
-        d.flight = { x: d.x, z: d.z, y: d.y, tx: t.x, tz: t.z, ty: 2 + random() * 2, t: 0, duration: Math.max(0.5, Math.hypot(t.x - d.x, t.z - d.z) / 9) };
+        pop.occupied.delete(d.perch);
+        d.perch = t; pop.occupied.add(t);
+        d.flight = { x: d.x, z: d.z, y: d.y, tx: t.x, tz: t.z, ty: t.y, t: 0, duration: Math.max(0.5, Math.hypot(t.x - d.x, t.z - d.z) / 9) };
       });
       Object.keys(pop.calls).forEach(function (kind) {
         pop.calls[kind] -= dt;

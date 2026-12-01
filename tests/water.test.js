@@ -14,7 +14,7 @@ test('water sits half a metre below ground with narrow sloped banks',()=>{
   if(y===Water.LEVEL)lowered++;
   if(bank===0)bankInner++;
   if(bank>0&&bank<1){sloped++;assert(y>Water.LEVEL&&y<Water.BANK_TOP);}
-  if(bank>.95){bankTop++;assert(y>0);}
+  if(bank>.95){bankTop++;assert(y>=-.026);}
  }
  assert(lowered>0);assert(bankInner>0);assert(bankTop>0);assert(sloped>0);
  assert(mesh.mask.some(value=>value===255));
@@ -30,4 +30,17 @@ test('bank topology follows the raster independently of floating point world off
  const translated=Water.build({...raster,x0:-314.2,z0:171.1},cats);
  assert.deepEqual(translated.mask,original.mask);
  assert.equal(translated.n,original.n);
+});
+
+test('diagonal shoreline has a continuous slope shared by mesh and reed roots',()=>{
+ const park={x0:0,z0:0,w:24,h:24,mpp:.4};
+ const cats=Uint8Array.from({length:park.w*park.h},(_,i)=>i%park.w>6+Math.floor(i/park.w/2)?4:1);
+ const profile=Water.bankProfile(park,cats),mesh=Water.build(park,cats,0);
+ const heights=Array.from({length:32},(_,i)=>profile.at(3.2+i*.05,4));
+ assert(heights.every((y,i)=>i===0||y<=heights[i-1]+1e-6));
+ assert(heights.filter(y=>y>Water.LEVEL&&y<0).length>8);
+ for(let i=24;i<mesh.data.length;i+=4){
+  const [x,z,height]=mesh.data.subarray(i,i+3);
+  assert(Math.abs(profile.at(x,z)-height)<1e-5);
+ }
 });

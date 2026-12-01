@@ -1,7 +1,7 @@
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const {shadowMap, sceneShadeMap, contactMap, foliageMask} = require('../park-atmosphere.js');
-const {forestEntries, bridgeEntries, bridgeFrame, bridgeSpec, bridgeWalkRise, applyBridgeGround, build, terrainHeight, entries, shadowCasters} = require('../park-meshes.js');
+const {forestEntries, bridgeEntries, bridgeFrame,bridgeSurface, bridgeSpec, bridgeWalkRise, applyBridgeGround, build, terrainHeight, entries, shadowCasters} = require('../park-meshes.js');
 const park = require('../park/park.json');
 
 test('contact shadows follow rotated footprints and take the strongest overlap', () => {
@@ -154,17 +154,20 @@ test('the full entrance bridge has a continuous six-metre road without a median 
  }
  const cats=new Uint8Array(park.w*park.h).fill(68),index=(p)=>Math.floor((p[2]-park.z0)/park.mpp)*park.w+Math.floor((p[0]-park.x0)/park.mpp);
  applyBridgeGround(cats,park);
- for(let s=.5;s<f.length;s+=.5)for(let l=-2.5;l<=2.5;l+=.5)assert.equal(cats[index(f.at(s,l))]&31,3,`road must be continuous at ${s}, ${l}`);
+ const surface=(s,l)=>{const [x,,z]=f.at(s,l);return bridgeSurface(x,z);};
+ for(let s=.5;s<f.length;s+=.5)for(let l=-2.5;l<=2.5;l+=.5)assert.equal(surface(s,l),3,`road must be continuous at ${s}, ${l}`);
  for(const side of [-1,1]){
   for(const s of [8,f.length/2,f.length-8]){
-   assert.equal(cats[index(f.at(s,side*3.85))]&31,2,'sidewalk is passable');
-   assert.equal(cats[index(f.at(s,side*3.1))]&31,13,'pedestrian guard belongs at the road edge');
-   assert.equal(cats[index(f.at(s,side*4.6))]&31,13,'outer parapet blocks the water edge');
+   assert.equal(surface(s,side*3.85),2,'sidewalk is passable');
+   assert.equal(surface(s,side*3.1),13,'pedestrian guard belongs at the road edge');
+   assert.equal(surface(s,side*4.6),13,'outer parapet blocks the water edge');
   }
   const ramp=f.at(1,side*3.85);
   assert(bridgeWalkRise(ramp[0],ramp[2])<.12,'walk has a low access ramp');
  }
- assert.equal(cats[index(f.at(f.length/2,6))]&31,4,'old oversized side decks are retired');
+ for(let l=-9;l<=9;l+=.25)assert.equal(cats[index(f.at(f.length/2,l))]&31,4,'the lake stays connected below the deck');
+ assert.equal(cats[index(f.at(3,0))]&31,3,'the city approach remains on land');
+ assert.equal(cats[index(f.at(f.length-3,0))]&31,3,'the park approach remains on land');
  const middle=f.at(20,0);
  assert.equal(bridgeSpec.roadWidth,6);assert.equal(bridgeWalkRise(middle[0],middle[2]),0);
 });
