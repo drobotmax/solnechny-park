@@ -359,7 +359,148 @@
     return {x:x+dx*d,z:z+dz*d,heading:Math.atan2(dx*sign,-dz*sign),travel:time*speed+offset};
   }
 
-  const api={catalog,entries,build,clearRetiredGround,retired,orbitFrame,orbitRotor,ridePose,track,targetAt,targetPositions,dishes,makeVisitors,visitorPose};
+  function createVisitorCrowd(visitors, blocked) {
+    const radius=.28, step=1/60, lane=.35, range=2.1;
+    const states=[], byVisitor=new Map();
+    const distanceSquared=(x,z,a,b)=>(a-x)**2+(b-z)**2;
+    const angleDelta=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
+    const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
+    const visitorGap=(radius*2)**2;
+    let elapsed=0;
+
+    for (const visitor of visitors) {
+      const start=visitorPose(visitor,0);
+      const {x,z,dx,dz,length}=visitor;
+      const direction=Math.sin(start.heading)*dx-Math.cos(start.heading)*dz>0 ? 1 : -1;
+      const startAlong=(start.x-x)*dx+(start.z-z)*dz;
+      const pose={...start,speed:0,lookYaw:0,strideWeight:0};
+      const state={visitor,pose,direction,stall:0,visible:false};
+      // Search nearby points first. At route crossings several visitors may
+      // otherwise pick the same starting position, especially at endpoints.
+      for (let offset=0;offset<=Math.ceil(length/.32) && !state.visible;offset++) {
+        for (const sign of offset===0 ? [1] : [1,-1]) {
+          const along=clamp(startAlong+sign*offset*.32,0,length);
+          for (const across of [lane*direction,0,-lane*direction]) {
+            const a=x+dx*along-dz*across, b=z+dz*along+dx*across;
+            if (states.some(other=>distanceSquared(a,b,other.pose.x,other.pose.z)<visitorGap) || blocked(a,b,radius)) continue;
+            Object.assign(pose,{x:a,z:b});
+            state.visible=true;
+            break;
+          }
+          if (state.visible) break;
+        }
+      }
+      if (state.visible) states.push(state);
+      byVisitor.set(visitor,state.visible ? pose : null);
+    }
+
+    function tick(state, player) {
+      const {visitor,pose}=state;
+      const {x,z,dx,dz,length,speed}=visitor;
+      const along=(pose.x-x)*dx+(pose.z-z)*dz;
+      const across=(pose.z-z)*dx-(pose.x-x)*dz;
+      if ((state.direction>0 && along>=length-.04) || (state.direction<0 && along<=.04)) {
+        state.direction*=-1;
+        state.stall=0;
+      }
+      const sign=state.direction, fx=dx*sign, fz=dz*sign;
+      const nearby=states.filter(other=>other!==state &&
+        Math.abs(other.pose.x-pose.x)<range && Math.abs(other.pose.z-pose.z)<range);
+      if (player && Math.abs(player.x-pose.x)<range && Math.abs(player.z-pose.z)<range) {
+        nearby.push({pose:player,player:true});
+      }
+      let lateral=clamp((lane-sign*across)*2.8,-.85,.85);
+      let pace=1;
+      for (const other of nearby) {
+        const a=other.pose.x-pose.x, b=other.pose.z-pose.z;
+        const ahead=a*fx+b*fz, side=b*fx-a*fz;
+        if (ahead<-.43 || ahead>1.8 || Math.abs(side)>1) continue;
+        const facing=(Math.sin(other.pose.heading)*fx-Math.cos(other.pose.heading)*fz);
+        if (!other.player && ahead>.35 && facing>.65) {
+          if (Math.abs(side)<.48) pace=Math.min(pace,clamp((ahead-.4)/.65,.45,1));
+          continue;
+        }
+        const strength=clamp((1.8-ahead)/1.2,0,1)*clamp((1-Math.abs(side))/.5,0,1);
+        // The separation needed to pass may exceed the remaining space on
+        // the walker's right when someone is already standing in that lane.
+        const sideOfRoute=side+sign*across;
+        const preferred=(other.player ? sideOfRoute>.15 : side>.18) ? -1 : 1;
+        lateral+=preferred*strength*1.55;
+      }
+      lateral=clamp(lateral,-1.8,1.8);
+
+      // Sweep in fixed, short steps. Try the intended direction, closing
+      // back toward the route if the detour meets a wall or another walker.
+      const turn=Math.atan2(lateral,pace);
+      const turns=[turn,turn*.5,0,.75,-.75,1.57,-1.57];
+      const stride=speed*step*(.62+.38*pace);
+      let moved=0, heading=Math.atan2(fx,-fz);
+      for (const option of turns) {
+        const forward=Math.cos(option)*stride, side=Math.sin(option)*stride;
+        const nextAlong=clamp(along+sign*forward,0,length);
+        const nextSide=clamp(across+sign*side,-.82,.82);
+        const a=x+dx*nextAlong-dz*nextSide, b=z+dz*nextAlong+dx*nextSide;
+        const d=distanceSquared(a,b,pose.x,pose.z);
+        if (d<1e-8 || blocked(a,b,radius)) continue;
+        if (nearby.some(other=>{
+          const limit=other.player ? (radius+(player.radius??.30))**2 : visitorGap;
+          const after=distanceSquared(a,b,other.pose.x,other.pose.z);
+          return after<limit && after<=distanceSquared(pose.x,pose.z,other.pose.x,other.pose.z);
+        })) continue;
+        moved=Math.sqrt(d);
+        heading=Math.atan2(a-pose.x,pose.z-b);
+        pose.x=a;
+        pose.z=b;
+        if (forward>stride*.35) state.stall=0;
+        break;
+      }
+      // In a genuinely one-person section, the blocked walker eventually
+      // turns back. Yield at different times so pairs can leave in file.
+      state.stall+=step;
+      if (state.stall>1.05+(visitor.id%7)*.19 &&
+          ((sign>0 && along>.12) || (sign<0 && along<length-.12))) {
+        state.direction*=-1;
+        state.stall=0;
+      }
+      pose.speed=moved/step;
+      pose.travel+=moved;
+      const strideWeight=clamp(pose.speed/speed,0,1);
+      pose.strideWeight+=(strideWeight-pose.strideWeight)*.1;
+      pose.heading+=angleDelta(pose.heading,heading)*.115;
+      let look=0;
+      if (player && distanceSquared(pose.x,pose.z,player.x,player.z)<2.65**2) {
+        const toward=angleDelta(pose.heading,Math.atan2(player.x-pose.x,pose.z-player.z));
+        look=clamp(toward,-.92,.92)*clamp((2.2-Math.abs(toward))/.65,0,1);
+      }
+      pose.lookYaw+=(look-pose.lookYaw)*.085;
+    }
+
+    return {
+      update(dt,player) {
+        elapsed+=clamp(dt,0,.25);
+        while (elapsed+1e-10>=step) {
+          for (const state of states) tick(state,player);
+          elapsed-=step;
+        }
+      },
+      pose(visitor) { return byVisitor.get(visitor); },
+      blocked(x,z,otherRadius=.30,fromX,fromZ) {
+        const limit=(radius+otherRadius)**2;
+        const hasOrigin=Number.isFinite(fromX) && Number.isFinite(fromZ);
+        return states.some(({pose})=>{
+          const after=distanceSquared(x,z,pose.x,pose.z);
+          if (after>=limit) return false;
+          // A spawn or teleport can begin inside another walker. Permit
+          // only outward movement for each body intersecting the new point.
+          if (!hasOrigin) return true;
+          const before=distanceSquared(fromX,fromZ,pose.x,pose.z);
+          return before>=limit || after<=before;
+        });
+      }
+    };
+  }
+
+  const api={catalog,entries,build,clearRetiredGround,retired,orbitFrame,orbitRotor,ridePose,track,targetAt,targetPositions,dishes,makeVisitors,visitorPose,createVisitorCrowd};
   if (typeof module!=='undefined' && module.exports) module.exports=api;
   else root.ParkVenues=api;
 })(typeof window!=='undefined' ? window : globalThis);

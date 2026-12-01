@@ -229,6 +229,8 @@
     uniform vec4 uWakeRegion,uWakeSamples[${ParkWake.capacity}];
     uniform vec3 uEye;
     uniform vec4 uStroller;
+    uniform vec2 uVisitorContacts[6];
+    uniform int uVisitorContactCount;
     uniform vec4 uTrainContact[4],uFrame,uPavementFrame,uForestContactFrame;
     uniform vec4 uRampFrame,uRampShape,uForestJoin,uForestLegs;
     uniform vec2 uWestLeg;
@@ -474,6 +476,20 @@
           actorShade=max(actorShade,softShadow);
         }
         if(uStroller.w<2.5)contact+=actorShade*(1.-contact);
+        if(vDist<19. && uVisitorContactCount>0){
+          float shade=0.;
+          vec2 away=normalize(-SUN.xz);
+          for(int i=0;i<uVisitorContactCount;i++){
+            vec2 delta=vXZ-uVisitorContacts[i];
+            if(dot(delta,delta)>2.1)continue;
+            float heel=1.-smoothstep(.09,.37,length(delta));
+            float reach=clamp(dot(delta,away),0.,1.);
+            float sunShade=(1.-smoothstep(.07,.19+.10*reach,length(delta-away*reach)))*uDay;
+            float fade=1.-smoothstep(12.,17.,distance(uVisitorContacts[i],uEye.xz));
+            shade=max(shade,max(.26*heel,.26*sunShade)*fade);
+          }
+          contact+=shade*(1.-contact);
+        }
       }
       c*=1.-max(contact,furnitureShade);
       o=vec4(colorize(c*uLight,smoothstep(uFogNear,uFogFar,vDist)),1.);
@@ -486,11 +502,21 @@
     layout(location=2) in vec3 aColor;
     layout(location=3) in float aMaterial;
     uniform mat4 uView,uProj,uModel;
+    uniform bool uVisitorRig;
+    uniform mat4 uVisitorBones[` + ParkVisitorModel.boneCount + `];
     out vec3 vPos,vNormal,vColor,vLocal;
     flat out float vMaterial;
     out float vDistance;
-    void main(){vec4 world=uModel*vec4(aPos,1.),p=uView*world;gl_Position=uProj*p;
-      vPos=world.xyz;vLocal=aPos;vNormal=mat3(uModel)*aNormal;vColor=aColor;vMaterial=aMaterial;vDistance=-p.z;
+    void main(){
+      vec4 local=vec4(aPos,1.);vec3 normal=aNormal;
+      vMaterial=aMaterial;
+      if(uVisitorRig){
+        int tag=int(aMaterial)-32;
+        mat4 joint=uVisitorBones[tag & 15];
+        local=joint*local;normal=mat3(joint)*normal;vMaterial=tag>=16?20.:7.;
+      }
+      vec4 world=uModel*local,p=uView*world;gl_Position=uProj*p;
+      vPos=world.xyz;vLocal=aPos;vNormal=mat3(uModel)*normal;vColor=aColor;vDistance=-p.z;
       if(aMaterial==24.){
         vLocal=vec3(aColor.rg,aPos.y);
         vColor=mix(vec3(.49,.405,.30),vec3(.64,.615,.525),smoothstep(.61,.96,aColor.b));
@@ -700,11 +726,11 @@
     return u;
   }
   var P = program(PTS_VS, PTS_FS, ['uModel', 'uFocal', 'uMaxPt', 'uAnim', 'uInstanced', 'uDensity', 'uPointSun', 'uRound', 'uFoliage']);
-  var G = program(GROUND_VS, GROUND_FS, ['uGround', 'uAlbedo', 'uShadow', 'uAsphaltDetail', 'uEarthDetail', 'uPavementDistance', 'uPavementFrame', 'uForestContacts', 'uForestContactFrame', 'uEye', 'uStroller', 'uFrame', 'uTrainContact', 'uRampFrame', 'uRampShape', 'uRampPass', 'uForestJoin', 'uForestLegs', 'uWestLeg', 'uWaterMirror', 'uWoodlandFloor', 'uScenePixel', 'uMirrorStrength', 'uWakeRegion', 'uWakeSamples']);
-  var M = program(MESH_VS, MESH_FS, ['uEye', 'uModel', 'uTicketAtlas', 'uRideAtlas', 'uShoreAtlas', 'uVerandaAtlas', 'uPlanetariumAtlas', 'uCanopyShade', 'uBarkRelief', 'uShadeFrame', 'uMeshCoverage']);
+  var G = program(GROUND_VS, GROUND_FS, ['uGround', 'uAlbedo', 'uShadow', 'uAsphaltDetail', 'uEarthDetail', 'uPavementDistance', 'uPavementFrame', 'uForestContacts', 'uForestContactFrame', 'uEye', 'uStroller', 'uVisitorContacts[0]', 'uVisitorContactCount', 'uFrame', 'uTrainContact', 'uRampFrame', 'uRampShape', 'uRampPass', 'uForestJoin', 'uForestLegs', 'uWestLeg', 'uWaterMirror', 'uWoodlandFloor', 'uScenePixel', 'uMirrorStrength', 'uWakeRegion', 'uWakeSamples']);
+  var M = program(MESH_VS, MESH_FS, ['uEye', 'uModel', 'uVisitorRig', 'uVisitorBones[0]', 'uTicketAtlas', 'uRideAtlas', 'uShoreAtlas', 'uVerandaAtlas', 'uPlanetariumAtlas', 'uCanopyShade', 'uBarkRelief', 'uShadeFrame', 'uMeshCoverage']);
   gl.useProgram(M.prog);
   gl.uniform1f(M.uMeshCoverage, 1);
-  var mirrorMesh = program(MESH_VS, MIRROR_MESH_FS, ['uModel']);
+  var mirrorMesh = program(MESH_VS, MIRROR_MESH_FS, ['uModel', 'uVisitorRig', 'uVisitorBones[0]']);
   var mirrorPoint = program(MIRROR_POINT_VS, MIRROR_POINT_FS, ['uFocal']);
   var F = null;
   if (new URLSearchParams(location.search).get('scan') !== 'points') {
@@ -1564,7 +1590,10 @@
   var keys = {};
   var game = { mode: 'menu', milk: MILK_START, found: 0, time: 0, bottles: [], starveT: 0, lastTick: 0 };
   var outing = null, outingGPU = null, carouselGPU = null, horizonGPU = null, pausedMode = null;
-  var venues = null, orbiter = null, visitors = [], visitorTime = 0, survival = null;
+  var venues = null, orbiter = null, visitors = [], visitorCrowd = null, survival = null;
+  var visitorBones = new Float32Array(16 * ParkVisitorModel.boneCount);
+  var visitorContacts = new Float32Array(12);
+  var visitorDistances = new Float32Array(6);
   var combat = {pitch:-.10,x:0,y:0,drag:null,inside:false,locked:false,canCapture:!!stage.requestPointerLock,
     lockRequest:null,lockDenied:false,fire:new Set(),queued:null,precision:false,rightAim:false,wheelAt:0,wheelDelta:0};
   var photoInput = Object.freeze({});
@@ -1879,8 +1908,16 @@
   }
 
   function positionWalkTour(stop, id) {
-    if (!stop || outing.walkBlocked(stop[0],stop[1])) return;
-    Object.assign(car,{x:stop[0],z:stop[1],heading:stop[2]});
+    if (!stop) return;
+    var x=stop[0], z=stop[1];
+    if (outing.walkBlocked(x,z)) {
+      if (!visitorCrowd.blocked(x,z)) return;
+      var offset=[[.8,0],[-.8,0],[0,.8],[0,-.8],[.65,.65],[-.65,.65],[.65,-.65],[-.65,-.65]]
+        .find(function ([dx,dz]) { return !outing.walkBlocked(x+dx,z+dz); });
+      if (!offset) return;
+      x+=offset[0];z+=offset[1];
+    }
+    Object.assign(car,{x:x,z:z,heading:stop[2]});
     Object.assign(cam,{yaw:car.heading,orbit:0,pitch:.18,dist:5,top:false});
     if (id === 'safari') outing.trackDelivery();
   }
@@ -2168,7 +2205,7 @@
     return shoreMirror;
   }
 
-  function drawShoreReflection(view, fov, aspect, time, dock, far, vessels, rider) {
+  function drawShoreReflection(view, fov, aspect, time, dock, far, vessels, rider, showVisitors) {
     var target = shoreMirrorTarget();
     if (!target) return null;
     // Multiplying the view by the y=0 mirror keeps its projection aligned with the water pixels.
@@ -2212,6 +2249,9 @@
       var body = seatedModel(rider);
       part(outingGPU.body, body, outingGPU.body.n);
       part(outingGPU.seatedLegs, body, outingGPU.seatedLegs.n);
+    }
+    if (showVisitors) {
+      drawVisitors(mirrorMesh,function (x,y,z) { return nearby(x,z) && visible(x,y,z,1.1); },part);
     }
     gl.frontFace(gl.CCW);
 
@@ -2351,7 +2391,7 @@
       }
       if (mirrorStrength > 0) {
         reflection = drawShoreReflection(view, fov, aspect, time, reflectionCenter, reflectionRange,
-          outing.state.vessels, sailing ? seated : null);
+          outing.state.vessels, sailing ? seated : null, walkingMode);
       }
     }
     window.__stats.reflection = reflection;
@@ -2376,6 +2416,9 @@
     gl.uniform3fv(G.uEye,eye);
     var shadowKind = !walkingMode ? 0 : outing.state.mode === 'drive' ? 2 : seated ? 3 : 1;
     gl.uniform4f(G.uStroller,car.x,car.z,car.heading,shadowKind);
+    var contacts=walkingMode && !infectedWorld && !calibrationMode && state.natural ? nearbyVisitorContacts(eye) : 0;
+    gl.uniform1i(G.uVisitorContactCount,contacts);
+    if (contacts) gl.uniform2fv(G['uVisitorContacts[0]'],visitorContacts,0,contacts*2);
     waterWake.update(time,sailing ? outing.state.vehicle : null,car.v);
     gl.uniform4fv(G.uWakeRegion,waterWake.region);
     if (waterWake.region[3]>0) gl.uniform4fv(G.uWakeSamples,waterWake.samples,0,waterWake.region[3]*4);
@@ -2877,6 +2920,43 @@
     return {calls,triangles};
   }
 
+  function nearbyVisitorContacts(eye) {
+    // Keep just the nearest walkers in the fragment shader's small uniform array.
+    var count=0, capacity=visitorDistances.length;
+    for (var visitor of visitors) {
+      var pose=visitorCrowd.pose(visitor);
+      if (!pose) continue;
+      var distance=(pose.x-eye[0])**2+(pose.z-eye[2])**2;
+      if (distance>17*17 || count===capacity && distance>=visitorDistances[capacity-1]) continue;
+      var i=Math.min(count,capacity-1);
+      while (i>0 && distance<visitorDistances[i-1]) {
+        visitorDistances[i]=visitorDistances[i-1];
+        visitorContacts[i*2]=visitorContacts[i*2-2];
+        visitorContacts[i*2+1]=visitorContacts[i*2-1];
+        i--;
+      }
+      visitorDistances[i]=distance;
+      visitorContacts[i*2]=pose.x;visitorContacts[i*2+1]=pose.z;
+      count=Math.min(capacity,count+1);
+    }
+    return count;
+  }
+
+  function drawVisitors(program, visible, part) {
+    gl.uniform1i(program.uVisitorRig,1);
+    for (var visitor of visitors) {
+      var pose=visitorCrowd.pose(visitor);
+      if (!pose) continue;
+      var y=ParkMeshes.terrainHeight(pose.x,pose.z);
+      if (!visible(pose.x,y+.85,pose.z)) continue;
+      ParkVisitorModel.writePose(visitorBones,pose,visitor.id);
+      gl.uniformMatrix4fv(program['uVisitorBones[0]'],false,visitorBones);
+      var mesh=outingGPU['visitor'+visitor.color];
+      part(mesh,yawMat(pose.heading,pose.x,y,pose.z),mesh.n);
+    }
+    gl.uniform1i(program.uVisitorRig,0);
+  }
+
   function drawOuting(time, groundY, seated, view, fov, fogFar, playerCoverage,infectedWorld) {
     var activity = outing.state, n = 0, tris = 0;
     function part(mesh, transform) {
@@ -2912,16 +2992,6 @@
       if (ParkPerformance.visible(view,pose.x,y + offset,pose.z,radius,fov,aspect,fogFar)) {
         part(outingGPU[model],yawMat(pose.heading || 0,pose.x,y,pose.z));
       }
-    }
-    function drawWalker(pose, model, gait) {
-      var y=ParkMeshes.terrainHeight(pose.x,pose.z)+.83;
-      if (!ParkPerformance.visible(view,pose.x,y,pose.z,1.06,fov,aspect,Math.min(fogFar,58))) return;
-      var step=Math.sin(pose.travel*5.8)*gait;
-      var transform=yawMat(pose.heading,pose.x,y+Math.abs(step)*.071,pose.z);
-      part(outingGPU[model],transform);
-      [-1,1].forEach(function (side) {
-        part(outingGPU.leg,mat4mul(transform,pitchAt(step*side,side*.105,.022,0)));
-      });
     }
     if (infectedWorld) {
       var night=survival.state;
@@ -2967,10 +3037,9 @@
         });
       }
     } else {
-      visitors.forEach(function (visitor) {
-        var guest=ParkVenues.visitorPose(visitor,visitorTime);
-        drawWalker(guest,'visitor'+visitor.color,.35);
-      });
+      drawVisitors(M,function (x,y,z) {
+        return ParkPerformance.visible(view,x,y,z,1.1,fov,aspect,Math.min(fogFar,58));
+      },part);
     }
     var attraction=activity.visit.site;
     if (activity.mode==='attraction' && attraction.model!=='orbiter' && attraction.type!=='wheel' && attraction.type!=='jump' && attraction.type!=='slide') {
@@ -3152,6 +3221,7 @@
           }
         }
         else physics(STEP);
+        if (!surviving) visitorCrowd.update(STEP,walking && outing.state.mode==='walk' ? car : null);
         acc -= STEP;
       }
       gameTick(dt);
@@ -3180,7 +3250,6 @@
     duckTick(dt);
     syncDoomMusic();
     if (inPark() && !surviving) {
-      visitorTime+=dt;
       Dogs.update(dogs, dt, car);
       ParkZoo.update(zoo,dt);
       dogSoundTick(dt);
@@ -3954,7 +4023,7 @@
       loadImage('park/ground.png?v=20261020-approach2'),
       loadImage('park/albedo.jpg'),
       fetch('park/scans.json').then(function (r) { if (!r.ok) throw new Error('scans.json ' + r.status); return r.json(); }),
-      fetch('park/stream-manifest.json?v=20261201-woodland').then(function(r) {if(!r.ok) throw new Error('stream manifest '+r.status);return r.json();}),
+      fetch('park/stream-manifest.json?v=20261201-visitors').then(function(r) {if(!r.ok) throw new Error('stream manifest '+r.status);return r.json();}),
       loadImage('park/recorded-asphalt.webp').catch(function () { return null; }),
       loadImage('park/bark-relief.webp').catch(function () { return null; }),
       loadImage('park/woodland-floor.webp').catch(function () { return null; }),
@@ -4254,13 +4323,13 @@
     visitors=ParkVenues.makeVisitors([
       [[14,-397],[16.5,-380],[19.5,-366]],ParkCentralAlley.axis,ParkCentralAlley.westPath,
       ParkAvenueJunction.avenue,[[40,-198],[50,-194],[60,-189],[65,-159],[70,-139]],
-      [[30,-83],[60,-81],[81,-82],[110,-84],[139,-88]],[[105,144],[113,171],[116,188],[118,224]],waterfront
+      [[30,-83],[60,-81],[81,-82],[110,-84],[139,-88]],ParkIsland.forestWalk,waterfront
     ],blockedCircle);
+    visitorCrowd=ParkVenues.createVisitorCrowd(visitors,blockedCircle);
     function visitorNearby(x,z) {
       for (var visitor of visitors) {
-        if (Math.abs(visitor.x-x)>visitor.length+1.35 || Math.abs(visitor.z-z)>visitor.length+1.35) continue;
-        var pose=ParkVenues.visitorPose(visitor,visitorTime);
-        if (Math.hypot(x-pose.x,z-pose.z)>1.35) continue;
+        var pose=visitorCrowd.pose(visitor);
+        if (!pose || Math.hypot(x-pose.x,z-pose.z)>1.35) continue;
         return pose.x>180 ? 'Рыбаки обычно собираются у дальнего буйка.' : pose.z<-300
           ? 'За каруселями по аллее будет «Тропиканка», чуть дальше тир.'
           : 'На мини-карте розовыми отмечены аттракционы, золотыми кафе.';
@@ -4284,7 +4353,10 @@
       blocked: blockedCircle, height: ParkMeshes.terrainHeight, surface: catAt, water:openWater, changed: outingChanged,
       places: islandPlaces, fountain: park.scans[1].at, raceBest: readRaceBest(), saveRaceBest: saveRaceBest,
       playSound:sfx, step:footContact,
-      venues:venues,nearVisitor:visitorNearby
+      venues:venues,nearVisitor:visitorNearby,
+      pedestrianBlocked:function (x,z,radius,fromX,fromZ) {
+        return game.mode==='walk' && visitorCrowd.blocked(x,z,radius,fromX,fromZ);
+      }
     });
     var newModels = ParkOutingMeshes.models(ParkMeshes.Geometry,trainParts.wheel);
     outingGPU = Object.fromEntries(Object.entries(newModels).map(function (entry) { return [entry[0], uploadMeshData(entry[1])]; }));
@@ -4311,6 +4383,7 @@
       window.__photoUI = photoUI;
       window.__venues = venues;
       window.__visitors = visitors;
+      window.__visitorCrowd = visitorCrowd;
       window.__survival = survival;
       window.__combatAim = combatAim;
       window.__parkAudio = parkAudio;

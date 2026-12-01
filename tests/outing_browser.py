@@ -153,16 +153,15 @@ with sync_playwright() as playwright:
     print("hot dog and pause/resume", flush=True)
 
     dock = page.evaluate("ParkOuting.dock")
-    assert page.evaluate("""() => Array.from({length:26}, (_,i)=>ParkOuting.local(ParkOuting.dock,0,-i))
-      .every(p=>!__outing.walkBlocked(p.x,p.z))""")
     assert page.evaluate("""() => {
       const p=ParkOuting.local(ParkOuting.dock,0,-23);
       return __outing.cartBlocked(p.x,p.z,ParkOuting.dock.heading);
     }""")
-    near = page.evaluate("ParkOuting.local(ParkOuting.dock,0,-23.5)")
-    move_to(page, near["x"], near["z"], dock["heading"])
+    # Walk the full pier while visitors come and go on its centerline.
+    entrance = page.evaluate("ParkOuting.local(ParkOuting.dock,0,-.3)")
+    move_to(page, entrance["x"], entrance["z"], dock["heading"])
     page.keyboard.down("w")
-    page.wait_for_function("__outing.prompt()?.id==='fish'")
+    page.wait_for_function("__outing.prompt()?.id==='fish'", timeout=50_000)
     page.keyboard.up("w")
     action(page, "Забросить удочку")
     assert activity(page) == "fish"

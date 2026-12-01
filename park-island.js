@@ -37,6 +37,12 @@ const forestJunction = {
   approach: fromCrossing(westTrail[westTrail.length-2])
 };
 
+function alongForest(point, meters) {
+  const [dx,dz]=fromCrossing(point);
+  return [crossing[0]+dx*meters,crossing[1]+dz*meters];
+}
+const forestWalk=[alongForest(forestTrail[2],46),alongForest(forestTrail[2],19),crossing,alongForest(forestTrail[4],35)];
+
 const tours = Object.freeze({
   'east-bank': [285.87,-15.60,5.65],
   erik: [-117.62,67.15,5.55],
@@ -514,7 +520,7 @@ function clearsTree(x, z) {
   return Math.hypot(x - gateAt[0],z - gateAt[1]) < 2.35;
 }
 
-const api = {routes,tours,forestJunction,pavementMap,forestContactFootprints,entries,build,solid,replacesFence,replacesLamp,clearsTree};
+const api = {routes,tours,forestJunction,forestWalk,pavementMap,forestContactFootprints,entries,build,solid,replacesFence,replacesLamp,clearsTree};
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 else root.ParkIsland = api;
 })(typeof window !== 'undefined' ? window : globalThis);

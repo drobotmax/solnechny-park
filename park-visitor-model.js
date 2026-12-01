@@ -1,0 +1,158 @@
+// Articulated park visitors. Each outfit uses one mesh and one draw call.
+(function (root) {
+  'use strict';
+
+  const outfits = [
+    {coat:[.61,.24,.18], trim:[.33,.15,.11], shirt:[.89,.74,.55], pants:[.23,.30,.36], skin:[.76,.52,.37], hair:[.22,.14,.10], width:.42, rise:.56},
+    {coat:[.40,.49,.32], trim:[.23,.31,.22], shirt:[.70,.70,.54], pants:[.29,.24,.20], skin:[.58,.37,.26], hair:[.16,.12,.10], width:.45, rise:.59},
+    {coat:[.78,.52,.20], trim:[.43,.29,.17], shirt:[.32,.38,.41], pants:[.19,.26,.32], skin:[.83,.62,.46], hair:[.40,.27,.17], width:.40, rise:.54},
+    {coat:[.36,.37,.56], trim:[.23,.23,.36], shirt:[.76,.48,.37], pants:[.27,.24,.32], skin:[.68,.44,.33], hair:[.25,.18,.16], width:.41, rise:.58},
+    {coat:[.22,.49,.48], trim:[.16,.31,.30], shirt:[.83,.81,.67], pants:[.35,.34,.30], skin:[.85,.64,.46], hair:[.39,.31,.24], width:.44, rise:.57}
+  ];
+  const sole = [.65,.62,.54], ink = [.14,.15,.16];
+  const boneCount = 10, tau = Math.PI * 2;
+  const thigh = .397, shin = .399, ankle = .084;
+
+  // The ordinary mesh format stores one flat material per vertex. Only this
+  // draw path decodes its low four bits as a joint; bit 4 selects woven cloth.
+  function build(g, style, octagon, loft) {
+    const {coat, trim, shirt, pants, skin, hair, width, rise} = outfits[style];
+    const material = (joint, cloth) => 32 + joint + (cloth ? 16 : 0);
+    function rings(joint, color, cloth, sections) {
+      loft(g, sections.map(([y,w,d,z=0]) => octagon(0,y,z,w,d,Math.min(w,d)*.21)),color,material(joint,cloth));
+    }
+    function seam(joint, a, b, thickness, color, cloth=true) {
+      g.beam(a,b,thickness,color,material(joint,cloth),5);
+    }
+    function box(joint, x, y, z, w, h, d, color, cloth=false) {
+      g.box(x,y,z,w,h,d,color,material(joint,cloth));
+    }
+
+    const hem = style===3 ? -.115 : style===2 ? .105 : .046;
+    rings(0,pants,true,[[-.026,.33,.213],[.126,.35,.225]]);
+    rings(0,coat,true,[[hem,width*.87,.24],[hem+.044,width*.89,.25],
+      [rise*.63,width*.99,.273,-.004],[rise-.105,width,.252],[rise-.038,width*.60,.187]]);
+    rings(0,trim,true,[[hem-.005,width*.87,.243],[hem+.022,width*.89,.253]]);
+    rings(0,shirt,true,[[rise-.071,.213,.191],[rise+.010,.168,.153]]);
+    seam(0,[0,hem+.032,-.127],[0,rise*.64,-.143],.006,trim);
+    seam(0,[0,rise*.64,-.143],[0,rise-.041,-.094],.006,trim);
+    for (const s of [-1,1]) {
+      seam(0,[s*.063,hem+.104,-.127],[s*width*.35,hem+.152,-.121],.007,trim);
+    }
+    if (style===0 || style===3) {
+      // A folded scarf, with its loose end cut on the bias.
+      rings(0,shirt,true,[[rise-.087,.245,.212],[rise+.010,.201,.172]]);
+      g.quad([.018,rise-.057,-.123],[.092,rise-.057,-.116],
+        [.100,rise-.125,-.145],[.031,rise-.125,-.146],shirt,material(0,true));
+      g.quad([.031,rise-.125,-.146],[.100,rise-.125,-.145],
+        [.108,rise-.247,-.148],[.043,rise-.227,-.149],shirt,material(0,true));
+    }
+    if (style===1) {
+      seam(0,[-.10,rise-.022,-.095],[.138,.115,-.144],.019,trim);
+      box(0,.148,.10,-.105,.157,.129,.095,[.44,.30,.20],true);
+      box(0,.148,.139,-.155,.152,.052,.013,[.56,.39,.25],true);
+    }
+    if (style===2) {
+      for (const y of [.217,.291,.365]) seam(0,[-.142,y,-.123],[.142,y,-.123],.006,trim);
+    }
+    if (style===4) {
+      for (let i=0;i<3;i++) box(0,0,.25+i*.049,-.137,.31,.016,.012,shirt,true);
+    }
+
+    rings(1,skin,false,[[-.037,.112,.119],[.065,.127,.130,-.004]]);
+    rings(1,skin,false,[[.031,.121,.133,-.024],[.070,.174,.176,-.023],
+      [.156,.211,.202,-.012],[.228,.215,.202],[.276,.170,.176,.004]]);
+    const hairline = [.206,.211,.181,.12,.098,.095,.127,.177];
+    const edge = octagon(0,.2,.004,.224,.216,.045).map(([x,,z],i)=>[x,hairline[i],z]);
+    loft(g,[edge,octagon(0,.249,.011,.231,.222,.047),octagon(0,.291,.014,.169,.170,.043)],hair,material(1,false));
+    for (const s of [-1,1]) {
+      box(1,s*.105,.137,-.002,.032,.052,.038,skin);
+      box(1,s*.045,.162,-.116,.027,.013,.008,ink);
+      seam(1,[s*.029,.180,-.116],[s*.068,.185,-.109],.005,hair,false);
+    }
+    const nose = [0,.128,-.143];
+    g.tri([0,.164,-.117],[-.020,.124,-.115],nose,skin,material(1,false));
+    g.tri([0,.164,-.117],nose,[.018,.124,-.115],skin,material(1,false));
+    seam(1,[-.022,.092,-.115],[.023,.093,-.115],.0035,[.47,.31,.26],false);
+    if (style===1 || style===3) {
+      rings(1,hair,false,[[.139,.123,.103,.102],[.217,.164,.140,.123],[.259,.108,.101,.116]]);
+    }
+    if (style===2) {
+      rings(1,trim,true,[[.207,.244,.232],[.250,.249,.242],[.310,.172,.170,.007],[.330,.092,.101,.012]]);
+      rings(1,shirt,true,[[.206,.247,.239],[.235,.251,.244]]);
+    }
+    if (style===0) {
+      rings(1,trim,true,[[.232,.231,.228],[.274,.224,.213],[.302,.142,.151,.010]]);
+      box(1,0,.240,-.107,.197,.016,.113,trim,true);
+    }
+    if (style===4) {
+      for (const s of [-1,1]) box(1,s*.047,.160,-.121,.072,.035,.012,[.16,.22,.22]);
+      seam(1,[-.023,.167,-.126],[.023,.167,-.126],.006,ink,false);
+    }
+
+    for (let i=0;i<2;i++) {
+      const arm=2+i, upper=4+i, lower=6+i, foot=8+i;
+      rings(arm,style===2 ? shirt : coat,true,[[-.380,.092,.106,-.035],[-.255,.113,.128,-.011],
+        [-.091,.135,.145],[.019,.147,.148],[.045,.092,.106]]);
+      rings(arm,trim,true,[[-.383,.095,.108,-.035],[-.348,.101,.112,-.033]]);
+      rings(arm,skin,false,[[-.472,.063,.064,-.050],[-.436,.083,.088,-.051],[-.374,.074,.079,-.036]]);
+      rings(upper,pants,true,[[-thigh-.022,.123,.144],[-.30,.137,.157],[-.15,.152,.170],[.043,.166,.184]]);
+      rings(lower,pants,true,[[-shin+.015,.105,.125,.007],[-.209,.121,.140,.011],[-.076,.135,.148],[.025,.125,.142]]);
+      rings(lower,trim,true,[[-shin+.010,.109,.129,.008],[-shin+.045,.113,.132,.008]]);
+      rings(foot,sole,false,[[-ankle,.138,.245,-.048],[-ankle+.018,.143,.255,-.050]]);
+      rings(foot,style===1 || style===3 ? trim : shirt,false,[[-.066,.142,.251,-.050],
+        [-.039,.139,.242,-.052],[.034,.103,.127,.001]]);
+      seam(foot,[-.038,-.011,-.083],[.038,-.011,-.077],.005,sole,false);
+    }
+  }
+
+  // Column-major yaw * pitch, matching the park's local forward direction -Z.
+  function joint(out, index, x, y, z, pitch=0, yaw=0) {
+    const k=index*16, c=Math.cos(pitch), s=Math.sin(pitch), a=Math.cos(yaw), b=Math.sin(yaw);
+    out[k]=a; out[k+1]=0; out[k+2]=b; out[k+3]=0;
+    out[k+4]=-b*s; out[k+5]=c; out[k+6]=a*s; out[k+7]=0;
+    out[k+8]=-b*c; out[k+9]=-s; out[k+10]=a*c; out[k+11]=0;
+    out[k+12]=x; out[k+13]=y; out[k+14]=z; out[k+15]=1;
+  }
+
+  function writePose(out, pose, id) {
+    const stride=1.08+(id%6)*.035, weight=pose.strideWeight;
+    const phase=pose.travel/stride+(id%11)*.137;
+    const beat=Math.cos(tau*phase)*weight, torsoYaw=-beat*.058;
+    const sway=Math.sin(tau*phase)*.018*weight;
+    const hip=.872-(.043+.033*Math.cos(2*tau*(phase-.025)))*weight;
+    const {width,rise}=outfits[id%outfits.length];
+    joint(out,0,sway,hip,0,.026*weight,torsoYaw);
+    joint(out,1,sway,hip+rise,.010*weight,.012*weight,torsoYaw*.30+pose.lookYaw);
+    for (let i=0;i<2;i++) {
+      const side=i===0 ? -1 : 1;
+      const cycle=phase+i*.5-Math.floor(phase+i*.5), stance=.55;
+      let footZ, lift=0, shoePitch=0;
+      if (cycle<stance) {
+        // The heel stays at a fixed point on the path as the root advances.
+        footZ=(cycle-stance*.5)*stride;
+      } else {
+        const t=(cycle-stance)/(1-stance), arc=Math.sin(Math.PI*t);
+        footZ=(.5-t*t*(3-2*t))*stance*stride;
+        lift=.112*arc*weight;
+        shoePitch=-.17*Math.sin(t*tau)*weight;
+      }
+      footZ*=weight;
+      const ankleY=ankle+lift, down=hip-ankleY;
+      const reach=(down*down+footZ*footZ-thigh*thigh-shin*shin)/(2*thigh*shin);
+      const bend=Math.acos(Math.max(-1,Math.min(1,reach)));
+      const upper=Math.atan2(-footZ,down)+Math.atan2(shin*Math.sin(bend),thigh+shin*Math.cos(bend));
+      const hipX=side*.096;
+      joint(out,4+i,hipX,hip,0,upper);
+      joint(out,6+i,hipX,hip-thigh*Math.cos(upper),-thigh*Math.sin(upper),upper-bend);
+      joint(out,8+i,hipX,ankleY,footZ,shoePitch);
+      const shoulder=side*(width*.5+.023);
+      joint(out,2+i,sway+shoulder*Math.cos(torsoYaw),hip+rise-.103,shoulder*Math.sin(torsoYaw),
+        .038+beat*side*(.27+(id%3)*.025),torsoYaw);
+    }
+  }
+
+  const api={boneCount,variantCount:outfits.length,build,writePose};
+  if (typeof module!=='undefined' && module.exports) module.exports=api;
+  else root.ParkVisitorModel=api;
+})(typeof window!=='undefined' ? window : globalThis);
