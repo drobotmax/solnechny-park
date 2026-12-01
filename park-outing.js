@@ -423,8 +423,8 @@
 
     function walk(dt, keys, yaw, speedMul, stamina) {
       if (!dt) return;
-      const forward = Number(!!keys.up) - Number(!!keys.down) + (keys.moveForward || 0);
-      const right = Number(!!keys.right) - Number(!!keys.left) + (keys.moveRight || 0);
+      const forward = Number(keys.up || 0) - Number(keys.down || 0) + (keys.moveForward || 0);
+      const right = Number(keys.right || 0) - Number(keys.left || 0) + (keys.moveRight || 0);
       const moving = Math.hypot(forward, right);
       state.exhausted = actor.stamina <= 0 || (state.exhausted && actor.stamina < stamina * .30);
       const wantsSprint = !!((keys.turbo || keys.moveSprint) && moving && !state.exhausted);
@@ -462,13 +462,13 @@
 
     function drive(dt, keys, speedMul) {
       const vehicle = state.vehicle, biking = vehicle.kind === 'bike';
-      const pedal = Number(!!keys.up) - Number(!!keys.down);
-      const steering = Number(!!keys.right) - Number(!!keys.left);
+      const pedal = Number(keys.up || 0) - Number(keys.down || 0);
+      const steering = Number(keys.right || 0) - Number(keys.left || 0);
       actor.steer = approach(actor.steer, steering, 6 * dt);
       const surface = world.surface(actor.x, actor.z);
       const paved = [2, 3, 9, 11].includes(surface);
       const top = biking ? (paved ? 5.8 : 3.8) : (paved ? 7.4 : 3.9);
-      const target = pedal < 0 ? (biking ? -1.35 : -2.5) : pedal * top * speedMul;
+      const target = pedal * (pedal < 0 ? (biking ? 1.35 : 2.5) : top * speedMul);
       const slowing = actor.v * pedal < 0 || keys.down && keys.up;
       const rate = slowing ? 11 : pedal ? 4.5 : 4;
       actor.v = approach(actor.v, target, rate * dt);
@@ -492,9 +492,9 @@
         if (angling.phase === 'reeling') reelFish(dt,keys.up && !keys.down);
         return;
       }
-      const paddle = Number(!!keys.up) - Number(!!keys.down);
-      const steering = Number(!!keys.right) - Number(!!keys.left);
-      const target = keys.turbo ? 0 : paddle < 0 ? -1.45 : paddle * vessel.speed * speedMul;
+      const paddle = Number(keys.up || 0) - Number(keys.down || 0);
+      const steering = Number(keys.right || 0) - Number(keys.left || 0);
+      const target = keys.turbo ? 0 : paddle * (paddle < 0 ? 1.45 : vessel.speed * speedMul);
       if(vessel.kind==='boat'){
         const requested=keys.turbo?0:paddle?1:steering?.65:0;
         vessel.strokePower=(vessel.strokePower||0)+(requested-(vessel.strokePower||0))*response;
@@ -533,8 +533,8 @@
         walkVX=walkVZ=actor.v=0;
         return;
       }
-      const forward=Number(!!keys.up)-Number(!!keys.down)+(keys.moveForward||0);
-      const right=Number(!!keys.right)-Number(!!keys.left)+(keys.moveRight||0);
+      const forward=Number(keys.up||0)-Number(keys.down||0)+(keys.moveForward||0);
+      const right=Number(keys.right||0)-Number(keys.left||0)+(keys.moveRight||0);
       const power=Math.hypot(forward,right);
       const along=Math.sin(yaw), across=Math.cos(yaw);
       const dx=forward*along+right*across,dz=-forward*across+right*along;

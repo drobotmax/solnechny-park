@@ -1760,7 +1760,8 @@
 
   var car = { x: 0, z: 0, heading: 0, v: 0, odo: 0, wheelTravel: 0, steer: 0, stamina: STAMINA };
   var cam = { yaw: 0, orbit: 0, pitch: 0.28, dist: 4.4, top: false, shake: 0, fov: FOV0, footReach: 1 };
-  var keys = {};
+  var manualKeys = {}, keys = manualKeys;
+  var gamepad = ParkGamepad.create(navigator), padFrame = null, padHud = false;
   var game = { mode: 'menu', milk: MILK_START, found: 0, time: 0, bottles: [], starveT: 0, lastTick: 0 };
   var skateArt = null;
   var outing = null, outingGPU = null, carouselGPU = null, horizonGPU = null, pausedMode = null;
@@ -1805,7 +1806,7 @@
     precision:toggleCombatPrecision,
     captureMouse:function () { captureCombatMouse(true); },
     move:function (right,forward,sprint) {
-      keys.moveRight=right;keys.moveForward=forward;keys.moveSprint=sprint;
+      manualKeys.moveRight=right;manualKeys.moveForward=forward;manualKeys.moveSprint=sprint;
     },
     look:function (dx,dy) { if (combatActive()) turnCombat(dx,dy,true); },
     nextWave:function () { if (combatActive()) survival.nextWave(); },
@@ -1824,7 +1825,7 @@
   function combatActive() { return game.mode==='survival' && survival && !survival.state.over; }
 
   function combatPrecision() {
-    return combatActive() && survival.state.weapon!=='axe' && (combat.precision || combat.rightAim);
+    return combatActive() && survival.state.weapon!=='axe' && (combat.precision || combat.rightAim || !!padFrame?.held('lt'));
   }
 
   function toggleCombatPrecision() {
@@ -1855,6 +1856,10 @@
   }
 
   function clearKeys() {
+    gamepad.reset();
+    padFrame = null;
+    padHud = false;
+    keys = manualKeys;
     Object.keys(keys).forEach(function (k) { keys[k] = false; });
     combat.queued=combat.drag=null;
     combat.inside=combat.precision=combat.rightAim=false;
@@ -1970,8 +1975,8 @@
 
   function physics(dt) {
     var starving = game.mode === 'play' && game.milk <= 0;
-    var fwd = keys.up && !starving, back = keys.down && !starving;
-    var steerIn = starving ? 0 : (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+    var fwd = starving ? 0 : Number(keys.up || 0), back = starving ? 0 : Number(keys.down || 0);
+    var steerIn = starving ? 0 : Number(keys.right || 0) - Number(keys.left || 0);
     car.steer += (steerIn - car.steer) * (1 - Math.exp(-dt * 10));        // a hand on the handle, not a switch
 
     var surf = SURF[catAt(car.x, car.z)] || [0.6, 2.4];
@@ -1979,16 +1984,20 @@
     if (turbo) car.stamina = Math.max(0, car.stamina - dt);
     else car.stamina = Math.min(STAMINA, car.stamina + REGEN * dt);
     var top = (turbo ? TURBO : RUN) * state.speedMul * surf[0];
+    var target = top * fwd;
 
     if (fwd && back) {
       car.v = Math.sign(car.v) * Math.max(0, Math.abs(car.v) - BRAKE * dt);
     } else if (fwd && !back) {
       if (car.v < 0) car.v = Math.min(0, car.v + BRAKE * dt);
-      else if (car.v < top) car.v = Math.min(top, car.v + PUSH * state.speedMul * (turbo ? 1.6 : 1) * dt * (1 - 0.6 * car.v / Math.max(top, 0.1)));
-      else car.v = Math.max(top, car.v - surf[1] * 2 * dt);           // rolled onto grass
+      else if (car.v < target) car.v = Math.min(target, car.v + PUSH * fwd * state.speedMul * (turbo ? 1.6 : 1) * dt * (1 - 0.6 * car.v / Math.max(target, 0.1)));
+      else car.v = Math.max(target, car.v - surf[1] * 2 * dt);
     } else if (back && !fwd) {
       if (car.v > 0) car.v = Math.max(0, car.v - BRAKE * dt);
-      else car.v = Math.max(-REVERSE * state.speedMul, car.v - PUSH * dt);
+      else {
+        var reverse = -REVERSE * state.speedMul * back;
+        car.v = car.v > reverse ? Math.max(reverse, car.v - PUSH * back * dt) : Math.min(reverse, car.v + surf[1] * 2 * dt);
+      }
     } else {
       var drag = surf[1] + 0.04 * car.v * car.v;
       car.v = car.v > 0 ? Math.max(0, car.v - drag * dt) : Math.min(0, car.v + drag * dt);
@@ -2454,7 +2463,7 @@
 
   ['pointerup','click','keydown'].forEach(type=>document.addEventListener(type,unlockParkAudio,true));
   document.addEventListener('visibilitychange',function () {
-    if (document.hidden && combatActive()) clearKeys();
+    if (document.hidden) clearKeys();
     if (!document.hidden && game.mode==='menu' && !pausedMode && outing && walkProfile.mode==='ready') {
       walkProfile.refresh().then(function (changed) {if (changed) returnToSavedWalk();});
     }
@@ -3836,6 +3845,7 @@
     if (elapsed && inPark() && useAdaptiveResolution() && resolution.sample(elapsed,window.__stats.gpuMs)) place();
     if (benchmark) {dt=0;benchmarkTick();}
     if (streamTest) {dt=0;streamTestTick();}
+    updateGamepad(now, dt);
     var walking=playerMode(), surviving=game.mode==='survival';
     if (inPark()) {
       acc += dt;
@@ -3882,7 +3892,7 @@
       ParkAvenueTrain.update(avenueTrain, dt, walking ? outing.trainObstacles() : car, walking ? ParkOuting.stops : undefined);
     }
     if (game.mode==='walk') {outing.tick(dt, STAMINA);checkWalkProgress(now);}
-    if (photoUI.camera.open) photoUI.step(dt,keys);
+    if (photoUI.camera.open) photoUI.step(dt,manualKeys);
     // The walking camera keeps its own bearing. Vehicles get a chase camera.
     var mode = walking ? outing.state.mode : '';
     var chase = !pausedMode && (!walking || steerable(mode) || mode === 'train' || mode === 'carousel' || mode==='attraction' || mode==='cafe');
@@ -3890,7 +3900,7 @@
       var dy = car.heading + (outingYaw[mode] || 0) - cam.yaw;
       dy = Math.atan2(Math.sin(dy), Math.cos(dy));
       cam.yaw += dy * Math.min(1, dt * 4);
-      if (!drag && Math.abs(car.v) > 0.3 && game.mode !== 'menu') cam.orbit *= Math.exp(-dt * 1.5);
+      if (!drag && !padFrame?.look.x && Math.abs(car.v) > 0.3 && game.mode !== 'menu') cam.orbit *= Math.exp(-dt * 1.5);
     }
     cam.shake *= Math.exp(-dt * 10);
     var turboFov = mode === 'walk' ? outing.state.sprinting : !!(mode !== 'sail' && keys.turbo && car.stamina > 0 && keys.up);
@@ -4166,18 +4176,116 @@
 
   // ------------------------------------------------------------- control ---
 
+  var padHint = $('padMenuHint');
+
+  function backOrPause() {
+    if (photoUI.camera.open) photoUI.close();
+    else if (inPark()) showMenu();
+    else if (menuView !== 'home') setMenuView('home',true);
+    else if (pausedMode) resumeGame();
+    else if (game.mode === 'over') showMenu();
+  }
+
+  function updateGamepad(now, dt) {
+    const pad = document.hasFocus() ? gamepad.poll(now) : null;
+    keys = manualKeys;
+    padFrame = pad;
+    if (padHint.hidden === gamepad.connected) {
+      padHint.hidden = !gamepad.connected;
+      if (!gamepad.connected) document.body.classList.remove('gamepad-nav');
+    }
+    if (!pad) {
+      if (combat.fire.delete('gamepad') && !combat.fire.size) {
+        combat.queued = null;
+        survival?.cancelAttack();
+      }
+      if (!gamepad.connected) padHud = false;
+      return;
+    }
+    if (photoUI.album.open) {
+      if (pad.pressed('back') || pad.pressed('start')) photoUI.album.close();
+      else ParkGamepad.navigate(pad, photoUI.album);
+      return;
+    }
+    if (pad.pressed('start')) {
+      if (pausedMode) resumeGame();
+      else if (inPark() || game.mode === 'over') showMenu();
+      else $('walk').click();
+      return;
+    }
+    if (!inPark()) {
+      if (pad.pressed('back')) backOrPause();
+      else ParkGamepad.navigate(pad, $('card'));
+      if (pad.pressed('confirm') && state.sound && !parkAudio.ready()) parkAudio.unlock().then(audio);
+      return;
+    }
+    if (game.mode === 'survival' && survival.state.over) {
+      if (pad.pressed('back')) showParkMenu();
+      else ParkGamepad.navigate(pad, $('survivalEnd'));
+      return;
+    }
+    const look = pad.look;
+    const zoomStep = Number(pad.pressed('rb')) - Number(pad.pressed('lb'));
+    if (photoUI.camera.open) {
+      if (pad.pressed('back') || pad.pressed('north')) { photoUI.close(); return; }
+      photoUI.drag(-look.x * dt * 300, -look.y * dt * 250);
+      if (zoomStep) photoUI.zoom(photoUI.camera.zoom * 2 ** zoomStep);
+      if (pad.pressed('confirm') || pad.pressed('rt')) photoUI.shutter();
+      return;
+    }
+    if (game.mode === 'walk' && outing.state.visit.site) {
+      if (pad.pressed('back')) interactOuting();
+      else ParkGamepad.navigate(pad, $('galleryTargets'), $('venueInfo'));
+      return;
+    }
+    if (pad.pressed('view') && !combatActive()) {
+      padHud = !padHud;
+      if (!padHud) { stage.focus({preventScroll:true}); return; }
+    }
+    if (padHud) {
+      if (pad.pressed('back')) { padHud = false; stage.focus({preventScroll:true}); }
+      else ParkGamepad.navigate(pad, $('hud'), $('outingPrompt'), $('gameCorner'));
+      return;
+    }
+    if (pad.pressed('back')) { backOrPause(); return; }
+    keys = ParkGamepad.movement(manualKeys, pad, pad.held('sprint') || (!combatActive() && pad.held('rt')));
+    if (combatActive()) {
+      if (zoomStep) cycleCombatWeapon(zoomStep);
+      if (look.x || look.y || pad.pressed('rt') || pad.pressed('lt')) turnCombat(look.x * dt * 550, look.y * dt * 410);
+      combatTrigger('gamepad', pad.held('rt'));
+      if (pad.pressed('west')) survival.reload();
+      if (pad.pressed('north')) survival.rearm();
+      if (pad.pressed('confirm')) survival.nextWave();
+      return;
+    }
+    cam.orbit += look.x * dt * 2.45;
+    if (look.y) cam.pitch = Math.max(.03, Math.min(1.4, cam.pitch + look.y * dt * 1.45));
+    if (zoomStep) cam.dist = clampDist(cam.dist * 1.3 ** -zoomStep);
+    if (pad.pressed('west')) cam.top = !cam.top;
+    if (pad.pressed('north')) photoUI.toggle();
+    else if (pad.pressed('confirm') && game.mode === 'walk') interactOuting();
+  }
+
+  function cycleCombatWeapon(step) {
+    const slots = ParkSurvival.slots, index = slots.indexOf(survival.state.weapon);
+    selectCombatWeapon(slots[(index + step + slots.length) % slots.length]);
+  }
+
+  window.addEventListener('gamepaddisconnected', e => gamepad.disconnect(e.gamepad.index));
+  function useManualControls() {
+    padHud = false;
+    document.body.classList.remove('gamepad-nav');
+  }
+  document.addEventListener('pointerdown', useManualControls, true);
   var KEYMAP = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ShiftLeft: 'turbo', ShiftRight: 'turbo' };
   document.addEventListener('keydown', function (e) {
+    useManualControls();
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (photoUI.album.open) return;
     var field = e.target.matches?.('input, select, textarea') || e.target.isContentEditable;
     if (e.code === 'Escape' && !e.repeat) {
       e.preventDefault();
-      if (photoUI.camera.open) photoUI.close();
-      else if (inPark()) showMenu();
-      else if (menuView !== 'home') setMenuView('home',true);
-      else if (pausedMode) resumeGame();
-      else if (game.mode === 'over') showMenu();
+      backOrPause();
       return;
     }
     if (field) {
@@ -4209,7 +4317,7 @@
       return;
     }
     var k = KEYMAP[e.code];
-    if (k) { keys[k] = true; e.preventDefault(); }
+    if (k) { manualKeys[k] = true; e.preventDefault(); }
     if (game.mode==='survival') {
       if (e.code==='Space' && !e.target.closest('button')) {
         e.preventDefault();
@@ -4223,8 +4331,8 @@
           if (survival.nextWave()) e.preventDefault();
         }
       }
-      if (e.code==='KeyQ') keys.lookLeft=true;
-      if (e.code==='KeyE') keys.lookRight=true;
+      if (e.code==='KeyQ') manualKeys.lookLeft=true;
+      if (e.code==='KeyE') manualKeys.lookRight=true;
       return;
     }
     if (photoUI.camera.open) {
@@ -4243,17 +4351,17 @@
   });
   document.addEventListener('keyup', function (e) {
     var k = KEYMAP[e.code];
-    if (k) keys[k] = false;
+    if (k) manualKeys[k] = false;
     if (e.code==='Space') combatTrigger('space',false);
-    if (e.code==='KeyQ') keys.lookLeft=false;
-    if (e.code==='KeyE') keys.lookRight=false;
+    if (e.code==='KeyQ') manualKeys.lookLeft=false;
+    if (e.code==='KeyE') manualKeys.lookRight=false;
   });
   window.addEventListener('blur', clearKeys);
 
   document.querySelectorAll('#pad button').forEach(function (b) {
     var k = b.dataset.k;
-    function on(e) { e.preventDefault(); if (k === 'view') { cam.top = !cam.top; return; } keys[k] = true; b.classList.add('on'); try { b.setPointerCapture(e.pointerId); } catch (err) { /* ok */ } }
-    function off() { if (k !== 'view') { keys[k] = false; b.classList.remove('on'); } }
+    function on(e) { e.preventDefault(); if (k === 'view') { cam.top = !cam.top; return; } manualKeys[k] = true; b.classList.add('on'); try { b.setPointerCapture(e.pointerId); } catch (err) { /* ok */ } }
+    function off() { if (k !== 'view') { manualKeys[k] = false; b.classList.remove('on'); } }
     b.addEventListener('pointerdown', on);
     b.addEventListener('pointerup', off);
     b.addEventListener('pointercancel', off);
@@ -4436,8 +4544,7 @@
       if (Math.sign(delta)!==Math.sign(combat.wheelDelta)) combat.wheelDelta=0;
       combat.wheelDelta+=delta;
       if (Math.abs(combat.wheelDelta)<32) return;
-      var slots=ParkSurvival.slots,index=slots.indexOf(survival.state.weapon);
-      selectCombatWeapon(slots[(index+Math.sign(combat.wheelDelta)+slots.length)%slots.length]);
+      cycleCombatWeapon(Math.sign(combat.wheelDelta));
       combat.wheelAt=now;combat.wheelDelta=0;
       return;
     }
@@ -4709,7 +4816,7 @@
       loadImage('park/ground.png?v=20261020-approach2'),
       loadImage('park/albedo.jpg'),
       fetch('park/scans.json').then(function (r) { if (!r.ok) throw new Error('scans.json ' + r.status); return r.json(); }),
-      fetch('park/stream-manifest.json?v=20261201-joined-shores').then(function(r) {if(!r.ok) throw new Error('stream manifest '+r.status);return r.json();}),
+      fetch('park/stream-manifest.json?v=20261201-gamepad').then(function(r) {if(!r.ok) throw new Error('stream manifest '+r.status);return r.json();}),
       loadImage('park/recorded-asphalt.webp').catch(function () { return null; }),
       loadImage('park/bark-relief.webp').catch(function () { return null; }),
       loadImage('park/woodland-floor.webp').catch(function () { return null; }),

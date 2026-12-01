@@ -15,6 +15,18 @@ test('opposing controls brake faster than normal coasting',()=>{
  const c=setup();c.car.v=4;c.keys={up:true,down:true};c.physics(.1);
  assert(Math.abs(c.car.v-3.2)<1e-9);
 });
+test('easing a gamepad stick slows the stroller without snapping to the new speed',()=>{
+ const c=setup();
+ for(const [speed,input] of [[3,{up:.25,right:.4}],[-1.6,{down:.25,left:.4}]]) {
+  c.car.v=speed;
+  c.car.steer=0;
+  c.keys=input;
+  c.physics(1/120);
+  assert(Math.abs(c.car.v)<Math.abs(speed));
+  assert(Math.abs(c.car.v-speed)<.1);
+  assert(Math.abs(c.car.steer)>0 && Math.abs(c.car.steer)<.4);
+ }
+});
 test('fixed-step simulation gives the same distance at 30, 60 and 120 fps',()=>{
  function travel(fps){const c=setup();for(let f=0;f<fps*3;f++)for(let i=0;i<120/fps;i++)c.physics(1/120);return c.car;}
  assert.deepEqual(JSON.parse(JSON.stringify(travel(30))),JSON.parse(JSON.stringify(travel(120))));

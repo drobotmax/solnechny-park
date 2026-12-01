@@ -77,6 +77,8 @@ body.menu-open #gameUI { visibility: hidden; }
 #card button:hover:not(:disabled) { border-color: #9eb39e; background-color: #2b4736; }
 #card button:disabled { opacity: .56; cursor: default; }
 #card :focus-visible, #menu:focus-visible, #toggle:focus-visible { outline: 3px solid #ffe4a4; outline-offset: 3px; }
+.gamepad-nav :is(#card, #gameUI) :focus { outline: 3px solid #ffe4a4; outline-offset: 3px; }
+#padMenuHint { color: var(--menu-accent); }
 
 .menu-nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; padding: 5px; background: #101d16; border-radius: 13px; }
 #card .menu-nav button { border-color: transparent; padding: 4px; color: var(--menu-muted); font-size: 14px; }
