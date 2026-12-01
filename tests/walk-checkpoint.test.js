@@ -1,0 +1,132 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const Outing=require('../park-outing.js');
+const Checkpoint=require('../park-walk-checkpoint.js');
+const Skating=require('../park-skating.js');
+const Train=require('../park-avenue-train.js');
+
+function open(options={}) {
+  const car={stamina:10},cam={yaw:1.4,orbit:.2,pitch:.16,dist:4.8,top:false};
+  const outing=Outing.create(car,Train.make(),{cx:36,cz:-375},{
+    blocked:()=>false,surface:()=>3,height:()=>0,water:()=>true,changed:()=>{},...options
+  });
+  outing.begin();
+  return {outing,car,cam};
+}
+
+function read(play,env) {
+  return JSON.parse(JSON.stringify(Checkpoint.take(play.outing,play.car,play.cam,env)));
+}
+
+function restore(play,saved,env,position=true) {
+  return Checkpoint.restore(play.outing,play.car,play.cam,saved,env,position);
+}
+
+test('a paid catamaran keeps the 510 ₽ balance and same vessel after repeated construction',()=>{
+  const source=open();
+  const {outing,car}=source;
+  const boat=outing.state.vessels[1];
+  Object.assign(car,boat.board,{v:0});
+  assert.equal(outing.prompt().id,'catamaran');
+  outing.act();
+  assert.equal(outing.state.money,510);
+  assert.equal(outing.state.mode,'sail');
+  car.z+=3;
+  Object.assign(boat,{x:car.x,z:car.z});
+  const saved=read(source,{place:'boats'});
+  const first=open();
+  assert.equal(first.outing.state.money,600);
+  assert(restore(first,saved));
+  assert.equal(first.outing.state.money,510);
+  assert.equal(first.outing.state.mode,'sail');
+  assert.equal(first.outing.state.vehicle,first.outing.state.vessels[1]);
+  assert.equal(first.car.z,car.z);
+  assert.equal(first.car.v,0);
+  const second=open();
+  assert(restore(second,read(first)));
+  assert.equal(second.outing.state.money,510);
+  assert.equal(second.outing.state.mode,'sail');
+});
+
+test('restoring an unavailable vessel falls back to its safe boarding point without undoing payment',()=>{
+  const source=open(),boat=source.outing.state.vessels[0];
+  Object.assign(source.car,boat.board,{v:0});
+  source.outing.act();
+  const saved=read(source);
+  const next=open({water:()=>false});
+  assert(restore(next,saved));
+  assert.equal(next.outing.state.mode,'walk');
+  assert.equal(next.outing.state.money,525);
+  assert.deepEqual([next.car.x,next.car.z],[boat.board.x,boat.board.z]);
+  assert.equal(next.outing.state.vehicle,null);
+});
+
+test('fast travel leaves its new pose and navigation while keeping the wallet, objectives, equipment, and dusk',()=>{
+  const source=open(),s=source.outing.state;
+  Object.assign(source.car,Skating.station);
+  assert(source.outing.club.purchase('skates') && source.outing.club.toggle());
+  s.caught=3;s.hotDogs=2;s.chase.wins=2;s.race.paid=true;s.race.best=12.6;
+  Object.assign(source.outing.route,{started:true,completed:2});
+  Object.assign(s.hunt,{phase:'search',picked:[0,2]});
+  Object.assign(s.delivery,{phase:'carrying',remaining:12.5});
+  Object.assign(s.photo,{active:true,completed:1,time:2.3});
+  const saved=read(source,{place:'skating',preset:'natural',destination:'shore',eveningTurn:3,clock:{time:()=>102.1}});
+  let time=null;
+  const next=open(),previous={x:-112.5,z:-58,heading:-2.64};
+  Object.assign(next.car,previous);
+  assert(restore(next,saved,{clock:{restore:n=>time=n},setNavigation:()=>assert.fail('old navigation applied')},false));
+  assert.deepEqual([next.car.x,next.car.z,next.car.heading],[previous.x,previous.z,previous.heading]);
+  assert(next.outing.club.state.owned && next.outing.club.state.equipped);
+  for (const key of ['money','caught','hotDogs']) assert.equal(next.outing.state[key],s[key]);
+  for (const key of ['hunt','delivery','photo']) assert.deepEqual(next.outing.state[key],s[key]);
+  assert.deepEqual(next.outing.route,source.outing.route);
+  assert.equal(next.outing.state.chase.wins,2);
+  assert.equal(next.outing.state.race.paid,true);
+  assert.equal(next.outing.state.race.best,12.6);
+  assert.equal(time,102.1);
+});
+
+test('a walking reload avoids invalid or blocked poses and bounds camera and objective inputs',()=>{
+  const play=open({blocked:(x,z)=>Math.hypot(x-40,z+250)<.15});
+  let navigation;
+  const env={setNavigation:(...args)=>navigation=args};
+  assert(restore(play,{version:1,money:120,mode:'walk',position:{x:40,z:-250,heading:99},
+    place:'skating',camera:{yaw:14,pitch:2,dist:-4},destination:'shore',eveningTurn:2,
+    photo:{active:true,completed:99},hunt:{phase:'search',picked:[0,0,-1,999]}},env));
+  assert.equal(play.outing.state.money,120);
+  assert(!play.outing.walkBlocked(play.car.x,play.car.z));
+  assert(Math.hypot(play.car.x-40,play.car.z+250)<.85);
+  assert.equal(play.cam.pitch,1.25);
+  assert.equal(play.cam.dist,1.65);
+  assert.deepEqual(navigation,['shore',2]);
+  assert.equal(play.outing.state.photo.completed,3);
+  assert(!play.outing.state.photo.active);
+  assert.deepEqual(play.outing.state.hunt.picked,[0]);
+  const previous={...play.car};
+  assert(restore(play,{version:1,mode:'walk',position:{x:999999,z:-250,heading:0}}));
+  assert.deepEqual(play.car,previous);
+  assert(!restore(play,{version:2,money:4}));
+  assert.equal(play.outing.state.money,120);
+});
+
+test('paid wheeled transport restores directly, while explicit travel leaves it at home',()=>{
+  const source=open(),bike=source.outing.state.bike;
+  Object.assign(source.car,bike,{v:0});
+  assert.equal(source.outing.prompt().id,'bike');
+  source.outing.act();
+  assert.equal(source.outing.state.money,555);
+  source.car.x+=1.8;
+  Object.assign(bike,{x:source.car.x});
+  const saved=read(source);
+  const resumed=open();
+  assert(restore(resumed,saved));
+  assert.equal(resumed.outing.state.mode,'bike');
+  assert.equal(resumed.outing.state.vehicle,resumed.outing.state.bike);
+  assert.equal(resumed.car.x,source.car.x);
+  assert.equal(resumed.outing.state.money,555);
+  const travel=open();
+  assert(restore(travel,saved,{},false));
+  assert.equal(travel.outing.state.vehicle,null);
+  assert.equal(travel.outing.state.bike.x,Outing.bicycle.x);
+  assert.equal(travel.outing.state.money,555);
+});

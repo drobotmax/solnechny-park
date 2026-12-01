@@ -23,6 +23,7 @@
     return {
       tick(dt,walking) { if (walking) seconds=Math.min(duration,seconds+Math.min(.1,Math.max(0,dt))); },
       startEarly() { seconds=early; },
+      restore(value) { if (Number.isFinite(value)) seconds=Math.max(0,Math.min(duration,value)); },
       reset() { seconds=0; },
       time() { return seconds; },
       sample() { return sampleEvening(seconds); }

@@ -10,6 +10,37 @@
     return Math.abs(cx) <= depth*tx + radius*Math.sqrt(1+tx*tx) &&
       Math.abs(cy) <= depth*ty + radius*Math.sqrt(1+ty*ty);
   }
+  // Numeric axis keys avoid allocating a string for every queried cell.
+  function trunkIndex(trees) {
+    var cell = 8, rows = new Map();
+    for (var tree of trees) {
+      var ix = Math.floor(tree[0] / cell), iz = Math.floor(tree[1] / cell);
+      var row = rows.get(ix);
+      if (!row) { row = new Map(); rows.set(ix, row); }
+      var list = row.get(iz);
+      if (!list) { list = []; row.set(iz, list); }
+      list.push(tree);
+    }
+    return function near(x, z, radius) {
+      if (!(radius > 0)) return false;
+      var left = Math.floor((x - radius) / cell), right = Math.floor((x + radius) / cell);
+      var top = Math.floor((z - radius) / cell), bottom = Math.floor((z + radius) / cell);
+      var limit = radius * radius;
+      for (var a = left; a <= right; a++) {
+        var row = rows.get(a);
+        if (!row) continue;
+        for (var b = top; b <= bottom; b++) {
+          var list = row.get(b);
+          if (!list) continue;
+          for (var i = 0; i < list.length; i++) {
+            var dx = list[i][0] - x, dz = list[i][1] - z;
+            if (dx * dx + dz * dz < limit) return true;
+          }
+        }
+      }
+      return false;
+    };
+  }
   function stride(distance) { return distance > 120 ? 4 : distance > 65 ? 2 : 1; }
   function trunksOnly(depth, radius, projectedBranchWidth, wasReduced) {
     var nearest = depth - radius;
@@ -71,7 +102,7 @@
       }
     };
   }
-  var api = {visible: visible, stride: stride, adaptiveResolution: adaptiveResolution, trunksOnly: trunksOnly, gpuTimer:gpuTimer};
+  var api = {trunkIndex: trunkIndex, visible: visible, stride: stride, adaptiveResolution: adaptiveResolution, trunksOnly: trunksOnly, gpuTimer:gpuTimer};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ParkPerformance = api;
 })(typeof window !== 'undefined' ? window : globalThis);

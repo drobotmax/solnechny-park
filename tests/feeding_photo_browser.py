@@ -30,11 +30,12 @@ def open_album(page, touch=False):
     page.wait_for_selector('#photoAlbum[open]')
 
 
-def read_jpeg(page, name):
-    assert page.locator(ALBUM_ENTRY).count() == 1
-    download = page.locator(ALBUM_ENTRY + ' a')
+def read_jpeg(page, name, subject='elephant-feeding'):
+    entry = f'#photoAlbumList li:has(a[download="solnechny-park-{subject}.jpg"])'
+    assert page.locator(entry).count() == 1
+    download = page.locator(entry + ' a')
     jpeg = download.get_attribute('href')
-    src = page.locator(ALBUM_ENTRY + ' img').get_attribute('src')
+    src = page.locator(entry + ' img').get_attribute('src')
     assert src == jpeg and src.startswith('data:image/jpeg;base64,')
     pixels = base64.b64decode(src.split(',', 1)[1], validate=True)
     with Image.open(io.BytesIO(pixels)) as image:
@@ -147,8 +148,39 @@ def shore_progress(page):
     assert state(page)['money'] == boat_cost + 220
     open_album(page)
     assert page.locator('#photoAlbumList a[download]').count() == 4
+    subjects = ('buoy', 'gull', 'pier')
+    originals = {subject:read_jpeg(page, f'shore-{subject}.jpg', subject) for subject in subjects}
+    final = state(page)['money']
+    # Wait for the real transaction to commit all three distinct JPEGs with
+    # the reward before navigating away from the capture tab.
+    page.wait_for_function('''() => new Promise(resolve=>{
+      const request=indexedDB.open('solnechny-park-walk');
+      request.onerror=()=>resolve(false);
+      request.onsuccess=()=>{
+        const db=request.result, tx=db.transaction(['walk','photos'],'readonly');
+        const record=tx.objectStore('walk').get('current'), album=tx.objectStore('photos').getAll();
+        tx.oncomplete=()=>{
+          db.close();
+          resolve(record.result?.data?.photo?.completed===3 &&
+            ['buoy','gull','pier'].every(id=>album.result.some(item=>
+              item.id===id&&item.src.startsWith('data:image/jpeg;base64,'))));
+        };
+        tx.onabort=()=>{db.close();resolve(false);};
+      };
+    })''', timeout=20000, polling=120)
+    page.goto(URL + '/park.html?outingtest=1&sound=0')
+    wait_world(page, 'menu')
+    page.click('#walk')
+    wait_world(page, 'walk')
+    open_album(page)
+    assert page.locator('#photoAlbumList a[download]').count() == 4
+    for subject in subjects:
+        restored = read_jpeg(page, f'shore-{subject}-restored.jpg', subject)
+        assert restored['src'] == originals[subject]['src'], subject
+    assert state(page)['completed'] == 3 and state(page)['money'] == final
     return {'before_bonus': before['money'], 'after_bonus': after['money'],
-            'boat_cost_balance': boat_cost, 'final': state(page)['money']}
+            'boat_cost_balance': boat_cost, 'final': final,
+            'restored_bytes': {subject:originals[subject]['bytes'] for subject in subjects}}
 
 
 with sync_playwright() as p:
@@ -229,10 +261,14 @@ with sync_playwright() as p:
 
     legacy = browser.new_page(viewport={'width': 1100, 'height': 750})
     legacy.on('pageerror', lambda error: errors.append(str(error)))
+    legacy.add_init_script("localStorage.setItem('solnechny-park-elephant-photo-v1'," + json.dumps(wide['src']) + ")")
     legacy.goto(URL + '/park.html?outingtest=1&sound=0')
     wait_world(legacy, 'menu')
     legacy.click('#visitZoo')
     wait_world(legacy, 'free')
+    open_album(legacy)
+    assert read_jpeg(legacy, 'elephant-legacy-restored.jpg')['src'] == wide['src']
+    legacy.locator('#photoAlbum form button').click()
     position(legacy, 'feeding')
     legacy.keyboard.press('f')
     ready(legacy)

@@ -59,8 +59,15 @@
     function reset() {
       close();
       if (album.open) album.close();
-      ParkPhoto.tasks.forEach(task=>photos.delete(task.id));
       get('photoAlbumList').replaceChildren();
+    }
+
+    function restoreAlbum(saved) {
+      for (const task of [...ParkPhoto.tasks,feeding]) {
+        const src=saved[task.id];
+        if (typeof src==='string' && src.startsWith('data:image/jpeg;base64,')) photos.set(task.id,src);
+        else if (task!==feeding) photos.delete(task.id);
+      }
     }
 
     function shutter() { if (camera.open) pending = true; }
@@ -126,6 +133,7 @@
         const src = result.ready && snapshot();
         if (src && (camera.feeding || outing.recordPhoto(task.id))) {
           photos.set(task.id,src);
+          game.photoSaved?.(task.id,src);
           game.sound('shutter');
           if (camera.feeding) {
             try { localStorage.setItem(bonusKey,src); } catch (_) { /* Keep the downloadable photo in this session. */ }
@@ -174,7 +182,7 @@
     albumOpen.addEventListener('click',openAlbum);
     zoomButtons.forEach(button => button.addEventListener('click',() => zoom(Number(button.dataset.zoom))));
 
-    return {camera,album,toggle,close,reset,shutter,step,drag,zoom,refresh,finishFrame};
+    return {camera,album,toggle,close,reset,restoreAlbum,shutter,step,drag,zoom,refresh,finishFrame};
   }
 
   root.ParkPhotoUI = {create};

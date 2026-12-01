@@ -114,7 +114,7 @@
   body.calibration #status, body.calibration #grain,
   body.calibration #visitDetails { display: none; }
 </style>
-<link rel="stylesheet" href="park-menu.css?v=20261129-photo">
+<link rel="stylesheet" href="park-menu.css?v=20261201-journal">
 <link rel="stylesheet" href="park-photo.css?v=20261201-living-park">
 <link rel="stylesheet" href="park-world.css?v=20261130-controls">
 </head>
@@ -289,6 +289,7 @@
   <div id="card" role="dialog" aria-modal="true" aria-label="Меню игры" data-state="home">
     <nav class="menu-nav" aria-label="Разделы меню">
       <button type="button" data-menu-view="home" aria-controls="menuHome" aria-pressed="true">Игра</button>
+      <button type="button" data-menu-view="club" aria-controls="menuClub" aria-pressed="false">Роллер-клуб</button>
       <button type="button" data-menu-view="settings" aria-controls="menuSettings" aria-pressed="false">Настройки</button>
       <button type="button" data-menu-view="controls" aria-controls="menuControls" aria-pressed="false">Управление</button>
     </nav>
@@ -297,26 +298,56 @@
       <h1 id="title">Солнечный остров</h1>
       <p id="body" hidden></p>
       <p id="stats" hidden></p>
-      <button class="walk-start" id="walk" type="button" data-game-start disabled>Гулять пешком</button>
-      <button id="newGame" type="button" aria-controls="menuStarts" aria-expanded="false" hidden>Новая игра</button>
+      <div class="walk-home">
+        <dl class="walk-summary" aria-label="Состояние прогулки">
+          <div><dt id="walkLocationLabel">Место прогулки</dt><dd id="walkLocation">Главный вход</dd></div>
+          <div><dt>Кошелёк</dt><dd id="walkWallet">—</dd></div>
+          <div><dt>Экипировка</dt><dd id="walkEquipment">Пешком</dd></div>
+        </dl>
+        <p id="walkObjective" hidden></p>
+        <button class="walk-start" id="walk" type="button" data-game-start disabled>Гулять пешком</button>
+        <div class="walk-save">
+          <div><span class="save-kind">Автосохранение</span><span id="walkSaveStatus" role="status"></span></div>
+          <button id="saveWalk" type="button" disabled>Сохранить</button>
+        </div>
+      </div>
+      <button id="newGame" type="button" aria-controls="menuStarts" aria-expanded="false" hidden>Выбрать место или режим</button>
       <div id="menuStarts">
         <div id="menuQuickStart">
-          <h2>Место старта</h2>
-          <div class="menu-destinations">
-            <button type="button" data-start-tour="safari" data-game-start disabled><strong>Сафари</strong><span>Доставка у зоопарка</span></button>
-            <button type="button" data-start-tour="feeding" data-game-start disabled><strong>Кормление слона</strong><span>Снимок у вольера</span></button>
-            <button type="button" data-start-tour="evening" data-game-start disabled><strong>Вечер у воды</strong><span>От «Хуторка» к причалу</span></button>
-            <button type="button" data-start-tour="rentals" data-game-start disabled><strong>Прокат</strong><span>Машинки и велосипед</span></button>
-            <button type="button" data-start-tour="boats" data-game-start disabled><strong>Причал</strong><span>Лодка и катамаран</span></button>
-            <button type="button" data-start-tour="catamarans" data-game-start disabled><strong>Катамараны у моста</strong><span>Стоянка у Дома вверх дном</span></button>
-            <button type="button" data-start-tour="chase" data-game-start disabled><strong>Догонялки</strong><span>Охранник · 25 секунд</span></button>
-            <button type="button" data-start-tour="mushrooms" data-game-start disabled><strong>Лесная корзинка</strong><span>Сбор грибов по подсказкам</span></button>
-            <button type="button" data-start-tour="race" data-game-start disabled><strong>Гонка на время</strong><span>Электромобиль · 7 ворот</span></button>
-            <button type="button" data-start-tour="photo" data-game-start disabled><strong>Фотоохота у воды</strong><span>Три задания на причале и с воды</span></button>
-            <button type="button" data-start-tour="rides" data-game-start disabled><strong>Аттракционы</strong><span>От колеса обозрения до горок</span></button>
-            <button type="button" data-start-tour="cafe" data-game-start disabled><strong>Тропиканка</strong><span>Зайти в кафе</span></button>
-            <button type="button" data-start-tour="gallery" data-game-start disabled><strong>Тир</strong><span>Сбивай светящиеся мишени</span></button>
+          <h2>Маршруты и занятия</h2>
+          <div class="route-tools">
+            <label class="route-search">
+              <span class="menu-sr-only">Поиск по маршрутам</span>
+              <input id="routeSearch" type="search" placeholder="Найти маршрут" autocomplete="off" spellcheck="false">
+            </label>
+            <label>
+              <span class="menu-sr-only">Категория маршрута</span>
+              <select id="routeFilter">
+                <option value="">Все</option>
+                <option value="nature">Природа</option>
+                <option value="water">У воды</option>
+                <option value="activity">Активности</option>
+                <option value="places">Места</option>
+              </select>
+            </label>
           </div>
+          <div class="menu-destinations">
+            <button type="button" data-start-tour="skating" data-route-tags="activity places" data-route-terms="роллер-клуб ролики прокат слалом подшипники конусы" data-game-start disabled><strong>Роллер-клуб</strong><span>Ролики и слалом</span></button>
+            <button type="button" data-start-tour="safari" data-route-tags="nature places" data-route-terms="сафари зоопарк звери доставка" data-game-start disabled><strong>Сафари</strong><span>Доставка у зоопарка</span></button>
+            <button type="button" data-start-tour="feeding" data-route-tags="nature activity" data-route-terms="слоны кормление фото фотография зоопарк" data-game-start disabled><strong>Кормление слона</strong><span>Снимок у вольера</span></button>
+            <button type="button" data-start-tour="evening" data-route-tags="water places" data-route-terms="река закат хуторок прогулка" data-game-start disabled><strong>Вечер у воды</strong><span>От «Хуторка» к причалу</span></button>
+            <button type="button" data-start-tour="rentals" data-route-tags="activity places" data-route-terms="прокат машина велосипед машинки" data-game-start disabled><strong>Прокат</strong><span>Машинки и велосипед</span></button>
+            <button type="button" data-start-tour="boats" data-route-tags="water activity" data-route-terms="рыбалка лодка весла катамаран" data-game-start disabled><strong>Причал</strong><span>Лодка и катамаран</span></button>
+            <button type="button" data-start-tour="catamarans" data-route-tags="water activity" data-route-terms="мост дом вверх дном катамараны" data-game-start disabled><strong>Катамараны у моста</strong><span>Стоянка у Дома вверх дном</span></button>
+            <button type="button" data-start-tour="chase" data-route-tags="activity" data-route-terms="догонялки охранник бег" data-game-start disabled><strong>Догонялки</strong><span>Охранник · 25 секунд</span></button>
+            <button type="button" data-start-tour="mushrooms" data-route-tags="nature activity" data-route-terms="лес грибы корзина сбор" data-game-start disabled><strong>Лесная корзинка</strong><span>Сбор грибов по подсказкам</span></button>
+            <button type="button" data-start-tour="race" data-route-tags="activity" data-route-terms="гонки машина электромобиль ворота" data-game-start disabled><strong>Гонка на время</strong><span>Электромобиль · 7 ворот</span></button>
+            <button type="button" data-start-tour="photo" data-route-tags="water nature activity" data-route-terms="фото фотография птицы чайки камера" data-game-start disabled><strong>Фотоохота у воды</strong><span>Три задания на причале и с воды</span></button>
+            <button type="button" data-start-tour="rides" data-route-tags="activity places" data-route-terms="аттракционы карусели колесо горки" data-game-start disabled><strong>Аттракционы</strong><span>От колеса обозрения до горок</span></button>
+            <button type="button" data-start-tour="cafe" data-route-tags="places" data-route-terms="кафе еда тропиканка" data-game-start disabled><strong>Тропиканка</strong><span>Зайти в кафе</span></button>
+            <button type="button" data-start-tour="gallery" data-route-tags="activity places" data-route-terms="стрельба тир мишени" data-game-start disabled><strong>Тир</strong><span>Сбивай светящиеся мишени</span></button>
+          </div>
+          <p id="routeEmpty" role="status" hidden>Маршруты не найдены. Попробуй другой запрос.</p>
           <button id="newWalk" type="button" data-game-start disabled hidden>Прогулка от входа</button>
         </div>
         <h2>С коляской</h2>
@@ -328,6 +359,40 @@
         </div>
         <h2>Отдельный режим</h2>
         <button id="survive" type="button" data-game-start disabled><strong>Ночь заражённых · 18+</strong><span>Шутер от первого лица · волны и рекорд</span></button>
+      </div>
+    </section>
+    <section id="menuClub" hidden aria-labelledby="clubTitle">
+      <div class="club-heading">
+        <div><h2 class="menu-section-title" id="clubTitle">Роллер-клуб</h2><p id="clubState">Роликов пока нет</p></div>
+        <button id="clubGo" type="button" disabled>К стойке →</button>
+      </div>
+      <p id="clubBlockedReason" role="status"></p>
+      <p id="clubSaveStatus" role="status"></p>
+      <div class="club-services">
+        <article class="club-item club-equipment">
+          <h3>Экипировка</h3>
+          <p id="clubGear">Своя пара или прокат на время слалома</p>
+          <div class="club-actions">
+            <button id="clubBuySkates" type="button" disabled>Купить ролики</button>
+            <button id="clubEquip" type="button" disabled>Надеть ролики</button>
+          </div>
+        </article>
+        <article class="club-item">
+          <h3>Проверка трассы</h3>
+          <p id="clubErrandProgress">Отмечено 0 из 3 конусов</p>
+          <progress id="clubCones" max="3" value="0" aria-label="Отмечено конусов"></progress>
+          <button id="clubErrand" type="button" disabled>Проверить трассу</button>
+        </article>
+        <article class="club-item">
+          <h3>Слалом</h3>
+          <p id="clubSlalomRecord">Заезд на прокатных роликах</p>
+          <button id="clubSlalom" type="button" disabled>Начать слалом</button>
+        </article>
+        <article class="club-item">
+          <h3>Быстрые подшипники</h3>
+          <p id="clubBearingState">После проверки трассы или победы в слаломе</p>
+          <button id="clubBuyBearings" type="button" disabled>Купить подшипники</button>
+        </article>
       </div>
     </section>
     <section id="menuSettings" hidden>
@@ -382,7 +447,8 @@
 <script src="park-photo.js?v=20261201-living-park"></script>
 <script src="park-venues.js?v=20261201-living-park"></script>
 <script src="park-survival.js?v=20261130-controls"></script>
-<script src="park-outing.js?v=20261201-visitors"></script>
+<script src="park-skating.js?v=20261201-progression"></script>
+<script src="park-outing.js?v=20261201-progression"></script>
 <script src="park-opposite-bank.js?v=20261129-shore3"></script>
 <script src="park-visitor-model.js?v=20261201-errands"></script>
 <script src="park-outing-meshes.js?v=20261201-visitors"></script>
@@ -397,19 +463,23 @@
 <script src="park-meshes.js?v=20261201-living-park"></script>
 <script src="park-mesh-format.js?v=20261201-packed-shore"></script>
 <script src="park-stroller.js?v=20261023-stroller1"></script>
-<script src="park-atmosphere.js?v=20261201-living-park"></script>
-<script src="park-performance.js?v=20261201-packed-shore"></script>
+<script src="park-atmosphere.js?v=20261201-progression"></script>
+<script src="park-performance.js?v=20261201-progression"></script>
 <script src="park-streaming.js?v=20261201-packed-shore"></script>
 <script src="small-wildlife.js?v=20261021-small-animals"></script>
 <script src="park-audio.js?v=20261201-living-park"></script>
 <script src="park-gaussians.js?v=20261201-packed-shore"></script>
 <script src="park-wake.js?v=20261128-water-detail"></script>
-<script src="park-photo-ui.js?v=20261201-living-park"></script>
+<script src="park-photo-ui.js?v=20261201-progression"></script>
 <script src="park-world-ui.js?v=20261130-controls"></script>
 <script src="park-groundcover.js?v=20261201-woodland"></script>
 <script src="park-visitor-places.js?v=20261201-errands"></script>
 <script src="park-zoo-feeding.js?v=20261201-living-park"></script>
 <script src="park-surface-details.js?v=20261201-living-park"></script>
-<script src="park.js?v=20261201-living-park"></script>
+<script src="park-skate-art.js?v=20261201-progression"></script>
+<script src="park-profile.js?v=20261201-progression"></script>
+<script src="park-walk-checkpoint.js?v=20261201-progression"></script>
+<script src="park-journal.js?v=20261201-progression"></script>
+<script src="park.js?v=20261201-progression"></script>
 </body>
 </html>
