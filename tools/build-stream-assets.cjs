@@ -20,8 +20,10 @@ vm.runInContext(fs.readFileSync('spz.js','utf8'),ctx);
 const out='park/stream';fs.mkdirSync(out,{recursive:true});
 // Reuse identical payloads across zlib versions, which can compress them differently.
 const previous=new Map();
+const previousForests=new Map();
 if(fs.existsSync('park/stream-manifest.json')){
  const manifest=JSON.parse(fs.readFileSync('park/stream-manifest.json'));
+ for(const mesh of manifest.meshes||[]) if(mesh.kind==='forest') previousForests.set(mesh.id,mesh);
  for(const asset of [...manifest.chunks,manifest.stroller,...(manifest.meshes||[]),...(manifest.treePrototype?[manifest.treePrototype]:[]),...(manifest.treeHighPrototype?[manifest.treeHighPrototype]:[]),...Object.values(manifest.scanPreviews||{})])if(fs.existsSync(asset.src)){
   const packed=fs.readFileSync(asset.src),raw=zlib.gunzipSync(packed);
   previous.set(crypto.createHash('sha256').update(raw).digest('hex'),{src:asset.src,n:asset.n,bytes:raw.length,downloadBytes:packed.length});
@@ -49,11 +51,18 @@ const chunks=world.chunks.map((c,i)=>Object.assign({id:String(i),cx:c.cx,cz:c.cz
 const raw=ctx.window.SPZ.parse(new Uint8Array(zlib.gunzipSync(fs.readFileSync('karasunsky.spz'))));
 const stroller=writeCloud(ctx.extractStroller(raw));
 const modelEntries=ctx.ParkMeshes.entries(park).concat(
- ctx.ParkMeshes.facadeEntries(park,world.buildingFinishes),ctx.ParkMeshes.forestEntries(park.trees),ctx.ParkMeshes.bridgeEntries(park),
+ ctx.ParkMeshes.facadeEntries(park,world.buildingFinishes),ctx.ParkMeshes.forestEntries(ctx.ParkMeshes.visibleTrees(park,scans)),ctx.ParkMeshes.bridgeEntries(park),
  require('../park-zoo.js').entries(),ctx.ParkIsland.entries(park,raster));
 const meshes=modelEntries.map(entry=>{
  const source=ctx.ParkMeshes.build(entry),asset=writeRaw(Buffer.from(ParkMeshFormat.pack(source)));
- return {id:entry.id,cx:entry.cx,cz:entry.cz,kind:entry.kind,loadRadius:entry.loadRadius,n:source.n,...asset};
+ const mesh={id:entry.id,cx:entry.cx,cz:entry.cz,kind:entry.kind,loadRadius:entry.loadRadius,n:source.n,...asset};
+ // An already-open walk still loads sectors named by its original manifest.
+ const prior=previousForests.get(entry.id);
+ if(prior){
+  const previousSrc=prior.src===asset.src ? prior.previousSrc : prior.src;
+  if(previousSrc && previousSrc!==asset.src && fs.existsSync(previousSrc)) mesh.previousSrc=previousSrc;
+ }
+ return mesh;
 });
 const scanPreviews={};
 for(const scan of scans){
@@ -64,10 +73,11 @@ for(const scan of scans){
  }
  scanPreviews[scan.id]=writeCloud({pos,col,size});
 }
-const inputHashes=Object.fromEntries(['park.js','park-meshes.js','park-mesh-format.js','park-facades.js','park-island.js','park-zoo.js','park-suspension-bridge.js','park-stroller.js','park-yesenin-shape.js','park-scanned-landmarks.js','park-ticket-office.js','park-transylvania.js','park-upside-down-house.js','park-house-surroundings.js','park-veranda.js','park-central-alley.js','park-avenue-gardens.js','park-avenue-train.js','park-challenges.js','park-photo.js','park-water.js','park-photo-ui.js','park-venues.js','park-visitor-model.js','park-visitor-places.js','park-survival.js','park-world-ui.js','park-outing.js','park-outing-meshes.js','park-opposite-bank.js','park-avenue-junction.js','park-safari-avenue.js','park-avenue-picnic.js','park-khutorok.js','park-yesenin-garden.js','park-garden-junction.js','park-khutorok-lane.js','park-khutorok-toilet.js','park-planetarium.js','park-shore-roof.js','park-administration.js','park-rink-site.js','park-ferris.js','park-east-courts.js','park/park.json','park/scans.json','park/ground.png','karasunsky.spz','spz.js','tools/build-stream-assets.cjs'].concat(scans.map(s=>s.src)).map(f=>[f,crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex')]));
+const inputHashes=Object.fromEntries(['park.js','park-meshes.js','park-mesh-format.js','park-facades.js','park-island.js','park-zoo.js','park-zoo-feeding.js','park-surface-details.js','park-atmosphere.js','park-audio.js','park-suspension-bridge.js','park-stroller.js','park-yesenin-shape.js','park-scanned-landmarks.js','park-ticket-office.js','park-transylvania.js','park-upside-down-house.js','park-house-surroundings.js','park-veranda.js','park-central-alley.js','park-avenue-gardens.js','park-avenue-train.js','park-challenges.js','park-photo.js','park-water.js','park-photo-ui.js','park-venues.js','park-visitor-model.js','park-visitor-places.js','park-survival.js','park-world-ui.js','park-outing.js','park-outing-meshes.js','park-opposite-bank.js','park-avenue-junction.js','park-safari-avenue.js','park-avenue-picnic.js','park-khutorok.js','park-yesenin-garden.js','park-garden-junction.js','park-khutorok-lane.js','park-khutorok-toilet.js','park-planetarium.js','park-shore-roof.js','park-administration.js','park-rink-site.js','park-ferris.js','park-east-courts.js','park/park.json','park/scans.json','park/ground.png','karasunsky.spz','spz.js','tools/build-stream-assets.cjs'].concat(scans.map(s=>s.src)).map(f=>[f,crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex')]));
 const manifest={inputHashes,version:2,chunkSize:64,worldPoints:world.n,chunks,stroller,meshes,scanPreviews,buildingFinishes:world.buildingFinishes};
 fs.writeFileSync('park/stream-manifest.json',JSON.stringify(manifest));
 // Remove only obsolete generated assets, never source scans.
 const keep=new Set([...chunks,stroller,...meshes,...Object.values(scanPreviews)].map(c=>path.basename(c.src)));
+for(const mesh of meshes) if(mesh.previousSrc) keep.add(path.basename(mesh.previousSrc));
 for(const file of fs.readdirSync(out)) if(/^[a-f0-9]{16}\.bin\.gz$/.test(file)&&!keep.has(file)) fs.unlinkSync(path.join(out,file));
 console.log(JSON.stringify({chunks:chunks.length,worldPoints:world.n,worldBytes:world.n*20,downloadBytes:chunks.reduce((s,c)=>s+c.downloadBytes,0),stroller,meshes:meshes.length,meshDownloadBytes:meshes.reduce((n,m)=>n+m.downloadBytes,0)},null,2));

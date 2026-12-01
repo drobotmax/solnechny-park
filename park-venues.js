@@ -368,7 +368,7 @@
     const visitorGap=(radius*2)**2;
     const aim=(from,to)=>Math.atan2(to.x-from.x,from.z-to.z);
     const reservations=new Map();
-    let elapsed=0, clock=0;
+    let elapsed=0, clock=0, watching=false;
 
     for (const visitor of visitors) {
       const start=visitorPose(visitor,0);
@@ -542,6 +542,38 @@
       return {moved:0,done:false,heading:angle};
     }
 
+    function watch(places,active,player) {
+      if (!active) {
+        if (!watching) return;
+        watching=false;
+        for (const state of states) {
+          if (state.task?.kind==='watch' && !state.pose.activity.endsWith('Leave')) leave(state);
+        }
+        return;
+      }
+      watching=true;
+      for (const place of places) {
+        if (reservations.has(place.id)) continue;
+        let candidate=null, gap=12**2;
+        for (const state of states) {
+          const {pose}=state;
+          if (state.task || state.pendingRelease) continue;
+          if (player && distanceSquared(pose.x,pose.z,player.x,player.z)<1.45**2) continue;
+          const d=distanceSquared(pose.x,pose.z,place.x,place.z);
+          if (d>=gap || !clearPath(pose,place)) continue;
+          gap=d;
+          candidate=state;
+        }
+        if (!candidate) continue;
+        // Split the path so slow walkers have time to reach the watching area.
+        const from=candidate.pose;
+        const half={x:(from.x+place.x)*.5,z:(from.z+place.z)*.5};
+        assign(candidate,'watch',[half,place],{place});
+        candidate.pose.activityPlace=place.id;
+        reservations.set(place.id,candidate);
+      }
+    }
+
     function seatTransition(state,player,weight) {
       const {pose,task}=state;
       const {place,seat}=task;
@@ -597,12 +629,14 @@
           task.bestRemaining=Infinity;
           if (task.index===task.points.length) {
             if (leaving) finishTask(state);
-            else setPhase(state,{bench:'sit',coffee:'coffeeOrder',chat:'chatWait'}[task.kind]);
+            else setPhase(state,{bench:'sit',coffee:'coffeeOrder',chat:'chatWait',watch:'watch'}[task.kind]);
           }
         } else if (approach && task.wait>8) {
           if (task.kind==='chat') endChat(state);
           else leave(state);
         } else if (leaving && task.wait>7) alternateExit(state,player);
+      } else if (phase==='watch') {
+        heading=task.place.heading;
       } else if (phase==='sit') {
         heading=task.place.heading??pose.heading;
         if (pose.sit<1) seatTransition(state,player,Math.min(1,pose.sit+step*2.6));
@@ -741,6 +775,7 @@
         }
       },
       pose(visitor) { return byVisitor.get(visitor); },
+      watch,
       blocked(x,z,otherRadius=.30,fromX,fromZ) {
         const limit=(radius+otherRadius)**2;
         const hasOrigin=Number.isFinite(fromX) && Number.isFinite(fromZ);

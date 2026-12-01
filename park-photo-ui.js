@@ -7,10 +7,16 @@
     const viewfinder = get('photoView'), album = get('photoAlbum'), entry = get('photoOpen');
     const title = get('photoTitle'), feedback = get('photoFeedback');
     const tools = get('outingPhotoTools'), albumOpen = get('photoAlbumOpen');
+    const railHint = get('feedingPhotoHint'), feeding = ParkPhoto.feedingTask;
+    const bonusKey = 'solnechny-park-elephant-photo-v1';
     const markers = [get('photoMarker'),get('photoMarkerAlt')];
     const zoomButtons = [...viewfinder.querySelectorAll('[data-zoom]')];
     const photos = new Map();
-    const camera = {open:false,yaw:0,pitch:0,zoom:1};
+    try {
+      const saved=localStorage.getItem(bonusKey);
+      if (saved?.startsWith('data:image/jpeg;base64,')) photos.set(feeding.id,saved);
+    } catch (_) { /* Storage is optional; the album and downloads still work in memory. */ }
+    const camera = {open:false,feeding:false,yaw:0,pitch:0,zoom:1};
     let pending = false, noticeUntil = 0, notice = '';
 
     function showText(element, text) {
@@ -29,15 +35,19 @@
       document.body.classList.remove('photo-mode');
       viewfinder.hidden = true;
       game.clearInput();
-      (game.outing().photoTask() ? entry : albumOpen).focus({preventScroll:true});
+      (game.nearRail() || game.outing().photoTask() ? entry : albumOpen).focus({preventScroll:true});
     }
 
     function toggle() {
       if (camera.open) { close(); return; }
-      if (album.open || !game.enabled() || !game.outing().openPhotoCamera()) return;
+      if (album.open || !game.enabled()) return;
+      const near=game.nearRail();
+      if (game.mode()==='free' && (!near || !game.still())) return;
+      if (!near && !game.outing().openPhotoCamera()) return;
       camera.open = true;
+      camera.feeding = near;
       camera.yaw = game.bearing();
-      camera.pitch = -.045;
+      camera.pitch = near ? .085 : -.045;
       zoom(1);
       game.clearInput();
       document.body.classList.add('photo-mode');
@@ -49,7 +59,7 @@
     function reset() {
       close();
       if (album.open) album.close();
-      photos.clear();
+      ParkPhoto.tasks.forEach(task=>photos.delete(task.id));
       get('photoAlbumList').replaceChildren();
     }
 
@@ -69,11 +79,16 @@
     function drag(dx, dy) { aim(-dx*.008 / camera.zoom,dy*.006 / camera.zoom); }
 
     function refresh() {
-      const active = !!game.outing().photoTask();
+      if (!game.enabled()) { tools.hidden=true;return; }
+      const near=game.nearRail(), active=near || game.mode()!=='free' && !!game.outing().photoTask();
       tools.hidden = !active && photos.size === 0;
       if (tools.hidden) return;
       entry.hidden = !active;
-      showText(albumOpen,'Альбом ' + photos.size + '/' + ParkPhoto.tasks.length);
+      entry.disabled=near && game.mode()==='free' && !game.still();
+      showText(entry,near ? (photos.has(feeding.id) ? 'Переснять слона' : 'Снять кормление') : 'Камера');
+      showText(albumOpen,near || photos.has(feeding.id) ? 'Альбом · '+photos.size : 'Альбом ' + photos.size + '/' + ParkPhoto.tasks.length);
+      railHint.hidden=!near;
+      if (near) showText(railHint,entry.disabled ? 'Остановись у ограды' : photos.has(feeding.id) ? 'Снимок слона в альбоме' : 'Поймай момент, когда слон возьмёт ветку');
     }
 
     function snapshot() {
@@ -89,11 +104,13 @@
     }
 
     function finishFrame(view, projection, time, bird, actor) {
-      const outing = game.outing(), task = outing.photoTask();
+      const outing = game.outing(), task = camera.feeding ? feeding : outing.photoTask();
       if (!task) { close(); return; }
-      const result = ParkPhoto.grade(task.id,ParkOuting.photoCourse,{actor,mode:outing.state.mode,view,projection,time,bird});
+      const frame={actor,mode:game.mode(),view,projection,time,bird};
+      if (camera.feeding) { frame.rail=ParkZooFeeding.start; frame.feeding=game.feedingMoment(); }
+      const result = ParkPhoto.grade(task.id,ParkOuting.photoCourse,frame);
       viewfinder.dataset.ready = String(result.ready);
-      showText(title,task.title + ' · ' + (outing.state.photo.completed + 1) + '/' + ParkPhoto.tasks.length);
+      showText(title,camera.feeding ? task.title : task.title + ' · ' + (outing.state.photo.completed + 1) + '/' + ParkPhoto.tasks.length);
       markers.forEach((marker, index) => {
         const point = result.points[index];
         marker.hidden = !point || Math.abs(point.x) > .98 || Math.abs(point.y) > .98;
@@ -107,9 +124,13 @@
       if (pending) {
         pending = false;
         const src = result.ready && snapshot();
-        if (src && outing.recordPhoto(task.id)) {
+        if (src && (camera.feeding || outing.recordPhoto(task.id))) {
           photos.set(task.id,src);
           game.sound('shutter');
+          if (camera.feeding) {
+            try { localStorage.setItem(bonusKey,src); } catch (_) { /* Keep the downloadable photo in this session. */ }
+            refresh();close();return;
+          }
           if (!outing.photoTask()) { refresh(); close(); return; }
           notice = 'Кадр в альбоме';
           zoom(1);
@@ -122,7 +143,8 @@
     function openAlbum() {
       if (!game.enabled() || camera.open || album.open) return;
       const list = get('photoAlbumList');
-      list.replaceChildren(...ParkPhoto.tasks.map(task => {
+      const entries=photos.has(feeding.id) || game.nearRail() ? [...ParkPhoto.tasks,feeding] : ParkPhoto.tasks;
+      list.replaceChildren(...entries.map(task => {
         const item = document.createElement('li'), heading = document.createElement('strong');
         heading.textContent = task.title;
         item.append(heading);

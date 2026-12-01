@@ -3,6 +3,8 @@ const assert = require('node:assert/strict');
 const Photo = require('../park-photo.js');
 const Outing = require('../park-outing.js');
 const Train = require('../park-avenue-train.js');
+const Zoo = require('../park-zoo.js');
+const Feeding = require('../park-zoo-feeding.js');
 
 const course = Outing.photoCourse;
 
@@ -51,6 +53,31 @@ test('a broadside shot from a boat fits the whole pier in either orientation', (
   }
   assert(!Photo.grade('pier',course,viewAt(course.water,aim)).ready);
   assert(!Photo.grade('pier',course,viewAt(Outing.berths[1],aim,{mode:'sail'})).ready);
+});
+
+test('the elephant bonus needs the live handoff in frame from the public rail', () => {
+  const zoo=Zoo.create(), rail=Feeding.start, task=Photo.feedingTask.id;
+  let waiting,taking;
+  for (let i=0;i<3000 && !taking;i++) {
+    Feeding.update(zoo,1/60,rail);
+    Zoo.update(zoo,1/60);
+    const moment=Feeding.photo(zoo);
+    if (moment?.taking) taking=moment;
+    else if (moment) waiting=moment;
+  }
+  assert.ok(waiting && taking);
+  for (const aspect of [16/9,390/844]) {
+    const frame={...viewAt(rail,taking.head,{aspect}),rail,feeding:taking};
+    assert.equal(Photo.grade(task,course,frame).ready,true);
+    assert.equal(Photo.grade(task,course,{...frame,feeding:waiting}).ready,false);
+    assert.equal(Photo.grade(task,course,{...frame,feeding:null}).ready,false);
+    const away={...frame,...viewAt(rail,[rail.x+20,2,rail.z],{aspect})};
+    assert.equal(Photo.grade(task,course,away).ready,false);
+    const inside={x:rail.x,z:-49};
+    assert.equal(Photo.grade(task,course,{...frame,...viewAt(inside,taking.head,{aspect})}).ready,false);
+    assert.equal(Photo.grade(task,course,{...frame,mode:'sail'}).ready,false);
+  }
+  assert.deepEqual(Photo.tasks.map(t=>t.id),['buoy','gull','pier']);
 });
 
 test('the photography outing keeps progress when deferred and rewards one complete album', () => {

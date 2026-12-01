@@ -2,7 +2,8 @@
 #outingPhotoTools[hidden] { display: none; }
 #outingPhotoTools button { min-height: 34px; padding: 5px 9px; color: #fff1d5; border-color: #686552; }
 #photoOpen { background: #304a3e; }
-body.photo-mode :is(#hud, #gameCorner, #panelHome, #outingPrompt, #pad, #place, #grain) { display: none; }
+#feedingPhotoHint { flex-basis: 100%; font-size: .9em; color: #f3d7aa; }
+body.photo-mode :is(#hud, #gameCorner, #panelHome, #outingPrompt, #pad, #place, #grain, #compass, #visitDetails) { display: none; }
 
 #photoView { position: fixed; inset: 0; z-index: 7; pointer-events: none; color: #fbf3df; }
 #photoView button, #photoAlbum button, #photoAlbum a {

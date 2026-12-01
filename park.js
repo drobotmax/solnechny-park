@@ -219,6 +219,7 @@
     '  gl_Position = uProj * v;\n' +
     '  vXZ = aXZ; vDist = -v.z; vRampHeight=height; vHeight=height; vBank=aBank;\n' +
     '}\n';
+  var surfaceFixtures = [];
   var GROUND_FS = `#version 300 es
     precision highp float;
     precision highp int;
@@ -227,7 +228,7 @@
     in float vRampHeight,vHeight,vBank;
     uniform int uRampPass,uWaterPass;
     uniform sampler2D uGround,uAlbedo,uShadow,uAsphaltDetail,uEarthDetail,uPavementDistance,uForestContacts;
-    uniform sampler2D uWaterMirror,uWoodlandFloor,uShoreMask;
+    uniform sampler2D uWaterMirror,uWoodlandFloor,uShoreMask,uEveningShade;
     uniform vec2 uScenePixel;
     uniform float uMirrorStrength;
     uniform vec4 uWakeRegion,uWakeSamples[${ParkWake.capacity}];
@@ -237,6 +238,7 @@
     uniform int uVisitorContactCount;
     uniform vec4 uTrainContact[4],uFrame,uPavementFrame,uForestContactFrame;
     uniform vec4 uRampFrame,uRampShape,uForestJoin,uForestLegs;
+    uniform vec3 uShoreLamps[${ParkAtmosphere.shoreLamps.length}];
     uniform vec2 uWestLeg;
     uniform float uTime,uFogNear,uFogFar,uLight;
   ` + COLOR + ParkAtmosphere.glsl + `
@@ -331,6 +333,7 @@
       }
       return ground;
     }
+    ` + ParkSurfaceDetails.glsl + `
     void main(){
       vec2 uv=(vXZ-uFrame.xy)/uFrame.zw;
       bool outside=any(lessThan(uv,vec2(0.)))||any(greaterThanEqual(uv,vec2(1.)));
@@ -338,6 +341,10 @@
       if(uRampPass==1&&(vRampHeight<.002||cat==4))discard;
       if(uWaterPass==0&&uRampPass==0&&(cat==4||texture(uShoreMask,uv).r>.5))discard;
       vec3 shading=texture(uShadow,uv).rgb;
+      if(uEvening.w>0.&&cat!=4){
+        vec2 longShade=texture(uEveningShade,uv).rg;
+        shading.rg=mix(shading.rg,longShade,uEvening.w);
+      }
       // Collision cells are wider than the rail meshes; keep their exposed edges asphalt.
       vec2 bridgeDelta=vXZ-uRampFrame.xy;
       float bridgeS=dot(bridgeDelta,uRampFrame.zw);
@@ -355,7 +362,7 @@
         vec3 bank=mix(vec3(.26,.23,.15),sat,.28)*tone;
         bank*=1.-max(shading.r*.32,shading.g*.42);
         c=mix(vec3(.17,.20,.12),bank,vBank);
-        o=vec4(colorize(c*uLight,smoothstep(uFogNear,uFogFar,vDist)),1.);return;
+        o=vec4(colorize(c*eveningTint()*uLight,smoothstep(uFogNear,uFogFar,vDist)),1.);return;
       }
       int paintCat=trail>=6&&!paved(cat)?(trail==6?3:2):cat;
       if(paintCat==2||paintCat==11){
@@ -412,9 +419,39 @@
             // Transparent target edges are premultiplied by bilinear filtering.
             reflection+=(mirror.rgb-reflection*mirror.a)*uMirrorStrength*(1.-smoothstep(45.,100.,vDist));
           }
+          if(uMirrorStrength>0.&&uEvening.z>.42&&vXZ.x>212.&&abs(vXZ.y+243.)<24.&&vDist<72.){
+            // A reflected point light spans several ripples even when its source
+            // is smaller than a texel in the reduced-resolution scene mirror.
+            float glimmer=0.;
+            for(int i=0;i<${ParkAtmosphere.shoreLamps.length};i++){
+              vec3 lamp=uShoreLamps[i];
+              vec2 viewToLamp=lamp.xy-uEye.xz;
+              float distanceToLamp=length(viewToLamp);
+              if(distanceToLamp>83.||distanceToLamp<.1)continue;
+              vec2 axis=viewToLamp/distanceToLamp, across=vec2(-axis.y,axis.x);
+              float eyeHeight=max(.1,uEye.y-vHeight);
+              vec2 center=uEye.xz+viewToLamp*eyeHeight/(eyeHeight+lamp.z-vHeight);
+              vec2 delta=vXZ-center;
+              float streak=dot(delta,axis), width=dot(delta,across);
+              bool dockLamp=i>=${ParkAtmosphere.shoreLamps.length-2};
+              // Grazing views of the low pier lanterns stretch toward the
+              // observer. Two wave directions break each reflection into bands.
+              float grazing=1.-clamp(eyeHeight/distanceToLamp,0.,1.);
+              float reach=(dockLamp?2.65:1.20)+distanceToLamp*(dockLamp?.065:.032)*grazing;
+              float spread=(dockLamp?.40:.21)+distanceToLamp*.0035;
+              float towardEye=streak<0.?1.25:1.;
+              float ripple=sin(streak*6.4+width*3.7+uTime*2.0)+.36*sin(streak*12.2-width*4.7-uTime*1.4);
+              width+=.13*sin(streak*4.5+uTime*1.7)*detail;
+              float shape=1.-smoothstep(.14,1.,length(vec2(streak/(reach*towardEye),width/spread)));
+              float bands=.13+.87*smoothstep(-.30,.63,ripple);
+              float strength=dockLamp?1.30:.78;
+              glimmer+=shape*bands*strength*shoreLampStrength(float(i))*(1.-smoothstep(34.,83.,distanceToLamp));
+            }
+            reflection+=vec3(1.56,.73,.21)*glimmer*uMirrorStrength*(1.+uEvening.y*.66);
+          }
           vec3 deep=mix(vec3(.08,.23,.21),sat,.15);
           c=mix(deep,reflection,.22+.75*fresnel);
-          float glint=pow(max(0.,dot(n,normalize(v+SUN))),190.);
+          float glint=pow(max(0.,dot(n,normalize(v+uSunDirection))),190.);
           c+=vec3(1.,.88,.64)*glint*.8*uDay*detail;
           vec2 off=vec2(1.2)/uFrame.zw;
           float shore=(category(uv+vec2(off.x,0.))!=4?1.:0.)+
@@ -461,6 +498,7 @@
         if(side> -aa)c=mix(c,trailAsphalt(3,pixel,grain),smoothstep(-aa,aa,side));
         if(mainLane> -aa)c=mix(c,trailAsphalt(2,pixel,grain),smoothstep(-aa,aa,mainLane));
       }
+      if(cat==6&&uWaterPass==0&&uRampPass==0) c=parkSurfaceDetail(c,pixel,shading.r);
       float contact=shading.b;
       for(int i=0;i<4;i++){
         vec2 d=(vXZ-uTrainContact[i].xy)/uTrainContact[i].zw;
@@ -481,23 +519,24 @@
         vec2 d=mat2(cos(uStroller.z),-sin(uStroller.z),sin(uStroller.z),cos(uStroller.z))*actorDelta;
         vec2 footprint=uStroller.w<.5?vec2(.42,.78):uStroller.w<1.5?vec2(.38,.35):vec2(.73,1.18);
         float actorShade=(1.-smoothstep(.35,1.,length(d/footprint)))*.27;
-        if(uStroller.w>.5&&uStroller.w<1.5&&dot(actorDelta,actorDelta)<2.4){
-          vec2 away=normalize(-SUN.xz);
-          float reach=clamp(dot(actorDelta,away),0.,1.14);
-          float width=mix(.20,.31,reach/1.14);
+        float shadowReach=mix(1.14,5.2,uEvening.w);
+        if(uStroller.w>.5&&uStroller.w<1.5&&dot(actorDelta,actorDelta)<pow(shadowReach+.5,2.)){
+          vec2 away=normalize(-uSunDirection.xz);
+          float reach=clamp(dot(actorDelta,away),0.,shadowReach);
+          float width=mix(.20,mix(.31,.38,uEvening.w),reach/shadowReach);
           float softShadow=(1.-smoothstep(.08,width,length(actorDelta-away*reach)))*.32*uDay;
           actorShade=max(actorShade,softShadow);
         }
         if(uStroller.w<2.5)contact+=actorShade*(1.-contact);
         if(vDist<19. && uVisitorContactCount>0){
           float shade=0.;
-          vec2 away=normalize(-SUN.xz);
+          vec2 away=normalize(-uSunDirection.xz);
           for(int i=0;i<uVisitorContactCount;i++){
             vec2 delta=vXZ-uVisitorContacts[i];
-            if(dot(delta,delta)>2.1)continue;
+            if(dot(delta,delta)>pow(shadowReach+.5,2.))continue;
             float heel=1.-smoothstep(.09,.37,length(delta));
-            float reach=clamp(dot(delta,away),0.,1.);
-            float sunShade=(1.-smoothstep(.07,.19+.10*reach,length(delta-away*reach)))*uDay;
+            float reach=clamp(dot(delta,away),0.,shadowReach*.9);
+            float sunShade=(1.-smoothstep(.07,.19+.16*reach/shadowReach,length(delta-away*reach)))*uDay;
             float fade=1.-smoothstep(12.,17.,distance(uVisitorContacts[i],uEye.xz));
             shade=max(shade,max(.26*heel,.26*sunShade)*fade);
           }
@@ -505,7 +544,15 @@
         }
       }
       c*=1.-max(contact,furnitureShade);
-      o=vec4(colorize(c*uLight,smoothstep(uFogNear,uFogFar,vDist)),1.);
+      if(uEvening.z>.42&&cat!=4&&vXZ.x>150.&&vXZ.x<229.&&abs(vXZ.y+235.)<14.){
+        float light=0.;
+        for(int i=0;i<${ParkAtmosphere.shoreLamps.length};i++){
+          vec2 delta=vXZ-uShoreLamps[i].xy;
+          light=max(light,(1.-smoothstep(.55,5.4,length(delta)))*shoreLampStrength(float(i)));
+        }
+        c+=vec3(.19,.102,.025)*light;
+      }
+      o=vec4(colorize(c*eveningTint()*uLight,smoothstep(uFogNear,uFogFar,vDist)),1.);
     }
   `;
 
@@ -574,7 +621,7 @@
     }
     void main(){
       vec3 n=normalize(vNormal);if(!gl_FrontFacing)n=-n;
-      vec3 light=normalize(vec3(-.45,.82,-.32));
+      vec3 light=uSunDirection;
       float shade=.58+.42*max(0.,dot(n,light));
       vec3 c=vColor;
       float detail=1.-smoothstep(35.,100.,vDistance);
@@ -705,7 +752,8 @@
       vec3 viewDir=normalize(uEye-vPos),halfDir=normalize(light+viewDir);
       float spec=pow(max(0.,dot(n,halfDir)),mix(110.,8.,rough))*mix(.20,.025,rough)*uDay*uNatural;
       c+=vec3(1.,.96,.88)*spec;
-      c*=mix(1.,vAO,uNatural)*shade*(.78+.22*smoothstep(0.,1.2,vPos.y))*uLight;
+      c*=mix(1.,vAO,uNatural)*shade*(.78+.22*smoothstep(0.,1.2,vPos.y))*uLight*eveningTint();
+      c+=eveningEmission(vPos,vMaterial,vColor);
       o=vec4(colorize(c,smoothstep(uFogNear,uFogFar,vDistance)),uMeshCoverage);
     }
   `;
@@ -713,14 +761,16 @@
   var MIRROR_MESH_FS = `#version 300 es
     precision highp float;
     in vec3 vPos,vNormal,vColor;
+    flat in float vMaterial;
     uniform float uLight,uWaterLevel;
+    ${ParkAtmosphere.lighting}
     out vec4 o;
     void main(){
       if(vPos.y<uWaterLevel)discard;
       vec3 n=normalize(vNormal);
       if(!gl_FrontFacing)n=-n;
-      float shade=.65+.35*max(0.,dot(n,normalize(vec3(-.45,.82,-.32))));
-      o=vec4(vColor*shade*uLight,1.);
+      float shade=.65+.35*max(0.,dot(n,uSunDirection));
+      o=vec4(vColor*shade*uLight*eveningTint()+eveningEmission(vPos,vMaterial,vColor),1.);
     }
   `;
 
@@ -762,12 +812,12 @@
     gl.linkProgram(p);
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
     var u = { prog: p };
-    names.concat(['uMode', 'uPalN', 'uAccent', 'uBg', 'uPal', 'uDither', 'uSpread', 'uView', 'uProj', 'uFogNear', 'uFogFar', 'uLight', 'uTime', 'uNatural', 'uDay'])
+    names.concat(['uMode', 'uPalN', 'uAccent', 'uBg', 'uPal', 'uDither', 'uSpread', 'uView', 'uProj', 'uFogNear', 'uFogFar', 'uLight', 'uTime', 'uNatural', 'uDay', 'uSunDirection', 'uEvening'])
       .forEach(function (k) { u[k] = gl.getUniformLocation(p, k); });
     return u;
   }
   var P = program(PTS_VS, PTS_FS, ['uModel', 'uFocal', 'uMaxPt', 'uAnim', 'uInstanced', 'uDensity', 'uPointSun', 'uRound', 'uFoliage']);
-  var G = program(GROUND_VS, GROUND_FS, ['uGround', 'uAlbedo', 'uShadow', 'uAsphaltDetail', 'uEarthDetail', 'uPavementDistance', 'uPavementFrame', 'uForestContacts', 'uForestContactFrame', 'uEye', 'uStroller', 'uVisitorContacts[0]', 'uVisitorContactCount', 'uFrame', 'uTrainContact', 'uRampFrame', 'uRampShape', 'uRampPass', 'uWaterPass', 'uShoreMask', 'uForestJoin', 'uForestLegs', 'uWestLeg', 'uWaterMirror', 'uWoodlandFloor', 'uScenePixel', 'uMirrorStrength', 'uWakeRegion', 'uWakeSamples']);
+  var G = program(GROUND_VS, GROUND_FS, ['uGround', 'uAlbedo', 'uShadow', 'uAsphaltDetail', 'uEarthDetail', 'uPavementDistance', 'uPavementFrame', 'uForestContacts', 'uForestContactFrame', 'uEye', 'uStroller', 'uVisitorContacts[0]', 'uVisitorContactCount', 'uFrame', 'uTrainContact', 'uRampFrame', 'uRampShape', 'uRampPass', 'uWaterPass', 'uShoreMask', 'uEveningShade', 'uShoreLamps[0]', 'uForestJoin', 'uForestLegs', 'uWestLeg', 'uWaterMirror', 'uWoodlandFloor', 'uScenePixel', 'uMirrorStrength', 'uWakeRegion', 'uWakeSamples', 'uElephantTrough', 'uGiraffeFeeder']);
   var meshUniforms=['uEye', 'uModel', 'uTicketAtlas', 'uRideAtlas', 'uShoreAtlas', 'uVerandaAtlas', 'uPlanetariumAtlas', 'uCanopyShade', 'uShadeFrame', 'uMeshCoverage', 'uBarkRelief'];
   var M = program(MESH_VS, MESH_FS, meshUniforms.concat(['uVisitorRig','uVisitorBones[0]']));
   var I = program(INSTANCE_VS,MESH_FS,meshUniforms);
@@ -1572,6 +1622,14 @@
 
   function buildZoo(){
     zoo=ParkZoo.create(catRaw);
+    zoo.feeding=ParkZooFeeding.create();
+    zooGPU.feeding={};
+    for (var name of ['cart','wheel','branch','trunk']) {
+      var geom=new ParkMeshes.Geometry();ParkZooFeeding.model(geom,name);
+      var feedingSource={data:new Float32Array(geom.data),n:geom.data.length/10,center:[0,.5,0],radius:4};
+      zooGPU.feeding[name]=uploadMeshData(feedingSource);
+      zooMeshBytes+=feedingSource.data.byteLength;
+    }
     ParkZoo.pens.forEach(function(p){
       var parts={};['body','leg'].forEach(function(part){
         var g=new ParkMeshes.Geometry();ParkZoo.animal(g,p.id,part);
@@ -1688,7 +1746,11 @@
     lockRequest:null,lockDenied:false,fire:new Set(),queued:null,precision:false,rightAim:false,wheelAt:0,wheelDelta:0};
   var photoInput = Object.freeze({});
   var photoUI = ParkPhotoUI.create(canvas,{
-    outing:function () { return outing; }, enabled:function () { return game.mode === 'walk' && !calibrationMode; },
+    outing:function () { return outing; }, enabled:function () { return !calibrationMode && !doomMode && (game.mode==='walk' || game.mode==='free'); },
+    mode:function () { return game.mode==='walk' ? outing.state.mode : game.mode; },
+    still:function () { return Math.abs(car.v)<.25; },
+    nearRail:function () { return (game.mode==='free' || game.mode==='walk' && outing.state.mode==='walk') && ParkPhoto.atFeedingRail(car,ParkZooFeeding.start); },
+    feedingMoment:function () { return ParkZooFeeding.photo(zoo); },
     bearing:function () { return cam.yaw + cam.orbit; }, clearInput:clearKeys, sound:sfx
   });
   var worldUI = ParkWorldUI.create({
@@ -1934,6 +1996,8 @@
 
   function startGame(mode) {
     if (!stroller || !outing) return;
+    eveningTurn=-1;
+    eveningClock.reset();
     photoUI.reset();
     worldUI.hide();
     clearKeys();
@@ -1984,6 +2048,11 @@
   }
 
   function walkTour(id) {
+    if (id === 'feeding') {
+      var start=ParkZooFeeding.start;
+      return [start.x,start.z,start.heading];
+    }
+    if (id === 'evening') return [139,-238,1.57];
     if (id === 'planetarium') return ParkMeshes.planetarium.tour;
     if (id === 'administration') return ParkAdministration.tour;
     if (id === 'rink') return ParkRinkSite.tour;
@@ -1996,6 +2065,8 @@
     if (Object.hasOwn(ParkOuting.tours,id)) return ParkOuting.tours[id];
     return Object.hasOwn(ParkIsland.tours,id) ? ParkIsland.tours[id] : null;
   }
+
+  var eveningTurns=[[139,-250.5],[138.5,-251],[139.5,-252],[157,-252],[170.5,-252.5],[188,-252.5],[205.5,-252]], eveningTurn=-1;
 
   function positionWalkTour(stop, id) {
     if (!stop) return;
@@ -2010,6 +2081,11 @@
     Object.assign(car,{x:x,z:z,heading:stop[2]});
     Object.assign(cam,{yaw:car.heading,orbit:0,pitch:.18,dist:5,top:false});
     if (id === 'safari') outing.trackDelivery();
+    if (id === 'evening') {
+      eveningClock.startEarly();
+      eveningTurn=0;
+      $('outingPlaces').value='shore';
+    }
   }
 
   function gameOver() {
@@ -2183,6 +2259,9 @@
     parkAudio.layer('crowd',visitors.volume*.23,visitors.pan);
     parkAudio.layer('train',active&&!doomMode?engine.volume*Math.min(.36,.05+avenueTrain.speed*.073):0,
       engine.pan,Math.min(1.25,.72+avenueTrain.speed*.10));
+    var keeperCart=zoo?.feeding, cartAudio=active&&!doomMode&&keeperCart?.rolling ?
+      ParkAudio.spatial(keeperCart.cart,{x:car.x,y:1.45,z:car.z,yaw:cam.yaw+cam.orbit},35) : {volume:0,pan:0};
+    parkAudio.layer('zoo-cart',cartAudio.volume*.92,cartAudio.pan,.80);
     parkAudio.layer('wheel',rolling*.26,0,.74+rolling*.41);
     parkAudio.layer('bike',pedaling*.27,0,.75+pedaling*.45);
     parkAudio.layer('wake',wake*.28,0,.78+wake*.32);
@@ -2221,6 +2300,22 @@
   function cachedColor(value) {
     return accentUniforms[value] || (accentUniforms[value]=hex(value));
   }
+  var eveningClock=ParkAtmosphere.eveningClock(), noon=ParkAtmosphere.sampleEvening(0);
+  var sceneEvening=noon, eveningEnabled=false, eveningLampMesh=null;
+  function updateEvening(dt) {
+    var walking=(game.mode==='walk'||pausedMode==='walk')&&!calibrationMode&&!previewMode
+      && !benchmark&&!streamTest&&!doomMode;
+    eveningEnabled=walking&&state.natural&&state.palette==='source';
+    eveningClock.tick(dt,eveningEnabled&&game.mode==='walk'&&!state.night);
+    sceneEvening=eveningEnabled&&!state.night?eveningClock.sample():noon;
+    window.__stats.evening={seconds:eveningClock.time(),progress:sceneEvening.progress,warmth:sceneEvening.warmth,
+      dusk:sceneEvening.dusk,shadows:sceneEvening.shadow,fixtures:eveningEnabled?(state.night?1:sceneEvening.progress):0};
+  }
+  function atmosphereUniforms(u) {
+    gl.uniform3fv(u.uSunDirection,sceneEvening.sun);
+    gl.uniform4f(u.uEvening,sceneEvening.warmth,sceneEvening.dusk,
+      eveningEnabled?(state.night?1:sceneEvening.progress):0,sceneEvening.shadow);
+  }
   function colorUniforms(u) {
     var mode = doomMode ? 0 : state.palette === 'accent' ? 0 : state.palette === 'source' ? 1 : 2;
     gl.uniform1i(u.uMode, mode);
@@ -2239,13 +2334,14 @@
     gl.uniform1f(u.uDither, state.dither ? 1 : 0);
     gl.uniform1f(u.uNatural, state.natural ? 1 : 0);
     var outbreak=outbreakScene();
-    gl.uniform1f(u.uDay, doomMode || state.night ? 0 : outbreak ? .18 : 1);
-    gl.uniform1f(u.uLight, doomMode ? .65 : outbreak ? .77 : state.night ? .5 : 1);
+    gl.uniform1f(u.uDay, doomMode || state.night ? 0 : outbreak ? .18 : sceneEvening.daylight);
+    gl.uniform1f(u.uLight, doomMode ? .65 : outbreak ? .77 : state.night ? .5 : sceneEvening.light);
+    atmosphereUniforms(u);
   }
   function bgColor() {
     if (doomMode) return [.09,.004,.003];
     if (outbreakScene()) return [.17,.16,.25];
-    return state.night || state.palette==='accent' ? [10/255,10/255,10/255] : state.natural ? [.76,.83,.87] : [.61,.74,.86];
+    return state.night || state.palette==='accent' ? [10/255,10/255,10/255] : state.natural ? sceneEvening.background : [.61,.74,.86];
   }
   function clearColor() {
     var c = bgColor();
@@ -2261,7 +2357,7 @@
   var shoreReflections = new URLSearchParams(location.search).get('reflections') !== '0';
   var shoreMirror = null;
   var waterWake = ParkWake.create();
-  var reflectedMeshKinds = new Set(['forest', 'outingShore', 'shoreRoof', 'shoreMooring', 'building', 'facadeSector', 'suspensionBridge', 'islandDetail']);
+  var reflectedMeshKinds = new Set(['forest', 'outingShore', 'shoreRoof', 'shoreMooring', 'khutorok', 'building', 'facadeSector', 'suspensionBridge', 'islandDetail']);
   var t0 = performance.now();
 
   function vesselBob(time,vessel) { return ParkWater.LEVEL+.035+.024*Math.sin(time*2.05+vessel.along); }
@@ -2319,7 +2415,7 @@
     for(var column=4;column<8;column++)mirrored[column]=-mirrored[column];
     for(var column=12;column<16;column++)mirrored[column]=view[column]+2*ParkWater.LEVEL*view[column-8];
     var projection = perspective(fov, aspect, .30, far);
-    var light = outbreakScene() ? .65 : state.night ? .5 : 1, calls = 0, triangles = 0, points = 0;
+    var light = outbreakScene() ? .65 : state.night ? .5 : sceneEvening.light, calls = 0, triangles = 0, points = 0;
     function nearby(x, z) { return Math.hypot(x - dock.x, z - dock.z) < far; }
     function visible(x, y, z, radius) { return ParkPerformance.visible(mirrored, x, y, z, radius, fov, aspect, far); }
     function part(mesh, transform, count) {
@@ -2340,6 +2436,7 @@
     gl.uniformMatrix4fv(mirrorMesh.uView, false, mirrored);
     gl.uniformMatrix4fv(mirrorMesh.uProj, false, projection);
     gl.uniform1f(mirrorMesh.uLight,light);gl.uniform1f(mirrorMesh.uWaterLevel,ParkWater.LEVEL);
+    atmosphereUniforms(mirrorMesh);
     meshes.resident.forEach(function (item) {
       var mesh = item.value, center = mesh.center;
       if (reflectedMeshKinds.has(item.entry.kind) && nearby(center[0], center[2]) &&
@@ -2347,6 +2444,7 @@
         part(mesh, IDENT, mesh.forestLod ? mesh.forestLod.trunkVertices : mesh.n);
       }
     });
+    if (eveningLampMesh && nearby(212,-240) && visible(212,2,-240,60)) part(eveningLampMesh,IDENT,eveningLampMesh.n);
     vessels.forEach(function (vessel) {
       if (!nearby(vessel.x, vessel.z) || !visible(vessel.x, .5, vessel.z, 2.2)) return;
       var mesh = vesselMesh(vessel);
@@ -2413,11 +2511,12 @@
   function draw(now, dt) {
     gpuTimer.begin();
     var renderStart = performance.now(), submitted = 0, calls = 1;
+    updateEvening(dt);
     var time = (now - t0) / 1000;
     var infectedWorld=outbreakScene();
     var sp = Math.abs(car.v), walkingMode = playerMode() || pausedMode==='walk' || infectedWorld;
     var gallery=walkingMode && outing.state.mode==='gallery';
-    var lens = photoUI.camera, takingPhoto = lens.open && game.mode === 'walk';
+    var lens = photoUI.camera, takingPhoto = lens.open && (game.mode === 'walk' || game.mode === 'free');
     var topView = cam.top && !takingPhoto && !gallery && !infectedWorld;
     var footCamera = walkingMode && outing.state.mode === 'walk' && !topView && !takingPhoto && !calibrationMode;
     var photoBird = walkingMode && outing.photoTask()?.id === 'gull'
@@ -2470,7 +2569,8 @@
       tgt = [ref.x + Math.sin(ref.heading) * 30, eye[1] + Math.tan(ref.pitch || 0) * 30, ref.z - Math.cos(ref.heading) * 30];
     }
     var view = lookAt(eye, tgt);
-    var localFog = infectedWorld ? 104 : state.night ? 70 : 170, fogNear = infectedWorld ? 29 : state.night ? 10 : 60;
+    var localFog = infectedWorld ? 104 : state.night ? 70 : 170-36*sceneEvening.dusk;
+    var fogNear = infectedWorld ? 29 : state.night ? 10 : 60-20*sceneEvening.dusk;
     // A longer view over open water reveals the opposite bank while the park
     // continues to stream at its usual distance.
     var supView = Math.max(0, Math.min(1, (car.x - 199) / 16)) *
@@ -2583,6 +2683,16 @@
       gl.bindVertexArray(m.vao);drawMesh(m,count);meshTriangles+=count/3;calls++;
       if (item.entry.kind==='facadeSector' || item.entry.kind==='approachWall') facadeTriangles+=count/3;
     });
+    surfaceFixtures.forEach(function(m){
+      meshBytes+=m.bytes;
+      if(!ParkPerformance.visible(view,m.center[0],m.center[1],m.center[2],m.radius,fov,aspect,44))return;
+      gl.bindVertexArray(m.vao);drawMesh(m);meshTriangles+=m.n/3;calls++;
+    });
+    if (eveningLampMesh && ParkPerformance.visible(view,192,2,-237,41,fov,aspect,fogFar+30)) {
+      gl.bindVertexArray(eveningLampMesh.vao);
+      drawMesh(eveningLampMesh);
+      meshTriangles+=eveningLampMesh.n/3;calls++;
+    }
     outing.state.vessels.forEach(function(vessel){
       if(!ParkPerformance.visible(view,vessel.x,.7,vessel.z,2.3,fov,aspect,Math.min(130,fogFar+30)))return;
       var part=vesselMesh(vessel);
@@ -2686,6 +2796,15 @@
       zooVisible++;var parts=zooGPU[d.species],spec=ParkZoo.legSpec[d.species];
       var base=yawMat(d.heading,d.x,0,d.z);
       drawZooPart(parts.body,base);
+      if(d.species==='elephant') {
+        var trunk=ParkZooFeeding.trunk(zoo,d);
+        for(var i=1;i<trunk.length;i++){
+          var a=trunk[i-1],b=trunk[i],dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],length=Math.hypot(dx,dy,dz);
+          var ux=dx/length,uy=dy/length,uz=dz/length,side=Math.hypot(ux,uz);
+          var rx=uz/side,rz=-ux/side,r=.24-(i-1)*.025;
+          drawZooPart(zooGPU.feeding.trunk,[rx*r,0,rz*r,0,uy*rz*r,side*r,-uy*rx*r,0,dx,dy,dz,0,a[0],a[1],a[2],1]);
+        }
+      }
       if(!draw.zooLegData[d.species])draw.zooLegData[d.species]=new Float32Array(zoo.animals.length*4*16);
       var legData=draw.zooLegData[d.species],legCount=zooLegCounts[d.species]||0;
       [-1,1].forEach(function(side){(d.species==='flamingo'?[0]:[-1,1]).forEach(function(end){
@@ -2694,6 +2813,29 @@
       });});
       zooLegCounts[d.species]=legCount;
     });
+    var feed=zoo.feeding;
+    var keeperVisible=!infectedWorld && feed.visible &&
+      ParkPerformance.visible(view,feed.keeper.x,1,feed.keeper.z,1.0,fov,canvas.width/canvas.height,fogFar);
+    if(keeperVisible) {
+      var cartBase=yawMat(feed.cart.heading,feed.cart.x,0,feed.cart.z);
+      drawZooPart(zooGPU.feeding.cart,cartBase);
+      var roll=feed.travel/.235, wheelC=Math.cos(roll),wheelS=Math.sin(roll);
+      for(var side of [-1,1]){
+        drawZooPart(zooGPU.feeding.wheel,mat4mul(cartBase,[1,0,0,0,0,wheelC,wheelS,0,0,-wheelS,wheelC,0,side*.50,.24,.09,1]));
+      }
+      if(feed.phase!=='depart') {
+        var branchTarget=-Math.PI/2, branchDelta=branchTarget-feed.cart.heading;
+        var branchYaw=feed.cart.heading+Math.atan2(Math.sin(branchDelta),Math.cos(branchDelta))*feed.raised;
+        var slope=-.46*feed.raised,branchC=Math.cos(slope),branchS=Math.sin(slope);
+        drawZooPart(zooGPU.feeding.branch,mat4mul(yawMat(branchYaw,feed.branch.x,feed.branch.y,feed.branch.z),
+          [branchC,branchS,0,0,-branchS,branchC,0,0,0,0,1,0,0,0,0,1]));
+      }
+      gl.uniform1i(M.uVisitorRig,1);
+      ParkVisitorModel.writePose(visitorBones,feed.keeper,4);
+      gl.uniformMatrix4fv(M['uVisitorBones[0]'],false,visitorBones);
+      drawZooPart(outingGPU.visitor4,yawMat(feed.keeper.heading,feed.keeper.x,0,feed.keeper.z));
+      gl.uniform1i(M.uVisitorRig,0);
+    }
     gl.useProgram(I.prog);
     Object.keys(zooLegCounts).forEach(function(species){
       var count=zooLegCounts[species],part=zooGPU[species].leg;
@@ -2701,7 +2843,7 @@
       zooTriangles+=part.n/3*count;calls++;
     });
     gl.useProgram(M.prog);
-    window.__stats.zoo={animals:zoo.animals.length,visible:zooVisible,bytes:zooMeshBytes,triangles:zooTriangles};
+    window.__stats.zoo={animals:zoo.animals.length,visible:zooVisible,bytes:zooMeshBytes,triangles:zooTriangles,feedingPhase:feed.phase,keeperVisible:keeperVisible};
     gl.uniformMatrix4fv(M.uModel,false,IDENT);
     window.__stats.train={distance:avenueTrain.distance,speed:avenueTrain.speed,waiting:avenueTrain.waiting,phase:avenueTrain.units[0].phase,units:avenueTrain.units.map(function(p){return {x:p.x,z:p.z,heading:p.heading};}),visible:trainVisible,triangles:trainTriangles,bytes:trainMeshBytes};
     var cover=drawGroundcover(eye,view,proj,fogNear,fogFar,time,state.natural && !topView);
@@ -2717,9 +2859,9 @@
     gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,foliageTex);gl.uniform1i(P.uFoliage,3);
     if(state.natural)gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
     gl.uniform3f(P.uPointSun,
-      view[0]*-.45+view[4]*.82+view[8]*-.32,
-      view[1]*-.45+view[5]*.82+view[9]*-.32,
-      view[2]*-.45+view[6]*.82+view[10]*-.32);
+      view[0]*sceneEvening.sun[0]+view[4]*sceneEvening.sun[1]+view[8]*sceneEvening.sun[2],
+      view[1]*sceneEvening.sun[0]+view[5]*sceneEvening.sun[1]+view[9]*sceneEvening.sun[2],
+      view[2]*sceneEvening.sun[0]+view[6]*sceneEvening.sun[1]+view[10]*sceneEvening.sun[2]);
     gl.uniformMatrix4fv(P.uView, false, view);
     gl.uniformMatrix4fv(P.uProj, false, proj);
     gl.uniform1f(P.uFocal, focal);
@@ -2932,7 +3074,7 @@
     game.bottles.forEach(function (b) {
       drawCloud(bottleGPU, yawMat(time * 1.5 + b.phase, b.x, 0.08 + 0.06 * Math.sin(time * 3 + b.phase), b.z), 10);
     });
-    if (!calibrationMode && !walkingMode && !stroller.solid) {
+    if (!calibrationMode && !takingPhoto && !walkingMode && !stroller.solid) {
       drawCloud(stroller.gpu, model, 6);
       stroller.wheels.forEach(function (wheel) {
         [-1, 1].forEach(function (side) {
@@ -2952,7 +3094,7 @@
       calls += drawn.calls;
       window.__stats.mesh.triangles += drawn.triangles;
     }
-    if (!calibrationMode && !walkingMode && stroller.solid) {
+    if (!calibrationMode && !takingPhoto && !walkingMode && stroller.solid) {
       gl.useProgram(M.prog);
       function drawPram(part,transform){gl.uniformMatrix4fv(M.uModel,false,transform);gl.bindVertexArray(part.vao);drawMesh(part);calls++;}
       drawPram(stroller.body,model);
@@ -3388,8 +3530,22 @@
             }
           }
         }
-        else physics(STEP);
-        if (!surviving) visitorCrowd.update(STEP,walking && outing.state.mode==='walk' ? car : null);
+        else if (!photoUI.camera.open && !photoUI.album.open) physics(STEP);
+        if (!surviving) {
+          var publicWalker=walking && outing.state.mode==='walk' ? car : null;
+          if (!doomMode) {
+            var feedingObserver=publicWalker || (game.mode==='free' ? car : null);
+            ParkZooFeeding.update(zoo,STEP,feedingObserver,function(x,z,r,fromX,fromZ){
+              if (blockedCircle(x,z,r) || visitorCrowd.blocked(x,z,r,fromX,fromZ)) return true;
+              return feedingObserver && Math.hypot(x-car.x,z-car.z)<r+(publicWalker ? .30 : .62) &&
+                Math.hypot(x-car.x,z-car.z)<=Math.hypot(fromX-car.x,fromZ-car.z);
+            });
+            var feedingPhase=zoo.feeding.phase;
+            visitorCrowd.watch(ParkZooFeeding.audience,
+              ['approach','present','stretch','take','lower'].includes(feedingPhase),publicWalker);
+          }
+          visitorCrowd.update(STEP,publicWalker);
+        }
         acc -= STEP;
       }
       gameTick(dt);
@@ -3486,6 +3642,7 @@
     }
     if (name !== shownPlace) { shownPlace = name; $('place').textContent = name; $('place').style.opacity = name ? '1' : '0'; }
     if (popT && now - popT > 900) { $('pop').style.opacity = '0'; $('pop').style.top = '38%'; popT = 0; }
+    photoUI.refresh();
     if (game.mode==='walk') {outingHud();worldUI.venue();}
     if (game.mode==='survival') worldUI.survival(survival.state,car.stamina,STAMINA,combat,combatPrecision());
     if (state.mini && now - miniAt >= 65) { drawMini(); miniAt = now; }
@@ -3522,7 +3679,6 @@
     var route = outing.route, step = outing.routeStep();
     var tag = activity.chase, delivery = outing.deliveryStep(), challenge = outing.challengeStep();
     var photoTask = outing.photoTask();
-    photoUI.refresh();
     var atSea = activity.mode === 'sail', angling = activity.angling, reeling = angling.phase === 'reeling';
     var routeButton = $('outingRoute');
     routeButton.hidden = tag.active || !!challenge || (route.started && !delivery);
@@ -3583,6 +3739,15 @@
     var challenge = outing.challengeStep();
     if (challenge) return challenge.point;
     var id = $('outingPlaces').value;
+    if (id==='shore' && eveningTurn>=0) {
+      while (eveningTurn<eveningTurns.length) {
+        var corner=eveningTurns[eveningTurn];
+        if (Math.hypot(car.x-corner[0],car.z-corner[1])>(eveningTurn<3 ? .58 : 1.65) && !(car.x>148 && car.x>corner[0]+2)) {
+          return {x:corner[0],z:corner[1],color:'#f5bd77'};
+        }
+        eveningTurn++;
+      }
+    }
     if (id) return outing.destinations().find(function (d) { return d.id === id; });
     return outing.routeStep()?.point;
   }
@@ -3712,7 +3877,7 @@
       }
       return;
     }
-    if (game.mode === 'walk' && e.code === 'KeyF') {
+    if ((game.mode === 'walk' || game.mode === 'free') && e.code === 'KeyF') {
       e.preventDefault();
       if (!e.repeat) photoUI.toggle();
       return;
@@ -4024,7 +4189,7 @@
     e.currentTarget.blur();
     if (game.mode === 'walk') outing.challengeAction();
   });
-  $('outingPlaces').addEventListener('change', function (e) { e.target.blur(); });
+  $('outingPlaces').addEventListener('change', function (e) { eveningTurn=-1;e.target.blur(); });
   $('play').addEventListener('click', function (e) { e.target.blur(); startGame('play'); });
   $('free').addEventListener('click', function (e) { e.target.blur(); startGame('free'); });
   function setPanelCollapsed(collapsed) {
@@ -4194,7 +4359,7 @@
       loadImage('park/ground.png?v=20261020-approach2'),
       loadImage('park/albedo.jpg'),
       fetch('park/scans.json').then(function (r) { if (!r.ok) throw new Error('scans.json ' + r.status); return r.json(); }),
-      fetch('park/stream-manifest.json?v=20261201-zoo-voices').then(function(r) {if(!r.ok) throw new Error('stream manifest '+r.status);return r.json();}),
+      fetch('park/stream-manifest.json?v=20261201-living-park').then(function(r) {if(!r.ok) throw new Error('stream manifest '+r.status);return r.json();}),
       loadImage('park/recorded-asphalt.webp').catch(function () { return null; }),
       loadImage('park/bark-relief.webp').catch(function () { return null; }),
       loadImage('park/woodland-floor.webp').catch(function () { return null; }),
@@ -4230,11 +4395,7 @@
     var yeseninEntry=meshEntries.find(function(e){return e.kind==='yesenin';});
     if(yeseninEntry)park.labels.unshift(['Сергей Есенин',[yeseninEntry.cx,yeseninEntry.cz],20]);
     var oakSites = park.landmarks.filter(function (lm) { return lm.kind === 'oak'; });
-    park.trees = park.trees.filter(function (tree) {
-      return !park.scans.some(function (scan) { return Math.hypot(tree[0] - scan.at[0], tree[1] - scan.at[1]) < 9; }) &&
-             !oakSites.some(function (oak) { return Math.hypot(tree[0] - oak.at[0], tree[1] - oak.at[1]) < 7.5; }) &&
-             !ParkMeshes.verandaClearsTree(tree[0],tree[1])&&!ParkMeshes.centralClearsTree(tree[0],tree[1]);
-    }).concat(ParkMeshes.centralTrees);
+    park.trees = ParkMeshes.visibleTrees(park,park.scans);
     var carousel = meshEntries.find(function (entry) { return entry.kind === 'weddingCarousel'; });
     carousel.part = 'base';
     var stageFootprint=meshEntries.find(function(e){return e.kind==='plazaStage';}).pts;
@@ -4294,12 +4455,17 @@
     ParkEastCourts.applyGround(cats,park);
     ParkPlanetarium.applyGround(cats,park,meshEntries.find(function (e) { return e.kind==='planetarium'; }));
     var pavement = ParkIsland.pavementMap(cats,park);
+    var surfacePositions = ParkSurfaceDetails.layout(ParkZoo.pens);
+    surfaceFixtures = ParkSurfaceDetails.meshes(ParkMeshes.Geometry,ParkMeshes.terrainHeight,
+      pavement.pixels,park,ParkCentralAlley,surfacePositions).map(uploadMeshData);
     groundTex = texture(0, gl.R8, gl.RED, park.w, park.h, pavement.pixels);
     pavementDistanceTex = texture(5, gl.R8, gl.RED, pavement.w, pavement.h, pavement.data);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
     gl.useProgram(G.prog);
     gl.uniform1i(G.uWaterMirror, 8);
+    gl.uniform2fv(G.uElephantTrough,surfacePositions.trough);
+    gl.uniform2fv(G.uGiraffeFeeder,surfacePositions.feeder);
     gl.uniform4fv(G.uForestJoin,ParkIsland.forestJunction.frame);
     gl.uniform4fv(G.uForestLegs,ParkIsland.forestJunction.through);
     gl.uniform2fv(G.uWestLeg,ParkIsland.forestJunction.approach);
@@ -4364,8 +4530,21 @@
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.REPEAT);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.generateMipmap(gl.TEXTURE_2D);
-    var shade=ParkAtmosphere.sceneShadeMap(park,park.trees.concat(oakSites.map(function(o){return [o.at[0],o.at[1],22,9];})),
-      ParkMeshes.shadowCasters(park,meshEntries),meshContacts);
+    var shadeTrees=park.trees.concat(oakSites.map(function(o){return [o.at[0],o.at[1],22,9];}));
+    var shadeCasters=ParkMeshes.shadowCasters(park,meshEntries);
+    var shade=ParkAtmosphere.sceneShadeMap(park,shadeTrees,shadeCasters,meshContacts);
+    var eveningShade=ParkAtmosphere.sceneShadeMap(park,shadeTrees,shadeCasters,[],896,2.55);
+    var eveningChannels=new Uint8Array(eveningShade.width*eveningShade.height*2);
+    for (var texel=0;texel<eveningChannels.length/2;texel++) {
+      eveningChannels[texel*2]=eveningShade.data[texel*3];
+      eveningChannels[texel*2+1]=eveningShade.data[texel*3+1];
+    }
+    texture(13,gl.RG8,gl.RG,eveningShade.width,eveningShade.height,eveningChannels);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+    gl.useProgram(G.prog);gl.uniform1i(G.uEveningShade,13);
+    gl.uniform3fv(G['uShoreLamps[0]'],ParkAtmosphere.shoreLamps.flat());
+    eveningLampMesh=uploadMeshData(ParkAtmosphere.buildShoreLamps(ParkMeshes.Geometry));
     shadowTex=texture(2,gl.RGB8,gl.RGB,shade.width,shade.height,shade.data);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
@@ -4509,10 +4688,13 @@
     visitors=ParkVenues.makeVisitors([
       [[14,-397],[16.5,-380],[19.5,-366]],ParkCentralAlley.axis,ParkCentralAlley.westPath,
       ParkAvenueJunction.avenue,[[40,-198],[50,-194],[60,-189],[65,-159],[70,-139]],
-      [[30,-83],[60,-81],[81,-82],[110,-84],[139,-88]],ParkIsland.forestWalk,waterfront
+      [[30,-83],[60,-81],[81,-82],[110,-84],[139,-88]],ParkIsland.forestWalk,waterfront,
+      [[-124,-59.9],[-108,-59.9]], [[-105,-66],[-105,-54]]
     ],blockedCircle);
     var visitorPlaces=ParkVisitorPlaces.build(venues,blockedCircle,meshEntries);
-    visitorCrowd=ParkVenues.createVisitorCrowd(visitors,blockedCircle,visitorPlaces);
+    visitorCrowd=ParkVenues.createVisitorCrowd(visitors,function(x,z,r){
+      return blockedCircle(x,z,r) || ParkZooFeeding.blocked(zoo,x,z,r);
+    },visitorPlaces);
     function visitorNearby(x,z) {
       var nearest=null, gap=1.35*1.35;
       for (var visitor of visitors) {
@@ -4525,6 +4707,10 @@
       if (nearest.sit>.4) return 'Хорошая скамейка. Отсюда всю аллею видно.';
       if (nearest.hasCup) return 'Кофе ещё горячий. Я взял его в окошке у дорожки.';
       if (nearest.activity==='coffeeOrder') return 'Жду свой кофе. Здесь быстро готовят.';
+      if (nearest.activity==='watchApproach') return 'Иду к северной ограде. Там скоро будут кормить слона.';
+      if (nearest.activity==='watch') return 'Отсюда видно, как слон берёт ветку. Смотритель уже везёт её.';
+      if (nearest.activity==='watchLeave') return 'Слон уже получил ветку. Через минуту кормление повторится.';
+      if (nearest.x<-94 && nearest.z>-80 && nearest.z<-50) return 'Слонов кормят у северной ограды, со стороны дорожки.';
       if (nearest.activity==='chat') return 'Мы как раз решаем, куда дальше. Может, к причалу?';
       return nearest.x>180 ? 'Рыбаки обычно собираются у дальнего буйка.' : nearest.z<-300
         ? 'За каруселями по аллее будет «Тропиканка», чуть дальше тир.'
@@ -4539,6 +4725,7 @@
     var islandPlaces = Object.entries(ParkIsland.tours).map(function ([id,at]) {
       return { id:id, name:islandNames[id], color:'#a8dca1', x:at[0], z:at[1] };
     });
+    islandPlaces.push({id:'feeding',name:'Кормление слона',color:'#eec28d',...ParkZooFeeding.start});
     [['planetarium', 'Планетарий', ParkPlanetarium.tour], ['administration', 'Администрация', ParkAdministration.tour],
       ['rink', 'Бывший каток', ParkRinkSite.tour], ['courts', 'Спортплощадки', ParkEastCourts.tour]].forEach(function ([id,name,at]) {
         islandPlaces.push({id:id, name:name, color:'#a8dca1', x:at[0], z:at[1]});
@@ -4549,7 +4736,8 @@
       playSound:sfx, step:footContact,
       venues:venues,nearVisitor:visitorNearby,
       pedestrianBlocked:function (x,z,radius,fromX,fromZ) {
-        return game.mode==='walk' && visitorCrowd.blocked(x,z,radius,fromX,fromZ);
+        return game.mode==='walk' && (visitorCrowd.blocked(x,z,radius,fromX,fromZ) ||
+          ParkZooFeeding.blocked(zoo,x,z,radius,fromX,fromZ));
       }
     });
     var newModels = ParkOutingMeshes.models(ParkMeshes.Geometry,trainParts.wheel);

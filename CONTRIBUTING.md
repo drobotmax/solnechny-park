@@ -70,6 +70,11 @@ python3 -m http.server 8791 --bind 127.0.0.1
 движение, мобильную ширину и WebGL проверяет `python3 tests/zoo_audio_browser.py`.
 `PARK_ZOO_AUDIO_OUT` задаёт каталог снимков и отчёта.
 
+Сцену кормления и звук тележки проверяет `python3 tests/zoo_feeding_browser.py`,
+съёмку и сохранение альбома — `python3 tests/feeding_photo_browser.py`.
+`python3 tests/evening_browser.py` проходит от кафе до лодки и сверяет свет в окнах и на воде.
+По умолчанию тесты открывают локальный сервер на порту 8791. Другой адрес можно задать в `PARK_URL`.
+
 Подвесной мост проверяет `python3 tests/suspension_bridge_browser.py`: полный
 проезд в обе стороны, лестница вверх/вниз, боковые ограничения, палитры и
 мобильный экран. `PARK_BRIDGE_OUT` задаёт каталог снимков и отчёта.

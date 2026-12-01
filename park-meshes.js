@@ -688,6 +688,16 @@ function build(e){
  for(let i=0;i<data.length;i+=10)radius=Math.max(radius,Math.hypot(data[i]-e.cx,data[i+1]-5,data[i+2]-e.cz));
  return {data,n:data.length/10,center:[e.cx,5,e.cz],radius,forestLod:g.forestLod};
 }
-const api={zoo:Zoo,suspension:Suspension,planetarium:Planetarium,shoreRoof:ShoreRoof,Geometry,entries,facadeEntries,alleyEdge:Facades.alleyEdge,modelFootprint,shadowCasters,forestEntries,bridgeEntries,bridgeFrame,bridgeSpec,bridgeWalkRise,applyBridgeGround,build,buildingIds,rideIds,landingZone,terrainHeight,terrainSpec,verandaClearsTree:Veranda.clearsTree,centralClearsTree:(x,z)=>Administration.clearsTree(x,z)||ShoreRoof.inForecourt(x,z)||Planetarium.clearsTree(x,z)||Island.clearsTree(x,z)||Outing.clearsTree(x,z)||Zoo.clearsTree(x,z)||Suspension.clearsTree(x,z)||KhutorokLane.clearsTree(x,z)||GardenJunction.clearsTree(x,z)||YeseninGarden.clearsTree(x,z)||Khutorok.clearsTree(x,z)||ScannedLandmarks.clearsTree(x,z)||AvenuePicnic.clearsTree(x,z)||CentralAlley.clearsTree(x,z)||AvenueTrain.clearsTree(x,z)||AvenueJunction.clearsTree(x,z)||SafariAvenue.clearsTree(x,z),safariReplacesFence:SafariAvenue.replacesFence,centralTrees:CentralAlley.trees.concat(AvenueJunction.trees,SafariAvenue.trees,AvenueJunction.extraTrees,AvenuePicnic.trees,Khutorok.trees,YeseninGarden.trees,GardenJunction.trees,KhutorokLane.trees)};
+const centralClearsTree = (x,z)=>Administration.clearsTree(x,z)||ShoreRoof.inForecourt(x,z)||Planetarium.clearsTree(x,z)||Island.clearsTree(x,z)||Outing.clearsTree(x,z)||Zoo.clearsTree(x,z)||Suspension.clearsTree(x,z)||KhutorokLane.clearsTree(x,z)||GardenJunction.clearsTree(x,z)||YeseninGarden.clearsTree(x,z)||Khutorok.clearsTree(x,z)||ScannedLandmarks.clearsTree(x,z)||AvenuePicnic.clearsTree(x,z)||CentralAlley.clearsTree(x,z)||AvenueTrain.clearsTree(x,z)||AvenueJunction.clearsTree(x,z)||SafariAvenue.clearsTree(x,z);
+const centralTrees = CentralAlley.trees.concat(AvenueJunction.trees,SafariAvenue.trees,AvenueJunction.extraTrees,AvenuePicnic.trees,Khutorok.trees,YeseninGarden.trees,GardenJunction.trees,KhutorokLane.trees);
+function visibleTrees(park, scans) {
+ const oaks=park.landmarks.filter(lm=>lm.kind==='oak');
+ return park.trees.filter(([x,z])=>
+  !scans.some(scan=>Math.hypot(x-scan.at[0],z-scan.at[1])<9) &&
+  !oaks.some(oak=>Math.hypot(x-oak.at[0],z-oak.at[1])<7.5) &&
+  !Veranda.clearsTree(x,z) && !centralClearsTree(x,z)
+ ).concat(centralTrees);
+}
+const api={zoo:Zoo,suspension:Suspension,planetarium:Planetarium,shoreRoof:ShoreRoof,Geometry,entries,facadeEntries,alleyEdge:Facades.alleyEdge,modelFootprint,shadowCasters,visibleTrees,forestEntries,bridgeEntries,bridgeFrame,bridgeSpec,bridgeWalkRise,applyBridgeGround,build,buildingIds,rideIds,landingZone,terrainHeight,terrainSpec,verandaClearsTree:Veranda.clearsTree,centralClearsTree,safariReplacesFence:SafariAvenue.replacesFence,centralTrees};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.ParkMeshes=api;
 })(typeof window!=='undefined'?window:globalThis);

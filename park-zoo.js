@@ -111,7 +111,7 @@ function giraffe(g){
  oval(g,.10,1.18,1.35,.085,.25,.09,dark);
 }
 function elephant(g){
- const skin=[.47,.49,.47],shade=[.40,.42,.40],light=[.53,.54,.51],ivory=[.87,.86,.73];
+ const skin=[.47,.49,.47],shade=[.40,.42,.40],ivory=[.87,.86,.73];
  oval(g,0,1.95,.10,1.0,1.12,1.67,skin);
  oval(g,0,2.50,-1.26,.66,.79,.66,skin);
  // Broad, asymmetric ear fans sit behind the head.
@@ -123,12 +123,6 @@ function elephant(g){
   oval(g,side*.40,2.68,-1.79,.045,.043,.035,[.10,.11,.10]);
   const tusk=[[side*.37,2.13,-1.72],[side*.44,1.94,-2.03],[side*.46,1.92,-2.30],[side*.43,2.01,-2.46]];
   for(let i=1;i<tusk.length;i++)g.beam(tusk[i-1],tusk[i],.09*(1-(i-1)/3),ivory,7,8);
- }
- // A tapered curved trunk; short overlapping sections hide hard joints.
- const trunk=[[0,2.50,-1.79],[0,2.19,-1.96],[0,1.84,-2.04],[0,1.48,-2.10],[0,1.12,-2.18],[0,.82,-2.34],[0,.74,-2.58],[0,.88,-2.72]];
- for(let i=1;i<trunk.length;i++){
-  const r=.24-(i-1)*.025;g.beam(trunk[i-1],trunk[i],r,skin,7,10);
-  oval(g,...trunk[i],r,r,r,i%2?skin:light);
  }
  g.beam([0,2.11,1.64],[.11,1.14,1.94],.045,skin,7,6);
  oval(g,.11,1.04,1.94,.08,.17,.07,shade);
@@ -228,12 +222,17 @@ function soundTick(pop,dt,listener,call,random=Math.random){
 function update(pop,dt){
  pop.time+=dt;
  pop.animals.forEach(d=>{
+  if(d.feeding)return;
   const p=pens[d.pen];d.phase+=dt*(d.v?5:1);d.wait-=dt;d.v=0;
   if(d.wait>0)return;
   if(!d.target){const a=d.serial*2.4+pop.time*.23;d.target={x:p.x+Math.cos(a)*(p.w/2-4),z:p.z+Math.sin(a)*(p.d/2-4)};}
   const dx=d.target.x-d.x,dz=d.target.z-d.z,dist=Math.hypot(dx,dz),speed=d.species==='elephant'?.5:d.species==='flamingo'?.25:.75;
   if(dist<.15){d.target=null;d.wait=2+(d.serial%4);return;}
-  const step=Math.min(dist,speed*dt);d.x+=dx/dist*step;d.z+=dz/dist*step;d.heading=Math.atan2(dx,-dz);d.v=speed;
+  const step=Math.min(dist,speed*dt),x=d.x+dx/dist*step,z=d.z+dz/dist*step;
+  if(d.species==='elephant' && pop.animals.some(other=>other.feeding && Math.hypot(x-other.x,z-other.z)<2.75)){
+   d.target=null;d.wait=.8;return;
+  }
+  d.x=x;d.z=z;d.heading=Math.atan2(dx,-dz);d.v=speed;
  });
 }
 const api={pens,walks,start,legSpec,distance,inPen,solid,clearsTree,replacesFence,applyGround,entries,enclosure,animal,create,update,voices,voice,soundTick};

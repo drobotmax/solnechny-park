@@ -20,7 +20,7 @@
   };
   const beds = {
     wind: [20,'world'], shore: [18,'world'], fountain: [14,'world'], crowd: [18,'world'],
-    train: [5,'world'], wheel: [4,'fx'], bike: [4,'fx'], wake: [5,'fx'], ride: [4,'world']
+    train: [5,'world'], 'zoo-cart': [4,'world','wheel'], wheel: [4,'fx'], bike: [4,'fx'], wake: [5,'fx'], ride: [4,'world']
   };
   const guard = .12; // Each encoded loop carries a periodic lead-in and tail.
   const clamp = (v,min,max) => Math.min(max,Math.max(min,v));
@@ -259,7 +259,7 @@
 
     function layer(key, level, pan=0, rate=1) {
       if (!ready()) return;
-      const [duration,bus]=beds[key];
+      const [duration,bus,recording=key]=beds[key];
       if (bus==='world' && !ambience) level=0;
       const item=playing.get(key);
       if (level<.004) {
@@ -280,7 +280,7 @@
       if (last) { last.level=level;last.pan=pan;last.rate=rate;return; }
       const entry={epoch,level,pan,rate};
       wanted.set(key,entry);
-      load(key+'.mp3').then(buffer=>{
+      load(recording+'.mp3').then(buffer=>{
         if (wanted.get(key)!==entry) return;
         wanted.delete(key);
         if (!buffer || entry.epoch!==epoch || !ready()) return;
