@@ -2,11 +2,12 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const Outing = require('../park-outing.js');
 const Train = require('../park-avenue-train.js');
+const Venues = require('../park-venues.js');
 
-function walking(blocked = () => false) {
+function walking(blocked = () => false, pedestrianBlocked) {
   const actor = { odo:0, stamina:4 };
   const outing = Outing.create(actor,Train.make(),{cx:36,cz:-375},{
-    blocked, height:() => 0, surface:() => 3, changed:() => {}
+    blocked, pedestrianBlocked, height:() => 0, surface:() => 3, changed:() => {}
   });
   outing.begin();
   Object.assign(actor,{x:0,z:0,heading:0});
@@ -69,6 +70,20 @@ test('wall sliding and input cancellation discard impact and drift', () => {
   step({},50);
   assert.deepEqual([actor.x,actor.z],position);
   assert.equal(actor.v,0);
+});
+
+test('sprinting cannot push through a visitor and a teleport inside one can walk out', () => {
+  const [visitor]=Venues.makeVisitors([[[0,0],[0,-7]]],()=>false);
+  const crowd=Venues.createVisitorCrowd([visitor],()=>false);
+  const {actor,outing,step}=walking(()=>false,crowd.blocked);
+  const pose=crowd.pose(visitor);
+  Object.assign(actor,{x:pose.x,z:pose.z+1.4});
+  step({up:true,turbo:true},120);
+  assert(actor.z-pose.z >= .57-1e-6 && actor.z-pose.z < .61);
+  assert(outing.walkBlocked(pose.x,pose.z));
+  Object.assign(actor,{x:pose.x,z:pose.z+.03});
+  step({down:true},85);
+  assert(actor.z > pose.z+.8);
 });
 
 test('camera sampling catches a thin obstruction and keeps clear framing at full reach', () => {

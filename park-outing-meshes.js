@@ -6,6 +6,7 @@
   const Train = typeof module !== 'undefined' && module.exports ? require('./park-avenue-train.js') : root.ParkAvenueTrain;
   const OppositeBank = typeof module !== 'undefined' && module.exports ? require('./park-opposite-bank.js') : root.ParkOppositeBank;
   const Challenges = typeof module !== 'undefined' && module.exports ? require('./park-challenges.js') : root.ParkChallenges;
+  const Visitor = typeof module !== 'undefined' && module.exports ? require('./park-visitor-model.js') : root.ParkVisitorModel;
   const C = {
     jacket: [.12, .39, .53], collar: [.10, .23, .30], seams: [.21, .55, .66], jeans: [.26, .30, .40],
     skin: [.76, .53, .39], hair: [.24, .16, .12], dark: [.10, .13, .15], white: [.92, .90, .82],
@@ -497,7 +498,6 @@
     g.beam([0,.97,-.071],[0,.97,.071],.069,[.22,.48,.50],7,12);
   }
 
-  const coats=[[.62,.23,.25],[.30,.49,.36],[.64,.49,.21],[.36,.37,.57],[.17,.47,.49]];
   function streetVisitor(g,coat,infected=false) {
     const skin=infected ? [.55,.63,.50] : C.skin;
     shell(g,octagon(0,.02,0,.33,.20,.045),octagon(0,.46,0,.43,.24,.052),coat);
@@ -667,7 +667,7 @@
       combatPistol,combatShotgun,combatAxe,combatFlash,combatChip,
       infectedVisitor:g=>streetVisitor(g,[.35,.27,.42],true),
       guardBody:g=>body(g,true),guardArm:g=>arm(g,true)};
-    coats.forEach((color,i)=>{shapes['visitor'+i]=g=>streetVisitor(g,color);});
+    for (let i=0;i<Visitor.variantCount;i++) shapes['visitor'+i]=g=>Visitor.build(g,i,octagon,loft);
     for (const [name,colors] of Object.entries(carColors)) {
       shapes[name] = g => car(g,colors);
       shapes[name+'Parked'] = g => parkedCar(g,colors,wheel);

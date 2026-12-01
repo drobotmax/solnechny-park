@@ -341,8 +341,9 @@
       return true;
     }
 
-    function walkBlocked(x, z) {
-      return world.blocked(x,z,WALK_RADIUS) || landVehicles.some(vehicle => inVehicle(vehicle,x,z,WALK_RADIUS));
+    function walkBlocked(x, z, fromX, fromZ) {
+      return world.blocked(x,z,WALK_RADIUS) || landVehicles.some(vehicle => inVehicle(vehicle,x,z,WALK_RADIUS)) ||
+        !!world.pedestrianBlocked?.(x,z,WALK_RADIUS,fromX,fromZ);
     }
 
     function landBlocked(vehicle, x, z, heading) {
@@ -369,12 +370,12 @@
     }
     function move(dx, dz, blocked) {
       const x = actor.x, z = actor.z;
-      if (!blocked(x + dx, z + dz)) {
+      if (!blocked(x + dx, z + dz, x, z)) {
         actor.x += dx;
         actor.z += dz;
-      } else if (dx && !blocked(x + dx, z)) {
+      } else if (dx && !blocked(x + dx, z, x, z)) {
         actor.x += dx;
-      } else if (dz && !blocked(x, z + dz)) {
+      } else if (dz && !blocked(x, z + dz, x, z)) {
         actor.z += dz;
       }
       const distance = Math.hypot(actor.x - x, actor.z - z);

@@ -56,6 +56,8 @@ test('building shadows follow their height and keep canopy and contact shade ind
   assert.equal(data[at(3.5,2,1)],0);
   assert(data[at(-9.4,5.1,1)]>0,'a caster whose base is outside the texture can shade inside');
   assert.equal(data[at(0,0,2)],51);
+  assert(data[at(3,-3,2)]>65,'contact stays directly under the mapped trunk');
+  assert(data[at(3.7,-2.5,1)]>40,'the narrower trunk cast joins the base to the canopy shade');
   assert.equal(data[at(2.25,1.5,2)],0,'static contacts cannot extend along the sun projection');
   assert(data.some((value,index)=>index%3===1&&value>0&&value<160),'the edges retain partial coverage');
 });

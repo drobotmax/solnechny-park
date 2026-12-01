@@ -68,6 +68,15 @@ test('the distance field respects water and ground outside the park', () => {
   }
 });
 
+test('pedestrians have room to pass on the paved forest trail', () => {
+  const [x,z,halfWidth]=Island.forestJunction.frame;
+  const [northX,northZ,southX,southZ]=Island.forestJunction.through;
+  for (const [px,pz] of Island.forestWalk) {
+    const offset=pz<z ? (px-x)*northZ-(pz-z)*northX : (px-x)*southZ-(pz-z)*southX;
+    assert(Math.abs(offset)+.82+.28 <= halfWidth,'passing lane and body must fit on the asphalt');
+  }
+});
+
 test('an asphalt road and a tiled path share a crossing without a verge through the junction', () => {
   const grid={x0:-5,z0:-100,mpp:.4,w:25,h:25};
   const cats=new Uint8Array(grid.w*grid.h).fill(65);

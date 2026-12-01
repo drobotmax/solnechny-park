@@ -84,8 +84,18 @@ test('forest sectors keep their full trunk geometry in one continuous draw range
  const forest=build({kind:'forest',cx:4,cz:4,trees});
  const trunkLength=forest.forestLod.trunkVertices*10;
  assert.equal(forest.forestLod.trunkVertices,trees.length*16*3);
- assert.equal(forest.n,trees.length*46*3);
- assert(Math.abs(forest.forestLod.branchWidth-(.10+4*.028)*.86)<1e-8);
- for(let i=0;i<trunkLength;i+=10) assert(forest.data[i+1]<=Math.max(...trees.map(t=>t[2]))*.46+.001);
- assert(forest.data.slice(trunkLength).some((v,i)=>i%10===1 && v>8));
+ const singles=trees.map(tree=>build({kind:'forest',cx:4,cz:4,trees:[tree]}));
+ assert.equal(forest.forestLod.branchWidth,Math.max(...singles.map(s=>s.forestLod.branchWidth)));
+ assert(forest.forestLod.branchWidth>.1 && forest.forestLod.branchWidth<.4);
+ assert(forest.n<=trees.length*108*3,'cap the near trunk, root collar and branching crown');
+ let offset=0;
+ for(const tree of singles){
+  const end=tree.forestLod.trunkVertices*10;
+  assert.deepEqual(forest.data.slice(offset,offset+end),tree.data.slice(0,end));
+  offset+=end;
+ }
+ assert.equal(offset,trunkLength);
+ const trunkTop=Math.max(...forest.data.slice(0,trunkLength).filter((_,i)=>i%10===1));
+ assert(forest.data.slice(trunkLength).some((v,i)=>i%10===1 && v>trunkTop+1));
+ assert(forest.data.every((v,i)=>i%10!==9 || v===24),'all parts share the bark material');
 });
