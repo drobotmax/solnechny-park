@@ -61,3 +61,18 @@ test('GPU timer does not block and discards disjoint measurements',()=>{
  available=true;assert.equal(timer.poll(),4.2);
  timer.begin();timer.end();disjoint=true;assert.equal(timer.poll(),null);
 });
+
+test('trunk cells preserve strict collision radii and work across negative boundaries',()=>{
+ const trees=[[-16.1,-8.2],[-8,-8],[0,0],[7.99,.2],[8.02,-7.9],[16.1,16.1],[31,0]];
+ const near=P.trunkIndex(trees);
+ assert(!near(3,4,5));
+ assert(near(3,4,5.00001));
+ assert(!near(0,0,0));
+ assert(!near(0,0,-1));
+ assert(near(5,0,27));
+ for(let x=-24.3;x<35;x+=.57)for(let z=-23.1;z<29;z+=.79){
+  for(const radius of [.25,.55,.87,1.2,8]){
+   assert.equal(near(x,z,radius),trees.some(([px,pz])=>Math.hypot(px-x,pz-z)<radius));
+  }
+ }
+});

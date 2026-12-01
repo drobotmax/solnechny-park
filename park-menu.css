@@ -44,6 +44,8 @@ body.menu-open #gameUI { visibility: hidden; }
   --menu-muted: #bac9bc;
   --menu-accent: #edcc87;
   --menu-line: #405849;
+  --menu-panel: #13241b;
+  --menu-teal: #92c9ad;
   position: fixed;
   inset: 0;
   z-index: 16;
@@ -60,10 +62,10 @@ body.menu-open #gameUI { visibility: hidden; }
 #overlay.off { display: none; }
 
 #card {
-  flex: 0 0 min(620px, 100%);
+  flex: 0 0 min(676px, 100%);
   min-width: 0;
   margin-block: auto;
-  padding: clamp(18px, 3vw, 30px);
+  padding: clamp(18px, 3vw, 28px);
   border: 1px solid #55705d;
   border-radius: 22px;
   background: linear-gradient(155deg, #1a2c22fa, #112018fa);
@@ -73,22 +75,48 @@ body.menu-open #gameUI { visibility: hidden; }
 #card [hidden] { display: none; }
 #card button { min-height: 44px; border: 1px solid var(--menu-line); border-radius: 10px; color: inherit; font: inherit; }
 #card button:hover:not(:disabled) { border-color: #9eb39e; background-color: #2b4736; }
-#card button:disabled { opacity: .55; cursor: wait; }
+#card button:disabled { opacity: .56; cursor: default; }
 #card :focus-visible, #menu:focus-visible, #toggle:focus-visible { outline: 3px solid #ffe4a4; outline-offset: 3px; }
 
-.menu-nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; padding: 5px; background: #101d16; border-radius: 13px; }
+.menu-nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; padding: 5px; background: #101d16; border-radius: 13px; }
 #card .menu-nav button { border-color: transparent; padding: 4px; color: var(--menu-muted); font-size: 14px; }
 #card .menu-nav button[aria-pressed="true"] { color: var(--menu-ink); background: #30483a; }
 #status { margin-top: 16px; padding: 8px 11px; border: 1px solid var(--menu-line); border-radius: 8px; color: var(--menu-muted); background: #101d16; }
 
 #title {
-  margin: 24px 0 14px;
+  margin: 20px 0 15px;
   font-size: clamp(36px, 4.6vw, 54px);
   line-height: 1.04;
   letter-spacing: -.047em;
 }
 #body, #stats { color: var(--menu-muted); margin-bottom: 10px; }
 #stats { font-variant-numeric: tabular-nums; }
+
+.walk-home {
+  display: grid;
+  gap: 9px;
+}
+.walk-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1.28fr) minmax(0, .70fr) minmax(0, 1.02fr);
+  gap: 0;
+  min-width: 0;
+  border: 1px solid #3d5645;
+  border-radius: 11px;
+  background: #101f17;
+}
+.walk-summary div { min-width: 0; padding: 8px 12px 9px; }
+.walk-summary div + div { border-left: 1px solid #304739; }
+.walk-summary dt { color: var(--menu-muted); font-size: 12px; }
+.walk-summary dd { margin-top: 2px; color: var(--menu-ink); font-size: 14px; font-weight: 680; overflow-wrap: anywhere; }
+#walkWallet { color: var(--menu-accent); font-variant-numeric: tabular-nums; }
+.walk-save { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; color: var(--menu-muted); }
+.walk-save > div { display: flex; flex-wrap: wrap; align-items: center; gap: 1px 8px; flex: 1 1 120px; }
+.save-kind { font-size: 12px; }
+#walkSaveStatus { color: var(--menu-teal); font-size: 12px; min-width: 0; overflow-wrap: anywhere; }
+#walkObjective { margin: 0 0 10px; color: var(--menu-accent); font-size: 14px; }
+#card #saveWalk { flex: none; padding: 5px 11px; background: #1c3326; font-size: 13px; min-height: 36px; }
+
 
 #card #walk {
   display: flex;
@@ -109,26 +137,69 @@ body.menu-open #gameUI { visibility: hidden; }
 #card[data-state="over"] #walk { background: #233a2c; color: var(--menu-ink); border-color: var(--menu-line); }
 #newGame, #newWalk { width: 100%; margin-top: 8px; padding: 7px 12px; }
 
-#menuHome h2 { margin: 19px 0 8px; color: var(--menu-muted); font-size: 13px; font-weight: 650; }
+#menuHome h2 { margin: 17px 0 8px; color: var(--menu-ink); font-size: 15px; font-weight: 690; }
+.route-tools { display: grid; grid-template-columns: minmax(0, 1fr) minmax(120px, .37fr); gap: 8px; margin-bottom: 8px; }
+.route-tools label { min-width: 0; }
+.route-tools :is(input, select) {
+  width: 100%;
+  height: 44px;
+  padding: 7px 10px;
+  border: 1px solid var(--menu-line);
+  border-radius: 9px;
+  background: var(--menu-panel);
+  color: var(--menu-ink);
+  color-scheme: dark;
+  font: inherit;
+}
+.route-tools input::placeholder { color: #a8bbab; opacity: 1; }
+.route-tools select { padding-right: 24px; }
+#routeEmpty { padding: 12px; color: var(--menu-muted); border: 1px solid var(--menu-line); border-radius: 9px; font-size: 14px; }
+.menu-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 .menu-destinations { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-.menu-destinations [data-start-tour="photo"] { grid-column: span 2; }
 #card .menu-destinations button {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   justify-content: center;
   gap: 4px;
-  min-height: 79px;
+  min-height: 65px;
   padding: 9px 11px;
   background: #233b2d;
   text-align: left;
 }
-.menu-destinations strong { font-weight: 700; }
+#card .menu-destinations [data-start-tour="skating"] { border-color: #638e76; background: #284a37; }
+.menu-destinations strong { font-size: 14px; font-weight: 710; line-height: 1.2; }
+#card .menu-destinations button[hidden] { display: none; }
 .menu-destinations span { color: var(--menu-muted); font-size: 12px; line-height: 1.3; }
 .menu-modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 #card .menu-modes button { padding: 5px 8px; background: #17291f; font-size: 14px; }
 
 .menu-section-title { margin: 22px 0 14px; font-size: 27px; line-height: 1.1; letter-spacing: -.02em; }
+
+.club-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 20px 0 14px; }
+.club-heading .menu-section-title { margin: 0 0 4px; }
+.club-heading p { color: var(--menu-teal); font-size: 14px; font-weight: 650; }
+#card #clubGo { flex: none; padding: 7px 12px; background: #263f32; }
+#clubBlockedReason:not(:empty) { margin: 0 0 10px; color: var(--menu-accent); font-size: 13px; }
+#clubSaveStatus { margin: 0; color: var(--menu-teal); font-size: 12px; }
+#clubSaveStatus:not(:empty) { margin-bottom: 10px; }
+.club-services { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+.club-item { display: grid; align-content: start; gap: 8px; min-width: 0; padding: 13px; border: 1px solid var(--menu-line); border-radius: 11px; background: var(--menu-panel); }
+.club-item h3 { font-size: 15px; font-weight: 710; }
+.club-item p { color: var(--menu-muted); font-size: 13px; }
+.club-item progress { width: 100%; height: 8px; accent-color: var(--menu-teal); }
+.club-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+#card .club-item button { justify-self: start; padding: 7px 12px; background: #263f32; font-size: 14px; text-align: left; }
+#card .club-item button:not(:disabled):hover, #card #clubGo:not(:disabled):hover, #card #saveWalk:not(:disabled):hover { background: #365746; }
+
 #settingsSlot #panel {
   position: static;
   display: grid;
@@ -165,7 +236,17 @@ body.menu-open #gameUI { visibility: hidden; }
 
 @media (max-width: 640px) {
   #overlay { padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom)); background: #0f1c15ad; }
-  #card { border-radius: 18px; padding: 16px; }
+  #card { border-radius: 18px; padding: 14px; }
+  #card .menu-nav button { font-size: 12px; padding-inline: 2px; }
+  .menu-nav { gap: 2px; padding: 3px; }
+  .walk-summary div { padding: 7px 8px; }
+  .walk-summary dd { font-size: 13px; }
+  #card #saveWalk { min-height: 44px; }
+  .route-tools :is(input, select) { font-size: 16px; }
+  .route-tools { grid-template-columns: minmax(0, 1fr) minmax(111px, .66fr); }
+  .route-tools select { padding: 7px 4px 7px 7px; font-size: 14px; }
+  .club-item { padding: 10px; }
+  .club-equipment, .club-item:last-child { grid-column: 1 / -1; }
   #title { margin-top: 19px; }
   #gameCorner { gap: 6px; }
   #menu { width: 112px; justify-content: center; }
@@ -177,4 +258,23 @@ body.menu-open #gameUI { visibility: hidden; }
   #settingsSlot #panel { grid-template-columns: minmax(0, 1fr); }
   .menu-destinations { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #card .menu-destinations button { padding: 8px; }
+}
+
+
+@media (max-width: 372px) {
+  #overlay { padding-inline: 8px; }
+  #card { padding: 11px; }
+  #card .menu-nav button { font-size: 11px; }
+  .walk-summary div { padding-inline: 7px; }
+  .walk-summary dt { font-size: 11px; }
+  .club-services { grid-template-columns: 1fr; }
+  .route-tools { grid-template-columns: minmax(0, 1fr) 124px; }
+  .route-tools :is(input, select) { padding-left: 7px; font-size: 14px; }
+  .club-heading .menu-section-title { font-size: 23px; }
+}
+
+@media (orientation: landscape) and (max-height: 480px) {
+  #overlay { padding-block: max(9px, env(safe-area-inset-top)) max(9px, env(safe-area-inset-bottom)); }
+  #title { margin: 14px 0 9px; font-size: 34px; }
+  #card .menu-destinations button { min-height: 56px; }
 }

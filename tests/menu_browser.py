@@ -139,11 +139,11 @@ with sync_playwright() as p:
     assert page.locator("#title").inner_text() == "Малыш проголодался"
     assert page.locator("#play").inner_text() == "Ещё раз"
     page.keyboard.press("Escape")
-    assert page.locator("#walk").inner_text() == "Гулять пешком"
+    assert page.locator("#walk").inner_text() == "Продолжить прогулку"
     view(page, "settings").click()
     page.keyboard.press("Escape")
     assert page.evaluate("__game.mode") == "menu"
-    assert page.locator("#walk").inner_text() == "Гулять пешком"
+    assert page.locator("#walk").inner_text() == "Продолжить прогулку"
     page.close()
 
     phone = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)

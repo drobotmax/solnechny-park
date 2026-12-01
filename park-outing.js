@@ -9,6 +9,7 @@
   const Photo = typeof module !== 'undefined' && module.exports ? require('./park-photo.js') : root.ParkPhoto;
   const Venues = typeof module !== 'undefined' && module.exports ? require('./park-venues.js') : root.ParkVenues;
   const Waterfront = typeof module !== 'undefined' && module.exports ? require('./park-house-surroundings.js') : root.ParkHouseSurroundings;
+  const Skating = typeof module !== 'undefined' && module.exports ? require('./park-skating.js') : root.ParkSkating;
   const TAU = Math.PI * 2;
   const HOT_DOG = 120, RIDE_TICKET = 80, TRAIN_TICKET = 60, CART_RENTAL = 100;
   const WALK_RADIUS = .29, CART_RADIUS = .59, CART_AXLE = .73;
@@ -65,6 +66,7 @@
     shore:[shore.x,shore.z,dock.heading], chase:[38.2,-331.83,6.03],
     safari:[39.8,-192.2,1.48], mushrooms:[114.25,189.4,-1.09], race:[66.4,-150.65,2.75],
     photo:[photoCourse.entrance.x,photoCourse.entrance.z,dock.heading],
+    skating:[Skating.station.x,Skating.station.z,Skating.station.heading],
     catamarans:[catamaranTour.x,catamaranTour.z,Waterfront.pier.heading]
   });
 
@@ -132,9 +134,10 @@
     const raceCart = {...Challenges.grid,kind:'cart',model:'carRed',radius:CART_RADIUS,axle:CART_AXLE,travel:0,steer:0};
     const state = { mode: 'walk', money: 600, caught: 0, hotDogs: 0, angle: 0, rideTime: 0, requestStop: false,
       fishTime: 0, biteAt: 0, snackTime: 0, snack:null, message: '', messageTime: 0,
-      gaitPhase:0, sprinting:false, exhausted:false,
+      gaitPhase:0, sprinting:false, exhausted:false, skating:false, skateLean:0, skatePaved:false,
       cart, carts, bike, vessels, vehicle:null, guard, chase, delivery, angling, hunt, race, raceCart, photo, visit };
     let walkVX = 0, walkVZ = 0;
+    const club = Skating.create(actor,state,world,say,canStartChallenge);
     const rideGate = { x: ride.x, z: ride.z - 4.05 };
     const food = { x: Safari.hotdog.x - Safari.hotdog.d / 2 - .9, z: Safari.hotdog.z };
     const orderPickup = { x: food.x, z: food.z + 1.75 };
@@ -218,7 +221,7 @@
     function raceActive() { return race.phase === 'countdown' || race.phase === 'running'; }
 
     function canStartChallenge() {
-      return !routeStep() && !chase.active && delivery.phase === 'idle' && !huntActive() && !raceActive() && !photo.active;
+      return !routeStep() && !chase.active && delivery.phase === 'idle' && !huntActive() && !raceActive() && !photo.active && !club.active();
     }
 
     function photoTask() { return photo.active ? Photo.tasks[photo.completed] : null; }
@@ -245,6 +248,8 @@
     }
 
     function challengeStep() {
+      const skating=club.challengeStep();
+      if (skating) return skating;
       if (hunt.phase === 'search') {
         const missing = Challenges.mushrooms.findIndex((_,i) => !hunt.picked.includes(i));
         const grove = Challenges.groves[Challenges.mushrooms[missing].area];
@@ -271,6 +276,8 @@
     }
 
     function challengeControl() {
+      if (club.activeTrial()) return {label:'Прервать слалом'};
+      if (club.active()) return {label:'Отложить проверку'};
       if (huntActive()) return {label:'Прервать поиск'};
       if (raceActive()) return {label:'Прервать заезд'};
       if (photo.active) return {label:'Отложить съёмку'};
@@ -294,6 +301,7 @@
     }
 
     function challengeAction() {
+      if (club.cancel()) return;
       if (huntActive()) {
         hunt.phase = 'idle';
         hunt.picked.length = 0;
@@ -306,6 +314,7 @@
     }
 
     function begin() {
+      club.resetTrial();
       Object.assign(route, { started:false, completed:0 });
       cancelDelivery();
       hunt.phase = 'idle';
@@ -482,8 +491,66 @@
       Object.assign(vessel,{x:actor.x,z:actor.z,heading:actor.heading});
     }
 
+    function skate(dt, keys, yaw, speedMul, stamina) {
+      const movingTime=club.timeBeforeMove(dt);
+      if (!movingTime) {
+        walkVX=walkVZ=actor.v=0;
+        return;
+      }
+      const forward=Number(!!keys.up)-Number(!!keys.down)+(keys.moveForward||0);
+      const right=Number(!!keys.right)-Number(!!keys.left)+(keys.moveRight||0);
+      const power=Math.hypot(forward,right);
+      const along=Math.sin(yaw), across=Math.cos(yaw);
+      const dx=forward*along+right*across,dz=-forward*across+right*along;
+      const trial=club.activeTrial();
+      const start={x:actor.x,z:actor.z};
+      const pace=trial ? 1 : speedMul;
+      const contact=(x,z)=>Skating.isPaved(world.surface?.(x,z)) && dockHeight(x,z)===null;
+      const ahead=power ? {x:actor.x+dx*.24/power,z:actor.z+dz*.24/power} : actor;
+      state.skatePaved=contact(actor.x,actor.z) && contact(ahead.x,ahead.z);
+      const top=(state.skatePaved ? club.state.bearings&&!trial ? Skating.speeds.bearings : Skating.speeds.standard :
+        Skating.speeds.rough)*pace;
+      const wantX=dx*top/Math.max(1,power),wantZ=dz*top/Math.max(1,power);
+      const speed=Math.hypot(walkVX,walkVZ);
+      const turn=power && speed>.2 ? Math.atan2(walkVX*wantZ-walkVZ*wantX,walkVX*wantX+walkVZ*wantZ) : 0;
+      const changeX=wantX-walkVX,changeZ=wantZ-walkVZ;
+      const acceleration=!state.skatePaved ? 19 : !power ? 7.1 : speed*top>0 && Math.abs(turn)>1.55 ? 15 : 9.6;
+      const fraction=Math.min(1,acceleration*movingTime/(Math.hypot(changeX,changeZ)||1));
+      walkVX+=changeX*fraction;
+      walkVZ+=changeZ*fraction;
+      const distance=move(walkVX*movingTime,walkVZ*movingTime,walkBlocked);
+      walkVX=(actor.x-start.x)/movingTime;
+      walkVZ=(actor.z-start.z)/movingTime;
+      actor.v=distance/movingTime;
+      if (actor.v>.05) {
+        const direction=Math.atan2(walkVX,-walkVZ);
+        const diff=Math.atan2(Math.sin(direction-actor.heading),Math.cos(direction-actor.heading));
+        actor.heading+=approach(0,diff,movingTime*(8+actor.v));
+      }
+      state.skateLean=approach(state.skateLean,Math.max(-.27,Math.min(.27,turn*.28)),movingTime*2.6);
+      state.gaitPhase=(state.gaitPhase+distance*2.75)%TAU;
+      state.sprinting=false;
+      actor.stamina=Math.min(stamina,actor.stamina+movingTime*.65);
+      club.trialStep(movingTime,start);
+    }
+
     function motion(dt, keys, yaw, speedMul, stamina) {
-      if (state.mode === 'walk') walk(dt, keys, yaw, speedMul, stamina);
+      if (!(dt>0) || !Number.isFinite(dt)) return;
+      state.skating=club.onSkates();
+      if (state.mode === 'walk') {
+        if (state.skating) {
+          for (let remain=dt;remain>1e-8;) {
+            const step=Math.min(remain,1/60);
+            skate(step,keys,yaw,speedMul,stamina);
+            remain-=step;
+            if (!club.onSkates()) break;
+          }
+        } else {
+          state.skateLean=0;
+          state.skatePaved=false;
+          walk(dt, keys, yaw, speedMul, stamina);
+        }
+      }
       if (state.vehicle === raceCart) driveRace(dt,keys);
       else if (state.mode === 'drive' || state.mode === 'bike') drive(dt, keys, speedMul);
       if (state.mode === 'sail') sail(dt,keys,speedMul);
@@ -798,6 +865,7 @@
         { id: 'mushrooms', name: 'Лесная корзинка', color: '#e2a769', ...Challenges.basket },
         { id: 'race', name: 'Гонка на электромобиле', color: '#adf2be', ...Challenges.raceSign },
         { id: 'photo', name: 'Фотоохота у воды', color: '#edb997', ...photoCourse.station },
+        { id: 'skating', name: 'Роллер-клуб', color: '#86d8ad', ...Skating.station },
         { id: 'train', name: 'Паровозик', color: '#ffa665', ...trainPoint },
         { id: 'carousel', name: 'Свадебная карусель', color: '#ff9aa5', ...rideGate },
         { id: 'food-avenue', name: 'Хот-дог у каруселей', color: '#ffe27c', ...CentralAlley.hotdogAccess },
@@ -811,6 +879,10 @@
     }
 
     function nearest() {
+      const clubPrompt={id:'skating-club',point:Skating.station,range:Skating.stationRange,label:'Роллер-клуб'};
+      if (club.activeTrial()) return null;
+      const jobTarget=club.errandTarget();
+      if (jobTarget) return [jobTarget,clubPrompt].find(target=>distanceTo(target.point)<=target.range) || null;
       const onTrain = trainStations[train.stopIndex] || [];
       const targets = [
         ...carts.map(vehicle => ({id:'drive',point:vehicle,range:2.45,vehicle})),
@@ -823,6 +895,7 @@
         ...onTrain.map(point => ({ id: 'train', point, range: 2.25 })),
         ...platforms.map(point => ({ id: 'platform', point, range: 2.1 }))
       ];
+      if (club.permitted() && world.openClub) targets.push(clubPrompt);
       if (!huntActive() && !photo.active) targets.push({id:'chase',point:guard,range:2.65});
       if (!routeStep() && !huntActive() && !photo.active) targets.push(delivery.phase === 'carrying'
         ? {id:'order-dropoff', point:orderDropoff, range:1.7}
@@ -875,6 +948,9 @@
       const target = nearest(), id = target?.id;
       const vehicle = target?.vehicle;
       switch (id) {
+        case 'skating-club':
+        case 'skating-check':
+        case 'skating-return': return {id,label:target.label};
         case 'drive': return {id,vehicle,label:'Сесть в электромобиль · ' + vehicle.color + ' · ' + vehicle.price + ' ₽'};
         case 'bike': return {id,vehicle,label:'Взять велосипед · ' + vehicle.price + ' ₽'};
         case 'boat': return {id,vehicle,label:'Сесть в лодку · ' + vehicle.price + ' ₽'};
@@ -950,6 +1026,9 @@
           return;
       }
       switch (action.id) {
+        case 'skating-club': world.openClub?.(); break;
+        case 'skating-check':
+        case 'skating-return': club.check(action.id); break;
         case 'drive':
         case 'bike': {
           const vehicle = action.vehicle;
@@ -1059,6 +1138,54 @@
       }
     }
 
+    function checkpointVehicle() {
+      const vehicle=state.vehicle;
+      if (state.mode==='sail') return {mode:'sail',index:vessels.indexOf(vehicle)};
+      if (state.mode==='bike') return {mode:'bike',index:0};
+      if (state.mode==='drive' && vehicle!==raceCart) return {mode:'drive',index:carts.indexOf(vehicle)};
+      return null;
+    }
+
+    function vehicleAtCheckpoint(saved) {
+      if (!saved || !Number.isInteger(saved.index) || saved.index<0) return null;
+      if (saved.mode==='sail') return vessels[saved.index];
+      if (saved.mode==='drive') return carts[saved.index];
+      return saved.mode==='bike' && saved.index===0 ? bike : null;
+    }
+
+    function restoreCheckpointVehicle(saved,pose) {
+      const vehicle=vehicleAtCheckpoint(saved);
+      if (!vehicle) return false;
+      // The purchased vehicle is already present in the registry. Test its
+      // new footprint while retaining the original identity of that vehicle.
+      const blocked=saved.mode==='sail' ? waterBlocked(vehicle,pose.x,pose.z,pose.heading) :
+        landBlocked(vehicle,pose.x,pose.z,pose.heading);
+      if (blocked) return false;
+      Object.assign(vehicle,pose,{steer:0,roll:0});
+      change(saved.mode,pose,vehicle);
+      return true;
+    }
+
+    function checkpointFallback(mode,saved) {
+      const vehicle=vehicleAtCheckpoint(saved);
+      if (vehicle?.board) return {...vehicle.board,heading:vehicle.heading};
+      if (vehicle) return {...local(vehicle,.85,.25),heading:vehicle.heading};
+      if (mode==='fish') return {...cast,heading:dock.heading};
+      if (mode==='carousel') return {...rideGate,heading:0};
+      if (mode==='train') {
+        const point=platforms.reduce((a,b)=>distanceTo(a)<=distanceTo(b) ? a : b);
+        return {...point,heading:actor.heading};
+      }
+      if (visit.site?.gate) return {...visit.site.gate};
+      return null;
+    }
+
+    function restoreCheckpointWalk(pose) {
+      if (walkBlocked(pose.x,pose.z)) return false;
+      change('walk',pose);
+      return true;
+    }
+
     function trainObstacles() {
       const obstacles = state.mode === 'train' || state.vehicle ? [] : [actor];
       const vehicles = state.vehicle === raceCart ? [...landVehicles,raceCart] : landVehicles;
@@ -1071,11 +1198,12 @@
       return obstacles;
     }
 
-    return { state, begin, leaveActivity, motion, tick, act, prompt, seat, destinations, trainObstacles,
+    return { state, club, begin, leaveActivity, motion, tick, act, prompt, seat, destinations, trainObstacles,
       walkBlocked, cartBlocked, waterBlocked, trainStations, ride, rideGate, cast, bobber,
       route, routeStep, startRoute, routeLength:routeSteps.length,
       trackDelivery, cancelDelivery, deliveryStep, challengeStep, challengeControl, challengeAction, sailingGoal, stopWalking,
-      photoTask, openPhotoCamera, recordPhoto, orderDish, galleryTarget, hitGallery, exitVenue };
+      photoTask, openPhotoCamera, recordPhoto, orderDish, galleryTarget, hitGallery, exitVenue,
+      checkpointVehicle, checkpointFallback, restoreCheckpointVehicle, restoreCheckpointWalk };
   }
 
   function clearsTree(x, z) {

@@ -1446,22 +1446,9 @@
     return cl.upload();
   }
 
-  // Tree trunks for collisions, bucketed by 8 m cells.
-  var trunkGrid = new Map();
+  var nearTrunk = ParkPerformance.trunkIndex([]);
   function indexTrunks(trees) {
-    trees.forEach(function (t) {
-      var k = Math.floor(t[0] / 8) + ',' + Math.floor(t[1] / 8);
-      if (!trunkGrid.has(k)) trunkGrid.set(k, []);
-      trunkGrid.get(k).push(t);
-    });
-  }
-  function nearTrunk(x, z, rad) {
-    var gx = Math.floor(x / 8), gz = Math.floor(z / 8);
-    for (var a = -1; a <= 1; a++) for (var b = -1; b <= 1; b++) {
-      var list = trunkGrid.get((gx + a) + ',' + (gz + b));
-      if (list) for (var i = 0; i < list.length; i++) if (Math.hypot(list[i][0] - x, list[i][1] - z) < rad) return true;
-    }
-    return false;
+    nearTrunk = ParkPerformance.trunkIndex(trees);
   }
 
   var park = null, cats = null, groundTex = null, albedoTex = null, shadowTex = null, foliageTex = null, ticketAtlasTex = null, rideAtlasTex = null, shoreAtlasTex = null, verandaAtlasTex = null, planetariumAtlasTex = null, groundVAO = null, waterVAO = null, waterVertexCount = 0, rampVAO = null, rampVertexCount = 0, world = null, stroller = null;
@@ -1737,7 +1724,13 @@
   var cam = { yaw: 0, orbit: 0, pitch: 0.28, dist: 4.4, top: false, shake: 0, fov: FOV0, footReach: 1 };
   var keys = {};
   var game = { mode: 'menu', milk: MILK_START, found: 0, time: 0, bottles: [], starveT: 0, lastTick: 0 };
+  var skateArt = null;
   var outing = null, outingGPU = null, carouselGPU = null, horizonGPU = null, pausedMode = null;
+  var walkProfile=ParkProfile.open(function () {return window.indexedDB;});
+  var savedWalk=null, walkPreset='walk', walkPlace='Центральная аллея', applyingWalk=false;
+  var saveStatus='', saveSequence=0, saveProbeAt=0, lastCheckpointAt=0, lastMilestone='', lastSnapshot='';
+  var unsavedPhotos={}, photoSequence=0, writeFailed=false;
+  var journal=ParkJournal.create({action:journalAction});
   var venues = null, orbiter = null, visitors = [], visitorCrowd = null, survival = null;
   var visitorBones = new Float32Array(16 * ParkVisitorModel.boneCount);
   var visitorContacts = new Float32Array(12);
@@ -1751,7 +1744,12 @@
     still:function () { return Math.abs(car.v)<.25; },
     nearRail:function () { return (game.mode==='free' || game.mode==='walk' && outing.state.mode==='walk') && ParkPhoto.atFeedingRail(car,ParkZooFeeding.start); },
     feedingMoment:function () { return ParkZooFeeding.photo(zoo); },
-    bearing:function () { return cam.yaw + cam.orbit; }, clearInput:clearKeys, sound:sfx
+    bearing:function () { return cam.yaw + cam.orbit; }, clearInput:clearKeys, sound:sfx,
+    photoSaved:function (id,src) {
+      if (!isWalkingSession() && id==='elephant-feeding') {walkProfile.keepBonus(src);return;}
+      unsavedPhotos[id]=src; ++photoSequence;
+      if (isWalkingSession()) saveWalk();
+    }
   });
   var worldUI = ParkWorldUI.create({
     outing:function () { return outing; }, startSurvival:function (event) {
@@ -1840,6 +1838,7 @@
       SOLID[catAt(x, z + radius)] || SOLID[catAt(x, z - radius)] ||
       motorized && (ParkOuting.dockHeight(x, z) !== null || ParkMeshes.suspension.height(x, z) !== null) ||
       ParkZoo.solid(x, z, radius) || ParkOutingMeshes.staticBlocked(x, z, radius) ||
+      ParkSkateArt.solid(x,z,radius,ParkSkating.station) ||
       ParkIsland.solid(x, z, radius) ||
       avenueTrain && ParkAvenueTrain.blockedAt(avenueTrain, x, z, radius) || nearTrunk(x, z, radius + .25);
   }
@@ -1848,6 +1847,7 @@
     var above = y - ParkMeshes.terrainHeight(x, z);
     if (above < radius) return true;
     if (above > 7 + radius) return false;
+    if (ParkSkateArt.solid(x,z,radius,ParkSkating.station,above)) return true;
     // Use taller building footprints and a lower height for fences and kiosks.
     var minCol = Math.max(0, Math.floor((x - radius - park.x0) / park.mpp));
     var maxCol = Math.min(park.w - 1, Math.floor((x + radius - park.x0) / park.mpp));
@@ -1994,8 +1994,165 @@
     return false;
   }
 
-  function startGame(mode) {
+  function isWalkingSession() {
+    return !!outing && (game.mode==='walk' || game.mode==='menu' && pausedMode==='walk');
+  }
+
+  function checkpointLocation() {
+    const s=outing.state;
+    if (s.mode==='sail') return 'На воде · '+s.vehicle.name;
+    if (s.visit.site) return s.visit.site.title;
+    if (Math.hypot(car.x-ParkSkating.station.x,car.z-ParkSkating.station.z)<32) return 'Роллер-клуб';
+    if (Math.hypot(car.x-ParkZooFeeding.start.x,car.z-ParkZooFeeding.start.z)<42) return 'У вольеров';
+    if (Math.hypot(car.x-ParkOuting.dock.x,car.z-ParkOuting.dock.z)<40) return 'Причал';
+    return walkPlace;
+  }
+
+  function checkpointEnvironment() {
+    return {venues:venues,train:avenueTrain,clock:eveningClock,place:checkpointLocation(),preset:walkPreset,
+      destination:$('outingPlaces').value,eveningTurn:eveningTurn,setNavigation:function (id,turn) {
+        $('outingPlaces').value=id||''; eveningTurn=turn;
+      }};
+  }
+
+  function milestone() {
+    const s=outing.state;
+    return [s.mode,s.money,s.caught,s.hotDogs,outing.route.started,outing.route.completed,s.hunt.phase,
+      s.hunt.picked.length,s.delivery.phase,s.photo.active,s.photo.completed,s.chase.wins,
+      s.race.best,s.visit.site?.id].join('|');
+  }
+
+  function walkObjective() {
+    return outing.challengeStep()?.label || outing.deliveryStep()?.label || outing.routeStep()?.label || '';
+  }
+
+  function renderJournal() {
+    if (!journal) return;
+    const active=isWalkingSession(), live=active ? outing.club : null, gear=live ? live.state : savedWalk?.club;
+    const wallet=active ? outing.state.money : savedWalk?.money ?? 600;
+    const near=!!(live && live.near() && live.permitted()), busy=!!live?.active(), trial=gear?.trial||{}, job=gear?.errand||{};
+    const otherTask=live && (outing.routeStep() || outing.deliveryStep() || outing.photoTask() ||
+      outing.state.chase.active || ['search','return'].includes(outing.state.hunt.phase) ||
+      ['countdown','running'].includes(outing.state.race.phase));
+    const ready=walkProfile.mode==='ready', canSpend=ready && !writeFailed && saveStatus!=='Сохраняется…';
+    const idle=!(busy || otherTask), stopped=Math.abs(car.v||0)<.3;
+    let message=saveStatus;
+    if (!ready && walkProfile.mode!=='loading') message='Сохранение на устройстве недоступно · прогулка в этой вкладке';
+    if (!message && walkProfile.record) {
+      const when=new Date(walkProfile.record.savedAt);
+      message='Сохранено '+when.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
+    }
+    journal.render({location:active ? checkpointLocation() : savedWalk?.place || 'Центральная аллея',
+      objective:active ? walkObjective() : savedWalk?.objective,
+      positionSaved:!!savedWalk,wallet,equipment:gear?.loaned ? 'Прокатные ролики' : gear?.bearings ? 'Ролики с быстрыми подшипниками' :
+        gear?.owned ? (gear.equipped ? 'Ролики надеты' : 'Ролики в рюкзаке') : 'Пешком',
+      saveStatus:message,canSave:active && ready,
+      club:{atClub:near,owned:!!gear?.owned,equipped:!!gear?.equipped,bearings:!!gear?.bearings,loaned:!!gear?.loaned,
+        blockedReason:near && otherTask ? 'Заверши текущее задание, чтобы начать другое.' :
+          near && live.activeTrial() ? 'Заверши или прерви слалом.' : '',
+        errandProgress:job.index||0,errandCleared:!!job.cleared,errandActive:job.phase==='active'||job.active===true,
+        trialBest:trial.best??null,trialWon:!!trial.won,skatesPrice:ParkSkating.prices.skates,bearingsPrice:ParkSkating.prices.bearings,
+        canBuySkates:near && canSpend && !gear.owned && wallet>=ParkSkating.prices.skates && !live.activeTrial(),
+        canEquip:!!(live && live.permitted() && gear.owned && !busy && stopped),
+        canErrand:near && idle && !job.cleared && stopped,canSlalom:near && idle && stopped,
+        canBuyBearings:near && canSpend && gear.owned && !gear.bearings && (job.cleared || trial.won) &&
+          wallet>=ParkSkating.prices.bearings && !live.activeTrial(),canGo:!!stroller}});
+  }
+
+  function loadSavedWalk() {
+    savedWalk=walkProfile.record?.data || null;
+    photoUI.restoreAlbum(walkProfile.pictures);
+  }
+
+  function returnToSavedWalk(message) {
+    ++saveSequence;
+    unsavedPhotos={};
+    loadSavedWalk();
+    lastSnapshot=''; lastMilestone='';
+    saveStatus=message || 'Прогресс обновлён в другой вкладке';
+    if (isWalkingSession()) {
+      applyingWalk=true;
+      outing.begin();
+      outing.club.restore({version:1});
+      if (savedWalk) ParkWalkCheckpoint.restore(outing,car,cam,savedWalk,checkpointEnvironment());
+      applyingWalk=false;
+      pausedMode=null;
+      game.mode='menu';
+      showMenu();
+    }
+    else if (game.mode==='menu' && !pausedMode) showMenu();
+  }
+  walkProfile.onConflict(returnToSavedWalk);
+
+  function saveWalk(manual) {
+    if (applyingWalk || !isWalkingSession()) return;
+    const data=ParkWalkCheckpoint.take(outing,car,cam,checkpointEnvironment());
+    data.objective=walkObjective();
+    const signature=JSON.stringify(data), album=Object.assign({},unsavedPhotos), version=photoSequence;
+    lastCheckpointAt=performance.now(); lastMilestone=milestone();
+    savedWalk=data;
+    if (writeFailed && !manual || signature===lastSnapshot && !Object.keys(album).length && !manual) return;
+    lastSnapshot=signature;
+    const seq=++saveSequence;
+    saveStatus='Сохраняется…';
+    if (game.mode==='menu') renderJournal();
+    walkProfile.save(data,album).then(function (result) {
+      if (result==='failed') {
+        writeFailed=true;
+        returnToSavedWalk('Не удалось сохранить. Изменения отменены. Освободи место и нажми «Сохранить».');
+        return;
+      }
+      if (result==='saved' && version===photoSequence) unsavedPhotos={};
+      if (seq!==saveSequence || result==='conflict') return;
+      if (result==='saved') {saveStatus='';writeFailed=false;}
+      else { lastSnapshot=''; saveStatus='Не удалось сохранить · повтори в меню'; }
+      if (game.mode==='menu') renderJournal();
+    });
+  }
+
+  function checkWalkProgress(now) {
+    if (game.mode!=='walk' || applyingWalk || now<saveProbeAt) return;
+    saveProbeAt=now+250;
+    if (!savedWalk || milestone()!==lastMilestone) {saveWalk(); return;}
+    if (now-lastCheckpointAt<1600) return;
+    const pos=savedWalk.position, s=outing.state;
+    if (!pos || Math.hypot(car.x-pos.x,car.z-pos.z)>.2 || Math.abs(car.heading-pos.heading)>.08 ||
+        Math.abs((savedWalk.evening||0)-eveningClock.time())>12 ||
+        (s.delivery.phase==='carrying' && Math.abs(s.delivery.remaining-savedWalk.delivery.remaining)>2)) saveWalk();
+  }
+
+  function interactOuting() {
+    outing.act();
+    saveWalk();
+  }
+
+  function journalAction(id) {
+    if (id==='saveWalk') {saveWalk(true); return;}
+    if (id==='clubGo') {
+      if (pausedMode==='walk' && outing.club.near() && outing.club.permitted()) {resumeGame();return;}
+      startGame('walk');
+      positionWalkTour(walkTour('skating'),'skating');
+      if (game.mode==='walk') {showMenu();setMenuView('club',true);}
+      return;
+    }
+    if (!isWalkingSession()) return;
+    const club=outing.club;
+    const actions={clubBuySkates:()=>walkProfile.mode==='ready' && !writeFailed && club.purchase('skates'),
+      clubBuyBearings:()=>walkProfile.mode==='ready' && !writeFailed && club.purchase('bearings'),clubEquip:()=>club.toggle(),
+      clubErrand:()=>club.startErrand(),clubSlalom:()=>club.startSlalom()};
+    if (actions[id]?.()) {
+      if (id==='clubErrand' || id==='clubSlalom') {
+        if (pausedMode==='walk') resumeGame();
+      }
+      saveWalk();
+    }
+    renderJournal();
+  }
+
+  function startGame(mode,restorePosition) {
     if (!stroller || !outing) return;
+    if (isWalkingSession()) saveWalk();
+    applyingWalk=true;
     eveningTurn=-1;
     eveningClock.reset();
     photoUI.reset();
@@ -2016,6 +2173,12 @@
       $('outingPlaces').value = '';
       outing.begin();
       cam.yaw = car.heading;
+      if (mode==='walk') {
+        walkPreset=restorePosition && savedWalk?.preset || 'walk';
+        walkPlace=restorePosition && savedWalk?.place || 'Центральная аллея';
+        if (savedWalk) ParkWalkCheckpoint.restore(outing,car,cam,savedWalk,checkpointEnvironment(),!!restorePosition);
+        if (restorePosition && savedWalk) outingChanged(outing.state.mode,true);
+      }
     }
     if (mode === 'survival') {
       survival.begin();
@@ -2029,6 +2192,8 @@
     document.body.classList.toggle('free', mode !== 'play');
     setMenuOpen(false);
     if (playerMode()) setPanelCollapsed(true);
+    applyingWalk=false;
+    if (mode==='walk') queueMicrotask(function () {if (game.mode==='walk') saveWalk();});
     audio();
   }
 
@@ -2080,6 +2245,12 @@
     }
     Object.assign(car,{x:x,z:z,heading:stop[2]});
     Object.assign(cam,{yaw:car.heading,orbit:0,pitch:.18,dist:5,top:false});
+    if (game.mode==='walk' && id) {
+      walkPreset=id;
+      var button=Array.from(document.querySelectorAll('[data-start-tour]')).find(function (el) {return el.dataset.startTour===id;});
+      walkPlace=button?.querySelector('strong')?.textContent ||
+        Array.from($('outingPlaces').options).find(function (option) {return option.value===id;})?.textContent || 'Центральная аллея';
+    }
     if (id === 'safari') outing.trackDelivery();
     if (id === 'evening') {
       eveningClock.startEarly();
@@ -2178,6 +2349,9 @@
   ['pointerup','click','keydown'].forEach(type=>document.addEventListener(type,unlockParkAudio,true));
   document.addEventListener('visibilitychange',function () {
     if (document.hidden && combatActive()) clearKeys();
+    if (!document.hidden && game.mode==='menu' && !pausedMode && outing && walkProfile.mode==='ready') {
+      walkProfile.refresh().then(function (changed) {if (changed) returnToSavedWalk();});
+    }
     audio();syncDoomMusic();
   });
 
@@ -2686,6 +2860,11 @@
     surfaceFixtures.forEach(function(m){
       meshBytes+=m.bytes;
       if(!ParkPerformance.visible(view,m.center[0],m.center[1],m.center[2],m.radius,fov,aspect,44))return;
+      gl.bindVertexArray(m.vao);drawMesh(m);meshTriangles+=m.n/3;calls++;
+    });
+    if (skateArt) skateArt.forEach(function(m){
+      meshBytes+=m.bytes;
+      if(!ParkPerformance.visible(view,m.center[0],m.center[1],m.center[2],m.radius,fov,aspect,53))return;
       gl.bindVertexArray(m.vao);drawMesh(m);meshTriangles+=m.n/3;calls++;
     });
     if (eveningLampMesh && ParkPerformance.visible(view,192,2,-237,41,fov,aspect,fogFar+30)) {
@@ -3399,24 +3578,33 @@
     var snack = (activity.mode === 'walk' || activity.mode==='cafe') && activity.snackTime > 0;
     var carrying = activity.mode === 'walk' && activity.delivery.phase === 'carrying';
     var stride = Math.min(.65, Math.abs(car.v) * .20), phase = activity.gaitPhase;
-    var waist = .83 + Math.abs(Math.sin(phase)) * stride * .07;
+    var club = outing.club && outing.club.state;
+    var rolling = !seated && outing.club?.onSkates();
+    var glide = rolling ? Math.min(1,Math.abs(car.v)/4.4) : 0;
+    var waist = rolling ? .935 - .035*glide : .83 + Math.abs(Math.sin(phase)) * stride * .07;
     var body = seated ? seatedModel(seated)
       : yawMat(car.heading, car.x, groundY + waist, car.z);
     var lean = activity.mode === 'walk' ? -.13 * Math.min(1, Math.abs(car.v) / 4.9) : 0;
     var torso = lean ? mat4mul(body, pitchAt(lean, 0, 0, 0)) : body;
+    if (rolling) torso = mat4mul(torso,rollMat(Math.sin(phase)*glide*.11));
     part(outingGPU.body, torso);
     var sitting=seated && !seated.standing;
     if (sitting && !biking) part(outingGPU.seatedLegs, body);
     [-1, 1].forEach(function (side) {
       var swing = side * Math.sin(phase) * stride;
-      if (!sitting) part(outingGPU.leg, mat4mul(body, pitchAt(swing, side * .105, .022, 0)));
+      if (rolling) {
+        var skate = ParkSkateArt.step(side,phase,glide,waist);
+        part(outingGPU.skatePants,mat4mul(body,ParkSkateArt.legTransform(skate,side)));
+        part(club.loaned ? outingGPU.loanBoot : outingGPU.skateBoot,
+          mat4mul(body,yawMat(skate.heading,skate.x,skate.y,skate.z)));
+      } else if (!sitting) part(outingGPU.leg, mat4mul(body, pitchAt(swing, side * .105, .022, 0)));
       if (biking) {
         var pedal = side * Math.sin(bike.travel * 4.4) * .29;
         part(outingGPU.cyclingLeg,mat4mul(body,pitchAt(pedal,side * .103,.022,0)));
       }
       var holdingOrder = carrying && side < 0;
       var holdingSnack = snack && side > 0;
-      var walkPitch = holdingOrder ? .9 : holdingSnack ? 1.18 : -.78 * swing;
+      var walkPitch = holdingOrder ? .9 : holdingSnack ? 1.18 : rolling ? -.12-.32*swing : -.78 * swing;
       var armPitch = holdingSnack ? walkPitch : biking ? 1.37 : fishing ? side > 0 ? .99 : .52 : sitting ? .76 : walkPitch;
       var arm = mat4mul(torso, pitchAt(armPitch, side * .235, .47, 0));
       part(outingGPU.arm, arm);
@@ -3555,7 +3743,7 @@
     if (!avenueTrain.paused && !pausedMode) {
       ParkAvenueTrain.update(avenueTrain, dt, walking ? outing.trainObstacles() : car, walking ? ParkOuting.stops : undefined);
     }
-    if (game.mode==='walk') outing.tick(dt, STAMINA);
+    if (game.mode==='walk') {outing.tick(dt, STAMINA);checkWalkProgress(now);}
     if (photoUI.camera.open) photoUI.step(dt,keys);
     // The walking camera keeps its own bearing. Vehicles get a chase camera.
     var mode = walking ? outing.state.mode : '';
@@ -3912,7 +4100,7 @@
     if (e.code === 'KeyH') togglePanel();
     if (e.code === 'KeyE' && game.mode === 'walk') {
       e.preventDefault();
-      if (!e.repeat) outing.act();
+      if (!e.repeat) interactOuting();
     }
   });
   document.addEventListener('keyup', function (e) {
@@ -4171,11 +4359,11 @@
   $('menu').addEventListener('click',showMenu);
   $('walk').addEventListener('click',function (event) {
     if (pausedMode) resumeGame(event);
-    else startGame('walk');
+    else startGame('walk',true);
   });
   $('newGame').addEventListener('click',function () { setStartOptions($('menuStarts').hidden); });
   $('newWalk').addEventListener('click',function () { startGame('walk'); });
-  $('outingAction').addEventListener('click', function () { if (game.mode === 'walk') outing.act(); });
+  $('outingAction').addEventListener('click', function () { if (game.mode === 'walk') interactOuting(); });
   $('outingDockReturn').addEventListener('click',function () {
     if (game.mode === 'walk' && outing.state.mode === 'sail' && outing.state.angling.phase === 'idle') outing.leaveActivity();
   });
@@ -4201,7 +4389,7 @@
   function togglePanel() { setPanelCollapsed(!$('panel').classList.contains('hidden')); }
 
   var menuView = 'home', panelWasCollapsed = false;
-  var menuPages = {home:'menuHome',settings:'menuSettings',controls:'menuControls'};
+  var menuPages = {home:'menuHome',club:'menuClub',settings:'menuSettings',controls:'menuControls'};
   var menuTabs = Array.from(document.querySelectorAll('#card [data-menu-view]'));
   menuTabs.forEach(function (button) {
     button.addEventListener('click',function () { setMenuView(button.dataset.menuView); });
@@ -4226,6 +4414,7 @@
       setPanelCollapsed(panelWasCollapsed);
     }
     menuView = view;
+    renderJournal();
     Object.keys(menuPages).forEach(function (key) { $(menuPages[key]).hidden = key !== view; });
     menuTabs.forEach(function (tab) {
       var current = tab.dataset.menuView === view;
@@ -4275,6 +4464,7 @@
   }
 
   function showMenu() {
+    if (game.mode==='walk') saveWalk();
     photoUI.close();
     worldUI.hide();
     if (inPark()) pausedMode = game.mode;
@@ -4292,14 +4482,14 @@
     $('body').hidden = !description;
     $('body').textContent = description;
     var best = readBest();
-    var stats = pausedMode === 'walk' ? activity.money + ' ₽ · улов ' + activity.caught :
+    var stats = pausedMode === 'walk' ? (activity.caught ? 'Улов '+activity.caught : '') :
       pausedMode === 'play' ? Math.ceil(game.milk) + ' с молока · бутылочек ' + game.found :
       pausedMode==='survival' ? survival.state.score+' очк. · волна '+survival.state.wave :
       !pausedMode && best.found ? 'Рекорд заезда · ' + best.found + ' бут.' : '';
     $('stats').hidden = !stats;
     $('stats').textContent = stats;
     $('walk').textContent = pausedMode === 'walk' ? 'Продолжить прогулку' : pausedMode==='survival' ? 'Продолжить выживание' :
-      pausedMode ? 'Продолжить заезд' : 'Гулять пешком';
+      pausedMode ? 'Продолжить заезд' : savedWalk ? 'Продолжить прогулку' : 'Гулять пешком';
     $('play').textContent = 'Молоко для малыша';
     setMenuOpen(true);
   }
@@ -4359,7 +4549,7 @@
       loadImage('park/ground.png?v=20261020-approach2'),
       loadImage('park/albedo.jpg'),
       fetch('park/scans.json').then(function (r) { if (!r.ok) throw new Error('scans.json ' + r.status); return r.json(); }),
-      fetch('park/stream-manifest.json?v=20261201-living-park').then(function(r) {if(!r.ok) throw new Error('stream manifest '+r.status);return r.json();}),
+      fetch('park/stream-manifest.json?v=20261201-progression').then(function(r) {if(!r.ok) throw new Error('stream manifest '+r.status);return r.json();}),
       loadImage('park/recorded-asphalt.webp').catch(function () { return null; }),
       loadImage('park/bark-relief.webp').catch(function () { return null; }),
       loadImage('park/woodland-floor.webp').catch(function () { return null; }),
@@ -4732,6 +4922,8 @@
     });
     outing = ParkOuting.create(car, avenueTrain, carousel, {
       blocked: blockedCircle, height: ParkMeshes.terrainHeight, surface: catAt, water:openWater, changed: outingChanged,
+      equipmentAllowed:isWalkingSession,clubChanged:function () {saveWalk();},
+      openClub:function () {showMenu();setMenuView('club',true);},
       places: islandPlaces, fountain: park.scans[1].at, raceBest: readRaceBest(), saveRaceBest: saveRaceBest,
       playSound:sfx, step:footContact,
       venues:venues,nearVisitor:visitorNearby,
@@ -4741,6 +4933,13 @@
       }
     });
     var newModels = ParkOutingMeshes.models(ParkMeshes.Geometry,trainParts.wheel);
+    Object.assign(newModels,ParkSkateArt.actors(ParkMeshes.Geometry));
+    skateArt=Object.values(ParkSkateArt.site(ParkMeshes.Geometry,ParkMeshes.terrainHeight,
+      ParkSkating.station,ParkSkating.gates,ParkSkating.errand)).map(function(source){
+        var model=uploadMeshData(source);
+        model.center=source.center;
+        return model;
+      });
     outingGPU = Object.fromEntries(Object.entries(newModels).map(function (entry) { return [entry[0], uploadMeshData(entry[1])]; }));
     var orbitRide=venues.rides.find(function(ride){return ride.model==='orbiter';});
     if(orbitRide){
@@ -4783,6 +4982,8 @@
     place();
     statusEl.style.display = 'none';
     canvas.style.opacity = '1';
+    await walkProfile.ready;
+    loadSavedWalk();
     document.querySelectorAll('#card [data-game-start]').forEach(function (button) { button.disabled = false; });
     showMenu();
     if (tour === 'fountains') visitScans(true);
