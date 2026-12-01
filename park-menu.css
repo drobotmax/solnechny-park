@@ -133,6 +133,7 @@ body.menu-open #gameUI { visibility: hidden; }
   text-align: left;
 }
 #walk::after { content: "→"; padding-left: 8px; font-size: 21px; }
+#card #switchMode { width: 100%; margin-top: 7px; padding: 8px 14px; color: var(--menu-ink); background: #243e30; text-align: left; }
 #card #walk:hover:not(:disabled), #card[data-state="over"] #play { background: #ffe1a7; color: #252719; border-color: #ffe1a7; }
 #card[data-state="over"] #walk { background: #233a2c; color: var(--menu-ink); border-color: var(--menu-line); }
 #newGame, #newWalk { width: 100%; margin-top: 8px; padding: 7px 12px; }

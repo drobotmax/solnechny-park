@@ -114,7 +114,7 @@
   body.calibration #status, body.calibration #grain,
   body.calibration #visitDetails { display: none; }
 </style>
-<link rel="stylesheet" href="park-menu.css?v=20261201-journal">
+<link rel="stylesheet" href="park-menu.css?v=20261201-pause-switch">
 <link rel="stylesheet" href="park-photo.css?v=20261201-living-park">
 <link rel="stylesheet" href="park-world.css?v=20261130-controls">
 </head>
@@ -306,6 +306,7 @@
         </dl>
         <p id="walkObjective" hidden></p>
         <button class="walk-start" id="walk" type="button" data-game-start disabled>Гулять пешком</button>
+        <button id="switchMode" type="button" data-game-start disabled hidden>Перейти в зомби-режим · 18+</button>
         <div class="walk-save">
           <div><span class="save-kind">Автосохранение</span><span id="walkSaveStatus" role="status"></span></div>
           <button id="saveWalk" type="button" disabled>Сохранить</button>
@@ -357,8 +358,10 @@
           <button id="visitZoo" type="button" data-game-start disabled>В зоопарк</button>
           <button id="visitBridge" type="button" data-game-start disabled>К подвесному мосту</button>
         </div>
-        <h2>Отдельный режим</h2>
-        <button id="survive" type="button" data-game-start disabled><strong>Ночь заражённых · 18+</strong><span>Шутер от первого лица · волны и рекорд</span></button>
+        <div id="nightStart">
+          <h2>Отдельный режим</h2>
+          <button id="survive" type="button" data-game-start disabled><strong>Ночь заражённых · 18+</strong><span>Шутер от первого лица · волны и рекорд</span></button>
+        </div>
       </div>
     </section>
     <section id="menuClub" hidden aria-labelledby="clubTitle">
@@ -480,6 +483,6 @@
 <script src="park-profile.js?v=20261201-progression"></script>
 <script src="park-walk-checkpoint.js?v=20261201-progression"></script>
 <script src="park-journal.js?v=20261201-progression"></script>
-<script src="park.js?v=20261201-progression"></script>
+<script src="park.js?v=20261201-pause-switch"></script>
 </body>
 </html>
