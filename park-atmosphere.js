@@ -110,6 +110,23 @@
         }
       }
     }
+    // Canopy shade is projected several metres away. Anchor the tree with a
+    // separate root contact and let the lower trunk cast along the same sun vector.
+    for (const [x,z,h,crown] of trees) {
+      const contactRadius=.62+crown*.14, radius=.10+crown*.030;
+      stamp(x-contactRadius,z-contactRadius,x+contactRadius,z+contactRadius,2,(px,pz)=>{
+        const edge=Math.max(0,1-((px-x)**2+(pz-z)**2)/(contactRadius*contactRadius));
+        return Math.round(94*edge*edge);
+      });
+      const dx=h*.43*.45/.82, dz=h*.43*.32/.82, length2=dx*dx+dz*dz;
+      const feather=Math.max(sx,sz)*.52, margin=radius+feather;
+      stamp(x-margin,z-margin,x+dx+margin,z+dz+margin,1,(px,pz)=>{
+        const along=Math.max(0,Math.min(1,((px-x)*dx+(pz-z)*dz)/length2));
+        const distance=Math.hypot(px-x-along*dx,pz-z-along*dz);
+        const edge=Math.max(0,Math.min(1,(margin-distance)/(feather+radius*.35)));
+        return Math.round((104-along*36)*edge);
+      });
+    }
     for (const {pts,h} of casters) {
       const dx=h*.45/.82,dz=h*.32/.82;
       const edges=pts.map(([ax,az],i)=>{

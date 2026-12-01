@@ -25,6 +25,18 @@ const routes = [
   { points: kurenApproach, width: 3.2, material: COBBLE }
 ];
 
+// The western approach ends on the through lane at the forest T-junction.
+const crossing = forestTrail[3];
+function fromCrossing(point) {
+  const dx = point[0]-crossing[0], dz = point[1]-crossing[1], len = Math.hypot(dx,dz);
+  return [dx/len,dz/len];
+}
+const forestJunction = {
+  frame: [...crossing,routes[2].width/2,routes[1].width/2],
+  through: [...fromCrossing(forestTrail[2]),...fromCrossing(forestTrail[4])],
+  approach: fromCrossing(westTrail[westTrail.length-2])
+};
+
 const tours = Object.freeze({
   'east-bank': [285.87,-15.60,5.65],
   erik: [-117.62,67.15,5.55],
@@ -502,7 +514,7 @@ function clearsTree(x, z) {
   return Math.hypot(x - gateAt[0],z - gateAt[1]) < 2.35;
 }
 
-const api = {routes,tours,pavementMap,forestContactFootprints,entries,build,solid,replacesFence,replacesLamp,clearsTree};
+const api = {routes,tours,forestJunction,pavementMap,forestContactFootprints,entries,build,solid,replacesFence,replacesLamp,clearsTree};
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 else root.ParkIsland = api;
 })(typeof window !== 'undefined' ? window : globalThis);

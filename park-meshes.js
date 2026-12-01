@@ -189,30 +189,81 @@ Geometry.prototype.beam=function(a,b,r,col,mat,sides=6){
  const ring=(p,k)=>p.map((n,i)=>n+r*(u[i]*Math.cos(k*2*Math.PI/sides)+v[i]*Math.sin(k*2*Math.PI/sides)));
  for(let i=0;i<sides;i++)this.quad(ring(a,i),ring(a,i+1),ring(b,i+1),ring(b,i),col,mat);
 };
-function forest(g,e){
- const branches=new Geometry();
- let branchWidth=0;
- for(const [x,z,h,cr] of e.trees){
-  const base=terrainHeight(x,z),height=h*.46,radius=.10+cr*.028;
-  const seed=Math.sin(x*12.9898+z*78.233)*43758.5453,angle=(seed-Math.floor(seed))*Math.PI*2;
-  const bark=Math.sin(x+z)>.72?[.54,.52,.46]:[.30,.25,.19];
-  const lean=[Math.cos(angle)*.28,Math.sin(angle)*.28];
-  const ring=(a,y,r)=>[x+Math.cos(a)*r+lean[0]*y/height,base+y,z+Math.sin(a)*r+lean[1]*y/height];
-  for(let i=0;i<8;i++){
-   const a=angle+i*Math.PI/4,b=angle+(i+1)*Math.PI/4;
-   g.quad(ring(b,0,radius*1.25),ring(a,0,radius*1.25),ring(a,height,radius*.45),ring(b,height,radius*.45),bark,5);
+// A bark vertex uses the colour slots for circumferential UV and a tree-wide tint.
+// Shared radial normals keep the close-up trunk round even at low polygon counts.
+function barkLimb(mesh, rings, sides, angle, tint) {
+  const first = rings[0], last = rings[rings.length - 1];
+  const dx = last[0] - first[0], dy = last[1] - first[1], dz = last[2] - first[2];
+  const length = Math.hypot(dx, dy, dz), x = dx / length, y = dy / length, z = dz / length;
+  const sideLength = Math.hypot(y, x);
+  const ax = y / sideLength, ay = -x / sideLength;
+  const uScale = 2 * Math.PI * first[3] / .90;
+  let previous, along = tint * 2;
+  for (let j = 0; j < rings.length; j++) {
+    const [cx, cy, cz, radius, rootFlare = 0] = rings[j];
+    if (j) along += Math.hypot(cx - rings[j-1][0], cy - rings[j-1][1], cz - rings[j-1][2]) / .95;
+    const ring = [];
+    for (let i = 0; i <= sides; i++) {
+      const a = angle + (i % sides) * Math.PI * 2 / sides, ca = Math.cos(a), sa = Math.sin(a);
+      let nx = ax * ca + ay * z * sa, ny = ay * ca - ax * z * sa, nz = (ax * y - ay * x) * sa;
+      // Keep the whole flared base on the terrain plane. Raised root ridges taper
+      // into the narrow collar within half a metre of the ground.
+      const toe = rootFlare * Math.pow(.5 + .5 * Math.cos(3 * a + angle), 2);
+      const px = cx + nx * (radius + toe), pz = cz + nz * (radius + toe);
+      const groundRing = j === 0 && rings[j].length === 5;
+      const py = groundRing ? cy : cy + ny * radius;
+      if (toe) {
+        ny += toe * 1.4;
+        const inv = 1 / Math.hypot(nx, ny, nz);
+        nx *= inv; ny *= inv; nz *= inv;
+      }
+      ring.push([px, py, pz, nx, ny, nz, tint + i / sides * uScale, along, tint, 24]);
+    }
+    if (previous) for (let i = 0; i < sides; i++) {
+      mesh.data.push(...previous[i], ...ring[i], ...ring[i+1], ...previous[i], ...ring[i+1], ...previous[i+1]);
+    }
+    previous = ring;
   }
-  const branchRadius=radius*.43;
-  branchWidth=Math.max(branchWidth,2*branchRadius);
-  for(let i=0;i<3;i++){
-   const a=angle+i*Math.PI*2/3;
-   branches.beam([x+lean[0]*.75,base+height*.75,z+lean[1]*.75],
-    [x+Math.cos(a)*cr*.55,base+h*(.58+i*.055),z+Math.sin(a)*cr*.55],branchRadius,bark,5,5);
+}
+
+function forest(g, e) {
+  const branches = new Geometry();
+  let branchWidth = 0;
+  for (const [x,z,h,cr] of e.trees) {
+    const base = terrainHeight(x,z), seed = Math.sin(x*12.9898 + z*78.233) * 43758.5453;
+    const tint = seed - Math.floor(seed), angle = tint * Math.PI * 2;
+    const spread = .5 + .5 * Math.sin(x * 1.31 - z * 1.83);
+    const radius = (.10 + cr * .030) * (.88 + .28 * spread);
+    const height = h * (.42 + .19 * spread), lean = (.16 + cr * .12) * (.45 + .55 * spread);
+    const bx = Math.cos(angle) * lean, bz = Math.sin(angle) * lean;
+    const trunkAt = t => [x + bx*t, base + height*t, z + bz*t];
+    const trunk = t => [...trunkAt(t), radius * (1 - .70 * t)];
+    barkLimb(g, [[...trunk(0),0], trunk(1)], 8, angle, tint);
+    // The distance LOD still submits just 16 triangles per trunk. Only the near
+    // range includes the shallow, three-lobed root flare and branching limbs.
+    const collar = .44 / height;
+    barkLimb(branches, [[x,base,z,radius*1.07,radius*1.19],
+      [...trunkAt(collar*.32),radius*1.08,radius*.39],
+      [...trunkAt(collar),radius*(1-.7*collar)*.96]], 9, angle, tint);
+    const boughs = spread > .62 ? 3 : 2;
+    for (let i = 0; i < boughs; i++) {
+      const az = angle + i * 2.40 + .36 * Math.sin(x + i);
+      const start = .48 + .20 * i + .07 * Math.cos(z + i), parent = trunkAt(start);
+      const reach = cr * (.45 + .22 * Math.sin(z + i) ** 2);
+      const ox = Math.cos(az) * reach, oz = Math.sin(az) * reach;
+      const thick = radius * (.52 - i * .07);
+      branchWidth = Math.max(branchWidth, 2 * thick);
+      const elbow = [parent[0] + ox*.36, parent[1] + h*.115, parent[2] + oz*.36];
+      const tip = [parent[0] + ox, base + h*(.69 + .07*i), parent[2] + oz, thick*.15];
+      barkLimb(branches, [[...parent,thick], [...elbow,thick*.69], tip], 4, az, tint);
+      if (i === 0) {
+        const fork = [elbow[0] + ox*.35 - oz*.40, elbow[1] + h*.13, elbow[2] + oz*.35 + ox*.40, thick*.12];
+        barkLimb(branches, [[...elbow,thick*.51], fork], 4, az+.8, tint);
+      }
+    }
   }
- }
- // Both detail levels share the same trunk vertices and one GPU buffer.
- g.forestLod={trunkVertices:g.data.length/10,branchWidth};
- g.branchData=branches.data;
+  g.forestLod = {trunkVertices: g.data.length / 10, branchWidth};
+  g.branchData = branches.data;
 }
 function bridgeRails(g,e){
  const f=bridgeFrame(),len=f.length,stone=[.56,.54,.48],white=[.86,.87,.82],inner=bridgeSpec.roadWidth/2+.10,outer=bridgeSpec.roadWidth/2+bridgeSpec.walkWidth;
