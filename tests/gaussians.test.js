@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const { gunzipSync } = require('node:zlib');
-const { createSorter, unpackRotation } = require('../park-gaussians.js');
+const {createSorter,unpackRotation,floatToHalf}=require('../park-gaussians.js');
 
 test('SPZ v3 preserves recorded opacity, rotation, scales and view-dependent colour', () => {
   const context = { window: {} };
@@ -44,4 +44,13 @@ test('splat order is stable at equal depth and reverses when the camera turns ar
   assert.equal(sorter.sort(0, 0, 1), null);
   assert.deepEqual([...sorter.sort(0, 0, -1)], [0, 2, 3, 1]);
   assert.equal(sorter.revisions(), 2);
+});
+
+test('half-float splat attributes preserve signs, local positions and colour precision',()=>{
+ assert.equal(floatToHalf(0),0);assert.equal(floatToHalf(-2),0xc000);
+ assert.equal(floatToHalf(1),0x3c00);assert.equal(floatToHalf(.5),0x3800);
+ const value=new Float32Array(1),bits=new Uint16Array(1);
+ bits[0]=floatToHalf(12.345);const exponent=(bits[0]>>10)&31,mantissa=bits[0]&1023;
+ value[0]=2**(exponent-15)*(1+mantissa/1024);
+ assert(Math.abs(value[0]-12.345)<.01);
 });

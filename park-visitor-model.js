@@ -10,7 +10,8 @@
     {coat:[.22,.49,.48], trim:[.16,.31,.30], shirt:[.83,.81,.67], pants:[.35,.34,.30], skin:[.85,.64,.46], hair:[.39,.31,.24], width:.44, rise:.57}
   ];
   const sole = [.65,.62,.54], ink = [.14,.15,.16];
-  const boneCount = 10, tau = Math.PI * 2;
+  const boneCount = 13, tau = Math.PI * 2;
+  const elbowLength = .232;
   const thigh = .397, shin = .399, ankle = .084;
 
   // The ordinary mesh format stores one flat material per vertex. Only this
@@ -92,10 +93,12 @@
 
     for (let i=0;i<2;i++) {
       const arm=2+i, upper=4+i, lower=6+i, foot=8+i;
-      rings(arm,style===2 ? shirt : coat,true,[[-.380,.092,.106,-.035],[-.255,.113,.128,-.011],
-        [-.091,.135,.145],[.019,.147,.148],[.045,.092,.106]]);
-      rings(arm,trim,true,[[-.383,.095,.108,-.035],[-.348,.101,.112,-.033]]);
-      rings(arm,skin,false,[[-.472,.063,.064,-.050],[-.436,.083,.088,-.051],[-.374,.074,.079,-.036]]);
+      const forearm=10+i, sleeve=style===2 ? shirt : coat;
+      rings(arm,sleeve,true,[[-elbowLength-.024,.111,.119],[-.142,.128,.139],
+        [-.068,.140,.148],[.019,.147,.148],[.045,.092,.106]]);
+      rings(forearm,sleeve,true,[[-.149,.092,.106,-.012],[-.079,.105,.117,-.006],[.028,.115,.125]]);
+      rings(forearm,trim,true,[[-.152,.095,.109,-.012],[-.124,.099,.111,-.010]]);
+      rings(forearm,skin,false,[[-.241,.063,.064,-.023],[-.207,.083,.088,-.025],[-.143,.074,.079,-.013]]);
       rings(upper,pants,true,[[-thigh-.022,.123,.144],[-.30,.137,.157],[-.15,.152,.170],[.043,.166,.184]]);
       rings(lower,pants,true,[[-shin+.015,.105,.125,.007],[-.209,.121,.140,.011],[-.076,.135,.148],[.025,.125,.142]]);
       rings(lower,trim,true,[[-shin+.010,.109,.129,.008],[-shin+.045,.113,.132,.008]]);
@@ -104,6 +107,14 @@
         [-.039,.139,.242,-.052],[.034,.103,.127,.001]]);
       seam(foot,[-.038,-.011,-.083],[.038,-.011,-.077],.005,sole,false);
     }
+
+    // The tapered paper cup follows the wrist. Its palette entry collapses
+    // these triangles while both hands are empty.
+    const cup=12, paper=[.91,.83,.68], sleeve=[.53,.31,.17], lid=[.95,.92,.85];
+    rings(cup,paper,false,[[-.054,.071,.071],[-.044,.076,.076],[.081,.099,.099]]);
+    rings(cup,sleeve,false,[[-.020,.083,.083],[.046,.095,.095]]);
+    rings(cup,lid,false,[[.078,.107,.107],[.089,.109,.109],[.101,.093,.093]]);
+    box(cup,0,.101,.028,.026,.003,.010,ink);
   }
 
   // Column-major yaw * pitch, matching the park's local forward direction -Z.
@@ -116,14 +127,16 @@
   }
 
   function writePose(out, pose, id) {
-    const stride=1.08+(id%6)*.035, weight=pose.strideWeight;
+    const sit=pose.sit||0, sip=pose.sip||0, chat=pose.chat||0;
+    const stride=1.08+(id%6)*.035, weight=pose.strideWeight*(1-sit);
     const phase=pose.travel/stride+(id%11)*.137;
-    const beat=Math.cos(tau*phase)*weight, torsoYaw=-beat*.058;
+    const beat=Math.cos(tau*phase)*weight, torsoYaw=-beat*.058+chat*.065;
     const sway=Math.sin(tau*phase)*.018*weight;
-    const hip=.872-(.043+.033*Math.cos(2*tau*(phase-.025)))*weight;
+    const standing=.872-(.043+.033*Math.cos(2*tau*(phase-.025)))*weight;
+    const hip=standing+((pose.seatY??.49)+.078-standing)*sit;
     const {width,rise}=outfits[id%outfits.length];
-    joint(out,0,sway,hip,0,.026*weight,torsoYaw);
-    joint(out,1,sway,hip+rise,.010*weight,.012*weight,torsoYaw*.30+pose.lookYaw);
+    joint(out,0,sway,hip,0,.026*weight-.057*sit+chat*.038,torsoYaw);
+    joint(out,1,sway,hip+rise,.010*weight,.012*weight+.05*sip-.075*chat,torsoYaw*.30+pose.lookYaw);
     for (let i=0;i<2;i++) {
       const side=i===0 ? -1 : 1;
       const cycle=phase+i*.5-Math.floor(phase+i*.5), stance=.55;
@@ -137,7 +150,7 @@
         lift=.112*arc*weight;
         shoePitch=-.17*Math.sin(t*tau)*weight;
       }
-      footZ*=weight;
+      footZ=footZ*weight-(.413+.017*side)*sit;
       const ankleY=ankle+lift, down=hip-ankleY;
       const reach=(down*down+footZ*footZ-thigh*thigh-shin*shin)/(2*thigh*shin);
       const bend=Math.acos(Math.max(-1,Math.min(1,reach)));
@@ -146,9 +159,24 @@
       joint(out,4+i,hipX,hip,0,upper);
       joint(out,6+i,hipX,hip-thigh*Math.cos(upper),-thigh*Math.sin(upper),upper-bend);
       joint(out,8+i,hipX,ankleY,footZ,shoePitch);
-      const shoulder=side*(width*.5+.023);
-      joint(out,2+i,sway+shoulder*Math.cos(torsoYaw),hip+rise-.103,shoulder*Math.sin(torsoYaw),
-        .038+beat*side*(.27+(id%3)*.025),torsoYaw);
+      const shoulder=side*(width*.5+.023), holding=i===1 && pose.hasCup;
+      const swing=.038+beat*side*(.27+(id%3)*.025);
+      const upperRest=holding ? .30+.89*sip : swing+.26*sit+chat*(i===0?.57:.20);
+      const elbowRest=holding ? 1.11+1.80*sip : upperRest+.13+sit*.99+chat*(i===0?.92:.54);
+      const taking=i===1 ? pose.orderReach||0 : 0;
+      const upperPitch=upperRest+(1.02-upperRest)*taking;
+      const elbowPitch=elbowRest+(1.45-elbowRest)*taking;
+      const armYaw=holding ? -.20-.52*sip : torsoYaw+side*.40*chat;
+      const upperJoint=2+i, lowerJoint=10+i, k=upperJoint*16, f=lowerJoint*16;
+      joint(out,upperJoint,sway+shoulder*Math.cos(torsoYaw),hip+rise-.103,shoulder*Math.sin(torsoYaw),upperPitch,armYaw);
+      joint(out,lowerJoint,out[k+12]-out[k+4]*elbowLength,out[k+13]-out[k+5]*elbowLength,
+        out[k+14]-out[k+6]*elbowLength,elbowPitch,armYaw);
+      if (i===1) {
+        const cup=12*16;
+        joint(out,12,out[f+12]-.211*out[f+4]-.057*out[f+8],out[f+13]-.211*out[f+5]-.057*out[f+9],
+          out[f+14]-.211*out[f+6]-.057*out[f+10],.48*sip);
+        if (!holding) out.fill(0,cup,cup+12);
+      }
     }
   }
 

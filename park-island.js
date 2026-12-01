@@ -47,6 +47,7 @@ const tours = Object.freeze({
   'east-bank': [285.87,-15.60,5.65],
   erik: [-117.62,67.15,5.55],
   forest: [116.04,189.0,6.09],
+  visitors: [113.45,162.25,-.61],
   south: [168.05,548.07,4.71],
   kuren: [7.49,406.89,.414]
 });
@@ -520,7 +521,7 @@ function clearsTree(x, z) {
   return Math.hypot(x - gateAt[0],z - gateAt[1]) < 2.35;
 }
 
-const api = {routes,tours,forestJunction,forestWalk,pavementMap,forestContactFootprints,entries,build,solid,replacesFence,replacesLamp,clearsTree};
+const api = {routes,tours,benches,forestJunction,forestWalk,pavementMap,forestContactFootprints,entries,build,solid,replacesFence,replacesLamp,clearsTree};
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 else root.ParkIsland = api;
 })(typeof window !== 'undefined' ? window : globalThis);

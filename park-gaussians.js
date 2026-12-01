@@ -14,9 +14,9 @@
     uniform mat4 uView, uProj;
     uniform float uFocal;
     uniform vec2 uBufferSize, uYaw;
-    uniform vec3 uEye;
+    uniform vec3 uEye, uOrigin;
     uniform highp sampler2D uSplatData, uSplatBands;
-    uniform int uBandCount;
+    uniform int uBandCount, uSourceBandCount;
     out vec2 vEllipse;
     flat out float vOpacity, vDepth;
     flat out vec3 vColor;
@@ -29,7 +29,7 @@
 
     vec3 sourceColor(vec3 dc, int id, vec3 worldDirection) {
       vec3 color = .5 + (dc - .5) * (0.2820947918 / .15);
-      int start = id * uBandCount;
+      int start = id * uSourceBandCount;
       vec3 d = normalize(vec3(dot(worldDirection.xz, uYaw), worldDirection.y,
         dot(worldDirection.xz, vec2(-uYaw.y, uYaw.x))));
       float x = d.x, y = d.y, z = d.z;
@@ -56,7 +56,7 @@
     void main() {
       int id = int(aIndex), address = id * 4;
       vec4 p = texelFetch(uSplatData, slot(address), 0);
-      vec4 eye = uView * vec4(p.xyz, 1.);
+      vec4 eye = uView * vec4(p.xyz + uOrigin, 1.);
       vDepth = -eye.z;
       vec4 clip = uProj * eye;
       // The fragment would reject this opacity even at the very centre.
@@ -101,7 +101,7 @@
       vec2 offset = vEllipse.x*axisU + vEllipse.y*axisV;
       gl_Position = clip;
       gl_Position.xy += offset * 2. / uBufferSize * clip.w;
-      vColor = sourceColor(texelFetch(uSplatData, slot(address+3), 0).rgb, id, p.xyz-uEye);
+      vColor = sourceColor(texelFetch(uSplatData, slot(address+3), 0).rgb, id, p.xyz+uOrigin-uEye);
     }
   `;
 
@@ -139,17 +139,26 @@
     q[largest] = Math.sqrt(Math.max(0, 1 - sum));
   }
 
-  function packSplatData(points, cos, sin) {
+  const floatValue=new Float32Array(1),floatBits=new Uint32Array(floatValue.buffer);
+  function floatToHalf(value) {
+    floatValue[0]=value;
+    const bits=floatBits[0],sign=(bits>>>16)&0x8000,exponent=((bits>>>23)&255)-127+15,mantissa=bits&0x7fffff;
+    if(exponent<=0)return exponent<-10?sign:sign|((mantissa|0x800000)>>(14-exponent));
+    if(exponent>=31)return sign|0x7c00;
+    return sign|(exponent<<10)|(mantissa>>13);
+  }
+  function packSplatData(points,cos,sin,origin) {
     const { pos, col, splats, n } = points;
     const { scale, rotation, colour } = splats;
+    origin=origin||[0,0,0];
     const packed = new Float32Array(WIDTH * Math.ceil(n * 4 / WIDTH) * 4);
     const q = new Float32Array(4);
     const antialias = Number(splats.antialias);
     for (let i = 0; i < n; i++) {
       const k = i * 3, index = i * 16;
-      packed[index] = pos[k];
-      packed[index+1] = pos[k+1];
-      packed[index+2] = pos[k+2];
+      packed[index] = pos[k]-origin[0];
+      packed[index+1] = pos[k+1]-origin[1];
+      packed[index+2] = pos[k+2]-origin[2];
       packed[index+3] = col[i*4+3] / 255;
       unpackRotation(rotation.getUint32(i*4, true), q);
       const x = q[0], y = q[1], z = q[2], w = q[3];
@@ -170,7 +179,9 @@
       packed[index+13] = colour[k+1] / 255;
       packed[index+14] = colour[k+2] / 255;
     }
-    return packed;
+    const half=new Uint16Array(packed.length);
+    for(let i=0;i<packed.length;i++)half[i]=floatToHalf(packed[i]);
+    return half;
   }
 
   function createSorter(positions) {
@@ -221,7 +232,7 @@
     return tex;
   }
 
-  function upload(gl, points, cos, sin) {
+  function upload(gl,points,cos,sin,origin) {
     if (!points.splats || !points.n) return null;
     const { n, splats } = points;
     const bandCount = Math.min(15, splats.coefficientCount);
@@ -247,7 +258,7 @@
         }
       }
     }
-    const data = texture(gl, gl.RGBA32F, gl.FLOAT, packSplatData(points, cos, sin));
+    const data = texture(gl,gl.RGBA16F,gl.HALF_FLOAT,packSplatData(points,cos,sin,origin));
     const bands = texture(gl, gl.RGBA8, gl.UNSIGNED_BYTE, rgb);
     gl.bindTexture(gl.TEXTURE_2D, null);
 
@@ -259,10 +270,10 @@
     gl.vertexAttribIPointer(0, 1, gl.UNSIGNED_INT, 0, 0);
     gl.vertexAttribDivisor(0, 1);
     gl.bindVertexArray(null);
-    return { n, vao, buffer, data, bands, bandCount, sorter: createSorter(points.pos), cos, sin };
+    return {n,vao,buffer,data,bands,bandCount,sorter:createSorter(points.pos),cos,sin,origin:origin||[0,0,0]};
   }
 
-  function draw(gl, program, scan, view) {
+  function draw(gl,program,scan,view,bandLimit) {
     const order = scan.sorter.sort(view[2], view[6], view[10]);
     gl.bindVertexArray(scan.vao);
     if (order) {
@@ -273,7 +284,9 @@
     gl.bindTexture(gl.TEXTURE_2D, scan.data);
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, scan.bands);
-    gl.uniform1i(program.uBandCount, scan.bandCount);
+    gl.uniform1i(program.uBandCount,Math.min(scan.bandCount,bandLimit||scan.bandCount));
+    gl.uniform1i(program.uSourceBandCount,scan.bandCount);
+    gl.uniform3fv(program.uOrigin,scan.origin);
     gl.uniform2f(program.uYaw, scan.cos, scan.sin);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, scan.n);
   }
@@ -285,7 +298,7 @@
     gl.deleteTexture(scan.bands);
   }
 
-  const api = { vertex, fragment, upload, draw, release, createSorter, unpackRotation };
+  const api = {vertex,fragment,upload,draw,release,createSorter,unpackRotation,floatToHalf};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ParkGaussians = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -17,16 +17,17 @@
     // detail level while the camera hovers around the transition distance.
     return nearest >= 38 && projectedBranchWidth <= nearest * (wasReduced ? 3.2 : 2.6);
   }
-  function adaptiveResolution() {
-    var levels = [1, .85, .72, .60];
+  function adaptiveResolution(targetFps) {
+    var levels = [1, .85, .72, .60], target = 1000 / (targetFps || 60);
     var level, elapsed, frames, slow, fast, recovery;
     function clearWindow() { elapsed = frames = slow = fast = 0; }
     function reset() { level = recovery = 0; clearWindow(); }
-    function sample(ms) {
+    function sample(ms, gpuMs) {
       if (ms > 250) { clearWindow(); recovery = 0; return false; }
       elapsed += ms; frames++;
-      if (ms > 35) slow++;
-      if (ms < 19) fast++;
+      var cpuBound = gpuMs > 0 && gpuMs < target * .65;
+      if (ms > target * 1.25 && !cpuBound) slow++;
+      if (ms < target * 1.08 && (!gpuMs || gpuMs < target * .85)) fast++;
       if (elapsed < 720 || frames < 8) return false;
       var previous = level;
       if (slow * 2 >= frames) {
@@ -41,7 +42,36 @@
     reset();
     return {sample:sample,scale:function () {return levels[level];},reset:reset};
   }
-  var api = {visible: visible, stride: stride, adaptiveResolution: adaptiveResolution, trunksOnly: trunksOnly};
+  function gpuTimer(gl) {
+    var ext = gl.getExtension('EXT_disjoint_timer_query_webgl2');
+    if (!ext) return {supported:false,begin:function(){},end:function(){},poll:function(){return null;}};
+    var pending = [], active = null;
+    function discard(query) { gl.deleteQuery(query); }
+    return {
+      supported:true,
+      begin:function () {
+        if (active || pending.length >= 4) return;
+        active = gl.createQuery();
+        gl.beginQuery(ext.TIME_ELAPSED_EXT,active);
+      },
+      end:function () {
+        if (!active) return;
+        gl.endQuery(ext.TIME_ELAPSED_EXT);
+        pending.push(active); active = null;
+      },
+      poll:function () {
+        if (!pending.length) return null;
+        var query = pending[0];
+        if (!gl.getQueryParameter(query,gl.QUERY_RESULT_AVAILABLE)) return null;
+        pending.shift();
+        var disjoint = gl.getParameter(ext.GPU_DISJOINT_EXT);
+        var result = disjoint ? null : gl.getQueryParameter(query,gl.QUERY_RESULT) / 1e6;
+        discard(query);
+        return result;
+      }
+    };
+  }
+  var api = {visible: visible, stride: stride, adaptiveResolution: adaptiveResolution, trunksOnly: trunksOnly, gpuTimer:gpuTimer};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ParkPerformance = api;
 })(typeof window !== 'undefined' ? window : globalThis);

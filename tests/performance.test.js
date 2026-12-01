@@ -37,3 +37,27 @@ test('distant tree detail is reduced only outside the whole sector and switches 
  assert(P.trunksOnly(85,40,130,true),'reduced detail holds near the same boundary');
  assert(!P.trunksOnly(85,40,151,true),'growing branches restore full detail');
 });
+
+test('automatic resolution responds to stable 30 fps but not to a CPU-bound frame',()=>{
+ const quality=P.adaptiveResolution(60);
+ for(let i=0;i<45;i++)quality.sample(1000/30);
+ assert.equal(quality.scale(),.72);
+ const cpuBound=P.adaptiveResolution(60);
+ for(let i=0;i<90;i++)cpuBound.sample(1000/30,5);
+ assert.equal(cpuBound.scale(),1);
+});
+
+test('GPU timer does not block and discards disjoint measurements',()=>{
+ let next=0,available=false,disjoint=false;
+ const gl={
+  getExtension:()=>({TIME_ELAPSED_EXT:1,GPU_DISJOINT_EXT:2}),
+  createQuery:()=>++next,deleteQuery:()=>{},beginQuery:()=>{},endQuery:()=>{},
+  getQueryParameter:(query,kind)=>kind===gl.QUERY_RESULT_AVAILABLE?available:4200000,
+  getParameter:()=>disjoint,QUERY_RESULT_AVAILABLE:3,QUERY_RESULT:4
+ };
+ const timer=P.gpuTimer(gl);
+ assert.equal(timer.supported,true);
+ timer.begin();timer.end();assert.equal(timer.poll(),null);
+ available=true;assert.equal(timer.poll(),4.2);
+ timer.begin();timer.end();disjoint=true;assert.equal(timer.poll(),null);
+});

@@ -5,9 +5,9 @@ const Meshes = require('../park-meshes.js');
 const Train = require('../park-avenue-train.js');
 const OutingMeshes = require('../park-outing-meshes.js');
 
-function palette(travel, strideWeight = 1, lookYaw = 0, id = 0) {
+function palette(travel, strideWeight = 1, lookYaw = 0, id = 0, activity = {}) {
   const bones = new Float32Array(16 * Visitors.boneCount);
-  Visitors.writePose(bones, {travel, strideWeight, lookYaw}, id);
+  Visitors.writePose(bones, {travel, strideWeight, lookYaw, ...activity}, id);
   return bones;
 }
 
@@ -38,6 +38,39 @@ test('nearby visitors turn their heads independently of their hips and swing opp
   assert.notDeepEqual(position(straight, 8), position(palette(.08, 1, 0, 4), 8));
 });
 
+test('a seated visitor rests on the specified bench height with both feet in front on the ground', () => {
+  const sit = palette(0,0,0,0,{sit:1,seatY:.515});
+  const half = palette(0,0,0,0,{sit:.5,seatY:.515});
+  const stand = palette(0,0);
+  assert(position(sit,0)[1] > .56 && position(sit,0)[1] < .63);
+  assert(position(sit,0)[1]<position(half,0)[1] && position(half,0)[1]<position(stand,0)[1]);
+  for (const leg of [0,1]) {
+    assert(position(sit,6+leg)[2] < -.32);
+    assert(position(sit,8+leg)[2] < -.38);
+    assert.equal(position(sit,8+leg)[1],position(stand,8+leg)[1]);
+  }
+  const lowBench = palette(0,0,0,0,{sit:1,seatY:.43});
+  assert(Math.abs(position(sit,0)[1]-position(lowBench,0)[1]-.085) < 1e-5);
+});
+
+test('coffee appears only in the holding hand and the lid reaches the face to sip', () => {
+  const empty=palette(0,0), held=palette(0,0,0,0,{hasCup:true});
+  const sip=palette(0,0,0,0,{hasCup:true,sip:1}), cup=12*16;
+  assert(Math.hypot(...empty.subarray(cup,cup+3)) < 1e-6);
+  assert(Math.hypot(...held.subarray(cup,cup+3)) > .9);
+  const center=position(sip,12), head=position(sip,1);
+  const rim=[0,1,2].map(i=>center[i]+sip[cup+4+i]*.10);
+  assert(Math.hypot(rim[0]-head[0],rim[1]-head[1]-.092,rim[2]-head[2]+.115) < .13);
+  assert(center[1] > position(held,12)[1]+.29);
+  const taking=palette(0,0,0,0,{orderReach:1});
+  const rightElbow=position(taking,11);
+  const handZ=rightElbow[2]-.22*taking[11*16+6];
+  assert(handZ < -.35,'the empty hand must reach toward the serving ledge before the cup appears');
+  const talk=palette(0,0,0,0,{chat:.95});
+  assert(Math.abs(talk[10*16+6]-empty[10*16+6]) > .35);
+  assert(talk.every(Number.isFinite));
+});
+
 test('all daytime outfits fit the same palette and leave ordinary mesh materials intact', () => {
   const all = OutingMeshes.models(Meshes.Geometry, Train.build(Meshes.Geometry).wheel);
   const counts = new Set();
@@ -50,7 +83,7 @@ test('all daytime outfits fit the same palette and leave ordinary mesh materials
       const [x,y,z,nx,ny,nz] = mesh.data.subarray(k, k + 6);
       assert([x,y,z,nx,ny,nz].every(Number.isFinite));
       const tag = mesh.data[k+9] - 32, joint = tag & 15;
-      assert(Number.isInteger(tag) && tag >= 0 && tag < 26 && joint < Visitors.boneCount);
+      assert(Number.isInteger(tag) && tag >= 0 && tag < 32 && joint < Visitors.boneCount);
       used.add(joint);
       const i = joint*16, height = bones[i+1]*x + bones[i+5]*y + bones[i+9]*z + bones[i+13];
       bottom = Math.min(bottom,height);
