@@ -209,17 +209,18 @@
     'float ease(float t){t=clamp(t,0.,1.);return t*t*(3.-2.*t);}\n' +
     'void main() {\n' +
     '  float height=aY;\n' +
-    '  if(uRampPass==1){\n' +
+    '  if(uRampPass!=0){\n' +
     '    vec2 delta=aXZ-uRampFrame.xy;\n' +
     '    float s=dot(delta,uRampFrame.zw),l=abs(delta.x*uRampFrame.w-delta.y*uRampFrame.z);\n' +
     '    float widening=ease((s+8.)/10.),core=7.5+8.5*widening,outer=9.5+12.5*widening;\n' +
     '    height+=uRampShape.z*min(ease((s-uRampShape.x)/14.),1.-ease(s/uRampShape.y))*(1.-ease((l-core)/(outer-core)));\n' +
     '  }\n' +
-    '  vec4 v = uView * vec4(aXZ.x, height+float(uRampPass)*0.012, aXZ.y, 1.0);\n' +
+    '  if(uRampPass==2)height=aY>0.?height-aY+.025:-.52;\n' +
+    '  vec4 v = uView * vec4(aXZ.x, height+(uRampPass==1?.012:0.), aXZ.y, 1.0);\n' +
     '  gl_Position = uProj * v;\n' +
     '  vXZ = aXZ; vDist = -v.z; vRampHeight=height; vHeight=height; vBank=aBank;\n' +
     '}\n';
-  var surfaceFixtures = [];
+  var surfaceFixtures = [], curbFixtures = [];
   var GROUND_FS = `#version 300 es
     precision highp float;
     precision highp int;
@@ -228,7 +229,7 @@
     in float vRampHeight,vHeight,vBank;
     uniform int uRampPass,uWaterPass;
     uniform sampler2D uGround,uAlbedo,uShadow,uAsphaltDetail,uEarthDetail,uPavementDistance,uForestContacts;
-    uniform sampler2D uWaterMirror,uWoodlandFloor,uShoreMask,uEveningShade;
+    uniform sampler2D uWaterMirror,uWoodlandFloor,uShoreMask,uEveningShade,uCurbField;
     uniform vec2 uScenePixel;
     uniform float uMirrorStrength;
     uniform vec4 uWakeRegion,uWakeSamples[${ParkWake.capacity}];
@@ -321,7 +322,15 @@
       float cover=smoothstep(.12,.64,canopy);
       vec3 undergrowth=mix(mix(turf,earth,cover),leaf,t.y*mix(.24,.85,cover));
       vec3 ground=mix(undergrowth*(.82+.34*t.x),sat,.15);
-      float grove=(cat==8 ? .74 : .07) + cover*.22;
+      vec2 worldUV=(vXZ-uFrame.xy)/uFrame.zw;
+      float nearbyForest=0.;
+      for(int i=0;i<8;i++){
+        float angle=float(i)*.785398;
+        vec2 direction=vec2(cos(angle),sin(angle));
+        nearbyForest+=category(worldUV+direction*2.7/uFrame.zw)==8?1.:0.;
+      }
+      float woodland=max(cat==8?1.:0.,smoothstep(.10,.40,nearbyForest/8.));
+      float grove=mix(.07,.74,woodland)+cover*.22;
       if(grove>.09){
         float bed=skyNoise(vXZ*.115);
         vec3 litter=texture(uWoodlandFloor,vXZ/1.85).rgb;
@@ -338,8 +347,9 @@
       vec2 uv=(vXZ-uFrame.xy)/uFrame.zw;
       bool outside=any(lessThan(uv,vec2(0.)))||any(greaterThanEqual(uv,vec2(1.)));
       int cell=outside?4:groundCell(uv),cat=cell&31,trail=cell>>5;
-      if(uRampPass==1&&(vRampHeight<.002||cat==4))discard;
+
       if(uWaterPass==0&&uRampPass==0&&(cat==4||texture(uShoreMask,uv).r>.5))discard;
+      if(uWaterPass==1&&vBank<=.001)cat=4;
       vec3 shading=texture(uShadow,uv).rgb;
       if(uEvening.w>0.&&cat!=4){
         vec2 longShade=texture(uEveningShade,uv).rg;
@@ -349,7 +359,12 @@
       vec2 bridgeDelta=vXZ-uRampFrame.xy;
       float bridgeS=dot(bridgeDelta,uRampFrame.zw);
       float bridgeL=abs(bridgeDelta.x*uRampFrame.w-bridgeDelta.y*uRampFrame.z);
-      if(cat==13&&bridgeS>=uRampShape.x&&bridgeS<=0.&&bridgeL<5.)cat=3;
+      if(uRampPass==1){
+        float deckHalfWidth=uRampShape.w;
+        bool deck=bridgeS>=uRampShape.x&&bridgeS<=0.&&bridgeL<=deckHalfWidth;
+        if(vRampHeight<.002||((cat==4||texture(uShoreMask,uv).r>.5)&&!deck))discard;
+        if(deck)cat=bridgeL<3. ? 3 : 2;
+      }
       vec3 sat=pow(texture(uAlbedo,uv).rgb,vec3(.8))*1.2;
       float near=1.-smoothstep(12.,45.,vDist);
       // Fade subpixel grain and joints before they shimmer while moving.
@@ -357,14 +372,27 @@
       float grain=(hash(floor(vXZ/.06))-.5)*(1.-smoothstep(.025,.12,pixel));
       float h=hash(floor(vXZ/.15));
       vec3 c=sat*(.94+grain*.15);
-      if(uWaterPass==1&&vBank>.001){
-        float tone=.92+.16*skyNoise(vXZ*1.8);
-        vec3 bank=mix(vec3(.26,.23,.15),sat,.28)*tone;
-        bank*=1.-max(shading.r*.32,shading.g*.42);
-        c=mix(vec3(.17,.20,.12),bank,vBank);
+      if(uRampPass==2){
+        vec2 face=vXZ+vec2(.73,1.31)*vHeight;
+        float soil=skyNoise(face*2.7),speckle=hash(floor(face/.07));
+        vec3 earth=mix(vec3(.24,.19,.12),vec3(.39,.31,.20),soil);
+        c=earth*mix(.68,1.,smoothstep(-.5,1.3,vHeight))*(.91+.14*speckle*near);
         o=vec4(colorize(c*eveningTint()*uLight,smoothstep(uFogNear,uFogFar,vDist)),1.);return;
       }
+      bool bankPass=uWaterPass==1&&vBank>.001;
+      bool beach=vXZ.x>219.&&vXZ.x<270.&&vXZ.y> -284.&&vXZ.y< -187.;
+      int landCat=cat;
+      if(uWaterPass==1&&vBank<.3)cat=4;
+      vec2 pavementUV=(vXZ-uPavementFrame.xy)/uPavementFrame.zw;
+      vec4 curb=texture(uCurbField,pavementUV);
+      bool withinField=(uWaterPass==0||bankPass)&&uRampPass!=2&&cat!=4&&
+        all(greaterThanEqual(pavementUV,vec2(0.)))&&all(lessThanEqual(pavementUV,vec2(1.)))&&curb.b>.48;
+      int routeStyle=int(floor(curb.a*7.+.5));
+      bool precise=withinField&&routeStyle>0;
+      bool ordinary=withinField&&!precise&&(trail==0||trail==4||trail>=6);
       int paintCat=trail>=6&&!paved(cat)?(trail==6?3:2):cat;
+      if(precise)paintCat=routeStyle==5?2:3;
+      else if(ordinary)paintCat=curb.g>.48?3:11;
       if(paintCat==2||paintCat==11){
         vec2 size=paintCat==11?vec2(.48,.48):vec2(.6,.3);
         vec2 p=vXZ;
@@ -453,16 +481,18 @@
           c=mix(deep,reflection,.22+.75*fresnel);
           float glint=pow(max(0.,dot(n,normalize(v+uSunDirection))),190.);
           c+=vec3(1.,.88,.64)*glint*.8*uDay*detail;
-          vec2 off=vec2(1.2)/uFrame.zw;
-          float shore=(category(uv+vec2(off.x,0.))!=4?1.:0.)+
-            (category(uv-vec2(off.x,0.))!=4?1.:0.)+
-            (category(uv+vec2(0.,off.y))!=4?1.:0.)+
-            (category(uv-vec2(0.,off.y))!=4?1.:0.);
-          c=mix(c,vec3(.19,.30,.23),min(1.,shore)*.28);
+
         }
         c=mix(c,vec3(.57,.73,.72),boatWake(vXZ,pixel)*.40);
       }else if(cat==7)c=mix(sat,vec3(.25,.58,.28),.3)*(mod(floor(vXZ.x/4.),2.)>.5?1.:.9);
-      if(trail==0||trail==4){
+      if(precise){
+        float aa=clamp(pixel*.65,.024,.20),edge=smoothstep(.5-aa,.5+aa,curb.r);
+        vec3 surface=routeStyle<4?trailAsphalt(routeStyle,pixel,grain):c;
+        c=mix(vergeColor(cat==8?8:1,sat,near,h,shading.r),surface,edge);
+      }else if(ordinary){
+        float aa=clamp(pixel*.6,.024,.20);
+        c=mix(vergeColor(cat==8?8:1,sat,near,h,shading.r),c,smoothstep(.5-aa,.5+aa,curb.r));
+      }else if(trail==0||trail==4){
         if(cat==1||cat==8||trail==4)c=vergeColor(cat,sat,near,h,shading.r);
       }else{
         float distance=textureLod(uPavementDistance,(vXZ-uPavementFrame.xy)/uPavementFrame.zw,0.).r*2.-1.;
@@ -498,7 +528,17 @@
         if(side> -aa)c=mix(c,trailAsphalt(3,pixel,grain),smoothstep(-aa,aa,side));
         if(mainLane> -aa)c=mix(c,trailAsphalt(2,pixel,grain),smoothstep(-aa,aa,mainLane));
       }
-      if(cat==6&&uWaterPass==0&&uRampPass==0) c=parkSurfaceDetail(c,pixel,shading.r);
+      if(cat==6&&uRampPass==0){
+        if(beach)c=vec3(.76,.65,.46)*(.92+.16*skyNoise(vXZ*1.8))+.045*grain;
+        else c=parkSurfaceDetail(c,pixel,shading.r);
+      }
+      if(bankPass){
+        float tone=.92+.16*skyNoise(vXZ*1.8);
+        vec3 bank=(beach?mix(vec3(.44,.35,.23),vec3(.76,.65,.46),vBank):
+          mix(vec3(.24,.23,.15),sat,.28))*tone;
+        if(vBank<.3)c=mix(c,bank,smoothstep(.02,.29,vBank));
+        else c=mix(bank,landCat==4?bank:c,smoothstep(.52,.98,vBank));
+      }
       float contact=shading.b;
       for(int i=0;i<4;i++){
         vec2 d=(vXZ-uTrainContact[i].xy)/uTrainContact[i].zw;
@@ -565,6 +605,7 @@
     layout(location=9) in vec2 aBarkUV;
     uniform mat4 uView,uProj,uModel;
     uniform bool uVisitorRig;
+    uniform float uTime;
     uniform mat4 uVisitorBones[` + ParkVisitorModel.boneCount + `];
     out vec3 vPos,vNormal,vColor,vLocal;
     flat out float vMaterial;
@@ -577,11 +618,22 @@
         mat4 joint=uVisitorBones[tag & 15];
         local=joint*local;normal=mat3(joint)*normal;vMaterial=tag>=16?20.:7.;
       }
+      if(aMaterial==float(${ParkIsland.reedMaterial})){
+        float gust=sin(uTime*1.72+aPos.x*.19+aPos.z*.31)+.33*sin(uTime*3.1+aPos.x*.86-aPos.z*.45);
+        float flex=pow(clamp((aPos.y+.08)/1.8,0.,1.3),1.85);
+        local.xz+=flex*vec2(.115*gust,.067*gust+.034*sin(uTime*2.7+aPos.z));
+      }
       vec4 world=uModel*local,p=uView*world;gl_Position=uProj*p;
       vPos=world.xyz;vLocal=aPos;vNormal=mat3(uModel)*normal;vColor=aColor;vDistance=-p.z;vAO=aAO;
       if(aMaterial==24.){
         vLocal=vec3(aBarkUV,aPos.y);
         vColor=mix(vec3(.49,.405,.30),vec3(.64,.615,.525),smoothstep(.61,.96,aColor.b));
+        if(aBarkUV.x<0.){
+          vLocal.x=-1.-aBarkUV.x;
+          vec3 hollow=vec3(.105,.078,.051), wood=vec3(.38,.34,.275), moss=vec3(.29,.34,.19);
+          vColor=mix(hollow,wood,smoothstep(.03,.72,aColor.b));
+          vColor=mix(vColor,moss,smoothstep(.76,1.,aColor.b));
+        }
       }
     }
   `;
@@ -817,14 +869,14 @@
     return u;
   }
   var P = program(PTS_VS, PTS_FS, ['uModel', 'uFocal', 'uMaxPt', 'uAnim', 'uInstanced', 'uDensity', 'uPointSun', 'uRound', 'uFoliage']);
-  var G = program(GROUND_VS, GROUND_FS, ['uGround', 'uAlbedo', 'uShadow', 'uAsphaltDetail', 'uEarthDetail', 'uPavementDistance', 'uPavementFrame', 'uForestContacts', 'uForestContactFrame', 'uEye', 'uStroller', 'uVisitorContacts[0]', 'uVisitorContactCount', 'uFrame', 'uTrainContact', 'uRampFrame', 'uRampShape', 'uRampPass', 'uWaterPass', 'uShoreMask', 'uEveningShade', 'uShoreLamps[0]', 'uForestJoin', 'uForestLegs', 'uWestLeg', 'uWaterMirror', 'uWoodlandFloor', 'uScenePixel', 'uMirrorStrength', 'uWakeRegion', 'uWakeSamples', 'uElephantTrough', 'uGiraffeFeeder']);
+  var G = program(GROUND_VS, GROUND_FS, ['uGround', 'uAlbedo', 'uShadow', 'uAsphaltDetail', 'uEarthDetail', 'uPavementDistance', 'uCurbField', 'uPavementFrame', 'uForestContacts', 'uForestContactFrame', 'uEye', 'uStroller', 'uVisitorContacts[0]', 'uVisitorContactCount', 'uFrame', 'uTrainContact', 'uRampFrame', 'uRampShape', 'uRampPass', 'uWaterPass', 'uShoreMask', 'uEveningShade', 'uShoreLamps[0]', 'uForestJoin', 'uForestLegs', 'uWestLeg', 'uWaterMirror', 'uWoodlandFloor', 'uScenePixel', 'uMirrorStrength', 'uWakeRegion', 'uWakeSamples', 'uElephantTrough', 'uGiraffeFeeder']);
   var meshUniforms=['uEye', 'uModel', 'uTicketAtlas', 'uRideAtlas', 'uShoreAtlas', 'uVerandaAtlas', 'uPlanetariumAtlas', 'uCanopyShade', 'uShadeFrame', 'uMeshCoverage', 'uBarkRelief'];
   var M = program(MESH_VS, MESH_FS, meshUniforms.concat(['uVisitorRig','uVisitorBones[0]']));
   var I = program(INSTANCE_VS,MESH_FS,meshUniforms);
   gl.useProgram(M.prog);
   gl.uniform1f(M.uMeshCoverage, 1);
   gl.useProgram(I.prog);gl.uniform1f(I.uMeshCoverage,1);
-  var mirrorMesh = program(MESH_VS, MIRROR_MESH_FS, ['uModel','uWaterLevel','uVisitorRig','uVisitorBones[0]']);
+  var mirrorMesh = program(MESH_VS, MIRROR_MESH_FS, ['uModel','uWaterLevel','uTime','uVisitorRig','uVisitorBones[0]']);
   var mirrorPoint = program(MIRROR_POINT_VS, MIRROR_POINT_FS, ['uFocal','uWaterLevel']);
   var F = null;
   if (new URLSearchParams(location.search).get('scan') !== 'points') {
@@ -1186,36 +1238,21 @@
   }
 
   function titanOak(cl, r, x, z) {
-    // Commons photographs show one broad, forked trunk, not two overlapping trees.
-    var bark = [84, 69, 52], y, a, i, t;
-    for (y = 0.2; y < 8.2; y += 0.22) {
-      var radius = 1.18 - y * 0.065;
-      for (a = 0; a < 6.283; a += 0.32)
-        cl.add(x + Math.cos(a) * radius, y, z + Math.sin(a) * radius,
-               mul(bark, 0.75 + r() * 0.35), 0.26, false);
-    }
-    var limbs = [[-8, 15, -2], [8, 16, 1], [-4, 19, 5], [5, 20, -5], [0, 22, 0]];
-    limbs.forEach(function (tip, index) {
-      for (t = 0; t <= 1; t += 0.045) {
-        var lx = x + tip[0] * t, ly = 6.5 + (tip[1] - 6.5) * t, lz = z + tip[2] * t;
-        var thick = (index < 2 ? 0.72 : 0.43) * (1 - t * 0.75);
-        for (a = 0; a < 6.283; a += 0.8)
-          cl.add(lx + Math.cos(a) * thick, ly, lz + Math.sin(a) * thick,
-                 mul(bark, 0.8 + r() * 0.25), Math.max(0.12, thick * 0.6), false);
+    // The oak has its own seed. Keep the existing random sequence for the next landmarks.
+    for (var i = 0; i < 6035; i++) r();
+    var leaves = rng(10191);
+    ParkMeshes.titanCrown().tufts.forEach(function (bough) {
+      var spread = bough[3], hue = leaves();
+      var base = hue < .28 ? [76,111,43] : hue > .73 ? [99,132,48] : [63,99,44];
+      var n = Math.round(25 + 13 * spread);
+      for (var j = 0; j < n; j++) {
+        var up = leaves()*2 - 1, az = leaves()*Math.PI*2;
+        var ring = Math.sqrt(1 - up*up), fill = .42 + .58*Math.cbrt(leaves());
+        var dx = ring*Math.cos(az), dz = ring*Math.sin(az);
+        var light = (.66 + .44*Math.max(0,.35*dx+.81*up-.27*dz))*(.87+.28*leaves());
+        cl.add(x + bough[0] + dx*spread*fill,bough[1] + up*spread*.68*fill,
+               z + bough[2] + dz*spread*.84*fill,mul(base,light),.23 + .20*leaves(),false,true);
       }
-      for (i = 0; i < 175; i++) {
-        var u = r() * 2 - 1, angle = r() * 6.283, ring = Math.sqrt(1 - u * u), fill = 0.55 + 0.45 * Math.cbrt(r());
-        var dx = Math.cos(angle) * ring, dz = Math.sin(angle) * ring;
-        cl.add(x + tip[0] + dx * 5.2 * fill, tip[1] + u * 3.2 * fill,
-               z + tip[2] + dz * 5.2 * fill,
-               mul([67, 107, 43], 0.72 + r() * 0.4), 0.52 + r() * 0.3, false, true);
-      }
-    });
-    var fence = [[x-2.5,z-2.5],[x+2.5,z-2.5],[x+2.5,z+2.5],[x-2.5,z+2.5],[x-2.5,z-2.5]];
-    polyline(fence, 0.25, function (fx, fz, s) {
-      cl.add(fx, 0.85, fz, [63, 78, 64], 0.07, false);
-      if (s % 1.6 < 0.25) for (var fy = 0.18; fy < 0.9; fy += 0.18)
-        cl.add(fx, fy, fz, [63, 78, 64], 0.08, false);
     });
   }
 
@@ -1402,7 +1439,7 @@
       for (y = 1.2; y < 7; y += 0.15) for (a = 0; a < 6.283; a += 0.6) cl.add(x + Math.cos(a) * 0.45 * (1 - (y - 1.2) / 8), y, z + Math.sin(a) * 0.45 * (1 - (y - 1.2) / 8), [140, 128, 110], 0.15, false);
     } else if (lm.kind === 'oak') {
       titanOak(cl, r, x, z);
-    } else if (lm.kind === 'pier' && ParkOuting.dockHeight(x, z) === null) {
+    } else if (lm.kind === 'pier' && !ParkOuting.shortPier.landmark.every(function(v,i){return v===lm.at[i];}) && ParkOuting.dockHeight(x, z) === null) {
       var best = 0, bestScore = -1;
       for (a = 0; a < 6.283; a += 0.2) {                 // face the open water
         var sc = 0; for (k = 2; k < 14; k += 2) if ((catRaw(x + Math.sin(a) * k, z - Math.cos(a) * k) & 31) === WATER) sc++;
@@ -1451,7 +1488,8 @@
     nearTrunk = ParkPerformance.trunkIndex(trees);
   }
 
-  var park = null, cats = null, groundTex = null, albedoTex = null, shadowTex = null, foliageTex = null, ticketAtlasTex = null, rideAtlasTex = null, shoreAtlasTex = null, verandaAtlasTex = null, planetariumAtlasTex = null, groundVAO = null, waterVAO = null, waterVertexCount = 0, rampVAO = null, rampVertexCount = 0, world = null, stroller = null;
+  var park = null, cats = null, groundTex = null, albedoTex = null, shadowTex = null, foliageTex = null, ticketAtlasTex = null, rideAtlasTex = null, shoreAtlasTex = null, verandaAtlasTex = null, planetariumAtlasTex = null, groundVAO = null, waterVAO = null, waterVertexCount = 0, rampVAO = null, rampVertexCount = 0, rampBankVertexCount = 0, world = null, stroller = null;
+  var curbFieldTex = null;
   var asphaltDetailTex = null, earthDetailTex = null, pavementDistanceTex = null, forestContactTex = null, shoreMaskTex = null;
   var ferris = null, jets = null, bottleGPU = null;
   var scanStream = null, detailedScanStream = null, scanRadius = 156, detailedScanRadius = 42;
@@ -1683,7 +1721,7 @@
     return cats[i * park.w + j];
   }
   function catAt(x, z) {
-    var bridge = ParkMeshes.suspension.surface(x, z);
+    var bridge = ParkMeshes.bridgeSurface(x, z) ?? ParkMeshes.suspension.surface(x, z);
     if (bridge !== null) return bridge;
     return ParkOuting.dockHeight(x, z) === null ? catRaw(x, z) & 31 : PATH;
   }
@@ -1833,6 +1871,8 @@
     cam.yaw = car.heading; cam.orbit = 0;
   }
 
+  var titanOakEntry = null;
+
   function blockedCircle(x, z, radius, motorized) {
     return SOLID[catAt(x, z)] || SOLID[catAt(x + radius, z)] || SOLID[catAt(x - radius, z)] ||
       SOLID[catAt(x, z + radius)] || SOLID[catAt(x, z - radius)] ||
@@ -1840,6 +1880,7 @@
       ParkZoo.solid(x, z, radius) || ParkOutingMeshes.staticBlocked(x, z, radius) ||
       ParkSkateArt.solid(x,z,radius,ParkSkating.station) ||
       ParkIsland.solid(x, z, radius) ||
+      titanOakEntry && ParkMeshes.titanSolid(titanOakEntry,x,z,radius) ||
       avenueTrain && ParkAvenueTrain.blockedAt(avenueTrain, x, z, radius) || nearTrunk(x, z, radius + .25);
   }
 
@@ -1859,7 +1900,7 @@
         if (surface === BUILDING || (surface === FENCE && above < 2.8 + radius)) return true;
       }
     }
-    return nearTrunk(x, z, .24 + radius);
+    return nearTrunk(x, z, .24 + radius) || !!(titanOakEntry && above<1+radius && ParkMeshes.titanSolid(titanOakEntry,x,z,radius));
   }
 
   function combatOccluded(x,y,z) {
@@ -1870,15 +1911,19 @@
       avenueTrain && ParkAvenueTrain.blockedAt(avenueTrain,x,z,.035));
   }
 
+  function waterSurface(x,z) {
+    return ParkMeshes.bridgeSurface(x,z) === null ? catAt(x,z) : catRaw(x,z) & 31;
+  }
+
   function openWater(x,z,radius) {
     if (x - radius < park.x0 || z - radius < park.z0 ||
       x + radius >= park.x0 + park.w * park.mpp || z + radius >= park.z0 + park.h * park.mpp) return false;
     var diagonal = radius * Math.SQRT1_2;
-    return catAt(x,z) === WATER &&
-      catAt(x - radius,z) === WATER && catAt(x + radius,z) === WATER &&
-      catAt(x,z - radius) === WATER && catAt(x,z + radius) === WATER &&
-      catAt(x - diagonal,z - diagonal) === WATER && catAt(x + diagonal,z - diagonal) === WATER &&
-      catAt(x - diagonal,z + diagonal) === WATER && catAt(x + diagonal,z + diagonal) === WATER;
+    return waterSurface(x,z) === WATER &&
+      waterSurface(x - radius,z) === WATER && waterSurface(x + radius,z) === WATER &&
+      waterSurface(x,z - radius) === WATER && waterSurface(x,z + radius) === WATER &&
+      waterSurface(x - diagonal,z - diagonal) === WATER && waterSurface(x + diagonal,z - diagonal) === WATER &&
+      waterSurface(x - diagonal,z + diagonal) === WATER && waterSurface(x + diagonal,z + diagonal) === WATER;
   }
 
   // Strollers and electric cars use footprints that account for their length.
@@ -2278,6 +2323,7 @@
       return [start.x,start.z,start.heading];
     }
     if (id === 'evening') return [139,-238,1.57];
+    if (id === 'titan') return ParkMeshes.titanTour;
     if (id === 'planetarium') return ParkMeshes.planetarium.tour;
     if (id === 'administration') return ParkAdministration.tour;
     if (id === 'rink') return ParkRinkSite.tour;
@@ -2436,13 +2482,15 @@
     if(ParkOuting.dockHeight(x,z)!==null || ParkMeshes.suspension.height(x,z)!==null)return 'step-wood';
     var cat=catAt(x,z);
     if(cat===WOOD || cat===LAWN || cat===PITCH)return 'step-grass';
-    if(cat===SAND || cat===OUTSIDE)return 'step-gravel';
+    if(cat===SAND || cat===OUTSIDE || cat===WATER)return null;
     return 'step-hard';
   }
 
   function footContact(x,z,side,fast) {
     if(!parkAudio.ready())return;
-    parkAudio.shot(stepMaterial(x,z),{pan:side*.11,volume:fast?1.06:.79,rate:fast?1.06:1,variation:.14});
+    var material=stepMaterial(x,z);
+    if(!material)return;
+    parkAudio.shot(material,{pan:side*.11,volume:fast?1.06:.79,rate:fast?1.06:1,variation:.14});
   }
 
   function waterAtEar(yaw) {
@@ -2591,7 +2639,7 @@
   var shoreReflections = new URLSearchParams(location.search).get('reflections') !== '0';
   var shoreMirror = null;
   var waterWake = ParkWake.create();
-  var reflectedMeshKinds = new Set(['forest', 'outingShore', 'shoreRoof', 'shoreMooring', 'khutorok', 'building', 'facadeSector', 'suspensionBridge', 'islandDetail']);
+  var reflectedMeshKinds = new Set(['forest', 'outingShore', 'shoreRoof', 'shoreMooring', 'khutorok', 'building', 'facadeSector', 'suspensionBridge', 'islandDetail', 'titanOak', 'shortPier']);
   var t0 = performance.now();
 
   function vesselBob(time,vessel) { return ParkWater.LEVEL+.035+.024*Math.sin(time*2.05+vessel.along); }
@@ -2601,6 +2649,15 @@
   }
   function vesselMesh(vessel) {
     return outingGPU[vessel.model || (vessel.kind === 'boat' ? 'rowboat' : 'catamaran')];
+  }
+  function vesselParts(vessel,time,draw) {
+    var root=vesselModel(time,vessel);
+    draw(vesselMesh(vessel),root);
+    if(vessel.kind==='boat')[-1,1].forEach(function(side){
+      var oar=ParkOuting.oarPose(vessel,side);
+      var pivot=yawMat(oar.yaw,side*.582,.417,.34);
+      draw(outingGPU[side<0?'rowOarLeft':'rowOarRight'],mat4mul(root,mat4mul(pivot,rollMat(oar.tilt))));
+    });
   }
   function seatedModel(seated) {
     var base = yawMat(seated.heading, seated.x, seated.y, seated.z);
@@ -2669,6 +2726,7 @@
     gl.useProgram(mirrorMesh.prog);
     gl.uniformMatrix4fv(mirrorMesh.uView, false, mirrored);
     gl.uniformMatrix4fv(mirrorMesh.uProj, false, projection);
+    gl.uniform1f(mirrorMesh.uTime,time);
     gl.uniform1f(mirrorMesh.uLight,light);gl.uniform1f(mirrorMesh.uWaterLevel,ParkWater.LEVEL);
     atmosphereUniforms(mirrorMesh);
     meshes.resident.forEach(function (item) {
@@ -2681,8 +2739,7 @@
     if (eveningLampMesh && nearby(212,-240) && visible(212,2,-240,60)) part(eveningLampMesh,IDENT,eveningLampMesh.n);
     vessels.forEach(function (vessel) {
       if (!nearby(vessel.x, vessel.z) || !visible(vessel.x, .5, vessel.z, 2.2)) return;
-      var mesh = vesselMesh(vessel);
-      part(mesh, vesselModel(time, vessel), mesh.n);
+      vesselParts(vessel,time,function(mesh,model){part(mesh,model,mesh.n);});
     });
     if (rider && visible(rider.x, rider.y, rider.z, 1.2)) {
       var body = seatedModel(rider);
@@ -2871,6 +2928,7 @@
     gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, asphaltDetailTex); gl.uniform1i(G.uAsphaltDetail, 3);
     gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, earthDetailTex); gl.uniform1i(G.uEarthDetail, 4);
     gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, pavementDistanceTex);
+    gl.activeTexture(gl.TEXTURE14); gl.bindTexture(gl.TEXTURE_2D, curbFieldTex);
     gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, forestContactTex);
     gl.uniform1f(G.uMirrorStrength, reflection ? mirrorStrength : 0);
     if (reflection) {
@@ -2879,13 +2937,15 @@
     }
     var slope=ParkMeshes.terrainSpec;
     gl.uniform4f(G.uRampFrame,slope.anchor[0],slope.anchor[1],slope.direction[0],slope.direction[1]);
-    gl.uniform4f(G.uRampShape,slope.cityS,slope.parkS,slope.deckHeight,0);
+    gl.uniform4f(G.uRampShape,slope.cityS,slope.parkS,slope.deckHeight,ParkMeshes.bridgeSpec.roadWidth/2+ParkMeshes.bridgeSpec.walkWidth);
     gl.uniform1i(G.uRampPass,0);gl.uniform1i(G.uWaterPass,0);
     gl.bindVertexArray(groundVAO);
     gl.drawArrays(gl.TRIANGLES, 0, 6);
     gl.uniform1i(G.uRampPass,1);
     gl.bindVertexArray(rampVAO);
     gl.drawArrays(gl.TRIANGLES,0,rampVertexCount);
+    gl.uniform1i(G.uRampPass,2);
+    gl.drawArrays(gl.TRIANGLES,rampVertexCount,rampBankVertexCount);
     gl.uniform1i(G.uRampPass,0);gl.uniform1i(G.uWaterPass,1);
     gl.bindVertexArray(waterVAO);gl.drawArrays(gl.TRIANGLES,0,waterVertexCount);calls++;
 
@@ -2917,6 +2977,10 @@
       gl.bindVertexArray(m.vao);drawMesh(m,count);meshTriangles+=count/3;calls++;
       if (item.entry.kind==='facadeSector' || item.entry.kind==='approachWall') facadeTriangles+=count/3;
     });
+    curbFixtures.forEach(function(m){
+      if(!ParkPerformance.visible(view,m.center[0],m.center[1],m.center[2],m.radius,fov,aspect,Math.min(fogFar,110)))return;
+      meshBytes+=m.bytes;gl.bindVertexArray(m.vao);drawMesh(m);meshTriangles+=m.n/3;calls++;
+    });
     surfaceFixtures.forEach(function(m){
       meshBytes+=m.bytes;
       if(!ParkPerformance.visible(view,m.center[0],m.center[1],m.center[2],m.radius,fov,aspect,44))return;
@@ -2934,10 +2998,11 @@
     }
     outing.state.vessels.forEach(function(vessel){
       if(!ParkPerformance.visible(view,vessel.x,.7,vessel.z,2.3,fov,aspect,Math.min(130,fogFar+30)))return;
-      var part=vesselMesh(vessel);
-      gl.uniformMatrix4fv(M.uModel,false,vesselModel(time,vessel));
-      gl.bindVertexArray(part.vao);drawMesh(part);
-      meshTriangles+=part.n/3;calls++;
+      vesselParts(vessel,time,function(part,model){
+        gl.uniformMatrix4fv(M.uModel,false,model);
+        gl.bindVertexArray(part.vao);drawMesh(part);
+        meshTriangles+=part.n/3;calls++;
+      });
     });
     if(orbiter && ParkPerformance.visible(view,orbiter.ride.x,2.5,orbiter.ride.z,7,fov,aspect,fogFar+30)){
       var ride=orbiter.ride, visit=outing.state.visit;
@@ -3268,7 +3333,7 @@
       } else {
         var tilt = d.species === 'wagtail' ? Math.sin(d.phase) * 0.4 : 0;
         var tc = Math.cos(tilt), ts = Math.sin(tilt);
-        drawCloud(parts.tail, mat4mul(base, [1, 0, 0, 0, 0, tc, ts, 0, 0, -ts, tc, 0, 0, 0.085, 0.09, 1]), 10);
+        drawCloud(parts.tail, mat4mul(base, [1, 0, 0, 0, 0, tc, ts, 0, 0, -ts, tc, 0, 0, 0.085, d.species==='tit'?.031:.09, 1]), 10);
         if (d.flight) [-1, 1].forEach(function (side) {
           var angle = Math.sin(time * 55 + d.phase) * 0.9, wc = Math.cos(angle), ws = Math.sin(angle);
           drawCloud(parts.wing, mat4mul(base, [side * wc, ws, 0, 0, -side * ws, wc, 0, 0, 0, 0, 1, 0, side * 0.04, 0.13, 0, 1]), 10);
@@ -3289,7 +3354,7 @@
       var base = yawMat(d.heading, d.x, y, d.z);
       if (d.dead) base = mat4mul(base, [1.2, 0, 0, 0, 0, 0.16, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
       drawCloud(gpu, base, 12);
-      if (d.kind === 'small') drawCloud(smallGPU[bird.species].tail, mat4mul(base, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0.085, 0.09, 1]), 10);
+      if (d.kind === 'small') drawCloud(smallGPU[bird.species].tail, mat4mul(base, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0.085, d.species==='tit'?.031:.09, 1]), 10);
     }
     if (doomMode && doomHorde) doomHorde.birds.forEach(function (d) { if (!d.dead) drawDoomBird(d); });
     doomCorpses.forEach(drawDoomBird);
@@ -3516,6 +3581,13 @@
       tris += mesh.n / 3;
     }
 
+    function walkLeg(root, side, phase, hip, weight, direction) {
+      var pose=ParkOutingMeshes.walkingLeg(phase,hip,weight,side,direction),x=side*.105;
+      part(outingGPU.thigh,mat4mul(root,pitchAt(pose.upper,x,0,0)));
+      part(outingGPU.shin,mat4mul(root,pitchAt(pose.lower,x,pose.kneeY-hip,pose.kneeZ)));
+      part(outingGPU.walkingShoe,mat4mul(root,pitchAt(pose.pitch,x,pose.footY-hip,pose.footZ)));
+    }
+
     var aspect = canvas.width / canvas.height;
     function drawCart(cart) {
       var height = ParkMeshes.terrainHeight(cart.x,cart.z);
@@ -3555,10 +3627,12 @@
         if (!fallen && enemy.stagger>.13) gl.uniform1f(M.uLight,1.08);
         if (enemy.kind==='visitor') {
           var step=fallen?.57:Math.sin(enemy.travel*6.5)*.59;
-          var torso=mat4mul(base,yawMat(0,0,.83+(fallen?0:Math.abs(step)*.064),0));
+          var hip=fallen?.83:ParkOutingMeshes.walkingHip(enemy.travel*6.5,.83);
+          var torso=mat4mul(base,yawMat(0,0,hip,0));
           part(outingGPU.infectedVisitor,torso);
           [-1,1].forEach(function (side) {
-            part(outingGPU.leg,mat4mul(torso,pitchAt(step*side,side*.105,.022,0)));
+            if(fallen)part(outingGPU.leg,mat4mul(torso,pitchAt(step*side,side*.105,.022,0)));
+            else walkLeg(torso,side,enemy.travel*6.5,hip,.83,1);
           });
         } else if (enemy.kind==='dog') {
           if (!fallen) base[13]+=Math.abs(Math.sin(enemy.travel*9))*.051;
@@ -3619,10 +3693,12 @@
     var guard = activity.guard, guardHeight = ParkMeshes.terrainHeight(guard.x,guard.z);
     if (!infectedWorld && ParkPerformance.visible(view,guard.x,guardHeight + .85,guard.z,1.15,fov,aspect,fogFar + 30)) {
       var guardSwing = Math.sin(guard.travel * 5.4) * Math.min(.62,guard.speed * .21);
-      var guardModel = yawMat(guard.heading,guard.x,guardHeight + .83 + Math.abs(guardSwing) * .06,guard.z);
+      var phase=guard.travel*5.4,weight=Math.min(1,guard.speed*.34);
+      var hip=ParkOutingMeshes.walkingHip(phase,weight);
+      var guardModel = yawMat(guard.heading,guard.x,guardHeight + hip,guard.z);
       part(outingGPU.guardBody,guardModel);
       [-1,1].forEach(function (side) {
-        part(outingGPU.leg,mat4mul(guardModel,pitchAt(side * guardSwing,side * .105,.022,0)));
+        walkLeg(guardModel,side,phase,hip,weight,1);
         part(outingGPU.guardArm,mat4mul(guardModel,pitchAt(-side * guardSwing,side * .235,.47,0)));
       });
     }
@@ -3641,7 +3717,8 @@
     var club = outing.club && outing.club.state;
     var rolling = !seated && outing.club?.onSkates();
     var glide = rolling ? Math.min(1,Math.abs(car.v)/4.4) : 0;
-    var waist = rolling ? .935 - .035*glide : .83 + Math.abs(Math.sin(phase)) * stride * .07;
+    var walkWeight=Math.min(1,Math.abs(car.v)/2.55);
+    var waist = rolling ? .935 - .035*glide : ParkOutingMeshes.walkingHip(phase,walkWeight);
     var body = seated ? seatedModel(seated)
       : yawMat(car.heading, car.x, groundY + waist, car.z);
     var lean = activity.mode === 'walk' ? -.13 * Math.min(1, Math.abs(car.v) / 4.9) : 0;
@@ -3657,7 +3734,8 @@
         part(outingGPU.skatePants,mat4mul(body,ParkSkateArt.legTransform(skate,side)));
         part(club.loaned ? outingGPU.loanBoot : outingGPU.skateBoot,
           mat4mul(body,yawMat(skate.heading,skate.x,skate.y,skate.z)));
-      } else if (!sitting) part(outingGPU.leg, mat4mul(body, pitchAt(swing, side * .105, .022, 0)));
+      } else if (!sitting && seated) part(outingGPU.leg,mat4mul(body,pitchAt(0,side*.105,.022,0)));
+      else if (!sitting) walkLeg(body,side,phase,waist,walkWeight,car.v<0?-1:1);
       if (biking) {
         var pedal = side * Math.sin(bike.travel * 4.4) * .29;
         part(outingGPU.cyclingLeg,mat4mul(body,pitchAt(pedal,side * .103,.022,0)));
@@ -4631,7 +4709,7 @@
       loadImage('park/ground.png?v=20261020-approach2'),
       loadImage('park/albedo.jpg'),
       fetch('park/scans.json').then(function (r) { if (!r.ok) throw new Error('scans.json ' + r.status); return r.json(); }),
-      fetch('park/stream-manifest.json?v=20261201-pause-switch').then(function(r) {if(!r.ok) throw new Error('stream manifest '+r.status);return r.json();}),
+      fetch('park/stream-manifest.json?v=20261201-joined-shores').then(function(r) {if(!r.ok) throw new Error('stream manifest '+r.status);return r.json();}),
       loadImage('park/recorded-asphalt.webp').catch(function () { return null; }),
       loadImage('park/bark-relief.webp').catch(function () { return null; }),
       loadImage('park/woodland-floor.webp').catch(function () { return null; }),
@@ -4667,6 +4745,7 @@
     var yeseninEntry=meshEntries.find(function(e){return e.kind==='yesenin';});
     if(yeseninEntry)park.labels.unshift(['Сергей Есенин',[yeseninEntry.cx,yeseninEntry.cz],20]);
     var oakSites = park.landmarks.filter(function (lm) { return lm.kind === 'oak'; });
+    titanOakEntry=meshEntries.find(function (entry) { return entry.kind==='titanOak'; });
     park.trees = ParkMeshes.visibleTrees(park,park.scans);
     var carousel = meshEntries.find(function (entry) { return entry.kind === 'weddingCarousel'; });
     carousel.part = 'base';
@@ -4680,6 +4759,8 @@
     var rgba = cx.getImageData(0, 0, park.w, park.h).data;
     cats = new Uint8Array(park.w * park.h);
     for (var i = 0; i < cats.length; i++) cats[i] = rgba[i * 4];
+    var retiredForestPatches=ParkIsland.removeForestPaving(cats,park);
+    var retiredDetachedPatches=ParkIsland.removeDetachedPaving(cats,park);
     ParkUpsideDownHouse.applyGround(cats,park,upsideDownEntry);
     ParkHouseSurroundings.applyGround(cats,park,meshEntries);
     ParkVeranda.applyGround(cats,park,meshEntries);
@@ -4726,7 +4807,14 @@
     ParkShoreRoof.applyGround(cats,park);
     ParkEastCourts.applyGround(cats,park);
     ParkPlanetarium.applyGround(cats,park,meshEntries.find(function (e) { return e.kind==='planetarium'; }));
+    ParkWater.applyBeach(park,cats);
     var pavement = ParkIsland.pavementMap(cats,park);
+    var curbs=ParkIsland.curbField(cats,park,pavement,ParkMeshes.Geometry,ParkMeshes.terrainHeight);
+    curbFixtures=curbs.meshes.map(uploadMeshData);
+    window.__stats.pavement={retiredForestPatches:retiredForestPatches,retiredDetachedPatches:retiredDetachedPatches,retiredVisiblePatches:curbs.retired,curbSectors:curbFixtures.length,curbChains:curbs.chains,straightSegments:curbs.straightSegments,rasterSegments:curbs.rasterSegments};
+    curbFieldTex=texture(14,gl.RGBA8,gl.RGBA,pavement.w,pavement.h,curbs.data);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
     var surfacePositions = ParkSurfaceDetails.layout(ParkZoo.pens);
     surfaceFixtures = ParkSurfaceDetails.meshes(ParkMeshes.Geometry,ParkMeshes.terrainHeight,
       pavement.pixels,park,ParkCentralAlley,surfacePositions).map(uploadMeshData);
@@ -4742,6 +4830,7 @@
     gl.uniform4fv(G.uForestLegs,ParkIsland.forestJunction.through);
     gl.uniform2fv(G.uWestLeg,ParkIsland.forestJunction.approach);
     gl.uniform1i(G.uPavementDistance,5);
+    gl.uniform1i(G.uCurbField,14);
     gl.uniform4f(G.uPavementFrame,pavement.x0,pavement.z0,pavement.w*park.mpp,pavement.h*park.mpp);
     var contacts = ParkAtmosphere.contactMap(ParkIsland.forestContactFootprints());
     forestContactTex = texture(6, gl.R8, gl.RED, contacts.width, contacts.height, contacts.data);
@@ -4766,7 +4855,7 @@
     ParkKhutorokLane.applyObstacles(cats,park);
     // These narrow obstacles block movement without replacing the surface below them.
     ParkScannedLandmarks.applyGround(cats,park);
-    coverField=ParkGroundcover.createField(ParkGroundcover.surfaceSampler(park,cats,pavement,ParkChallenges.mushrooms),
+    coverField=ParkGroundcover.createField(ParkGroundcover.surfaceSampler(park,cats,pavement,ParkChallenges.mushrooms,ParkOuting.dockPlantClearance),
       ParkMeshes.terrainHeight,matchMedia('(pointer:coarse), (max-width:640px)').matches);
     coverMeshes=ParkGroundcover.upload(gl,coverField);
     gl.useProgram(V.prog);
@@ -4802,7 +4891,7 @@
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.REPEAT);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.generateMipmap(gl.TEXTURE_2D);
-    var shadeTrees=park.trees.concat(oakSites.map(function(o){return [o.at[0],o.at[1],22,9];}));
+    var shadeTrees=park.trees.concat(oakSites.map(function(o){return [o.at[0],o.at[1],25,12];}));
     var shadeCasters=ParkMeshes.shadowCasters(park,meshEntries);
     var shade=ParkAtmosphere.sceneShadeMap(park,shadeTrees,shadeCasters,meshContacts);
     var eveningShade=ParkAtmosphere.sceneShadeMap(park,shadeTrees,shadeCasters,[],896,2.55);
@@ -4866,18 +4955,43 @@
       var s1=slope.cityS+(slope.parkS-slope.cityS)*(si+1)/segments;
       var l0=-23+46*li/lanes,l1=-23+46*(li+1)/lanes;
       var a=rampPoint(s0,l0),b=rampPoint(s1,l0),c=rampPoint(s1,l1),d=rampPoint(s0,l1);
-      strip.push(...a,...b,...c,...a,...c,...d);
+      strip.push(...a,0,...b,0,...c,0,...a,0,...c,0,...d,0);
     }
-    rampVertexCount=strip.length/2;
+    rampVertexCount=strip.length/3;
+    var water=ParkWater.build(park,cats);
+    // Close the raised approach wherever it meets the cutout for the water
+    // and its bank. The open span has no land edge and gets no wall.
+    function rampBankEdge(ax,az,bx,bz){
+      if(Math.max(ParkMeshes.terrainHeight(ax,az),ParkMeshes.terrainHeight(bx,bz))<.035)return;
+      strip.push(ax,az,0,bx,bz,0,bx,bz,1,ax,az,0,bx,bz,1,ax,az,1);
+    }
+    function wetCell(i){return (cats[i]&31)===WATER||water.mask[i]!==0;}
+    var bridgeFrame=ParkMeshes.bridgeFrame(),mpp=park.mpp;
+    var minX=Math.max(1,Math.floor((bridgeFrame.a[0]-25-park.x0)/mpp));
+    var maxX=Math.min(park.w-2,Math.ceil((bridgeFrame.b[0]+32-park.x0)/mpp));
+    var minZ=Math.max(1,Math.floor((bridgeFrame.a[1]-8-park.z0)/mpp));
+    var maxZ=Math.min(park.h-2,Math.ceil((bridgeFrame.b[1]+35-park.z0)/mpp));
+    for(var iz=minZ;iz<=maxZ;iz++)for(var ix=minX;ix<=maxX;ix++){
+      var index=iz*park.w+ix;
+      if(wetCell(index))continue;
+      var x=park.x0+ix*mpp,z=park.z0+iz*mpp;
+      if(wetCell(index-1))rampBankEdge(x,z+mpp,x,z);
+      if(wetCell(index+1))rampBankEdge(x+mpp,z,x+mpp,z+mpp);
+      if(wetCell(index-park.w))rampBankEdge(x,z,x+mpp,z);
+      if(wetCell(index+park.w))rampBankEdge(x+mpp,z+mpp,x,z+mpp);
+    }
+    rampBankVertexCount=strip.length/3-rampVertexCount;
     rampVAO=gl.createVertexArray();
     gl.bindVertexArray(rampVAO);
     gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
     gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(strip),gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0);
-    gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+    gl.vertexAttribPointer(0,2,gl.FLOAT,false,12,0);
+    gl.enableVertexAttribArray(1);
+    gl.vertexAttribPointer(1,1,gl.FLOAT,false,12,8);
     gl.bindVertexArray(null);
 
-    var water=ParkWater.build(park,cats);waterVertexCount=water.n;
+    waterVertexCount=water.n;
     waterVAO=gl.createVertexArray();gl.bindVertexArray(waterVAO);
     gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,water.data,gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,16,0);
@@ -4922,7 +5036,7 @@
     });
     bottleGPU = buildBottle();
     buildMallards();
-    indexTrunks(park.trees.concat(oakSites.map(function (oak) { return [oak.at[0], oak.at[1], 22, 9]; })));
+    indexTrunks(park.trees.concat(oakSites.map(function (oak) { return [oak.at[0], oak.at[1], 25, 12]; })));
     buildMap();
     window.__stats.worldPoints = res[4].worldPoints;
 

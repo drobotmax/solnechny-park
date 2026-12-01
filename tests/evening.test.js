@@ -63,3 +63,19 @@ test('the six shore lamp meshes have independent glass materials above the water
  }
  assert.deepEqual([...lights],[25,26,27,28,29,30]);
 });
+
+test('night gives way to dawn, the lamps fade out, and daylight returns before the next sunset',()=>{
+ const clock=Atmosphere.eveningClock();
+ const advance=seconds=>{for(let i=0;i<seconds*10;i++)clock.tick(.1,true);};
+ advance(180);
+ assert.equal(clock.sample().dusk,1);
+ advance(45);
+ assert(clock.sample().light>.75&&clock.sample().light<1);
+ advance(60);
+ assert.equal(clock.sample().dusk,0);
+ assert.equal(clock.sample().progress,0);
+ advance(90);
+ assert(clock.time()>55&&clock.time()<70&&clock.sample().warmth>.5);
+ const lampMaterials=new Set(Atmosphere.buildShoreLamps(Geometry).data.filter((_,i)=>i%10===9&&_>=25));
+ assert(!lampMaterials.has(require('../park-island.js').reedMaterial));
+});

@@ -3,6 +3,7 @@
   'use strict';
   const duration = 165;
   const early = 60;
+  const dawnStart = duration+30, dawnEnd = dawnStart+85, cycle = dawnEnd+32;
   const clamp = value => Math.max(0,Math.min(1,value));
   function ease(a,b,value) {
     const t=clamp((value-a)/(b-a));
@@ -21,19 +22,23 @@
   function eveningClock() {
     let seconds=0;
     return {
-      tick(dt,walking) { if (walking) seconds=Math.min(duration,seconds+Math.min(.1,Math.max(0,dt))); },
+      tick(dt,walking) { if (walking) seconds=(seconds+Math.min(.1,Math.max(0,dt)))%cycle; },
       startEarly() { seconds=early; },
       restore(value) { if (Number.isFinite(value)) seconds=Math.max(0,Math.min(duration,value)); },
       reset() { seconds=0; },
       time() { return seconds; },
-      sample() { return sampleEvening(seconds); }
+      sample() {
+        if(seconds<=dawnStart)return sampleEvening(seconds);
+        const dawn=ease(dawnStart,dawnEnd,seconds);
+        return sampleEvening(duration*(1-dawn));
+      }
     };
   }
 
   // The last two posts stand on the forecourt and clear of the pier's deck.
   const shoreLamps = [
     [155.3,-250.0,3.25],[172.9,-250.2,3.25],[191.7,-250.1,3.25],
-    [207.9,-247.9,3.25],[220.1,-241.8,3.0],[221.5,-237.9,3.0]
+    [207.9,-247.9,3.25],[222.3,-243.0,3.0],[223.7,-238.8,3.0]
   ];
   function buildShoreLamps(Geometry) {
     const g=new Geometry();

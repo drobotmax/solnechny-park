@@ -113,7 +113,8 @@
       octagon(0,-.361,-.033,.074,.081,.023)],C.skin);
   }
 
-  function shoe(g) {
+  function shoe(g, offset=0) {
+    const first=g.data.length;
     shell(g,octagon(0,-.83,-.047,.144,.271,.037),octagon(0,-.812,-.049,.151,.284,.039),[.27,.28,.26]);
     shell(g,octagon(0,-.812,-.049,.151,.284,.039),octagon(0,-.781,-.048,.150,.278,.038),C.white);
     loft(g,[octagon(0,-.781,-.048,.147,.271,.039),octagon(0,-.754,-.032,.142,.235,.040),
@@ -123,6 +124,7 @@
       g.beam([-.035,y,z],[.035,y,z+.002],.0045,C.white,7,4);
     }
     g.box(0,-.771,.076,.049,.035,.012,C.collar,20);
+    for(let i=first+1;i<g.data.length;i+=10)g.data[i]+=offset;
   }
 
   function leg(g) {
@@ -131,6 +133,33 @@
       octagon(0,.045,0,.174,.20,.037)],C.jeans,20);
     shell(g,octagon(0,-.736,.010,.119,.132,.026),octagon(0,-.704,.010,.121,.135,.027),[.22,.25,.32],20);
     shoe(g);
+  }
+
+  const thighLength=.405, shinLength=.363, ankleHeight=.086;
+  function thigh(g) {
+    loft(g,[octagon(0,-thighLength-.019,.007,.134,.152,.029),
+      octagon(0,-.17,.008,.162,.182,.036),octagon(0,.045,0,.174,.20,.037)],C.jeans,20);
+  }
+  function shin(g) {
+    loft(g,[octagon(0,-shinLength,.009,.114,.126,.024),octagon(0,-.286,.007,.118,.134,.025),
+      octagon(0,-.134,.007,.128,.145,.028),octagon(0,.031,.007,.137,.151,.030)],C.jeans,20);
+    shell(g,octagon(0,-shinLength+.008,.010,.119,.132,.026),
+      octagon(0,-shinLength+.040,.010,.121,.135,.027),[.22,.25,.32],20);
+  }
+  function walkingShoe(g) { shoe(g,.744); }
+
+  function walkingFoot(phase,weight,side) {
+    return Visitor.walkFoot(phase/(Math.PI*2)+(side===1?.5:0),.93+.32*weight,weight,.137);
+  }
+
+  function walkingHip(phase,weight) {
+    const feet=[-1,1].map(side=>{const foot=walkingFoot(phase,weight,side);return {z:foot.z,y:ankleHeight+foot.lift};});
+    return Visitor.supportedHip(.851-(.029+.018*Math.cos(phase*2))*weight,feet,thighLength+shinLength);
+  }
+
+  function walkingLeg(phase,hip,weight,side,direction=1) {
+    const foot=walkingFoot(phase,weight,side);
+    return {...Visitor.bendLeg(hip,foot.z*direction,ankleHeight+foot.lift,thighLength,shinLength),pitch:foot.pitch*direction};
   }
 
   function seatedLegs(g) {
@@ -225,9 +254,24 @@
     }
     g.box(0,.09,.02,.82,.045,2.28,C.timber,12);
     for (const z of [-.62,.33,1.09]) g.box(0,.30,z,1.045,.084,.24,C.timber,12);
-    for (const side of [-1,1]) {
-      g.beam([side * .16,.44,.04],[side * 1.01,.12,.94],.027,C.timber,12,6);
-      g.box(side * 1.02,.115,.97,.215,.032,.34,rimColor,7);
+    for (const side of [-1,1]){
+      g.beam([side*.582,.30,.34],[side*.582,.43,.34],.043,C.dark,2,6);
+      g.beam([side*.55,.417,.34],[side*.618,.417,.34],.025,rimColor,2,5);
+    }
+  }
+
+  function rowOar(g,side) {
+    const wood=[.52,.38,.23],blade=[.69,.67,.56];
+    const at=(x,y,z)=>[x*side,y,z];
+    g.beam(at(-.43,0,0),at(.91,0,0),.021,wood,12,6);
+    g.beam(at(-.43,0,0),at(-.28,0,0),.025,C.dark,7,6);
+    const shape=[[.83,-.032],[1.04,-.093],[1.22,-.103],[1.29,-.063],
+      [1.29,.063],[1.22,.103],[1.04,.093],[.83,.032]];
+    for(let i=0;i<shape.length;i++){
+      const [x,z]=shape[i],[xx,zz]=shape[(i+1)%shape.length];
+      g.tri(at(1.09,.009,0),at(x,.009,z),at(xx,.009,zz),blade,12);
+      g.tri(at(1.09,-.009,0),at(xx,-.009,zz),at(x,-.009,z),wood,12);
+      g.quad(at(x,-.009,z),at(xx,-.009,zz),at(xx,.009,zz),at(x,.009,z),wood,12);
     }
   }
 
@@ -329,6 +373,34 @@
     }
   }
 
+  function buildShortPier(g) {
+    const pier=Outing.shortPier,half=pier.width/2;
+    const at=(along,across,y)=>toWorld(pier,[across,y,-along]);
+    const height=along=>Outing.pierDeckHeight(pier,along);
+    const count=Math.ceil(pier.length/.205);
+    for(let i=0;i<count;i++){
+      const a=i*pier.length/count,b=(i+1)*pier.length/count-.006;
+      const ya=height(a),yb=height(b),shade=.92+(i*3%7)*.021;
+      g.quad(at(a,-half,ya),at(a,half,ya),at(b,half,yb),at(b,-half,yb),C.timber.map(v=>v*shade),12);
+    }
+    for(const side of [-1,1]){
+      const x=side*half;
+      for(const [a,b] of [[0,pier.ramp],[pier.ramp,pier.length]]){
+        g.quad(at(a,x,height(a)-.105),at(b,x,height(b)-.105),at(b,x,height(b)),at(a,x,height(a)),C.strap,12);
+        g.beam(at(a,x-side*.1,height(a)-.11),at(b,x-side*.1,height(b)-.11),.067,C.strap,12,4);
+      }
+      for(const d of [1.50,3.8]){
+        const post=side*(half-.13);
+        g.beam(at(d,post,-.68),at(d,post,height(d)-.08),.09,C.strap,12,5);
+      }
+      const tie=pier.length-.34,cross=side*(half-.14);
+      g.beam(at(tie,cross,pier.rise),at(tie,cross,pier.rise+.085),.040,C.dark,2,6);
+      g.beam(at(tie-.105,cross,pier.rise+.085),at(tie+.105,cross,pier.rise+.085),.025,C.dark,2,6);
+    }
+    g.quad(at(pier.length,-half,pier.rise-.105),at(pier.length,half,pier.rise-.105),
+      at(pier.length,half,pier.rise),at(pier.length,-half,pier.rise),C.strap,12);
+  }
+
   function buildShore(g) {
     const d = Outing.dock, half = d.width / 2;
     const height = along => .23 * Math.min(1, along / 2.2);
@@ -369,15 +441,7 @@
         shell(g,octagon(x,.002,z,radius*2,radius*1.6,radius*.28),
           octagon(x+.018,top,z-.009,radius*1.22,radius*.95,radius*.18),[shade,shade+.02,shade-.013]);
       }
-      for (let j = 0; j < 68; j++) {
-        const along = 16.7 + j % 19 * .30, across = side * (1.69 + (j * 13 % 11) * .14);
-        if (Math.abs(along - berth.along) < berth.axle + berth.radius + .38) continue;
-        const top = .46 + (j * 59 % 19) * .04, stem = at(along, across + side * .13, top);
-        g.beam(at(along + .15, across, .009), stem, .013, j % 3 ? [.38, .40, .22] : [.46, .43, .26], 7, 4);
-        if (j % 4 === 0) g.beam(stem, at(along, across + side * .18, top + .14), .032, [.34, .27, .15], 7, 5);
-        g.tri(at(along, across, top * .46), at(along + .28, across + side * .14, top * .65),
-          at(along + .14, across + side * .08, top * .39), [.43, .49, .25], 16);
-      }
+
     }
 
     const t = (...p) => toWorld(shoreBench, p);
@@ -660,7 +724,7 @@
   }
 
   function models(Geometry, wheel) {
-    const shapes = {body,arm,leg,seatedLegs,bicycle,cyclingLeg,rowboat,catamaran,
+    const shapes = {body,arm,leg,thigh,shin,walkingShoe,seatedLegs,bicycle,cyclingLeg,rowboat,rowOarLeft:g=>rowOar(g,-1),rowOarRight:g=>rowOar(g,1),catamaran,
       catamaranBlue:g=>rentalCatamaran(g,true),catamaranWhite:g=>rentalCatamaran(g,false),fishingBuoy,hotDog,orderBox,rod,line,float,ripple,
       mushroomPatch,mushroomBasket,raceSign,raceGate,raceFinish:g=>raceGate(g,true),photoStation,
       ridePod,cafeCup,cafeBun,cafeMeal,infectedDog,infectedBird,infectedWing,
@@ -680,7 +744,7 @@
       }));
   }
 
-  const api = { models, rodTip, entries, staticBlocked, buildShore, buildLights, buildHorizon: OppositeBank.build, buildParking };
+  const api = { models, walkingLeg, walkingHip, rodTip, entries, staticBlocked, buildShortPier, buildShore, buildLights, buildHorizon: OppositeBank.build, buildParking };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ParkOutingMeshes = api;
 })(typeof window !== 'undefined' ? window : globalThis);

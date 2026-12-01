@@ -48,8 +48,7 @@
   }
 
   function build(venues,blocked,entries=[]) {
-    const forestApproaches=[[[112.559,159.056],[111.599,159.056]],
-      [[110.828,144.235],[116.908,138.155]]];
+    const forestApproaches=Island.benchApproaches;
     const places=Island.benches.map(([x,z,h],i)=>
       bench('forest-bench-'+(i+1),x,z,h+Math.PI,.52,.74,0,forestApproaches[i]));
     const [avenueX,avenueZ]=Gardens.benches[1];

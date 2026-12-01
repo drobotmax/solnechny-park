@@ -96,3 +96,13 @@ test('all daytime outfits fit the same palette and leave ordinary mesh materials
   assert(counts.size >= 4);
   for (let k = 9; k < all.guardBody.data.length; k += 10) assert(all.guardBody.data[k] < 32);
 });
+
+test('walking keeps the stance ankle level and bends the knee without separating the shoe',()=>{
+  const Meshes=require('../park-outing-meshes.js');
+  const stance=Meshes.walkingLeg(.13,Meshes.walkingHip(.13,1),1,-1);
+  const swing=Meshes.walkingLeg(5.1,Meshes.walkingHip(5.1,1),1,-1);
+  assert(Math.abs(stance.footY-.086)<1e-6);
+  assert(swing.footY>stance.footY+.09);
+  assert(swing.upper-swing.lower>stance.upper-stance.lower+.3);
+  assert(Math.abs(Math.hypot(swing.kneeY-swing.footY,swing.kneeZ-swing.footZ)-.363)<1e-6);
+});

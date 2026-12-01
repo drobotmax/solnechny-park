@@ -100,7 +100,8 @@ function entries(park){
  .concat(rideIds.map(i=>{const r=park.rides[i],c=center(r.pts);
   const kind=i===3?'transylvania':i===1?'coaster':i===36?'carousel':i===0||i===2?'bumper':i===17?'train':i===26?'swingTower':i===27?'pendulum':'spinner';
   return {id:'r'+i,cx:i===46?AvenueJunction.gallery.x:i===45?AvenueJunction.play.x:i===8?CentralAlley.kiddie[0]:c[0],cz:i===46?AvenueJunction.gallery.z:i===45?AvenueJunction.play.z:i===8?CentralAlley.kiddie[1]:c[1],kind:i===46?'shootingGallery':i===45?'playground':i===8?'kiddieCarousel':i===23?'airTrack':i===28?'carCarousel':i===29?'toyCarousel':i===36?'weddingCarousel':kind,pts:r.pts};}))
- .concat([{id:'plaza-stage',cx:stageCenter[0],cz:stageCenter[1],kind:'plazaStage',pts:plazaStageFootprint},
+ .concat([{id:'south-short-pier',cx:Outing.shortPier.x,cz:Outing.shortPier.z,kind:'shortPier'},
+  {id:'plaza-stage',cx:stageCenter[0],cz:stageCenter[1],kind:'plazaStage',pts:plazaStageFootprint},
   {id:'shore-roof',cx:shoreCenter[0],cz:shoreCenter[1],kind:'shoreRoof',pts:shore.pts,h:shore.h},
   {id:'gagarin-bust',cx:Planetarium.bust.x,cz:Planetarium.bust.z,kind:'gagarinBust'},
   {id:'entrance-landing',cx:10.6,cz:-419.9,kind:'bridgeLanding',pts:bridgeLandingAxis},
@@ -108,7 +109,8 @@ function entries(park){
   {id:'central-west',cx:12,cz:-329,kind:'centralWest',pts:CentralAlley.westBed},
   {id:'main-avenue',cx:28,cz:-299,kind:'mainAvenue',pts:CentralAlley.continuationBed},
   {id:'avenue-junction',cx:40,cz:-240,kind:'avenueJunction',pts:[[-1,-248],[94,-253],[94,-219],[12,-219]]},
-  {id:'safari-avenue',cx:56,cz:-190,kind:'safariAvenue',pts:[[31,-216],[72,-216],[72,-152],[31,-152]]}]).concat(ScannedLandmarks.entries(),AvenuePicnic.entries(),Khutorok.entries(),YeseninGarden.entries(),GardenJunction.entries(),KhutorokLane.entries(),Suspension.entries(),OutingMeshes.entries(),EastCourts.entries(),venueGroups(park));
+  {id:'safari-avenue',cx:56,cz:-190,kind:'safariAvenue',pts:[[31,-216],[72,-216],[72,-152],[31,-152]]}]).concat(ScannedLandmarks.entries(),AvenuePicnic.entries(),Khutorok.entries(),YeseninGarden.entries(),GardenJunction.entries(),KhutorokLane.entries(),Suspension.entries(),OutingMeshes.entries(),EastCourts.entries(),venueGroups(park),
+  park.landmarks.filter(lm=>lm.kind==='oak').map(lm=>({id:'titan-oak',kind:'titanOak',cx:lm.at[0],cz:lm.at[1]})));
 }
 function modelFootprint(entry){
  if(entry.kind==='upsideDownHouse')return UpsideDownHouse.footprint(entry);
@@ -153,18 +155,37 @@ function bridgeEntries(park){
   return {id:'bridge:'+b.osm_id,cx:c[0],cz:c[2],kind:'bridgeRails',pts:b.pts,width:bridgeSpec.walkWidth,side,road:road.pts[0]};
  });
 }
+const entranceBridge=bridgeFrame();
+function bridgeSurface(x,z){
+ if(x<entranceBridge.a[0]-5||x>entranceBridge.b[0]+5||z<entranceBridge.a[1]-1||z>entranceBridge.b[1]+1)return null;
+ const {s,l}=entranceBridge.local(x,z),d=Math.abs(l);
+ const inner=bridgeSpec.roadWidth/2+.10,outer=bridgeSpec.roadWidth/2+bridgeSpec.walkWidth;
+ if(s<0||s>entranceBridge.length||d>outer+.20)return null;
+ const wall=Math.abs(d-outer)<.20||(s>1.8&&s<entranceBridge.length-1.8&&Math.abs(d-inner)<.18);
+ return wall?13:d<inner?3:2;
+}
+// Shore crossings in bridge coordinates, sampled from the OSM water polygon
+// before road and footpath strokes are painted into the ground raster.
+const bridgeBanks=[
+ [-10,7.75,86.75],[-8,9,85],[-6,10.25,84.25],[-4,11.5,84.75],
+ [-2,12.75,85],[0,14,85.5],[2,14.25,86],[4,14.75,86.25],
+ [6,14.75,86.75],[8,15.25,88],[10,15.5,91]
+];
 function applyBridgeGround(cats,park){
- const f=bridgeFrame(),inner=bridgeSpec.roadWidth/2+.10,outer=bridgeSpec.roadWidth/2+bridgeSpec.walkWidth;
- const x0=Math.max(0,Math.floor((Math.min(f.a[0],f.b[0])-10-park.x0)/park.mpp)),x1=Math.min(park.w-1,Math.ceil((Math.max(f.a[0],f.b[0])+10-park.x0)/park.mpp));
+ const f=entranceBridge;
+ const x0=Math.max(0,Math.floor((Math.min(f.a[0],f.b[0])-11-park.x0)/park.mpp)),x1=Math.min(park.w-1,Math.ceil((Math.max(f.a[0],f.b[0])+11-park.x0)/park.mpp));
  const z0=Math.max(0,Math.floor((f.a[1]-3-park.z0)/park.mpp)),z1=Math.min(park.h-1,Math.ceil((f.b[1]+3-park.z0)/park.mpp));
  for(let iz=z0;iz<=z1;iz++)for(let ix=x0;ix<=x1;ix++){
-  const x=park.x0+(ix+.5)*park.mpp,z=park.z0+(iz+.5)*park.mpp,{s,l}=f.local(x,z),d=Math.abs(l),index=iz*park.w+ix;
-  if(s<0||s>f.length||d>8.5)continue;
-  const flags=cats[index]&64,cat=cats[index]&31;
-  if(d<=outer+.20){
-   const wall=Math.abs(d-outer)<.20||(s>1.8&&s<f.length-1.8&&Math.abs(d-inner)<.18);
-   cats[index]=flags|(wall?13:d<inner?3:2);
-  }else if(s>14&&s<f.length-5&&(cat===2||cat===3))cats[index]=flags|4;
+  const x=park.x0+(ix+.5)*park.mpp,z=park.z0+(iz+.5)*park.mpp,{s,l}=f.local(x,z),index=iz*park.w+ix;
+  if(s<0||s>f.length||Math.abs(l)>=10)continue;
+  const bankIndex=Math.floor((l+10)/2),a=bridgeBanks[bankIndex],b=bridgeBanks[bankIndex+1];
+  const t=(l-a[0])/(b[0]-a[0]);
+  const flags=cats[index]&64;
+  if(s>=a[1]+t*(b[1]-a[1])&&s<=a[2]+t*(b[2]-a[2]))cats[index]=flags|4;
+  else {
+   const surface=bridgeSurface(x,z);
+   if(surface!==null)cats[index]=flags|surface;
+  }
  }
 }
 function Geometry(){this.data=[];}
@@ -191,7 +212,7 @@ Geometry.prototype.beam=function(a,b,r,col,mat,sides=6){
 };
 // A bark vertex uses the colour slots for circumferential UV and a tree-wide tint.
 // Shared radial normals keep the close-up trunk round even at low polygon counts.
-function barkLimb(mesh, rings, sides, angle, tint) {
+function barkLimb(mesh, rings, sides, angle, tint, profile) {
   const first = rings[0], last = rings[rings.length - 1];
   const dx = last[0] - first[0], dy = last[1] - first[1], dz = last[2] - first[2];
   const length = Math.hypot(dx, dy, dz), x = dx / length, y = dy / length, z = dz / length;
@@ -209,7 +230,9 @@ function barkLimb(mesh, rings, sides, angle, tint) {
       // Keep the whole flared base on the terrain plane. Raised root ridges taper
       // into the narrow collar within half a metre of the ground.
       const toe = rootFlare * Math.pow(.5 + .5 * Math.cos(3 * a + angle), 2);
-      const px = cx + nx * (radius + toe), pz = cz + nz * (radius + toe);
+      const shape = profile?.(a,cy);
+      const shapedRadius = radius + toe + (shape?.offset ?? 0);
+      const px = cx + nx * shapedRadius, pz = cz + nz * shapedRadius;
       const groundRing = j === 0 && rings[j].length === 5;
       const py = groundRing ? cy : cy + ny * radius;
       if (toe) {
@@ -217,7 +240,13 @@ function barkLimb(mesh, rings, sides, angle, tint) {
         const inv = 1 / Math.hypot(nx, ny, nz);
         nx *= inv; ny *= inv; nz *= inv;
       }
-      ring.push([px, py, pz, nx, ny, nz, tint + i / sides * uScale, along, tint, 24]);
+      if(shape){
+        const slope=(profile(a+.016,cy).offset-profile(a-.016,cy).offset)/(.032*Math.max(.12,shapedRadius));
+        const normalLength=Math.hypot(nx+nz*slope,ny,nz-nx*slope);
+        [nx,ny,nz]=[(nx+nz*slope)/normalLength,ny/normalLength,(nz-nx*slope)/normalLength];
+      }
+      const u=tint+i/sides*uScale;
+      ring.push([px, py, pz, nx, ny, nz, shape?-1-u:u, along, shape?.tone??tint, 24]);
     }
     if (previous) for (let i = 0; i < sides; i++) {
       mesh.data.push(...previous[i], ...ring[i], ...ring[i+1], ...previous[i], ...ring[i+1], ...previous[i+1]);
@@ -226,44 +255,189 @@ function barkLimb(mesh, rings, sides, angle, tint) {
   }
 }
 
+const titanFence = [[-2.85,-2.35],[2.5,-2.35],[2.9,1.98],[1.55,2.95],[-2.8,2.6]];
+const titanTour = [129.8,566.3,-1.77];
+
+function titanCrown() {
+ const boughs=[
+  [[.04,5.1,.03,.82],[-.20,7.5,-1.35,.67],[-.48,10.2,-4.05,.47],[-1.3,12,-7.2,.30],[-2,13.4,-9.6,.15]],
+  [[.03,4.85,.13,.86],[-.32,7.2,1.7,.74],[-1.10,9.5,4.3,.56],[-2.2,12.1,7,.38],[-3.4,14.7,9.8,.16]],
+  [[-.20,7.5,-1.35,.54],[.1,10.5,-1.65,.43],[.75,14.2,-2.65,.31],[1.5,18.1,-3.85,.19],[2.25,22,-4.5,.07]],
+  [[-1.10,9.5,4.3,.48],[-2.15,12.6,4.9,.38],[-2.5,15.9,5.7,.24],[-3.8,19.5,6.5,.1]],
+  [[-.28,7.05,.4,.46],[-2.5,9.5,.1,.38],[-5.7,10.2,-.8,.24],[-9.2,12.2,-1.3,.08]],
+  [[-.44,8.35,2.95,.42],[1.8,9.9,3.8,.34],[5.2,10.4,4.6,.22],[8.65,11.9,5.3,.08]],
+  [[.75,14.2,-2.65,.27],[-1,16.3,-2,.20],[-4.2,18.6,-1.05,.12],[-6.2,20.4,-.9,.06]],
+  [[-2.5,15.9,5.7,.24],[-.5,17.1,5.2,.17],[2,18.1,6.05,.10],[4.4,19.7,7.3,.04]],
+  [[.1,10.5,-1.65,.36],[1.45,12.8,-.4,.24],[3.6,14.9,1,.12],[6.3,16.1,1.55,.05]]
+ ];
+ const twigs=[], tufts=[];
+ boughs.forEach((limb,index)=>{
+  const last=limb[limb.length-1],prev=limb[limb.length-2];
+  const yaw=Math.atan2(last[2]-prev[2],last[0]-prev[0]);
+  const count=index<4?10:8;
+  for(let i=0;i<count;i++){
+   const seed=index*19+i*7, segment=Math.min(limb.length-2,1+i%(limb.length-2));
+   const joint=limb[segment],next=limb[segment+1];
+   const f=.20+.59*(.5+.5*Math.sin(seed*13.8+1.6));
+   const base=joint.map((v,k)=>v+(next[k]-v)*f);
+   const az=yaw+(i%2?1:-1)*(.38+(i%5)*.23), reach=1.5+1.7*(.5+.5*Math.sin(seed*4.2));
+   const dx=Math.cos(az)*reach,dz=Math.sin(az)*reach,dy=1.15+.56*(i%4);
+   const tip=[base[0]+dx,base[1]+dy,base[2]+dz];
+   const bend=[base[0]+dx*.51,base[1]+dy*.30,base[2]+dz*.55];
+   twigs.push([[...base.slice(0,3),Math.min(.20,base[3]*.71)],[...bend,.066],[...tip,.017]]);
+   const fork=[tip[0]-dz*.37,tip[1]+.6,tip[2]+dx*.31];
+   twigs.push([[...bend,.057],[...fork,.012]]);
+   if(i%8!==7){
+    const size=1.22+.16*(i%5);
+    tufts.push([...tip,size],[...fork,size*.82],[...bend,size*.65]);
+   }
+  }
+  tufts.push([last[0],last[1]+.45,last[2],2.0]);
+ });
+ return {limbs:boughs.concat(twigs),tufts};
+}
+
+function titanOak(g,e) {
+ const place=rings=>rings.map(([x,y,z,...shape])=>[e.cx+x,y,e.cz+z,...shape]);
+ const stem=[
+  [.05,-.04,.04,1.08,.44],[.04,.24,.02,1.02,.37],[.02,.62,.03,.98,.18],[.01,1.15,.02,.94],
+  [-.02,1.72,.05,.92],[-.09,2.28,.07,.87],[-.14,2.91,.10,.84],
+  [-.20,3.55,.08,.82],[-.16,4.20,.06,.80],[-.08,4.82,.12,.84],[-.09,5.48,.13,.84],
+  [-.17,6.05,.13,.72],[-.24,6.58,.13,.55],[-.29,6.86,.13,.18]
+ ];
+ const groove=(a,y)=>{
+  const offset=a-.06*Math.sin(y*2.7+.2);
+  const angle=Math.abs(Math.atan2(Math.sin(offset),Math.cos(offset)));
+  const taper=Math.max(0,Math.min(1,(y-.17)*1.7,(6.11-y)*1.03));
+  const depth=taper*Math.exp(-Math.pow(angle/(.22+.044*Math.sin(y*1.7)),2));
+  const ridge=.031*Math.sin(13*a+.72*y)+.027*Math.sin(23*a-.46*y);
+  const moss=Math.max(0,.8-y)*Math.max(0,Math.sin(a*4+.9));
+  return {offset:ridge-.75*Math.pow(depth,.82)+.065*taper*Math.exp(-Math.pow((angle-.32)*16,2)),
+   tone:Math.min(1,.70-.66*depth+.37*moss+.04*Math.sin(13*a+.72*y))};
+ };
+ barkLimb(g,place(stem),64,0,.74,groove);
+ titanCrown().limbs.forEach((limb,i)=>barkLimb(g,place(limb),i<9?14:7,i*.83,.68+(i%5)*.031,
+  (a,y)=>({offset:0,tone:.69+.035*Math.sin(i+a*2+y*.13)})));
+ const iron=[.19,.22,.21], edge=[.26,.28,.26];
+ const at=(x,y,z)=>[e.cx+x,y,e.cz+z];
+ titanFence.forEach(([ax,az],i)=>{
+  const [bx,bz]=titanFence[(i+1)%titanFence.length],length=Math.hypot(ax-bx,az-bz);
+  const panels=Math.ceil(length/1.65);
+  const point=(t,y)=>at(ax+(bx-ax)*t,y,az+(bz-az)*t);
+  for(let p=0;p<panels;p++){
+   const a=p/panels,b=(p+1)/panels;
+   for(const y of [.13,.61,.90])g.beam(point(a,y),point(b,y),y===.90?.024:.016,edge,2,4);
+   g.beam(point(a,0),point(a,.96),.029,iron,2,4);
+   for(let j=0;j<4;j++){
+    const l=a+(b-a)*j/4,r=a+(b-a)*(j+1)/4,m=(l+r)/2;
+    g.beam(point(l,.14),point(m,.61),.010,iron,2,4);
+    g.beam(point(m,.61),point(r,.14),.010,iron,2,4);
+    g.beam(point(l,.89),point(m,.62),.010,iron,2,4);
+    g.beam(point(m,.62),point(r,.89),.010,iron,2,4);
+   }
+  }
+ });
+ const signX=2.18,signZ=-1.24,signY=1.33;
+ g.box(...at(signX-.035,-.02,signZ),.055,1.71,.055,[.45,.46,.49],2);
+ g.box(...at(signX,signY,signZ),.043,.56,.81,[.81,.80,.77],1);
+ function ink(left,low,width,height,color) {
+  const x=signX+.024,z=2*signZ-left;
+  g.quad(at(x,low,z-width),at(x,low+height,z-width),at(x,low+height,z),at(x,low,z),color,0);
+ }
+ const letters={Д:['01110','01010','01010','10001','11111'],У:['10001','10001','01111','00001','11110'],
+  Б:['11111','10000','11110','10001','11110'],Т:['11111','00100','00100','00100','00100'],
+  И:['10001','10011','10101','11001','10001'],А:['01110','10001','11111','10001','10001'],
+  Н:['10001','10001','11111','10001','10001'],1:['010','110','010','010','111'],
+  8:['111','101','111','101','111'],5:['111','100','111','001','111']};
+ function line(text,y,size){
+  const width=Array.from(text).reduce((sum,c)=>sum+letters[c][0].length+1,-1)*size;
+  let left=signZ-width/2;
+  for(const c of text){
+   letters[c].forEach((row,j)=>Array.from(row).forEach((bit,k)=>{
+    if(bit==='1')ink(left+k*size,y+(4-j)*size,size,size,[.31,.24,.35]);
+   }));
+   left+=(letters[c][0].length+1)*size;
+  }
+ }
+ line('ДУБ',1.72,.024);line('ТИТАН',1.54,.022);line('1855',1.41,.016);
+ for(const side of [-1,1]){
+  const corner=signZ+side*.36;
+  for(let i=0;i<4;i++)ink(corner-side*i*.013,1.38+i*.018,.014,.025,[.50,.43,.53]);
+ }
+}
+
+function titanSolid(e,x,z,radius) {
+ const dx=x-e.cx,dz=z-e.cz;
+ if(Math.abs(dx)>3.2+radius||Math.abs(dz)>3.2+radius)return false;
+ if(Math.hypot(dx,dz)<1.17+radius)return true;
+ return titanFence.some(([ax,az],i)=>{
+  const [bx,bz]=titanFence[(i+1)%titanFence.length],ux=bx-ax,uz=bz-az;
+  const t=Math.max(0,Math.min(1,((dx-ax)*ux+(dz-az)*uz)/(ux*ux+uz*uz)));
+  return Math.hypot(dx-ax-ux*t,dz-az-uz*t)<.055+radius;
+ });
+}
+
+function forestForm([x,z,h,cr]) {
+  const base = terrainHeight(x,z), seed = Math.sin(x*12.9898 + z*78.233) * 43758.5453;
+  const tint = seed - Math.floor(seed), angle = tint * Math.PI * 2;
+  const spread = .5 + .5 * Math.sin(x * 1.31 - z * 1.83);
+  const radius = (.10 + cr * .030) * (.88 + .28 * spread);
+  const height = h * (.42 + .19 * spread), lean = (.16 + cr * .12) * (.45 + .55 * spread);
+  const bx = Math.cos(angle) * lean, bz = Math.sin(angle) * lean;
+  const at = t => [x + bx*t, base + height*t, z + bz*t];
+  const limbs = [];
+  for (let i=0;i<(spread>.62?3:2);i++) {
+    const az = angle + i * 2.40 + .36 * Math.sin(x + i);
+    const parent = at(.48 + .20 * i + .07 * Math.cos(z + i));
+    const reach = cr * (.45 + .22 * Math.sin(z + i) ** 2);
+    const ox = Math.cos(az)*reach, oz = Math.sin(az)*reach;
+    const thick = radius*(.52 - i*.07);
+    const elbow = [parent[0]+ox*.36, parent[1]+h*.115, parent[2]+oz*.36];
+    const tip = [parent[0]+ox,base+h*(.69+.07*i),parent[2]+oz,thick*.15];
+    limbs.push({rings:[[...parent,thick],[...elbow,thick*.69],tip],az});
+    if(i===0)limbs.push({rings:[[...elbow,thick*.51],[elbow[0]+ox*.35-oz*.40,elbow[1]+h*.13,elbow[2]+oz*.35+ox*.40,thick*.12]],az:az+.8});
+  }
+  return {at,base,height,radius,tint,angle,limbs};
+}
+
 function forest(g, e) {
   const branches = new Geometry();
   let branchWidth = 0;
-  for (const [x,z,h,cr] of e.trees) {
-    const base = terrainHeight(x,z), seed = Math.sin(x*12.9898 + z*78.233) * 43758.5453;
-    const tint = seed - Math.floor(seed), angle = tint * Math.PI * 2;
-    const spread = .5 + .5 * Math.sin(x * 1.31 - z * 1.83);
-    const radius = (.10 + cr * .030) * (.88 + .28 * spread);
-    const height = h * (.42 + .19 * spread), lean = (.16 + cr * .12) * (.45 + .55 * spread);
-    const bx = Math.cos(angle) * lean, bz = Math.sin(angle) * lean;
-    const trunkAt = t => [x + bx*t, base + height*t, z + bz*t];
-    const trunk = t => [...trunkAt(t), radius * (1 - .70 * t)];
-    barkLimb(g, [[...trunk(0),0], trunk(1)], 8, angle, tint);
-    // The distance LOD still submits just 16 triangles per trunk. Only the near
-    // range includes the shallow, three-lobed root flare and branching limbs.
+  for (const tree of e.trees) {
+    const [x,z]=tree,{at,base,height,radius,tint,angle,limbs}=forestForm(tree);
+    barkLimb(g, [[...at(0),radius,0],[...at(1),radius*(1-.70)]], 8, angle, tint);
     const collar = .44 / height;
     barkLimb(branches, [[x,base,z,radius*1.07,radius*1.19],
-      [...trunkAt(collar*.32),radius*1.08,radius*.39],
-      [...trunkAt(collar),radius*(1-.7*collar)*.96]], 9, angle, tint);
-    const boughs = spread > .62 ? 3 : 2;
-    for (let i = 0; i < boughs; i++) {
-      const az = angle + i * 2.40 + .36 * Math.sin(x + i);
-      const start = .48 + .20 * i + .07 * Math.cos(z + i), parent = trunkAt(start);
-      const reach = cr * (.45 + .22 * Math.sin(z + i) ** 2);
-      const ox = Math.cos(az) * reach, oz = Math.sin(az) * reach;
-      const thick = radius * (.52 - i * .07);
-      branchWidth = Math.max(branchWidth, 2 * thick);
-      const elbow = [parent[0] + ox*.36, parent[1] + h*.115, parent[2] + oz*.36];
-      const tip = [parent[0] + ox, base + h*(.69 + .07*i), parent[2] + oz, thick*.15];
-      barkLimb(branches, [[...parent,thick], [...elbow,thick*.69], tip], 4, az, tint);
-      if (i === 0) {
-        const fork = [elbow[0] + ox*.35 - oz*.40, elbow[1] + h*.13, elbow[2] + oz*.35 + ox*.40, thick*.12];
-        barkLimb(branches, [[...elbow,thick*.51], fork], 4, az+.8, tint);
-      }
+      [...at(collar*.32),radius*1.08,radius*.39],
+      [...at(collar),radius*(1-.7*collar)*.96]], 9, angle, tint);
+    for(const {rings,az} of limbs){
+      branchWidth=Math.max(branchWidth,2*rings[0][3]);
+      barkLimb(branches,rings,4,az,tint);
     }
   }
-  g.forestLod = {trunkVertices: g.data.length / 10, branchWidth};
+  g.forestLod = {trunkVertices:g.data.length/10,branchWidth};
   g.branchData = branches.data;
+}
+
+function treePerches(tree) {
+  const {limbs,tint}=forestForm(tree);
+  return limbs.flatMap(({rings,az})=>{
+    const mesh=new Geometry();
+    barkLimb(mesh,rings,4,az,tint);
+    const a=rings[rings.length-2],b=rings[rings.length-1];
+    const x=(a[0]+b[0])/2,z=(a[2]+b[2])/2;
+    let y=-Infinity;
+    for(let i=0;i<mesh.data.length;i+=30){
+      const ax=mesh.data[i],az0=mesh.data[i+2];
+      const bx=mesh.data[i+10]-ax,bz=mesh.data[i+12]-az0;
+      const cx=mesh.data[i+20]-ax,cz=mesh.data[i+22]-az0;
+      const det=bx*cz-bz*cx;
+      if(Math.abs(det)<1e-8)continue;
+      const u=((x-ax)*cz-(z-az0)*cx)/det,v=(bx*(z-az0)-bz*(x-ax))/det;
+      if(u>=0&&v>=0&&u+v<=1)y=Math.max(y,(1-u-v)*mesh.data[i+1]+u*mesh.data[i+11]+v*mesh.data[i+21]);
+    }
+    return Number.isFinite(y)?[{x,y,z,tree,heading:Math.atan2(b[0]-a[0],a[2]-b[2])+Math.PI/2}]:[];
+  });
 }
 function bridgeRails(g,e){
  const f=bridgeFrame(),len=f.length,stone=[.56,.54,.48],white=[.86,.87,.82],inner=bridgeSpec.roadWidth/2+.10,outer=bridgeSpec.roadWidth/2+bridgeSpec.walkWidth;
@@ -674,7 +848,7 @@ function pendulum(g,e){
  }
 }
 function build(e){
- const g=new Geometry();({facadeSector:Facades.buildSector,approachWall:Facades.buildApproachWall,eastCourts:EastCourts.build,administration:Administration.build,rinkSite:RinkSite.build,shoreRoof:ShoreRoof.build,planetarium:Planetarium.build,gagarinBust:Planetarium.buildBust,islandDetail:Island.build,outingShore:OutingMeshes.buildShore,outingLights:OutingMeshes.buildLights,outingHorizon:OutingMeshes.buildHorizon,outingParking:OutingMeshes.buildParking,zooEnclosure:(g,e)=>Zoo.enclosure(g,e,SafariAvenue.label),suspensionBridge:Suspension.build,khutorokAnnex:KhutorokLane.annexMesh,khutorokTealHut:KhutorokLane.hutMesh,khutorokVineShed:KhutorokLane.shedMesh,khutorokServiceLane:KhutorokLane.laneMesh,gardenStairJunction:GardenJunction.build,gardenKiosk:GardenJunction.kiosk,gardenPavilion:GardenJunction.pavilionMesh,yeseninGarden:YeseninGarden.build,khutorok:Khutorok.building,khutorokTerrace:Khutorok.terrace,khutorokJunction:Khutorok.junction,picnicBackdrop:AvenuePicnic.backdrop,picnicKiosks:AvenuePicnic.kiosks,picnicAvenue:AvenuePicnic.avenue,plazaBarriers:ScannedLandmarks.plazaBarriers,yesenin:ScannedLandmarks.sculpture,yeseninSite:ScannedLandmarks.site,building,bikeCafe,tutCoffee,bridgeLanding,plazaStage,bumper,carousel,coaster,spinner,train,swingTower,pendulum,forest,bridgeRails,ticketOffice:TicketOffice.build,transylvania:Transylvania.build,upsideDownHouse:UpsideDownHouse.build,policePost:HouseSurroundings.cabin,shoreTicket:HouseSurroundings.cabin,shoreMooring:HouseSurroundings.mooring,venueGroup:(g,e)=>e.members.forEach(member=>member.kind==='train'?train(g,member):Venues.build(g,member)),veranda:Veranda.main,verandaGazebo:Veranda.gazebo,carCarousel:CentralAlley.carCarousel,toyCarousel:CentralAlley.toyCarousel,weddingCarousel:(g,e)=>CentralAlley.weddingCarousel(g,e,e.part),kiddieCarousel:CentralAlley.kiddieCarousel,airTrack:CentralAlley.airTrack,serviceKiosk:CentralAlley.serviceKiosk,centralWest:CentralAlley.westGarden,mainAvenue:CentralAlley.mainGarden,foodStalls:SafariAvenue.foodStalls,safariGate:SafariAvenue.safariGate,safariAvenue:SafariAvenue.avenueDetails,terracePavilion:AvenueJunction.terrace,shootingGallery:AvenueJunction.shootingGallery,playground:AvenueJunction.playground,avenueJunction:AvenueJunction.junction,alleyCafe:CentralAlley.cafe,arcade:CentralAlley.arcade,rideBooth:CentralAlley.booth,centralAlley:CentralAlley.avenue}[e.kind])(g,e);
+ const g=new Geometry();({titanOak,shortPier:OutingMeshes.buildShortPier,facadeSector:Facades.buildSector,approachWall:Facades.buildApproachWall,eastCourts:EastCourts.build,administration:Administration.build,rinkSite:RinkSite.build,shoreRoof:ShoreRoof.build,planetarium:Planetarium.build,gagarinBust:Planetarium.buildBust,islandDetail:Island.build,outingShore:OutingMeshes.buildShore,outingLights:OutingMeshes.buildLights,outingHorizon:OutingMeshes.buildHorizon,outingParking:OutingMeshes.buildParking,zooEnclosure:(g,e)=>Zoo.enclosure(g,e,SafariAvenue.label),suspensionBridge:Suspension.build,khutorokAnnex:KhutorokLane.annexMesh,khutorokTealHut:KhutorokLane.hutMesh,khutorokVineShed:KhutorokLane.shedMesh,khutorokServiceLane:KhutorokLane.laneMesh,gardenStairJunction:GardenJunction.build,gardenKiosk:GardenJunction.kiosk,gardenPavilion:GardenJunction.pavilionMesh,yeseninGarden:YeseninGarden.build,khutorok:Khutorok.building,khutorokTerrace:Khutorok.terrace,khutorokJunction:Khutorok.junction,picnicBackdrop:AvenuePicnic.backdrop,picnicKiosks:AvenuePicnic.kiosks,picnicAvenue:AvenuePicnic.avenue,plazaBarriers:ScannedLandmarks.plazaBarriers,yesenin:ScannedLandmarks.sculpture,yeseninSite:ScannedLandmarks.site,building,bikeCafe,tutCoffee,bridgeLanding,plazaStage,bumper,carousel,coaster,spinner,train,swingTower,pendulum,forest,bridgeRails,ticketOffice:TicketOffice.build,transylvania:Transylvania.build,upsideDownHouse:UpsideDownHouse.build,policePost:HouseSurroundings.cabin,shoreTicket:HouseSurroundings.cabin,shoreMooring:HouseSurroundings.mooring,venueGroup:(g,e)=>e.members.forEach(member=>member.kind==='train'?train(g,member):Venues.build(g,member)),veranda:Veranda.main,verandaGazebo:Veranda.gazebo,carCarousel:CentralAlley.carCarousel,toyCarousel:CentralAlley.toyCarousel,weddingCarousel:(g,e)=>CentralAlley.weddingCarousel(g,e,e.part),kiddieCarousel:CentralAlley.kiddieCarousel,airTrack:CentralAlley.airTrack,serviceKiosk:CentralAlley.serviceKiosk,centralWest:CentralAlley.westGarden,mainAvenue:CentralAlley.mainGarden,foodStalls:SafariAvenue.foodStalls,safariGate:SafariAvenue.safariGate,safariAvenue:SafariAvenue.avenueDetails,terracePavilion:AvenueJunction.terrace,shootingGallery:AvenueJunction.shootingGallery,playground:AvenueJunction.playground,avenueJunction:AvenueJunction.junction,alleyCafe:CentralAlley.cafe,arcade:CentralAlley.arcade,rideBooth:CentralAlley.booth,centralAlley:CentralAlley.avenue}[e.kind])(g,e);
  if(e.kind==='upsideDownHouse')HouseSurroundings.stairs(g,e);
  let data;
  if(g.branchData){
@@ -698,6 +872,6 @@ function visibleTrees(park, scans) {
   !Veranda.clearsTree(x,z) && !centralClearsTree(x,z)
  ).concat(centralTrees);
 }
-const api={zoo:Zoo,suspension:Suspension,planetarium:Planetarium,shoreRoof:ShoreRoof,Geometry,entries,facadeEntries,alleyEdge:Facades.alleyEdge,modelFootprint,shadowCasters,visibleTrees,forestEntries,bridgeEntries,bridgeFrame,bridgeSpec,bridgeWalkRise,applyBridgeGround,build,buildingIds,rideIds,landingZone,terrainHeight,terrainSpec,verandaClearsTree:Veranda.clearsTree,centralClearsTree,safariReplacesFence:SafariAvenue.replacesFence,centralTrees};
+const api={treePerches,titanCrown,titanTour,titanSolid,zoo:Zoo,suspension:Suspension,planetarium:Planetarium,shoreRoof:ShoreRoof,Geometry,entries,facadeEntries,alleyEdge:Facades.alleyEdge,modelFootprint,shadowCasters,visibleTrees,forestEntries,bridgeEntries,bridgeFrame,bridgeSpec,bridgeWalkRise,bridgeSurface,applyBridgeGround,build,buildingIds,rideIds,landingZone,terrainHeight,terrainSpec,verandaClearsTree:Veranda.clearsTree,centralClearsTree,safariReplacesFence:SafariAvenue.replacesFence,centralTrees};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.ParkMeshes=api;
 })(typeof window!=='undefined'?window:globalThis);

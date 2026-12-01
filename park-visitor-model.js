@@ -126,39 +126,53 @@
     out[k+12]=x; out[k+13]=y; out[k+14]=z; out[k+15]=1;
   }
 
+  function walkFoot(cycle,stride,weight,liftHeight=.10) {
+    const stance=.55;
+    cycle-=Math.floor(cycle);
+    if(cycle<stance)return {z:(cycle-stance*.5)*stride*weight,lift:0,pitch:0};
+    const t=(cycle-stance)/(1-stance);
+    return {z:(.5-t*t*(3-2*t))*stance*stride*weight,
+      lift:liftHeight*Math.sin(Math.PI*t)*weight,pitch:-.135*Math.sin(t*tau)*weight};
+  }
+
+  function supportedHip(wanted, feet, reach) {
+    return feet.reduce((hip,foot)=>Math.min(hip,foot.y+Math.sqrt(Math.max(0,reach*reach-foot.z*foot.z))-.002),wanted);
+  }
+
+  function bendLeg(hip,footZ,footY,upperLength,lowerLength) {
+    let down=hip-footY;
+    const distance=Math.hypot(down,footZ),reach=Math.min(1,(upperLength+lowerLength-.0001)/Math.max(.0001,distance));
+    down*=reach;footZ*=reach;
+    const cosine=(down*down+footZ*footZ-upperLength*upperLength-lowerLength*lowerLength)/(2*upperLength*lowerLength);
+    const bend=Math.acos(Math.max(-1,Math.min(1,cosine)));
+    const upper=Math.atan2(-footZ,down)+Math.atan2(lowerLength*Math.sin(bend),upperLength+lowerLength*Math.cos(bend));
+    return {upper,lower:upper-bend,kneeY:hip-upperLength*Math.cos(upper),
+      kneeZ:-upperLength*Math.sin(upper),footY:hip-down,footZ};
+  }
+
   function writePose(out, pose, id) {
     const sit=pose.sit||0, sip=pose.sip||0, chat=pose.chat||0;
     const stride=1.08+(id%6)*.035, weight=pose.strideWeight*(1-sit);
     const phase=pose.travel/stride+(id%11)*.137;
     const beat=Math.cos(tau*phase)*weight, torsoYaw=-beat*.058+chat*.065;
     const sway=Math.sin(tau*phase)*.018*weight;
-    const standing=.872-(.043+.033*Math.cos(2*tau*(phase-.025)))*weight;
-    const hip=standing+((pose.seatY??.49)+.078-standing)*sit;
+    const standing=.872-(.039+.026*Math.cos(2*tau*(phase-.025)))*weight;
+    const wanted=standing+((pose.seatY??.49)+.078-standing)*sit;
+    const feet=[-1,1].map((side,i)=>{
+      const foot=walkFoot(phase+i*.5,stride,weight);
+      return {y:ankle+foot.lift,z:foot.z-(.413+.017*side)*sit,pitch:foot.pitch};
+    });
+    const hip=supportedHip(wanted,feet,thigh+shin);
     const {width,rise}=outfits[id%outfits.length];
     joint(out,0,sway,hip,0,.026*weight-.057*sit+chat*.038,torsoYaw);
     joint(out,1,sway,hip+rise,.010*weight,.012*weight+.05*sip-.075*chat,torsoYaw*.30+pose.lookYaw);
     for (let i=0;i<2;i++) {
       const side=i===0 ? -1 : 1;
-      const cycle=phase+i*.5-Math.floor(phase+i*.5), stance=.55;
-      let footZ, lift=0, shoePitch=0;
-      if (cycle<stance) {
-        // The heel stays at a fixed point on the path as the root advances.
-        footZ=(cycle-stance*.5)*stride;
-      } else {
-        const t=(cycle-stance)/(1-stance), arc=Math.sin(Math.PI*t);
-        footZ=(.5-t*t*(3-2*t))*stance*stride;
-        lift=.112*arc*weight;
-        shoePitch=-.17*Math.sin(t*tau)*weight;
-      }
-      footZ=footZ*weight-(.413+.017*side)*sit;
-      const ankleY=ankle+lift, down=hip-ankleY;
-      const reach=(down*down+footZ*footZ-thigh*thigh-shin*shin)/(2*thigh*shin);
-      const bend=Math.acos(Math.max(-1,Math.min(1,reach)));
-      const upper=Math.atan2(-footZ,down)+Math.atan2(shin*Math.sin(bend),thigh+shin*Math.cos(bend));
+      const foot=feet[i],leg=bendLeg(hip,foot.z,foot.y,thigh,shin);
       const hipX=side*.096;
-      joint(out,4+i,hipX,hip,0,upper);
-      joint(out,6+i,hipX,hip-thigh*Math.cos(upper),-thigh*Math.sin(upper),upper-bend);
-      joint(out,8+i,hipX,ankleY,footZ,shoePitch);
+      joint(out,4+i,hipX,hip,0,leg.upper);
+      joint(out,6+i,hipX,leg.kneeY,leg.kneeZ,leg.lower);
+      joint(out,8+i,hipX,leg.footY,leg.footZ,foot.pitch);
       const shoulder=side*(width*.5+.023), holding=i===1 && pose.hasCup;
       const swing=.038+beat*side*(.27+(id%3)*.025);
       const upperRest=holding ? .30+.89*sip : swing+.26*sit+chat*(i===0?.57:.20);
@@ -180,7 +194,7 @@
     }
   }
 
-  const api={boneCount,variantCount:outfits.length,build,writePose};
+  const api={boneCount,variantCount:outfits.length,build,writePose,walkFoot,bendLeg,supportedHip};
   if (typeof module!=='undefined' && module.exports) module.exports=api;
   else root.ParkVisitorModel=api;
 })(typeof window!=='undefined' ? window : globalThis);

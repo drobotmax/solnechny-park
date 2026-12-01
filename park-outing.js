@@ -32,6 +32,7 @@
     { x:60.97,z:-157.35,heading:parkingHeading,model:'carYellow',color:'жёлтый' }
   ];
   const bicycle = { x:61.45,z:-154.89,heading:parkingHeading,kind:'bike',radius:.31,axle:.58,price:45 };
+  const shortPier = { landmark:[123.26,600.06], x:121.82, z:597.78, heading:2.08, length:4.65, width:1.75, rise:.18, ramp:1.35 };
   const dock = { x: 221.5, z: -241.0, heading: 1.23, length: 26.7, width: 2.4 };
   const sailing = {
     boat: { thrust:2.45, coast:.92, turn:1.15, bank:.23, response:5.8 },
@@ -76,12 +77,40 @@
     return { across: dx * c + dz * s, along: dx * s - dz * c };
   }
 
+  function pierDeckHeight(pier,along) {
+    return pier.rise*Math.min(1,along/pier.ramp);
+  }
+
   function dockHeight(x, z) {
+    const sx=x-shortPier.x,sz=z-shortPier.z;
+    if(Math.abs(sx)<6&&Math.abs(sz)<6){
+      const c=Math.cos(shortPier.heading),s=Math.sin(shortPier.heading);
+      const across=sx*c+sz*s,along=sx*s-sz*c;
+      if(Math.abs(across)<=shortPier.width/2&&along>=0&&along<=shortPier.length)
+        return pierDeckHeight(shortPier,along);
+    }
     if (x < dock.x - 2 || x > dock.x + dock.length + 2 || z < dock.z - 12 || z > dock.z + 2)
       return Waterfront.heightAt(x,z);
     const { across, along } = dockPosition(x, z);
     return Math.abs(across) <= dock.width / 2 && along >= 0 && along <= dock.length
       ? .23 * Math.min(1, along / 2.2) : null;
+  }
+
+  function dockPlantClearance(x,z,radius=0) {
+    // Match deck and ramp footprints, including the entrance landing and its crossbar.
+    const near=(a,b,c,d)=>x>=a-radius&&x<=b+radius&&z>=c-radius&&z<=d+radius;
+    if(!near(218,252,-256,-238)&&!near(-47,-9,-452,-407)&&!near(119,128,596,602))return false;
+    for(const dx of [-radius,0,radius])for(const dz of [-radius,0,radius]){
+      if(dockHeight(x+dx,z+dz)!==null)return true;
+    }
+    return false;
+  }
+
+  function oarPose(vessel,side) {
+    const strength=vessel.strokePower||0;
+    const phase=(vessel.strokePhase||0)+side*(vessel.strokeTurn||0)*.34;
+    const sweep=Math.sin(phase), recovery=Math.cos(phase);
+    return {yaw:side*(.13+.47*strength*sweep),tilt:side*(-.24+.32*strength*recovery)};
   }
 
   function inVehicle(pose, x, z, radius) {
@@ -458,6 +487,7 @@
       const vessel = state.vehicle, handling = sailing[vessel.kind];
       const response = 1 - Math.exp(-handling.response * dt);
       if (angling.phase !== 'idle') {
+        if(vessel.kind==='boat')vessel.strokePower=(vessel.strokePower||0)*(1-response);
         vessel.roll *= 1 - response;
         if (angling.phase === 'reeling') reelFish(dt,keys.up && !keys.down);
         return;
@@ -465,6 +495,12 @@
       const paddle = Number(!!keys.up) - Number(!!keys.down);
       const steering = Number(!!keys.right) - Number(!!keys.left);
       const target = keys.turbo ? 0 : paddle < 0 ? -1.45 : paddle * vessel.speed * speedMul;
+      if(vessel.kind==='boat'){
+        const requested=keys.turbo?0:paddle?1:steering?.65:0;
+        vessel.strokePower=(vessel.strokePower||0)+(requested-(vessel.strokePower||0))*response;
+        vessel.strokeTurn=(vessel.strokeTurn||0)+(steering-(vessel.strokeTurn||0))*response;
+        vessel.strokePhase=((vessel.strokePhase||0)+(paddle<0?-1:1)*dt*(2.4+4.0*vessel.strokePower))%TAU;
+      }
       const thrust = paddle * actor.v < 0 ? 2.9 : handling.thrust;
       actor.v = approach(actor.v, target, (keys.turbo ? 6.2 : paddle ? thrust : handling.coast) * dt);
       actor.steer = approach(actor.steer,steering,3.5 * dt);
@@ -1207,13 +1243,16 @@
   }
 
   function clearsTree(x, z) {
+    // Keep the SUP approach and this stretch of shoreline open to the water.
+    if(z> -242&&z< -187&&x>=222+.37*(z+242)&&x<=270)return true;
+    if(z>=-269&&z<=-217&&x>=211+Math.abs(z+244)*.20&&x<=247)return true;
     if (x < dock.x - 3 || x > dock.x + dock.length + 3 || z < dock.z - 13 || z > dock.z + 3)
       return Waterfront.heightAt(x,z) !== null;
     const { across, along } = dockPosition(x, z);
     return Math.abs(across) < 2.05 && along > -1 && along < dock.length;
   }
 
-  const api = { create, start, local, parking, bicycle, tours, dock, berths, entranceBerths, fishingGround, photoCourse, dockHeight, clearsTree,
+  const api = { create, start, local, shortPier, pierDeckHeight, dockPlantClearance, oarPose, parking, bicycle, tours, dock, berths, entranceBerths, fishingGround, photoCourse, dockHeight, clearsTree,
     cameraClearance, stops, CART_AXLE };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ParkOuting = api;

@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const Small=require('../small-wildlife.js');
 function random(){let s=2017;return()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return s/4294967296;};}
 function population(){
- const trees=Array.from({length:2500},(_,i)=>[20+i%50*12,20+Math.floor(i/50)*12]);
+ const trees=Array.from({length:2500},(_,i)=>[20+i%50*12,20+Math.floor(i/50)*12,8,2.1]);
  const groups=Array.from({length:100},(_,i)=>({x:30+i%10*60,z:30+Math.floor(i/10)*60,birds:Array(10).fill({}),size:'medium'}));
  const allowed=(x,z)=>x>0&&z>0&&x<650&&z<650;
  return Small.create({trees,start:[10,10]}, {groups,canLand:allowed}, {canForage:allowed,canFly:allowed},random());
@@ -31,7 +31,8 @@ test('tits fly between real tree perches; squirrels hop, carry and bury nuts',()
  for(let i=0;i<1800;i++){
   car.x=p.tits[0].x+10;car.z=p.tits[0].z;
   Small.update(p,.1,car,[],d=>calls.add(d.species));
-  for(const d of p.tits){assert.ok(d.y>=2);if(d.flight)flying++;else assert.ok(p.forestTrees.some(t=>Math.hypot(t.x-d.x,t.z-d.z)<.01));}
+  for(const d of p.tits){assert.ok(d.y>=2);if(d.flight)flying++;else assert.ok(Math.hypot(d.perch.x-d.x,d.perch.y-d.y,d.perch.z-d.z)<.01);}
+  assert.equal(p.occupied.size,p.tits.length);
   for(const d of p.squirrels){if(d.y>0)hopping++;if(d.carrying)carrying++;if(d.action==='dig')digging++;assert.ok(p.forest.canForage(d.x,d.z));}
  }
  assert.ok(flying>100&&hopping>100&&carrying>100&&digging>100);

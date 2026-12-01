@@ -18,7 +18,9 @@ test('forest bench anchor stands on the front side and matches the real seat col
   assert(Island.solid(bench.seatX,bench.seatZ,.28));
   assert(!Island.solid(bench.x,bench.z,.28));
   assert(bench.protectedSeat);
-  assert(Math.abs(bench.heading-(.11+Math.PI))<1e-8);
+  const [laneX,laneZ]=Island.benchApproaches[0][0];
+  assert((laneX-bench.seatX)*Math.sin(bench.heading)-(laneZ-bench.seatZ)*Math.cos(bench.heading)>3.5);
+  assert(Math.hypot(laneX-bench.seatX,laneZ-bench.seatZ)>3.65);
   assert((bench.x-bench.seatX)*Math.sin(bench.heading)-
     (bench.z-bench.seatZ)*Math.cos(bench.heading)>.6);
 });
