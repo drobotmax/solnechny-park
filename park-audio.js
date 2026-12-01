@@ -1,4 +1,4 @@
-// Recorded one-shots and continuous layers share the same output and mute policy.
+// Recorded sounds, zoo calls and continuous layers share the same output and mute policy.
 (function (root) {
   'use strict';
 
@@ -36,13 +36,13 @@
     return { volume, pan:clamp(right/Math.max(3,distance)*.87,-.87,.87) };
   }
 
-  function create(music) {
+  function create(music, zoo) {
     let ctx=null, master=null, world=null, wildlife=null, fx=null, media=null;
     let resuming=null;
     let enabled=true, audible=false, visible=true, volume=.82, ambience=.72;
     let ear={x:0,y:1.6,z:0,yaw:0}, epoch=0;
     const library=new Map(), voices=new Set(), playing=new Map(), wanted=new Map();
-    const variation=new Map(), deferred=new Map();
+    const variation=new Map(), deferred=new Map(), zooBuffers=new Map();
 
     function ready() { return audible && ctx?.state==='running'; }
 
@@ -169,18 +169,18 @@
       item.source.disconnect();item.gain.disconnect();item.stereo?.disconnect();
     }
 
-    function trigger(key, spec, buffer, pan, level, rate) {
+    function trigger(key, bus, buffer, pan, level, rate, position) {
       if (!buffer || !ready() || voices.size>=16) return false;
-      if (spec[1]==='wildlife' && !ambience) return false;
+      if (bus==='wildlife' && !ambience) return false;
       let same=0, natural=0;
       for (const item of voices) {
         if (item.key===key) same++;
         if (item.bus==='wildlife') natural++;
       }
-      if (spec[1]==='wildlife'&&(same>0||natural>=5)) return false;
+      if (bus==='wildlife'&&(same>0||natural>=5)) return false;
       if (same>=3) return false;
-      const item=connect(buffer,spec[1],pan,rate), t=ctx.currentTime;
-      item.key=key;item.bus=spec[1];
+      const item=connect(buffer,bus,pan,rate), t=ctx.currentTime;
+      item.key=key;item.bus=bus;item.position=position;
       item.gain.gain.linearRampToValueAtTime(level,t+.009);
       item.source.onended=()=>{voices.delete(item);disconnect(item);};
       voices.add(item);
@@ -202,16 +202,52 @@
       for (let i=1;!cached && i<count;i++) {
         cached=library.get(file(key,(index+i)%count))?.buffer;
       }
-      if (cached && ready()) return trigger(key,spec,cached,where.pan,level,rate);
+      if (cached && ready()) return trigger(key,spec[1],cached,where.pan,level,rate);
       if (deferred.has(key)) return false;
       const request={epoch,at:now()};
       deferred.set(key,request);
       Promise.all([cached??desired,resuming??true]).then(([buffer,running])=>{
         if (deferred.get(key)!==request) return;
         deferred.delete(key);
-        if (running && request.epoch===epoch && now()-request.at<260) trigger(key,spec,buffer,where.pan,level,rate);
+        if (running && request.epoch===epoch && now()-request.at<260) trigger(key,spec[1],buffer,where.pan,level,rate);
       });
       return true;
+    }
+
+    function zooVoice(animal) {
+      if (!ready() || !ambience || !zoo) return false;
+      const kind=animal.species, profile=zoo.voices[kind];
+      const where=spatial(animal,ear,profile.range);
+      const level=profile.volume*where.volume;
+      if (level<.004) return false;
+
+      let buffer=zooBuffers.get(kind);
+      if (!buffer) {
+        const sampleRate=24000, samples=zoo.voice(kind,sampleRate);
+        buffer=ctx.createBuffer(1,samples.length,sampleRate);
+        buffer.getChannelData(0).set(samples);
+        zooBuffers.set(kind,buffer);
+      }
+      const position={at:animal,profile,pan:where.pan,level};
+      return trigger('zoo-'+kind,'wildlife',buffer,where.pan,level,.96+Math.random()*.08,position);
+    }
+
+    function listener(x,y,z,yaw) {
+      ear={x,y,z,yaw};
+      for (const item of voices) {
+        const position=item.position;
+        if (!position) continue;
+        const where=spatial(position.at,ear,position.profile.range);
+        const level=where.volume*position.profile.volume;
+        if (Math.abs(level-position.level)>.0005) {
+          item.gain.gain.setTargetAtTime(level,ctx.currentTime,.035);
+          position.level=level;
+        }
+        if (Math.abs(where.pan-position.pan)>.005) {
+          item.stereo?.pan.setTargetAtTime(where.pan,ctx.currentTime,.035);
+          position.pan=where.pan;
+        }
+      }
     }
 
     function follow(item, level, pan, rate) {
@@ -259,8 +295,7 @@
       });
     }
 
-    return {configure,unlock,ready,prime,shot,layer,
-      listener:(x,y,z,yaw)=>{ear={x,y,z,yaw};},
+    return {configure,unlock,ready,prime,shot,layer,listener,zooVoice,
       stats:()=>({voices:voices.size,loops:[...playing.keys()],decoded:[...library.values()].filter(v=>v.buffer).length})};
   }
 

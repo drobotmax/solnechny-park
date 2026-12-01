@@ -2070,7 +2070,7 @@
 
   // ---------------------------------------------------------------- sound ---
 
-  var parkAudio=ParkAudio.create(doomMusic), mixAt=0, warmedAudio=false;
+  var parkAudio=ParkAudio.create(doomMusic,ParkZoo), mixAt=0, warmedAudio=false;
   var audioRays=[[1,0],[-1,0],[0,1],[0,-1],[.707,.707],[-.707,.707],[-.707,-.707],[.707,-.707]];
   var shoreRanges=[4,11,23,39];
   var plazaAudio=[{x:26,z:-345},{x:-64,z:-275},{x:86,z:-365}];
@@ -3420,6 +3420,9 @@
     if (inPark() && !surviving) {
       Dogs.update(dogs, dt, car);
       ParkZoo.update(zoo,dt);
+      if (!doomMode && game.mode!=='survival' && parkAudio.ready() && state.environmentVolume>0) {
+        ParkZoo.soundTick(zoo,dt,car,parkAudio.zooVoice);
+      }
       dogSoundTick(dt);
       SmallWildlife.update(smallWildlife, dt, car, dogs.dogs, smallBirdCall, !doomMode);
       if (!doomMode) { forestTick(dt); jaySoundTick(dt); }
@@ -4191,7 +4194,7 @@
       loadImage('park/ground.png?v=20261020-approach2'),
       loadImage('park/albedo.jpg'),
       fetch('park/scans.json').then(function (r) { if (!r.ok) throw new Error('scans.json ' + r.status); return r.json(); }),
-      fetch('park/stream-manifest.json?v=20261201-errands').then(function(r) {if(!r.ok) throw new Error('stream manifest '+r.status);return r.json();}),
+      fetch('park/stream-manifest.json?v=20261201-zoo-voices').then(function(r) {if(!r.ok) throw new Error('stream manifest '+r.status);return r.json();}),
       loadImage('park/recorded-asphalt.webp').catch(function () { return null; }),
       loadImage('park/bark-relief.webp').catch(function () { return null; }),
       loadImage('park/woodland-floor.webp').catch(function () { return null; }),
