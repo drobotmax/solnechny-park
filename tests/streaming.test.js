@@ -58,6 +58,17 @@ test('all shipped mesh sectors decode with bounded indices and valid metadata',(
   if(mesh.forestLod)assert(mesh.forestLod.trunkVertices<=mesh.n,entry.id);
  }
 });
+test('forest sectors kept for walks opened before an update retain their original URLs and bytes',()=>{
+ const crypto=require('node:crypto'),path=require('node:path');
+ const manifest=require('../park/stream-manifest.json');
+ for(const mesh of manifest.meshes.filter(entry=>entry.previousSrc)) {
+  assert.equal(mesh.kind,'forest');
+  assert.notEqual(mesh.previousSrc,mesh.src);
+  const file=fs.readFileSync(path.join(__dirname,'..',mesh.previousSrc));
+  const hash=crypto.createHash('sha256').update(file).digest('hex').slice(0,16);
+  assert.equal(mesh.previousSrc,'park/stream/'+hash+'.bin.gz',mesh.id);
+ }
+});
 test('published stroller scan and packed model omit the baby face',()=>{
  const raw=zlib.gunzipSync(fs.readFileSync(require.resolve('../karasunsky.spz')));
  assert.equal(raw.readUInt32LE(8),631667);

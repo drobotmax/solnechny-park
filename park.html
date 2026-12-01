@@ -115,7 +115,7 @@
   body.calibration #visitDetails { display: none; }
 </style>
 <link rel="stylesheet" href="park-menu.css?v=20261129-photo">
-<link rel="stylesheet" href="park-photo.css?v=20261129-photo">
+<link rel="stylesheet" href="park-photo.css?v=20261201-living-park">
 <link rel="stylesheet" href="park-world.css?v=20261130-controls">
 </head>
 <body class="menu-open">
@@ -131,10 +131,6 @@
     <div id="outingTask" role="status" hidden></div>
     <div id="outingRaceClock" aria-hidden="true" hidden></div>
     <button id="outingChallengeControl" type="button" hidden></button>
-    <div id="outingPhotoTools" hidden>
-      <button id="photoOpen" type="button" title="F">Камера</button>
-      <button id="photoAlbumOpen" type="button" aria-haspopup="dialog">Альбом</button>
-    </div>
     <div id="outingReel" hidden>
       <label>Подмотка <progress id="outingLineProgress" max="1" value="0"></progress></label>
       <label>Натяжение <progress id="outingTension" max="1" value="0"></progress></label>
@@ -142,6 +138,11 @@
     <div id="outingHelp" class="help dim">WASD / стрелки · Shift — бег · E — действие</div>
   </div>
   <div class="big speed-line"><span id="speed">0</span> <span class="dim">км/ч</span></div>
+  <div id="outingPhotoTools" hidden>
+    <button id="photoOpen" type="button" title="F">Камера</button>
+    <button id="photoAlbumOpen" type="button" aria-haspopup="dialog">Альбом</button>
+    <span id="feedingPhotoHint" role="status" hidden></span>
+  </div>
   <div id="milkBlock">
     <div id="milkRow"><span>Молоко</span><span><span id="milkS">60</span> с · найдено <span id="found">0</span></span></div>
     <div class="bar" id="milkBar"><i></i></div>
@@ -303,6 +304,8 @@
           <h2>Место старта</h2>
           <div class="menu-destinations">
             <button type="button" data-start-tour="safari" data-game-start disabled><strong>Сафари</strong><span>Доставка у зоопарка</span></button>
+            <button type="button" data-start-tour="feeding" data-game-start disabled><strong>Кормление слона</strong><span>Снимок у вольера</span></button>
+            <button type="button" data-start-tour="evening" data-game-start disabled><strong>Вечер у воды</strong><span>От «Хуторка» к причалу</span></button>
             <button type="button" data-start-tour="rentals" data-game-start disabled><strong>Прокат</strong><span>Машинки и велосипед</span></button>
             <button type="button" data-start-tour="boats" data-game-start disabled><strong>Причал</strong><span>Лодка и катамаран</span></button>
             <button type="button" data-start-tour="catamarans" data-game-start disabled><strong>Катамараны у моста</strong><span>Стоянка у Дома вверх дном</span></button>
@@ -373,11 +376,11 @@
 <script src="park-khutorok-toilet.js?v=20261028-khutorok-toilet4"></script>
 <script src="park-khutorok-lane.js?v=20261028-khutorok-toilet4"></script>
 <script src="park-suspension-bridge.js?v=20261102"></script>
-<script src="park-zoo.js?v=20261201-zoo-voices"></script>
+<script src="park-zoo.js?v=20261201-living-park"></script>
 <script src="park-challenges.js?v=20261129-quests"></script>
 <script src="park-water.js?v=20261201-packed-shore"></script>
-<script src="park-photo.js?v=20261201-packed-shore"></script>
-<script src="park-venues.js?v=20261201-errands"></script>
+<script src="park-photo.js?v=20261201-living-park"></script>
+<script src="park-venues.js?v=20261201-living-park"></script>
 <script src="park-survival.js?v=20261130-controls"></script>
 <script src="park-outing.js?v=20261201-visitors"></script>
 <script src="park-opposite-bank.js?v=20261129-shore3"></script>
@@ -391,20 +394,22 @@
 <script src="park-ferris.js?v=20261129-surfaces"></script>
 <script src="park-east-courts.js?v=20261128-layout4"></script>
 <script src="park-facades.js?v=20261129-surfaces"></script>
-<script src="park-meshes.js?v=20261201-woodland"></script>
+<script src="park-meshes.js?v=20261201-living-park"></script>
 <script src="park-mesh-format.js?v=20261201-packed-shore"></script>
 <script src="park-stroller.js?v=20261023-stroller1"></script>
-<script src="park-atmosphere.js?v=20261201-woodland"></script>
+<script src="park-atmosphere.js?v=20261201-living-park"></script>
 <script src="park-performance.js?v=20261201-packed-shore"></script>
 <script src="park-streaming.js?v=20261201-packed-shore"></script>
 <script src="small-wildlife.js?v=20261021-small-animals"></script>
-<script src="park-audio.js?v=20261201-zoo-voices"></script>
+<script src="park-audio.js?v=20261201-living-park"></script>
 <script src="park-gaussians.js?v=20261201-packed-shore"></script>
 <script src="park-wake.js?v=20261128-water-detail"></script>
-<script src="park-photo-ui.js?v=20261129-photo"></script>
+<script src="park-photo-ui.js?v=20261201-living-park"></script>
 <script src="park-world-ui.js?v=20261130-controls"></script>
 <script src="park-groundcover.js?v=20261201-woodland"></script>
 <script src="park-visitor-places.js?v=20261201-errands"></script>
-<script src="park.js?v=20261201-zoo-voices"></script>
+<script src="park-zoo-feeding.js?v=20261201-living-park"></script>
+<script src="park-surface-details.js?v=20261201-living-park"></script>
+<script src="park.js?v=20261201-living-park"></script>
 </body>
 </html>

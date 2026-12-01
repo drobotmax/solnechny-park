@@ -9,6 +9,13 @@
     {id:'gull',title:'Чайка над водой',hint:'Дождись, когда чайка взлетит с буйка'},
     {id:'pier',title:'Причал с воды',hint:'Возьми лодку или катамаран, отплыви к метке и сними причал целиком'}
   ];
+  const feedingTask = {id:'elephant-feeding',title:'Слон берёт ветку',
+    hint:'Дождись смотрителя у северной ограды и сними ветку в хоботе слона'};
+
+  function atFeedingRail(actor, start) {
+    // The north apron looks through the open railing, clear of the covered shelter.
+    return actor.z <= start.z+5.45 && Math.hypot(actor.x-start.x,actor.z-start.z) <= 10;
+  }
 
   function course(dock, buoy, local) {
     const at = (across,along) => local(dock,across,-along);
@@ -55,6 +62,18 @@
   function grade(id, route, frame) {
     const {actor,mode,view,projection,time,bird} = frame;
     function shot(hint, points = []) { return {ready:!hint,hint,points}; }
+    if (id === feedingTask.id) {
+      if (!frame.rail || !atFeedingRail(actor,frame.rail) || (mode!=='walk' && mode!=='free')) {
+        return shot('Подойди к северной ограде у слонов');
+      }
+      const moment=frame.feeding;
+      if (!moment) return shot('Дождись смотрителя с тележкой');
+      const head=project(view,projection,moment.head,.45), branch=project(view,projection,moment.branch,.20);
+      const points=[head,branch];
+      if (!inFrame(head) || !inFrame(branch) || head.rx<.023) return shot('Возьми в кадр голову слона и ветку',points);
+      if (!moment.taking) return shot('Дождись, когда слон возьмёт ветку',points);
+      return shot(null,points);
+    }
     if (id === 'pier') {
       if (mode !== 'sail') return shot('Этот кадр снимают с лодки или катамарана');
       if (distance(actor,route.water) > route.water.range) return shot('Отплыви к метке со стороны воды');
@@ -80,7 +99,7 @@
     return shot('Наведи камеру на цель');
   }
 
-  const api = {tasks,course,buoyLift,gullPose,lensFov,project,grade};
+  const api = {tasks,feedingTask,atFeedingRail,course,buoyLift,gullPose,lensFov,project,grade};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ParkPhoto = api;
 })(typeof window !== 'undefined' ? window : globalThis);

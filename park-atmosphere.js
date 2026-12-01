@@ -1,8 +1,104 @@
-// Procedural daylight and tree shade; no external textures or render targets.
+// Procedural sky, grounded shade and the progression from daylight to dusk.
 (function (root) {
   'use strict';
+  const duration = 165;
+  const early = 60;
+  const clamp = value => Math.max(0,Math.min(1,value));
+  function ease(a,b,value) {
+    const t=clamp((value-a)/(b-a));
+    return t*t*(3-2*t);
+  }
+  function sampleEvening(seconds) {
+    const progress=clamp(seconds/duration);
+    const warmth=ease(.08,.58,progress);
+    const dusk=ease(.51,1,progress);
+    const shadow=ease(.04,.77,progress);
+    const height=.82-.67*ease(.05,.95,progress), length=Math.hypot(.45,height,.32);
+    return {progress,warmth,dusk,shadow,sun:[-.45/length,height/length,-.32/length],
+      daylight:1-.78*dusk, light:1-.39*dusk, background:[
+        .76+.14*warmth-.69*dusk,.83-.25*warmth-.38*dusk,.87-.41*warmth-.13*dusk]};
+  }
+  function eveningClock() {
+    let seconds=0;
+    return {
+      tick(dt,walking) { if (walking) seconds=Math.min(duration,seconds+Math.min(.1,Math.max(0,dt))); },
+      startEarly() { seconds=early; },
+      reset() { seconds=0; },
+      time() { return seconds; },
+      sample() { return sampleEvening(seconds); }
+    };
+  }
+
+  // The last two posts stand on the forecourt and clear of the pier's deck.
+  const shoreLamps = [
+    [155.3,-250.0,3.25],[172.9,-250.2,3.25],[191.7,-250.1,3.25],
+    [207.9,-247.9,3.25],[220.1,-241.8,3.0],[221.5,-237.9,3.0]
+  ];
+  function buildShoreLamps(Geometry) {
+    const g=new Geometry();
+    for (const [i,[x,z,y]] of shoreLamps.entries()) {
+      g.beam([x,.04,z],[x,y,z],.050,[.16,.18,.16],2,7);
+      g.beam([x,.04,z],[x,.60,z],.078,[.16,.18,.16],2,7);
+      g.beam([x,y-.18,z],[x,y-.13,z],.16,[.22,.24,.20],2,8);
+      g.beam([x,y-.13,z],[x,y+.09,z],.137,[.86,.74,.55],25+i,8);
+      g.beam([x,y+.09,z],[x,y+.17,z],.18,[.24,.25,.20],2,8);
+      for (const [dx,dz] of [[.11,.11],[-.11,.11],[-.11,-.11],[.11,-.11]]) {
+        g.beam([x+dx,y-.14,z+dz],[x+dx,y+.10,z+dz],.016,[.18,.19,.16],2,5);
+      }
+    }
+    return {data:new Float32Array(g.data),n:g.data.length/10};
+  }
+
+  const lighting = `
+    uniform vec3 uSunDirection;
+    uniform vec4 uEvening;
+    vec3 eveningTint(){return mix(vec3(1.),vec3(1.16,.92,.74),uEvening.x*(1.-uEvening.y*.74));}
+    float eveningSwitch(vec2 key,float earliest,float spread){
+      float start=earliest+spread*fract(sin(dot(key,vec2(12.9898,78.233)))*43758.5453);
+      return smoothstep(start,start+.073,uEvening.z);
+    }
+    float shoreLampStrength(float i){
+      float starts=.42+.16*mod(i*5.,7.)/6.;
+      return smoothstep(starts,starts+.075,uEvening.z);
+    }
+    vec3 eveningEmission(vec3 p,float material,vec3 c){
+      if(uEvening.z<=.35)return vec3(0.);
+      if(material>=25.&&material<=30.){
+        return vec3(1.51,.86,.32)*shoreLampStrength(material-25.);
+      }
+      if(material==10.&&p.x>34.&&p.x<68.&&p.z> -325.&&p.z< -305.){
+        return vec3(1.35,.72,.26)*eveningSwitch(floor(p.xz+.25),.42,.21);
+      }
+      bool khutorok=material==3.&&p.x>138.&&p.x<163.&&p.z> -256.&&p.z< -222.
+        &&distance(c,vec3(.19,.29,.29))<.045;
+      if(khutorok){
+        vec2 rel=p.xz-vec2(143.89,-250.94);
+        // The conservatory front follows the long edge of the recorded footprint.
+        float span=(-.16*rel.x-9.57*rel.y)/-211.0232;
+        float width=(3.02*rel.y-22.*rel.x)/-211.0232;
+        vec2 bay=width<.045?vec2(floor((span-.024)/.105),0.):vec2(1.+step(.5,span),1.);
+        float interior=(.62+.31*smoothstep(.42,2.60,p.y))*(.86+.14*sin(p.x*.79+p.z*.57));
+        return vec3(.91,.51,.22)*interior*eveningSwitch(bay,.35,.28);
+      }
+      // Pane faces of the existing waterfront façade with the separate slate roof.
+      // The same material rule runs in the scene mirror, with all real occluders.
+      if(material==3.&&p.x>199.6&&p.x<227.3&&p.z> -231.&&p.z< -202.1&&p.y>1.55){
+        vec2 fromCorner=p.xz-vec2(219.49,-230.51);
+        vec2 edge=normalize(vec2(7.53,22.83));
+        float bankSide=abs(dot(fromCorner,vec2(-edge.y,edge.x)))<.14?1.:0.;
+        float along=bankSide>.5?dot(fromCorner,edge):dot(p.xz-vec2(199.8,-223.71),normalize(vec2(19.69,-6.80)));
+        vec2 bay=vec2(floor((along-.14)/2.4),bankSide+3.);
+        float interior=.61+.39*smoothstep(1.66,3.14,p.y);
+        return vec3(1.03,.59,.26)*interior*eveningSwitch(bay,.44,.19);
+      }
+      bool pathLamp=material==2.&&p.x>107.&&p.x<138.&&p.z> -265.&&p.z< -223.
+        &&p.y>6.25&&distance(c,vec3(.78,.79,.69))<.05;
+      if(pathLamp)return vec3(1.37,.77,.28)*eveningSwitch(floor(p.xz+.25),.43,.15);
+      return vec3(0.);
+    }
+  `;
   const glsl = `
-    const vec3 SUN = normalize(vec3(-.45,.82,-.32));
+    ${lighting}
     float skyHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
     float skyNoise(vec2 p){
       vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
@@ -12,12 +108,17 @@
     vec3 daylightSky(vec3 ray,float time){
       float elevation=max(ray.y,0.);
       vec3 c=mix(vec3(.76,.83,.87),vec3(.23,.48,.75),pow(elevation,.55));
-      float sun=max(dot(ray,SUN),0.);
-      c+=vec3(1.,.82,.55)*(.10*pow(sun,12.)+.65*pow(sun,900.));
+      float sun=max(dot(ray,uSunDirection),0.);
+      float west=max(0.,dot(normalize(vec3(ray.x,.01,ray.z)),normalize(vec3(-.45,.01,-.32))));
+      float warm=uEvening.x, dusk=uEvening.y;
+      vec3 horizon=mix(vec3(.72,.49,.40),vec3(1.,.45,.19),pow(west,4.));
+      vec3 zenith=mix(vec3(.37,.47,.69),vec3(.10,.15,.31),dusk);
+      c=mix(c,mix(horizon,zenith,pow(elevation,.44)),warm);
+      c+=mix(vec3(1.,.82,.55),vec3(1.,.49,.15),warm)*(.10*pow(sun,12.)+.65*pow(sun,900.));
       vec2 p=ray.xz/(elevation+.28)*2.1+vec2(time*.0015,0.);
       float cloud=.57*skyNoise(p)+.28*skyNoise(p*2.03)+.15*skyNoise(p*4.07);
       float cover=smoothstep(.55,.76,cloud)*smoothstep(.01,.16,elevation);
-      return mix(c,vec3(.94,.95,.94),cover*.76);
+      return mix(c,mix(vec3(.94,.95,.94),vec3(.77,.49,.49),warm),cover*.76);
     }
   `;
   const skyVS = `#version 300 es
@@ -71,14 +172,15 @@
 
   // Store maximum canopy occlusion, rather than stacking thousands of shadows
   // into black. One metre of shade follows the same coordinates as the map.
-  function shadowMap(park, trees, size = 1536) {
+  function shadowMap(park, trees, size = 1536, stretch=1) {
     const width = size, height = Math.max(1, Math.round(size * park.h / park.w));
     const data = new Uint8Array(width * height);
     const sx = width / (park.w * park.mpp), sz = height / (park.h * park.mpp);
     for (const [x, z, h, crown] of trees) {
-      const cx = (x + .45 / .82 * h * .65 - park.x0) * sx;
-      const cz = (z + .32 / .82 * h * .65 - park.z0) * sz;
-      const rx = (crown * .95 + h * .06) * sx, rz = crown * .95 * sz;
+      const cx = (x + .45 / .82 * h * .65 * stretch - park.x0) * sx;
+      const cz = (z + .32 / .82 * h * .65 * stretch - park.z0) * sz;
+      const extra=(stretch-1)*h*.13;
+      const rx = (crown * .95 + h * .06 + extra) * sx, rz = (crown * .95 + extra*.65) * sz;
       for (let iy = Math.max(0, Math.floor(cz - rz)); iy <= Math.min(height - 1, Math.ceil(cz + rz)); iy++) {
         for (let ix = Math.max(0, Math.floor(cx - rx)); ix <= Math.min(width - 1, Math.ceil(cx + rx)); ix++) {
           const r = Math.hypot((ix + .5 - cx) / rx, (iy + .5 - cz) / rz);
@@ -94,8 +196,8 @@
   }
 
   // Share one filtered lookup for canopy shade, solid casts and static contacts.
-  function sceneShadeMap(park, trees, casters, contacts, size = 1536) {
-    const canopy=shadowMap(park,trees,size), {width,height}=canopy;
+  function sceneShadeMap(park, trees, casters, contacts, size = 1536, stretch=1) {
+    const canopy=shadowMap(park,trees,size,stretch), {width,height}=canopy;
     const data=new Uint8Array(width*height*3);
     for (let i=0; i<canopy.data.length; i++) data[i*3]=canopy.data[i];
     const sx=park.w*park.mpp/width, sz=park.h*park.mpp/height;
@@ -118,7 +220,7 @@
         const edge=Math.max(0,1-((px-x)**2+(pz-z)**2)/(contactRadius*contactRadius));
         return Math.round(94*edge*edge);
       });
-      const dx=h*.43*.45/.82, dz=h*.43*.32/.82, length2=dx*dx+dz*dz;
+      const dx=h*.43*.45/.82*stretch, dz=h*.43*.32/.82*stretch, length2=dx*dx+dz*dz;
       const feather=Math.max(sx,sz)*.52, margin=radius+feather;
       stamp(x-margin,z-margin,x+dx+margin,z+dz+margin,1,(px,pz)=>{
         const along=Math.max(0,Math.min(1,((px-x)*dx+(pz-z)*dz)/length2));
@@ -128,7 +230,7 @@
       });
     }
     for (const {pts,h} of casters) {
-      const dx=h*.45/.82,dz=h*.32/.82;
+      const dx=h*.45/.82*stretch,dz=h*.32/.82*stretch;
       const edges=pts.map(([ax,az],i)=>{
         const [bx,bz]=pts[(i+1)%pts.length],ex=bx-ax,ez=bz-az,det=dz*ex-dx*ez;
         return {ax,az,ex,ez,inv:Math.abs(det)>1e-8?1/det:0};
@@ -225,7 +327,7 @@
     return {width:size,height:size,data};
   }
 
-  const api = {glsl, skyVS, skyFS, foliageMask, shadowMap, sceneShadeMap, contactMap, earthDetail};
+  const api = {glsl, lighting, skyVS, skyFS, sampleEvening, eveningClock, shoreLamps, buildShoreLamps, foliageMask, shadowMap, sceneShadeMap, contactMap, earthDetail};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ParkAtmosphere = api;
 })(typeof window !== 'undefined' ? window : globalThis);
