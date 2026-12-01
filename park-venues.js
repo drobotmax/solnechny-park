@@ -359,22 +359,25 @@
     return {x:x+dx*d,z:z+dz*d,heading:Math.atan2(dx*sign,-dz*sign),travel:time*speed+offset};
   }
 
-  function createVisitorCrowd(visitors, blocked) {
+  function createVisitorCrowd(visitors, blocked, places=[]) {
     const radius=.28, step=1/60, lane=.35, range=2.1;
     const states=[], byVisitor=new Map();
     const distanceSquared=(x,z,a,b)=>(a-x)**2+(b-z)**2;
     const angleDelta=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
     const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
     const visitorGap=(radius*2)**2;
-    let elapsed=0;
+    const aim=(from,to)=>Math.atan2(to.x-from.x,from.z-to.z);
+    const reservations=new Map();
+    let elapsed=0, clock=0;
 
     for (const visitor of visitors) {
       const start=visitorPose(visitor,0);
       const {x,z,dx,dz,length}=visitor;
       const direction=Math.sin(start.heading)*dx-Math.cos(start.heading)*dz>0 ? 1 : -1;
       const startAlong=(start.x-x)*dx+(start.z-z)*dz;
-      const pose={...start,speed:0,lookYaw:0,strideWeight:0};
-      const state={visitor,pose,direction,stall:0,visible:false};
+      const pose={...start,speed:0,lookYaw:0,strideWeight:0,activity:'walk',
+        sit:0,sip:0,chat:0,orderReach:0,hasCup:false,seatX:start.x,seatZ:start.z,seatY:0};
+      const state={visitor,pose,direction,stall:0,visible:false,nextActivity:1.7+(visitor.id%13)*.43};
       // Search nearby points first. At route crossings several visitors may
       // otherwise pick the same starting position, especially at endpoints.
       for (let offset=0;offset<=Math.ceil(length/.32) && !state.visible;offset++) {
@@ -392,6 +395,262 @@
       }
       if (state.visible) states.push(state);
       byVisitor.set(visitor,state.visible ? pose : null);
+    }
+
+    function clearPath(from,to) {
+      const steps=Math.ceil(Math.hypot(to.x-from.x,to.z-from.z)/.12);
+      for (let i=0;i<=steps;i++) {
+        const t=i/(steps||1);
+        if (blocked(from.x+(to.x-from.x)*t,from.z+(to.z-from.z)*t,radius)) return false;
+      }
+      return true;
+    }
+
+    function occupied(state,x,z,player) {
+      const {pose}=state;
+      function intersects(other,limit) {
+        const after=distanceSquared(x,z,other.x,other.z);
+        return after<limit && after<=distanceSquared(pose.x,pose.z,other.x,other.z);
+      }
+      return (player && intersects(player,(radius+(player.radius??.30))**2)) ||
+        states.some(other=>other!==state && intersects(other.pose,visitorGap));
+    }
+
+    function setPhase(state,phase) {
+      state.pose.activity=phase;
+      state.task.age=0;
+      state.task.wait=0;
+      state.task.bestRemaining=Infinity;
+    }
+
+    function assign(state,kind,points,details) {
+      state.task={kind,points,index:0,entry:{x:state.pose.x,z:state.pose.z},age:0,wait:0,...details};
+      setPhase(state,kind+'Approach');
+    }
+
+    function findPlace(state) {
+      const {pose}=state;
+      let best=null, length=5.2**2;
+      for (const place of places) {
+        if (reservations.has(place.id) || !['bench','coffee'].includes(place.kind)) continue;
+        const points=[...(place.via||[]),place];
+        const gap=distanceSquared(pose.x,pose.z,points[0].x,points[0].z);
+        if (gap>=length || !points.every((point,i)=>clearPath(points[i-1]||pose,point))) continue;
+        let seat=null, protectedSeat=false;
+        if (place.kind==='bench') {
+          seat={x:place.seatX,z:place.seatZ};
+          if (!Number.isFinite(seat.x) || !Number.isFinite(seat.z)) continue;
+          protectedSeat=!!place.protectedSeat && distanceSquared(place.x,place.z,seat.x,seat.z)<=.95**2;
+          if (!protectedSeat && !clearPath(place,seat)) continue;
+        }
+        best={place,points,seat,protectedSeat};
+        length=gap;
+      }
+      if (!best) return false;
+      const {place,points,seat,protectedSeat}=best;
+      if (seat) {
+        pose.seatX=seat.x;
+        pose.seatZ=seat.z;
+        pose.seatY=place.seatY??.44;
+      }
+      assign(state,place.kind,points,{place,seat,protectedSeat});
+      pose.activityPlace=place.id;
+      reservations.set(place.id,state);
+      return true;
+    }
+
+    function findPartner(state,player) {
+      if (clock<9) return false;
+      const {pose,visitor}=state;
+      if (player && distanceSquared(pose.x,pose.z,player.x,player.z)<2.0**2) return false;
+      for (const other of states) {
+        if (other===state || other.task || other.pendingRelease || clock<other.nextActivity-.5) continue;
+        const gap=distanceSquared(pose.x,pose.z,other.pose.x,other.pose.z);
+        if (gap<.68**2 || gap>2.5**2) continue;
+        const project=(other.pose.x-pose.x)*visitor.dx+(other.pose.z-pose.z)*visitor.dz;
+        const sign=project>=0 ? 1 : -1;
+        const x=(pose.x+other.pose.x)*.5,z=(pose.z+other.pose.z)*.5;
+        for (const side of [-state.direction,state.direction]) {
+          const off=.99, half=.50;
+          const cx=x-visitor.dz*side*off,cz=z+visitor.dx*side*off;
+          const a={x:cx-visitor.dx*sign*half,z:cz-visitor.dz*sign*half};
+          const b={x:cx+visitor.dx*sign*half,z:cz+visitor.dz*sign*half};
+          if (!clearPath(pose,a) || !clearPath(other.pose,b) ||
+              occupied(state,a.x,a.z,player) || occupied(other,b.x,b.z,player)) continue;
+          assign(state,'chat',[a],{partner:other,voice:0});
+          assign(other,'chat',[b],{partner:state,voice:1});
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function nextErrand(state,player) {
+      if (clock<state.nextActivity || state.task || state.pendingRelease) return;
+      state.nextActivity=clock+1.1+(state.visitor.id%7)*.24;
+      if (player && distanceSquared(state.pose.x,state.pose.z,player.x,player.z)<1.65**2) return;
+      if (!findPlace(state)) findPartner(state,player);
+    }
+
+    function releasePlace(state,place) {
+      if (place && reservations.get(place.id)===state) reservations.delete(place.id);
+    }
+
+    function clearedPlace(pose,{place,seat}) {
+      return pose.sit===0 && distanceSquared(pose.x,pose.z,place.x,place.z)>=1 &&
+        (!seat || distanceSquared(pose.x,pose.z,seat.x,seat.z)>=1);
+    }
+
+    function finishTask(state) {
+      if (state.task.place) {
+        if (clearedPlace(state.pose,state.task)) releasePlace(state,state.task.place);
+        else state.pendingRelease=state.task;
+      }
+      state.nextActivity=clock+9+(state.visitor.id%7)*1.17;
+      state.task=null;
+      state.pose.activity='walk';
+      state.pose.activityPlace=null;
+      if (state.pose.hasCup) state.cupUntil=clock+8;
+    }
+
+    function leave(state) {
+      const {task}=state;
+      const last=Math.min(task.index-1,task.points.length-2);
+      task.points=[...task.points.slice(0,last+1).reverse(),task.entry];
+      task.index=0;
+      setPhase(state,task.kind==='chat' ? 'return' : task.kind+'Leave');
+    }
+
+    function endChat(state) {
+      const partner=state.task.partner;
+      leave(state);
+      if (partner.task?.partner===state && !['return','walk'].includes(partner.pose.activity)) leave(partner);
+    }
+
+    function stepTo(state,target,player) {
+      const {pose,visitor}=state, remaining=Math.hypot(pose.x-target.x,pose.z-target.z);
+      if (remaining<.014) return {moved:0,done:true,heading:pose.heading};
+      const angle=aim(pose,target), stride=Math.min(remaining,visitor.speed*step);
+      for (const turn of [0,.53,-.53,1.1,-1.1,1.56,-1.56]) {
+        const heading=angle+turn;
+        const x=pose.x+Math.sin(heading)*stride,z=pose.z-Math.cos(heading)*stride;
+        if (blocked(x,z,radius) || occupied(state,x,z,player)) continue;
+        pose.x=x;
+        pose.z=z;
+        return {moved:stride,done:false,heading};
+      }
+      return {moved:0,done:false,heading:angle};
+    }
+
+    function seatTransition(state,player,weight) {
+      const {pose,task}=state;
+      const {place,seat}=task;
+      const x=place.x+(seat.x-place.x)*weight,z=place.z+(seat.z-place.z)*weight;
+      // Protected anchors identify the seat of the bench itself. Only the
+      // short sitting motion may enter that furniture, never a walking step.
+      if ((!task.protectedSeat && blocked(x,z,radius)) || occupied(state,x,z,player)) return;
+      pose.x=x;
+      pose.z=z;
+      pose.sit=weight;
+    }
+
+    function alternateExit(state,player) {
+      const {pose,visitor,task}=state;
+      const {x,z,dx,dz,length}=visitor;
+      const along=(pose.x-x)*dx+(pose.z-z)*dz;
+      for (const offset of [0,1,-1,2,-2]) {
+        const d=clamp(along+offset,0,length);
+        const target={x:x+dx*d,z:z+dz*d};
+        if (!occupied(state,target.x,target.z,player) && clearPath(pose,target)) {
+          task.points=[target];
+          task.index=0;
+          task.bestRemaining=Infinity;
+          break;
+        }
+      }
+      task.wait=0;
+    }
+
+    function tickTask(state,player) {
+      const {task,pose}=state;
+      task.age+=step;
+      let moved=0,heading=pose.heading;
+      const phase=pose.activity;
+      const approach=phase.endsWith('Approach');
+      const leaving=phase.endsWith('Leave')||phase==='return';
+      if (phase==='benchLeave' && pose.sit>0) {
+        heading=task.place.heading??pose.heading;
+        seatTransition(state,player,Math.max(0,pose.sit-step*2.6));
+      } else if (approach||leaving) {
+        const target=task.points[task.index], route=stepTo(state,target,player);
+        moved=route.moved;
+        heading=route.heading;
+        const remaining=Math.hypot(target.x-pose.x,target.z-pose.z);
+        // Measure time without forward progress, even when sidestepping a blockage.
+        if (remaining<task.bestRemaining-.06) {
+          task.bestRemaining=remaining;
+          task.wait=0;
+        } else task.wait+=step;
+        if (route.done) {
+          task.index++;
+          task.wait=0;
+          task.bestRemaining=Infinity;
+          if (task.index===task.points.length) {
+            if (leaving) finishTask(state);
+            else setPhase(state,{bench:'sit',coffee:'coffeeOrder',chat:'chatWait'}[task.kind]);
+          }
+        } else if (approach && task.wait>8) {
+          if (task.kind==='chat') endChat(state);
+          else leave(state);
+        } else if (leaving && task.wait>7) alternateExit(state,player);
+      } else if (phase==='sit') {
+        heading=task.place.heading??pose.heading;
+        if (pose.sit<1) seatTransition(state,player,Math.min(1,pose.sit+step*2.6));
+        if (task.age>5.8) leave(state);
+      } else if (phase==='coffeeOrder'||phase==='coffeeDrink') {
+        heading=task.place.heading??pose.heading;
+        if (phase==='coffeeOrder' && task.age>1.4) {
+          pose.hasCup=true;
+          setPhase(state,'coffeeDrink');
+        } else if (phase==='coffeeDrink' && task.age>5.2) leave(state);
+      } else {
+        heading=aim(pose,task.partner.pose);
+        if (phase==='chatWait' && ['chatWait','chat'].includes(task.partner.pose.activity)) setPhase(state,'chat');
+        if (phase==='chat' && task.age>4.8 || phase==='chatWait' && task.age>5.0) endChat(state);
+      }
+      if (leaving && task.place && clearedPlace(pose,task)) releasePlace(state,task.place);
+      return {moved,heading};
+    }
+
+    function finishTick(state, moved, heading, player) {
+      const {pose,visitor,task}=state;
+      const phase=pose.activity, age=task?.age??0;
+      if (state.pendingRelease && clearedPlace(pose,state.pendingRelease)) {
+        releasePlace(state,state.pendingRelease.place);
+        state.pendingRelease=null;
+      }
+      if (state.cupUntil && clock>=state.cupUntil) {
+        pose.hasCup=false;
+        state.cupUntil=null;
+      }
+      const walkingSip=state.cupUntil && (state.cupUntil-clock)%3.9>2.9;
+      const sip=pose.hasCup && (phase==='coffeeDrink' && (age>.7 && age<1.9 || age>3.05 && age<4.25) || walkingSip);
+      const chat=phase==='chat' ? (.32+.68*Math.max(0,Math.sin(age*3.6+task.voice*Math.PI))) : 0;
+      const reach=phase==='coffeeOrder' ? clamp((age-.80)/.28,0,1) : 0;
+      pose.orderReach+=(reach-pose.orderReach)*.13;
+      pose.sip+=((sip?1:0)-pose.sip)*.11;
+      pose.chat+=(chat-pose.chat)*.09;
+      pose.speed=moved/step;
+      pose.travel+=moved;
+      const strideWeight=clamp(pose.speed/visitor.speed,0,1);
+      pose.strideWeight+=(strideWeight-pose.strideWeight)*.1;
+      pose.heading+=angleDelta(pose.heading,heading)*.115;
+      let look=0;
+      if (player && distanceSquared(pose.x,pose.z,player.x,player.z)<2.65**2 && phase!=='chat') {
+        const toward=angleDelta(pose.heading,Math.atan2(player.x-pose.x,pose.z-player.z));
+        look=clamp(toward,-.92,.92)*clamp((2.2-Math.abs(toward))/.65,0,1);
+      }
+      pose.lookYaw+=(look-pose.lookYaw)*.085;
     }
 
     function tick(state, player) {
@@ -462,24 +721,22 @@
         state.direction*=-1;
         state.stall=0;
       }
-      pose.speed=moved/step;
-      pose.travel+=moved;
-      const strideWeight=clamp(pose.speed/speed,0,1);
-      pose.strideWeight+=(strideWeight-pose.strideWeight)*.1;
-      pose.heading+=angleDelta(pose.heading,heading)*.115;
-      let look=0;
-      if (player && distanceSquared(pose.x,pose.z,player.x,player.z)<2.65**2) {
-        const toward=angleDelta(pose.heading,Math.atan2(player.x-pose.x,pose.z-player.z));
-        look=clamp(toward,-.92,.92)*clamp((2.2-Math.abs(toward))/.65,0,1);
-      }
-      pose.lookYaw+=(look-pose.lookYaw)*.085;
+      finishTick(state,moved,heading,player);
     }
 
     return {
       update(dt,player) {
         elapsed+=clamp(dt,0,.25);
         while (elapsed+1e-10>=step) {
-          for (const state of states) tick(state,player);
+          clock+=step;
+          for (const state of states) {
+            nextErrand(state,player);
+            if (!state.task) tick(state,player);
+            else {
+              const {moved,heading}=tickTask(state,player);
+              finishTick(state,moved,heading,player);
+            }
+          }
           elapsed-=step;
         }
       },

@@ -5,6 +5,7 @@ const C={white:[.89,.88,.81],wood:[.43,.28,.16],green:[.16,.34,.16],dark:[.13,.1
 const bed=[[29.7,-295.7],[35.5,-274.5],[30.2,-272.9],[25.3,-292.3]];
 const avenue=[[27.6,-327.78],[36.04,-295],[41,-274],[44.3,-256]];
 const trees=[[22.3,-316.0,17,6.0],[28.5,-285.0,18,6.2],[33.5,-269.0,17,5.6]];
+const benchHeading=-.24;
 const benches=[[28.3,-301.6],[35.3,-271.4]],notice=[35.4,-267],bin=[37.1,-270.4];
 const cafe={a:[44,-284],angle:Math.atan2(-32,-7),length:Math.hypot(32,7),start:-14.2,entrance:{u:-3,width:4.8,doorWidth:3.4},planters:[-12,-7.4,...Array.from({length:7},(_,i)=>1.4+i*4.6)]};
 function local(x,z){const dx=x-cafe.a[0],dz=z-cafe.a[1],c=Math.cos(cafe.angle),s=Math.sin(cafe.angle);return [dx*c+dz*s,-dx*s+dz*c];}
@@ -52,7 +53,7 @@ function flowerRibbon(t,a,b,n,rows=2){
   }
  }
 }
-function bench(g,x,z){const t=frame(g,x,z,-.24);for(let i=0;i<4;i++){t.box(0,.45,-.21+i*.12,1.95,.065,.095,C.wood,12);t.box(0,.64+i*.115,.24,1.95,.075,.06,C.wood,12);}for(const u of [-.75,.75]){t.beam([u,.03,-.16],[u,.46,-.16],.045);t.beam([u,.03,.19],[u,1.04,.27],.045);}}
+function bench(g,x,z){const t=frame(g,x,z,benchHeading);for(let i=0;i<4;i++){t.box(0,.45,-.21+i*.12,1.95,.065,.095,C.wood,12);t.box(0,.64+i*.115,.24,1.95,.075,.06,C.wood,12);}for(const u of [-.75,.75]){t.beam([u,.03,-.16],[u,.46,-.16],.045);t.beam([u,.03,.19],[u,1.04,.27],.045);}}
 function garden(g){const t=frame(g);
  // Clad the existing foreground bed, then continue with a separate bed and a bench gap.
  stoneEdge(g,[20.5,-329],[27,-304]);flowerRibbon(t,[20.5,-327.5],[26.7,-305],40);
@@ -129,6 +130,6 @@ function applyGround(cats,park){const posts=[-316,-306].flatMap(z=>[7,13,19].map
   if(Math.abs(x-notice[0])<1.60&&Math.abs(z-notice[1])<1.15||Math.abs(x-bin[0])<.34&&Math.abs(z-bin[1])<.34||lamps.some(p=>Math.hypot(x-p[0],z-p[1])<.23))cats[index]=77;
  }
 }
-const api={bed,trees,benches,notice,bin,lamps,cafe,facadeDoors,local,world,planterAt,pathDistance,clearsTree,garden,cafeDetails,applyGround};
+const api={bed,trees,benches,benchHeading,notice,bin,lamps,cafe,facadeDoors,local,world,planterAt,pathDistance,clearsTree,garden,cafeDetails,applyGround};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.ParkAvenueGardens=api;
 })(typeof window!=='undefined'?window:globalThis);

@@ -4191,7 +4191,7 @@
       loadImage('park/ground.png?v=20261020-approach2'),
       loadImage('park/albedo.jpg'),
       fetch('park/scans.json').then(function (r) { if (!r.ok) throw new Error('scans.json ' + r.status); return r.json(); }),
-      fetch('park/stream-manifest.json?v=20261201-packed-shore').then(function(r) {if(!r.ok) throw new Error('stream manifest '+r.status);return r.json();}),
+      fetch('park/stream-manifest.json?v=20261201-errands').then(function(r) {if(!r.ok) throw new Error('stream manifest '+r.status);return r.json();}),
       loadImage('park/recorded-asphalt.webp').catch(function () { return null; }),
       loadImage('park/bark-relief.webp').catch(function () { return null; }),
       loadImage('park/woodland-floor.webp').catch(function () { return null; }),
@@ -4508,21 +4508,29 @@
       ParkAvenueJunction.avenue,[[40,-198],[50,-194],[60,-189],[65,-159],[70,-139]],
       [[30,-83],[60,-81],[81,-82],[110,-84],[139,-88]],ParkIsland.forestWalk,waterfront
     ],blockedCircle);
-    visitorCrowd=ParkVenues.createVisitorCrowd(visitors,blockedCircle);
+    var visitorPlaces=ParkVisitorPlaces.build(venues,blockedCircle,meshEntries);
+    visitorCrowd=ParkVenues.createVisitorCrowd(visitors,blockedCircle,visitorPlaces);
     function visitorNearby(x,z) {
+      var nearest=null, gap=1.35*1.35;
       for (var visitor of visitors) {
         var pose=visitorCrowd.pose(visitor);
-        if (!pose || Math.hypot(x-pose.x,z-pose.z)>1.35) continue;
-        return pose.x>180 ? 'Рыбаки обычно собираются у дальнего буйка.' : pose.z<-300
-          ? 'За каруселями по аллее будет «Тропиканка», чуть дальше тир.'
-          : 'На мини-карте розовыми отмечены аттракционы, золотыми кафе.';
+        if (!pose) continue;
+        var distance=(x-pose.x)**2+(z-pose.z)**2;
+        if (distance<=gap) { nearest=pose;gap=distance; }
       }
-      return null;
+      if (!nearest) return null;
+      if (nearest.sit>.4) return 'Хорошая скамейка. Отсюда всю аллею видно.';
+      if (nearest.hasCup) return 'Кофе ещё горячий. Я взял его в окошке у дорожки.';
+      if (nearest.activity==='coffeeOrder') return 'Жду свой кофе. Здесь быстро готовят.';
+      if (nearest.activity==='chat') return 'Мы как раз решаем, куда дальше. Может, к причалу?';
+      return nearest.x>180 ? 'Рыбаки обычно собираются у дальнего буйка.' : nearest.z<-300
+        ? 'За каруселями по аллее будет «Тропиканка», чуть дальше тир.'
+        : 'На мини-карте розовыми отмечены аттракционы, золотыми кафе.';
     }
     survival=ParkSurvival.create({blocked:blockedCircle,occludes:combatOccluded,height:ParkMeshes.terrainHeight,
       surface:catAt,best:readSurvivalBest(),saveBest:saveSurvivalBest,signal:sfx});
     var islandNames = {
-      'east-bank': 'Восточный берег', erik: 'Казачий ерик', forest: 'Лесная развилка',
+      'east-bank': 'Восточный берег', erik: 'Казачий ерик', forest: 'Лесная развилка', visitors: 'Лесные скамейки',
       south: 'Южная петля', kuren: 'Ворота у Куреня'
     };
     var islandPlaces = Object.entries(ParkIsland.tours).map(function ([id,at]) {
@@ -4567,6 +4575,7 @@
       window.__venues = venues;
       window.__visitors = visitors;
       window.__visitorCrowd = visitorCrowd;
+      window.__visitorPlaces = visitorPlaces;
       window.__survival = survival;
       window.__combatAim = combatAim;
       window.__parkAudio = parkAudio;
