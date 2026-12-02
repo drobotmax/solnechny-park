@@ -17,7 +17,7 @@ test('detailed landmarks contain finite nondegenerate triangles, unit normals an
    assert(e.kind==='titanOak'?v[1]>=-.07&&v[1]<27:e.kind==='shortPier'?v[1]>=-.70&&v[1]<.35:v[1]>=-.001&&v[1]<20,e.id);
   }
  }
- assert(total*40<19*1024*1024,'landmark mesh payload including the pavilion, stair station and rear garden must stay below 19 MiB');
+ assert(total*40<19.25*1024*1024,'landmark mesh payload including two Polyfork props must stay below 19.25 MiB');
  assert(outing<.5*1024*1024,'the new dock and avenue props must stay below 0.5 MiB together');
  assert(venues<1024*1024,'the solid replacements for point rides must stay below 1 MiB');
 });
@@ -42,7 +42,7 @@ test('mapped models retain their footprints; plaza stage uses the corrected smal
  for(const id of ['gagarin-bust','shore-roof','east-courts']) assert(models.some(e=>e.id===id));
  const oak=models.find(e=>e.kind==='titanOak');
  assert.deepEqual([oak.cx,oak.cz],park.landmarks.find(lm=>lm.kind==='oak').at);
- assert.equal(models.filter(e=>e.kind!=='venueGroup').length,buildingIds.length+rideIds.length+28);
+ assert.equal(models.filter(e=>e.kind!=='venueGroup').length,buildingIds.length+rideIds.length+30);
 });
 test('bike cafe entrance glazing faces the bridge landing and plaza',()=>{
  const cafe=entries(park).find(e=>e.kind==='bikeCafe'),mesh=build(cafe);

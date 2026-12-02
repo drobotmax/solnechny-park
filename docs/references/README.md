@@ -1,5 +1,20 @@
 # Референсы площади и аттракционов
 
+## Импортированные модели Polyfork
+
+У лесной развилки установлена модель [Trail Map Kiosk](https://polyfork.dev/asset/trail-map-kiosk-be8618),
+а рядом с киоском хот-догов на аллее Сафари-парка — [Hot Dog Cart](https://polyfork.dev/asset/hot-dog-cart-115192).
+Это типовые стилизованные объекты, а не реконструкции конкретных конструкций парка.
+Они не заменяют существующие фотограмметрические и восстановленные по панорамам ориентиры.
+
+- Trail Map Kiosk by Polyfork (https://polyfork.dev/asset/trail-map-kiosk-be8618), CC BY 4.0
+- Hot Dog Cart by Polyfork (https://polyfork.dev/asset/hot-dog-cart-115192), CC BY 4.0
+
+Изменения: поворот и размещение на карте, преобразование GLB в JS-геометрию и packed sectors.
+Атрибуция также хранится рядом с исходными GLB в `assets/polyfork/LICENSE.md`.
+Предпросмотр: `park.html?preview=polyfork&asset=map&grain=0` и
+`park.html?preview=polyfork&asset=hotdog&grain=0`.
+
 ## Кафе «Веранда»
 
 Четыре панорамы Максима от 22.10.2026 показывают кафе справа от «Тут кофе»,

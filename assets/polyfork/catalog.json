@@ -1,0 +1,24 @@
+{
+  "models": [
+    {
+      "key": "trailMap",
+      "id": "trail-map-kiosk-be8618",
+      "title": "Trail Map Kiosk",
+      "file": "assets/polyfork/trail-map-kiosk-be8618.glb",
+      "page": "https://polyfork.dev/asset/trail-map-kiosk-be8618",
+      "credit": "Trail Map Kiosk by Polyfork (https://polyfork.dev/asset/trail-map-kiosk-be8618), CC BY 4.0",
+      "triangles": 524,
+      "sha256": "71529fbef264655abcb9d16ea1ca096135b26ad9f86cbff4bbd6440be55259eb"
+    },
+    {
+      "key": "hotDogCart",
+      "id": "hot-dog-cart-115192",
+      "title": "Hot Dog Cart",
+      "file": "assets/polyfork/hot-dog-cart-115192.glb",
+      "page": "https://polyfork.dev/asset/hot-dog-cart-115192",
+      "credit": "Hot Dog Cart by Polyfork (https://polyfork.dev/asset/hot-dog-cart-115192), CC BY 4.0",
+      "triangles": 764,
+      "sha256": "9479922855a19784141cc4da4b3d8c3e0ad989725dc56917361e8eff577412ae"
+    }
+  ]
+}

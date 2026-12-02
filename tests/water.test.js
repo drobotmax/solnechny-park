@@ -44,3 +44,41 @@ test('diagonal shoreline has a continuous slope shared by mesh and reed roots',(
   assert(Math.abs(profile.at(x,z)-height)<1e-5);
  }
 });
+
+test('beach is a varying one-to-two-metre strip that never replaces the water',()=>{
+ const park={x0:200,z0:-290,w:200,h:280,mpp:.4};
+ const cats=new Uint8Array(park.w*park.h).fill(1);
+ for(let row=0;row<park.h;row++)for(let col=120;col<park.w;col++)cats[row*park.w+col]=4;
+ const rows=Water.beachLayout(park,cats),widths=[];
+ for(const [row,[start,end]] of rows){
+  const z=park.z0+(row+.5)*park.mpp;
+  assert.equal(end,120);
+  if(z>-280&&z< -191)widths.push((end-start)*park.mpp);
+ }
+ assert(widths.every(width=>width>=1&&width<=2));
+ assert(new Set(widths).size>=3,'the grass boundary must not be a straight strip');
+ Water.applyBeach(park,cats);
+ const adjusted=Water.beachLayout(park,cats);
+ for(const [row,[start,end]] of adjusted){
+  if(start===end)continue;
+  assert.equal(cats[row*park.w+start]&31,6);
+  assert.equal(cats[row*park.w+start-1]&31,1);
+  assert.equal(cats[row*park.w+end]&31,4);
+ }
+ const shifts=[...adjusted].map(([row,[start,end]])=>end-rows.get(row)[1]);
+ assert(shifts.some(shift=>shift>0)&&shifts.some(shift=>shift<0),'the waterline needs subtle natural bends in both directions');
+ assert(shifts.every(shift=>Math.abs(shift)<=2),'the shoreline remains close to the mapped coast');
+ const field=Water.beachField(park,cats);
+ assert(field.mpp<park.mpp&&field.data.some(value=>value>0&&value<255));
+ const pair=[...adjusted].filter(([row])=>row>20&&row<adjusted.size-20);
+ const change=pair.find(([row,[start]],i)=>i>0&&start!==pair[i-1][1][0]);
+ assert(change,'the test coast needs a change of raster width');
+ const row=change[0],previous=pair[pair.indexOf(change)-1],z=park.z0+(row)*park.mpp;
+ const fieldRow=Math.round((z-field.z0)/field.mpp);
+ let transition=field.w-1;
+ while(transition>0&&field.data[fieldRow*field.w+transition]>=128)transition--;
+ const edge=field.x0+(transition+.5)*field.mpp;
+ const low=park.x0+Math.min(previous[1][0],change[1][0])*park.mpp;
+ const high=park.x0+Math.max(previous[1][0],change[1][0])*park.mpp;
+ assert(edge>=low-park.mpp&&edge<=high+park.mpp,'the smooth boundary interpolates adjacent raster rows');
+});
