@@ -277,14 +277,13 @@ def entrance_sites(edges, style, paths, blockers):
     return sites
 
 
-def bake_building(mesh, footprint, clipped, area, terrain, tags, identity, paths, blockers):
+def bake_building(mesh, footprint, clipped, area, terrain, tags, identity, sites, blockers):
     style=style_for(identity,tags,footprint.area)
     center=footprint.representative_point()
     base=terrain.height(center.x,center.y)
     rings=[list(ring.coords) for ring in [footprint.exterior,*footprint.interiors]]
     walls=[list(zip(points,points[1:])) for points in rings]
     exterior=walls[0]
-    sites=entrance_sites(exterior,style,paths,blockers)
     if sites and style.material not in APARTMENTS:
         (a,b),middle=next(iter(sites.items()))
         _,_,at=wall_frame(a,b)

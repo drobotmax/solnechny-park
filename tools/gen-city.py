@@ -17,7 +17,8 @@ from shapely.geometry import LineString, Polygon, box
 from shapely.geometry.polygon import orient
 from shapely.ops import polygonize, unary_union
 from shapely.strtree import STRtree
-from city_facades import Mesh, bake_building, number, parts
+from city_access import paved_links
+from city_facades import Mesh, bake_building, entrance_sites, number, parts, style_for
 from city_terrain import STEP, Terrain
 
 SIZE = 512
@@ -188,6 +189,21 @@ def match_paving_edges(jobs):
         tile.flush()
 
 
+def plan_entrances(ground, buildings, inherited, blockers, park_buildings, city, terrain):
+    paths = STRtree([geometry for _,category,geometry in ground if category in (PATH,ROAD)])
+    sites = {}
+    for i,(identity,tags,footprint) in enumerate(buildings):
+        if i in inherited or not city.intersects(footprint):
+            continue
+        ring = list(footprint.exterior.coords)
+        style = style_for(identity,tags,footprint.area)
+        sites[i] = entrance_sites(zip(ring,ring[1:]),style,paths,blockers)
+    footways = [geometry for _,category,geometry in ground if category==PATH]
+    barriers = STRtree([*blockers.geometries, *park_buildings,
+                        *(geometry for _,category,geometry in ground if category in (ROAD,SAND))])
+    return sites,list(paved_links(sites.values(),footways,barriers,city,terrain))
+
+
 def make_tiles(source, park_path, dem, out):
     park = json.loads(park_path.read_text())
     park_bounds = box(park["x0"], park["z0"], park["x0"]+park["w"]*park["mpp"],
@@ -202,9 +218,7 @@ def make_tiles(source, park_path, dem, out):
         raise ValueError("City extracts must come from the same OSM snapshot")
     water = unary_union([geometry for _,category,geometry in ground if category==WATER])
     terrain = Terrain(dem,projection,world,park_bounds,water)
-    ground_index = STRtree([item[2] for item in ground])
     buildings_index = STRtree([item[2] for item in buildings])
-    paths = STRtree([geometry for _,category,geometry in ground if category in (PATH,ROAD)])
     entrances_blocked_by = STRtree([*buildings_index.geometries, water])
     park_buildings = [corrected(Polygon(building["pts"])) for building in park["buildings"]]
     legacy_index = STRtree(park_buildings)
@@ -217,6 +231,11 @@ def make_tiles(source, park_path, dem, out):
         if any(footprint.intersection(park_buildings[j]).area>=.88*max(footprint.area,park_buildings[j].area)
                for j in legacy_index.query(footprint)):
             inherited.add(i)
+    sites,links = plan_entrances(ground, buildings, inherited, entrances_blocked_by,
+                                 park_buildings, world.difference(park_bounds), terrain)
+    # Existing mapped surfaces and footprints keep draw priority over the new approaches.
+    ground.extend((2.5,PATH,shape) for shape,_ in links)
+    ground_index = STRtree([item[2] for item in ground])
     out.mkdir(parents=True, exist_ok=True)
     elevation_bytes=gzip.compress(terrain.grid.tobytes(),mtime=0)
     elevation_name=f"elevation-{sha256(elevation_bytes).hexdigest()[:12]}.bin.gz"
@@ -252,7 +271,7 @@ def make_tiles(source, park_path, dem, out):
                     for polygon in parts(clipped, "Polygon"):
                         paint(image, polygon, BUILDING, mask_pixels)
                     if index not in inherited:
-                        bake_building(mesh, geometry, clipped, area, terrain, tags, identity, paths, entrances_blocked_by)
+                        bake_building(mesh, geometry, clipped, area, terrain, tags, identity, sites[index], entrances_blocked_by)
                 coverage = paving_coverage(tile_ground, (buildings[i][2] for i in tile_buildings),
                                            park_bounds, x0-texel, z0-texel)
                 coverage_path = scratch/f"paving-{ix}-{iz}" if coverage is not None else None
@@ -279,7 +298,8 @@ def make_tiles(source, park_path, dem, out):
     manifest = dict(version=2, size=SIZE, pixels=PIXELS, origin=GRID, limits=LIMITS,
                     start=[4.5,-451,-0.22], timestamp=timestamps["roads"], elevation=elevation, tiles=tiles)
     (out/"manifest.json").write_text(json.dumps(manifest, indent=2)+"\n")
-    print(f"{len(tiles)} tiles, {sum(t['bytes'] for t in tiles):,} bytes, {len(inherited)} legacy buildings retained")
+    print(f"{len(tiles)} tiles, {sum(t['bytes'] for t in tiles):,} bytes, "
+          f"{len(inherited)} legacy buildings retained, {len(links)} entrance walkways")
 
 
 if __name__ == "__main__":

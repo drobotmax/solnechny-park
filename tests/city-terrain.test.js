@@ -9,6 +9,12 @@ const manifest = require('../park/city/manifest.json');
 const park = require('../park/park.json');
 globalThis.ParkMeshFormat=meshFormat;
 
+function readTile(ix,iz) {
+  const entry=manifest.tiles.find(item=>item.ix===ix&&item.iz===iz);
+  const bytes=gunzipSync(fs.readFileSync(require.resolve('../park/city/'+entry.src)));
+  return decodeTile(bytes,entry,manifest.pixels);
+}
+
 test('city height sampling follows the triangles used for rendering',()=>{
   const floor=new Elevation({cols:2,rows:2,step:8},{minX:0,minZ:0,maxX:8,maxZ:8},
     Buffer.from([0,0,0,0,0,0,200,0]));
@@ -73,13 +79,8 @@ test('city coverage decodes separately from collisions and legacy tiles still lo
 
 test('paving coverage has matching shared samples where streets cross a tile seam',()=>{
   const side=manifest.pixels+2;
-  function tile(ix,iz) {
-    const entry=manifest.tiles.find(item=>item.ix===ix&&item.iz===iz);
-    const bytes=gunzipSync(fs.readFileSync(require.resolve('../park/city/'+entry.src)));
-    return decodeTile(bytes,entry,manifest.pixels).paving;
-  }
   for (const [ix,iz] of [[-2,-2],[-1,-1]]) {
-    const left=tile(ix,iz),right=tile(ix+1,iz);
+    const left=readTile(ix,iz).paving,right=readTile(ix+1,iz).paving;
     assert.ok(left&&right);
     let active=false;
     for(let row=0;row<side;row++) {
@@ -89,5 +90,18 @@ test('paving coverage has matching shared samples where streets cross a tile sea
       assert.deepEqual(edge,right.subarray(start,start+4),`seam ${ix},${iz} at row ${row}`);
     }
     assert.ok(active);
+  }
+});
+
+test('a diagonal entrance approach stays paved through a tile seam and into the sidewalk',()=>{
+  const west=readTile(-3,-1), east=readTile(-2,-1);
+  const {pixels,size}=manifest, scale=pixels/size, side=pixels+2;
+  for(let i=0;i<=200;i++) {
+    const x=-1021.642-10.232*i/200,z=-319.123-9.347*i/200;
+    const tile=x<-1024 ? west : east, originX=x<-1024 ? -1536 : -1024;
+    const col=Math.floor((x-originX)*scale),row=Math.floor((z+768)*scale);
+    assert.ok([2,3].includes(tile.cells[row*pixels+col]),`contact at ${x},${z}`);
+    const sample=2*((row+1)*side+col+1);
+    assert.ok(tile.paving[sample]+tile.paving[sample+1]>=128,`coverage at ${x},${z}`);
   }
 });
