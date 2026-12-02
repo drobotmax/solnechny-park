@@ -1,5 +1,7 @@
 """Exercise park menu entry points, paused sessions and touch layout."""
 
+import json
+import math
 import os
 from pathlib import Path
 import tempfile
@@ -25,6 +27,27 @@ def home(page):
     )
     assert page.locator("#status").is_hidden()
     assert page.locator("#overlay").is_visible()
+
+
+def cold_start(page):
+    root = Path(__file__).resolve().parents[1]
+    start = json.loads((root / "park/park.json").read_text())["start"]
+    chunks = json.loads((root / "park/stream-manifest.json").read_text())["chunks"]
+    distant = next(entry["src"] for entry in chunks
+                   if 150 <= math.hypot(entry["cx"] - start[0], entry["cz"] - start[1]) <= 170)
+    pattern = "**/" + distant
+    held = []
+    page.route(pattern, lambda route: held.append(route))
+    try:
+        with page.expect_request(pattern, timeout=60000):
+            page.goto(base + "/park.html?outingtest=1&sound=0&grain=0", wait_until="commit")
+        page.locator("#walk:enabled").wait_for(timeout=10000)
+        assert page.locator("#overlay").is_visible()
+        assert held, distant
+    finally:
+        for route in held:
+            route.continue_()
+        page.unroute(pattern)
 
 
 def view(page, name):
@@ -56,7 +79,7 @@ with sync_playwright() as p:
     browser = p.chromium.launch(channel="chrome", headless=True)
     page = browser.new_page(viewport={"width": 1280, "height": 800})
     attach(page)
-    home(page)
+    cold_start(page)
     assert page.evaluate("document.querySelector('#gameUI').inert")
     assert page.evaluate("document.activeElement.id") == "walk"
     page.screenshot(path=str(out / "desktop.png"))

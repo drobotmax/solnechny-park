@@ -78,6 +78,19 @@ function driveGates({actor,outing,club}) {
   }
 }
 
+test('only an active timed run clears the marked lane for skating',()=>{
+  const {club}=park();
+  const first=Skating.gates[0],last=Skating.gates.at(-1);
+  assert(!club.inTrialLane(first.x,first.z));
+  assert(club.startSlalom());
+  for(const gate of Skating.gates) assert(club.inTrialLane(gate.x,gate.z));
+  assert(!club.inTrialLane(first.x+4,first.z));
+  assert(!club.inTrialLane(Skating.station.x,Skating.station.z-4));
+  assert(!club.inTrialLane(last.x,last.z+4));
+  assert(club.cancel());
+  assert(!club.inTrialLane(first.x,first.z));
+});
+
 test('loaned slalom restarts safely, has a clock, and awards a first clear without repeat currency',()=>{
   const first=park();
   assert(first.club.startSlalom());
