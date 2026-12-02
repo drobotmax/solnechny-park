@@ -157,6 +157,7 @@ body.menu-open #gameUI { visibility: hidden; }
 .route-tools input::placeholder { color: #a8bbab; opacity: 1; }
 .route-tools select { padding-right: 24px; }
 #routeEmpty { padding: 12px; color: var(--menu-muted); border: 1px solid var(--menu-line); border-radius: 9px; font-size: 14px; }
+#cityCredit { color: var(--menu-muted); font-size: 12px; }
 .menu-sr-only {
   position: absolute;
   width: 1px;

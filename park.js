@@ -688,6 +688,15 @@
         float grain=noise(vec3(vPos.x*45.,vPos.y*2.,vPos.z*45.));
         c*=mix(1.,.78+.30*grain,detail);
       }
+      if(vMaterial==25.){
+        vec2 face=vec2(dot(vPos.xz,vec2(n.z,-n.x))/2.25,vPos.y/3.05);
+        vec2 pane=abs(fract(face)-vec2(.5,.57));
+        vec2 aa=clamp(fwidth(face),vec2(.012),vec2(.16));
+        vec2 insideWindow=1.-smoothstep(vec2(.20,.21)-aa,vec2(.20,.21)+aa,pane);
+        float covered=insideWindow.x*insideWindow.y*detail*(1.-smoothstep(.16,.42,length(fwidth(face))));
+        vec3 glass=mix(vec3(.18,.22,.23),vec3(.29,.34,.36),noise(vec3(floor(face),4.)));
+        c=mix(c,glass,.83*covered);
+      }
       if(vMaterial==24. && uNatural>.5){
         vec3 bark=texture(uBarkRelief,vLocal.xy).rgb;
         vec3 tangent=normalize(vec3(-n.z,0.,n.x));
@@ -1489,6 +1498,7 @@
   }
 
   var park = null, cats = null, groundTex = null, albedoTex = null, shadowTex = null, foliageTex = null, ticketAtlasTex = null, rideAtlasTex = null, shoreAtlasTex = null, verandaAtlasTex = null, planetariumAtlasTex = null, groundVAO = null, waterVAO = null, waterVertexCount = 0, rampVAO = null, rampVertexCount = 0, rampBankVertexCount = 0, world = null, stroller = null;
+  var city = null, cityGround = null, cityRestore = null;
   var curbFieldTex = null;
   var asphaltDetailTex = null, earthDetailTex = null, pavementDistanceTex = null, forestContactTex = null, shoreMaskTex = null;
   var ferris = null, jets = null, bottleGPU = null;
@@ -1717,7 +1727,7 @@
   }
   function catRaw(x, z) {
     var j = Math.floor((x - park.x0) / park.mpp), i = Math.floor((z - park.z0) / park.mpp);
-    if (i < 0 || j < 0 || i >= park.h || j >= park.w) return WATER;    // edge of the map
+    if (i < 0 || j < 0 || i >= park.h || j >= park.w) return city && !outbreakScene() ? city.surface(x,z) : WATER;
     return cats[i * park.w + j];
   }
   function catAt(x, z) {
@@ -1886,6 +1896,7 @@
   var titanOakEntry = null;
 
   function blockedCircle(x, z, radius, motorized) {
+    if (city && !outbreakScene() && !city.readyAt(x,z,radius)) return true;
     return SOLID[catAt(x, z)] || SOLID[catAt(x + radius, z)] || SOLID[catAt(x - radius, z)] ||
       SOLID[catAt(x, z + radius)] || SOLID[catAt(x, z - radius)] ||
       motorized && (ParkOuting.dockHeight(x, z) !== null || ParkMeshes.suspension.height(x, z) !== null) ||
@@ -1901,6 +1912,8 @@
     if (above < radius) return true;
     if (above > 7 + radius) return false;
     if (ParkSkateArt.solid(x,z,radius,ParkSkating.station,above)) return true;
+    if (city && !outbreakScene() && !city.isPark(x,z,radius) &&
+        [[x,z],[x-radius,z],[x+radius,z],[x,z-radius],[x,z+radius]].some(([sx,sz])=>catRaw(sx,sz)===BUILDING)) return true;
     // Use taller building footprints and a lower height for fences and kiosks.
     var minCol = Math.max(0, Math.floor((x - radius - park.x0) / park.mpp));
     var maxCol = Math.min(park.w - 1, Math.floor((x + radius - park.x0) / park.mpp));
@@ -2061,11 +2074,12 @@
     if (Math.hypot(car.x-ParkSkating.station.x,car.z-ParkSkating.station.z)<32) return 'Роллер-клуб';
     if (Math.hypot(car.x-ParkZooFeeding.start.x,car.z-ParkZooFeeding.start.z)<42) return 'У вольеров';
     if (Math.hypot(car.x-ParkOuting.dock.x,car.z-ParkOuting.dock.z)<40) return 'Причал';
+    if (city && !city.isPark(car.x,car.z) && city.contains(car.x,car.z)) return 'Городские кварталы';
     return walkPlace;
   }
 
   function checkpointEnvironment() {
-    return {venues:venues,train:avenueTrain,clock:eveningClock,place:checkpointLocation(),preset:walkPreset,
+    return {venues:venues,train:avenueTrain,clock:eveningClock,place:checkpointLocation(),preset:walkPreset,bounds:city?.bounds,
       destination:$('outingPlaces').value,eveningTurn:eveningTurn,setNavigation:function (id,turn) {
         $('outingPlaces').value=id||''; eveningTurn=turn;
       }};
@@ -2141,7 +2155,8 @@
       applyingWalk=true;
       outing.begin();
       outing.club.restore({version:1});
-      if (savedWalk) ParkWalkCheckpoint.restore(outing,car,cam,savedWalk,checkpointEnvironment());
+      if (savedWalk) ParkWalkCheckpoint.restore(outing,car,cam,savedWalk,checkpointEnvironment(),
+        city ? !city.needsCheckpoint(savedWalk.position) : savedWalk.world!=='city');
       applyingWalk=false;
       pausedMode=null;
       game.mode='menu';
@@ -2157,6 +2172,7 @@
   function saveWalk(manual) {
     if (applyingWalk || !isWalkingSession()) return;
     const data=ParkWalkCheckpoint.take(outing,car,cam,checkpointEnvironment());
+    if (city && !city.isPark(car.x,car.z)) data.world='city';
     data.objective=outing.club.activeTrial() ? '' : walkObjective();
     const signature=JSON.stringify(data), album=Object.assign({},unsavedPhotos), version=photoSequence;
     lastCheckpointAt=performance.now(); lastMilestone=milestone();
@@ -2267,8 +2283,42 @@
     showMenu();
   }
 
+  async function restoreCityWalk() {
+    const checkpoint=savedWalk, revision=menuRevision;
+    if (cityRestore===checkpoint) return;
+    cityRestore=checkpoint;
+    const current=()=>game.mode==='menu' && menuRevision===revision && savedWalk===checkpoint;
+    statusEl.textContent='Загрузка сохранённого квартала…';
+    statusEl.style.display='';
+    let updated=false;
+    const ready=await city.prepare(checkpoint.position,current,async()=>{
+      updated=await walkProfile.refresh();
+    });
+    if (cityRestore!==checkpoint) return;
+    cityRestore=null;
+    if (current() && !ready) {
+      statusEl.textContent='Квартал не загрузился. Нажми «Продолжить» ещё раз.';
+      return;
+    }
+    statusEl.style.display='none';
+    if (current()) {
+      if (updated) loadSavedWalk();
+      startGame('walk',true);
+    }
+  }
+
   function startGame(mode,restorePosition) {
     if (!stroller || !outing) return;
+    if (mode==='walk' && restorePosition && !city && savedWalk?.world==='city') {
+      statusEl.textContent='Городская карта не загрузилась. Обнови страницу, чтобы продолжить.';
+      statusEl.style.display='';
+      return;
+    }
+    if (mode==='walk' && restorePosition && city?.needsCheckpoint(savedWalk?.position)) {
+      restoreCityWalk();
+      return;
+    }
+    statusEl.style.display='none';
     if (isWalkingSession()) saveWalk();
     const session=mode==='survival' ? nightSession : parkSession;
     selectSession(session);
@@ -2336,6 +2386,7 @@
   }
 
   function walkTour(id) {
+    if (id === 'city') return city?.start || null;
     if (id === 'feeding') {
       var start=ParkZooFeeding.start;
       return [start.x,start.z,start.heading];
@@ -2967,6 +3018,11 @@
     gl.uniform1i(G.uRampPass,0);gl.uniform1i(G.uWaterPass,1);
     gl.bindVertexArray(waterVAO);gl.drawArrays(gl.TRIANGLES,0,waterVertexCount);calls++;
 
+    if (city && !infectedWorld) {
+      if (!city.preparing) updateStream(city.stream,car.x,car.z,city.radius,now);
+      calls+=drawCityGround(view,proj,fogNear,fogFar,time);
+    }
+    if (city) window.__stats.city=city.stats();
     updateStream(meshes,eye[0],eye[2],localFog+96,now);
     gl.useProgram(M.prog);colorUniforms(M);
     gl.uniform1f(M.uTime,time);
@@ -2979,6 +3035,10 @@
     gl.uniformMatrix4fv(M.uModel,false,IDENT);
     gl.uniform3fv(M.uEye,eye);gl.uniform1f(M.uFogNear,fogNear);gl.uniform1f(M.uFogFar,fogFar);
     var meshTriangles=0,meshBytes=0,farTreeSectors=0,savedTreeTriangles=0,facadeTriangles=0,wheelTriangles=0;
+    if (city && !infectedWorld) for (const {value:{mesh}} of city.stream.resident.values()) {
+      if (!mesh || !ParkPerformance.visible(view,mesh.center[0],mesh.center[1],mesh.center[2],mesh.radius,fov,aspect,fogFar+30)) continue;
+      gl.bindVertexArray(mesh.vao);drawMesh(mesh);meshTriangles+=mesh.n/3;calls++;
+    }
     meshes.resident.forEach(function(item){
       var m=item.value;meshBytes+=m.bytes;
       if(!ParkPerformance.visible(view,m.center[0],m.center[1],m.center[2],m.radius,fov,canvas.width/canvas.height,fogFar+30))return;
@@ -4130,6 +4190,13 @@
     var cx = (car.x - park.x0) / park.mpp, cz = (car.z - park.z0) / park.mpp;
     miniCtx.imageSmoothingEnabled = false;
     miniCtx.fillStyle = '#0a0a0a'; miniCtx.fillRect(0, 0, mini.width, mini.height);
+    if (city && !outbreakScene()) {
+      const scale=mini.width/300;
+      const x0=car.x-150,z0=car.z-150;
+      for (const {entry,value} of city.stream.resident.values()) {
+        miniCtx.drawImage(value.map,(entry.x-x0)*scale,(entry.z-z0)*scale,city.size*scale,city.size*scale);
+      }
+    }
     miniCtx.drawImage(mapCanvas, cx - span / 2, cz - span / 2, span, span, 0, 0, mini.width, mini.height);
     miniCtx.fillStyle = '#6edce4';
     park.scans.forEach(function (scan) {
@@ -4804,6 +4871,58 @@
     return t;
   }
 
+  function initCity(manifest) {
+    const layer=new ParkCity.World(manifest,park,async (entry,signal)=>{
+      const response=await fetch('park/city/'+entry.src,{signal});
+      if (!response.ok) throw new Error('City tile '+response.status);
+      const bytes=await SPZ.gunzip(await response.arrayBuffer());
+      if (signal.aborted) throw new DOMException('Aborted','AbortError');
+      const {cells,mesh:packed}=ParkCity.decode(bytes,entry,layer.pixels);
+      const map=document.createElement('canvas'), side=128;
+      map.width=map.height=side;
+      const ctx=map.getContext('2d'), image=ctx.createImageData(side,side), stride=layer.pixels/side;
+      for (let z=0;z<side;z++) for (let x=0;x<side;x++) {
+        const color=MAPCOL[cells[z*stride*layer.pixels+x*stride]] || MAPCOL[OUTSIDE];
+        const index=(z*side+x)*4;
+        image.data[index]=color[0];image.data[index+1]=color[1];image.data[index+2]=color[2];image.data[index+3]=255;
+      }
+      ctx.putImageData(image,0,0);
+      const surface=texture(0,gl.R8,gl.RED,layer.pixels,layer.pixels,cells);
+      const mesh=packed.n ? uploadPackedMesh(packed) : null;
+      return {cells,map,surface,mesh,n:0,bytes:cells.length*2+image.data.length+(mesh?.bytes||0)};
+    },value=>{
+      gl.deleteTexture(value.surface);
+      if (value.mesh) releaseMesh(value.mesh);
+      value.map.width=value.map.height=1;
+    });
+    cityGround=program(ParkCity.groundVS,ParkCity.groundFS(COLOR,ParkAtmosphere.glsl),
+      ['uTile','uHeight','uParkRect','uSurface','uWater']);
+    cityGround.vao=gl.createVertexArray();
+    return layer;
+  }
+
+  function drawCityGround(view,proj,fogNear,fogFar,time) {
+    const shader=cityGround, rect=city.park;
+    gl.useProgram(shader.prog);colorUniforms(shader);
+    gl.uniformMatrix4fv(shader.uView,false,view);gl.uniformMatrix4fv(shader.uProj,false,proj);
+    gl.uniform1f(shader.uFogNear,fogNear);gl.uniform1f(shader.uFogFar,fogFar);gl.uniform1f(shader.uTime,time);
+    gl.uniform4f(shader.uParkRect,rect.minX,rect.minZ,rect.maxX,rect.maxZ);
+    gl.uniform1i(shader.uSurface,0);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindVertexArray(shader.vao);
+    let calls=0;
+    for (const {entry,value} of city.stream.resident.values()) {
+      gl.uniform3f(shader.uTile,entry.x,entry.z,city.size);
+      gl.bindTexture(gl.TEXTURE_2D,value.surface);
+      gl.uniform1f(shader.uHeight,.004);gl.uniform1i(shader.uWater,0);
+      gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+      gl.uniform1f(shader.uHeight,ParkWater.LEVEL);gl.uniform1i(shader.uWater,1);
+      gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+      calls+=2;
+    }
+    return calls;
+  }
+
   function transformScanPoints(points,scan) {
     var c=Math.cos(scan.yaw),s=Math.sin(scan.yaw),minX=Infinity,maxX=-Infinity;
     for(var j=0;j<points.n;j++){
@@ -4845,9 +4964,13 @@
       loadImage('park/recorded-asphalt.webp').catch(function () { return null; }),
       loadImage('park/bark-relief.webp').catch(function () { return null; }),
       loadImage('park/woodland-floor.webp').catch(function () { return null; }),
+      fetch('park/city/manifest.json?v=1').then(r=>r.ok ? r.json() : null).catch(()=>null),
     ]);
     if (res[4].version !== 2) throw new Error('Unsupported park stream manifest version');
     park = res[0];
+    if (res[8]) city=initCity(res[8]);
+    $('cityTour').hidden=!city;
+    $('cityCredit').hidden=!city;
     var meshEntries=ParkMeshes.entries(park);
     var meshContacts=meshEntries.filter(function(e){
       return ['khutorokAnnex','khutorokTealHut','khutorokVineShed','gardenKiosk','gardenPavilion','khutorok','building','bikeCafe','tutCoffee','ticketOffice','upsideDownHouse','policePost','shoreTicket','veranda','verandaGazebo','transylvania','bumper','carousel','coaster','carCarousel','toyCarousel','weddingCarousel','kiddieCarousel','serviceKiosk','alleyCafe','arcade','rideBooth','administration','planetarium','shoreRoof'].includes(e.kind);
@@ -5252,8 +5375,14 @@
       ['rink', 'Бывший каток', ParkRinkSite.tour], ['courts', 'Спортплощадки', ParkEastCourts.tour]].forEach(function ([id,name,at]) {
         islandPlaces.push({id:id, name:name, color:'#a8dca1', x:at[0], z:at[1]});
     });
+    if (city) islandPlaces.push({id:'city',name:'Мост к парку',color:'#f5bd77',x:city.start[0],z:city.start[1]});
     const outingWorld = {
       blocked: blockedCircle, height: ParkMeshes.terrainHeight, surface: catAt, water:openWater, changed: outingChanged,
+      pathBlocked:function (x,z,radius,fromX,fromZ) {
+        if (!city || outbreakScene() || !Number.isFinite(fromX) || !Number.isFinite(fromZ)) return false;
+        const reach=radius+Math.max(Math.abs(x-fromX),Math.abs(z-fromZ))/2;
+        return !city.readyAt((x+fromX)/2,(z+fromZ)/2,reach);
+      },
       equipmentAllowed:isWalkingSession,clubChanged:function () {saveWalk();},
       openClub:function () {showMenu();setMenuView('club',true);},
       slalomRestarted:function (heading) {

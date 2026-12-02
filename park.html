@@ -115,7 +115,7 @@
   body.calibration #status, body.calibration #grain,
   body.calibration #visitDetails { display: none; }
 </style>
-<link rel="stylesheet" href="park-menu.css?v=20261202-skate-menu">
+<link rel="stylesheet" href="park-menu.css?v=20261202-city">
 <link rel="stylesheet" href="park-photo.css?v=20261201-living-park">
 <link rel="stylesheet" href="park-world.css?v=20261130-controls">
 </head>
@@ -336,6 +336,7 @@
           </div>
           <div class="menu-destinations">
             <button type="button" data-start-tour="skating" data-route-tags="activity places" data-route-terms="роллер-клуб ролики прокат слалом подшипники конусы" data-game-start disabled><strong>Роллер-клуб</strong><span>Ролики и слалом</span></button>
+            <button type="button" id="cityTour" data-start-tour="city" data-route-tags="places" data-route-terms="город трамвайная ставропольская селезнёва выезд кварталы" data-game-start disabled hidden><strong>Из парка в город</strong><span>К Трамвайной улице от моста</span></button>
             <button type="button" data-start-tour="safari" data-route-tags="nature places" data-route-terms="сафари зоопарк звери доставка" data-game-start disabled><strong>Сафари</strong><span>Доставка у зоопарка</span></button>
             <button type="button" data-start-tour="feeding" data-route-tags="nature activity" data-route-terms="слоны кормление фото фотография зоопарк" data-game-start disabled><strong>Кормление слона</strong><span>Снимок у вольера</span></button>
             <button type="button" data-start-tour="evening" data-route-tags="water places" data-route-terms="река закат хуторок прогулка" data-game-start disabled><strong>Вечер у воды</strong><span>От «Хуторка» к причалу</span></button>
@@ -351,6 +352,7 @@
             <button type="button" data-start-tour="gallery" data-route-tags="activity places" data-route-terms="стрельба тир мишени" data-game-start disabled><strong>Тир</strong><span>Сбивай светящиеся мишени</span></button>
           </div>
           <p id="routeEmpty" role="status" hidden>Маршруты не найдены. Попробуй другой запрос.</p>
+          <a id="cityCredit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" hidden>Данные города © OpenStreetMap</a>
           <button id="newWalk" type="button" data-game-start disabled hidden>Прогулка от входа</button>
         </div>
         <h2>С коляской</h2>
@@ -462,7 +464,7 @@
 <script src="park-venues.js?v=20261201-living-park"></script>
 <script src="park-survival.js?v=20261130-controls"></script>
 <script src="park-skating.js?v=20261202-slalom-retry"></script>
-<script src="park-outing.js?v=20261202-slalom-retry"></script>
+<script src="park-outing.js?v=20261202-city"></script>
 <script src="park-opposite-bank.js?v=20261129-shore3"></script>
 <script src="park-visitor-model.js?v=20261201-park-polish"></script>
 <script src="park-outing-meshes.js?v=20261201-path-cleanup"></script>
@@ -479,7 +481,8 @@
 <script src="park-stroller.js?v=20261023-stroller1"></script>
 <script src="park-atmosphere.js?v=20261201-joined-shores"></script>
 <script src="park-performance.js?v=20261201-progression"></script>
-<script src="park-streaming.js?v=20261201-packed-shore"></script>
+<script src="park-streaming.js?v=20261202-city"></script>
+<script src="park-city.js?v=20261202-city"></script>
 <script src="small-wildlife.js?v=20261201-park-polish"></script>
 <script src="park-audio.js?v=20261201-living-park"></script>
 <script src="park-gaussians.js?v=20261201-packed-shore"></script>
@@ -495,6 +498,6 @@
 <script src="park-walk-checkpoint.js?v=20261201-progression"></script>
 <script src="park-journal.js?v=20261202-playability"></script>
 <script src="park-gamepad.js?v=20261201-gamepad"></script>
-<script src="park.js?v=20261202-slalom-retry"></script>
+<script src="park.js?v=20261202-city"></script>
 </body>
 </html>

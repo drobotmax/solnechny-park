@@ -397,7 +397,8 @@
     }
 
     function walkBlocked(x, z, fromX, fromZ) {
-      return walkObstacle(x,z) || !!world.pedestrianBlocked?.(x,z,WALK_RADIUS,fromX,fromZ);
+      return walkObstacle(x,z) || !!world.pathBlocked?.(x,z,WALK_RADIUS,fromX,fromZ) ||
+        !!world.pedestrianBlocked?.(x,z,WALK_RADIUS,fromX,fromZ);
     }
 
     function landBlocked(vehicle, x, z, heading) {
