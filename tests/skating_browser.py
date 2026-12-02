@@ -180,6 +180,41 @@ def loaned_slalom(page):
     return {'best': result['club']['trial']['best'], 'speed': speed}
 
 
+def retry_slalom(page):
+    result = loaned_slalom(page)
+
+    def verify_start():
+        assert page.evaluate("""() => {
+          const {x,z,heading} = ParkSkating.station;
+          const {trial,loaned} = __outing.club.state;
+          return loaned && trial.phase==='countdown' && trial.passed===0 &&
+            Math.hypot(__car.x-x,__car.z-z)<.02 && Math.abs(__cam.yaw-heading)<.02;
+        }""")
+        assert club_state(page)['club']['trial']['best'] == result['best']
+
+    retry = page.get_by_role('button', name='Ещё заезд', exact=True)
+    retry.wait_for()
+    retry.evaluate("""button => {
+      button.click();
+      button.click();
+    }""")
+    verify_start()
+
+    page.get_by_role('button', name='Прервать слалом', exact=True).wait_for()
+    page.evaluate("""() => {
+      const club=__outing.club;
+      club.timeBeforeMove(2);
+      __car.x+=9;
+      club.trialStep(ParkSkating.duration,__car);
+      document.querySelector('#outingChallengeControl').click();
+    }""")
+    assert club_state(page)['club']['trial']['phase'] == 'failed'
+    retry.click()
+    verify_start()
+    result['retries'] = 2
+    return result
+
+
 def paid_reload(page):
     landing(page, 'boats')
     assert page.evaluate('__outing.prompt()?.id') == 'catamaran'
@@ -201,7 +236,7 @@ with sync_playwright() as p:
     browser = p.chromium.launch(channel='chrome', headless=True)
     errors, results = [], {}
     for name, check in [('purchase', buy_and_roll), ('errand', collect_errand),
-                        ('slalom', loaned_slalom), ('rental_reload', paid_reload)]:
+                        ('slalom', retry_slalom), ('rental_reload', paid_reload)]:
         page = browser.new_page(viewport={'width': 1120, 'height': 700})
         page.on('pageerror', lambda error: errors.append(str(error)))
         results[name] = check(page)

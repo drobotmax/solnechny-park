@@ -2157,7 +2157,7 @@
   function saveWalk(manual) {
     if (applyingWalk || !isWalkingSession()) return;
     const data=ParkWalkCheckpoint.take(outing,car,cam,checkpointEnvironment());
-    data.objective=walkObjective();
+    data.objective=outing.club.activeTrial() ? '' : walkObjective();
     const signature=JSON.stringify(data), album=Object.assign({},unsavedPhotos), version=photoSequence;
     lastCheckpointAt=performance.now(); lastMilestone=milestone();
     savedWalk=data;
@@ -4043,6 +4043,8 @@
     if (control) {
       setText(challengeButton,control.label);
       challengeButton.disabled = !!control.disabled;
+      const id=control.id||'';
+      if (challengeButton.dataset.challengeId!==id) challengeButton.dataset.challengeId=id;
     }
     var clock = $('outingRaceClock'), race = activity.race;
     clock.hidden = activity.vehicle !== activity.raceCart;
@@ -4651,7 +4653,11 @@
   });
   $('outingChallengeControl').addEventListener('click',function (e) {
     e.currentTarget.blur();
-    if (game.mode === 'walk') outing.challengeAction();
+    if (game.mode !== 'walk') return;
+    const control=outing.challengeControl();
+    if (control && !control.disabled && (control.id||'')===(e.currentTarget.dataset.challengeId||'')) {
+      outing.challengeAction();
+    }
   });
   $('outingPlaces').addEventListener('change', function (e) { eveningTurn=-1;e.target.blur(); });
   $('play').addEventListener('click', function (e) { e.target.blur(); startGame('play'); });
@@ -5250,6 +5256,12 @@
       blocked: blockedCircle, height: ParkMeshes.terrainHeight, surface: catAt, water:openWater, changed: outingChanged,
       equipmentAllowed:isWalkingSession,clubChanged:function () {saveWalk();},
       openClub:function () {showMenu();setMenuView('club',true);},
+      slalomRestarted:function (heading) {
+        cam.yaw=heading;
+        padHud=false;
+        stage.focus({preventScroll:true});
+        saveWalk();
+      },
       places: islandPlaces, fountain: park.scans[1].at, raceBest: readRaceBest(), saveRaceBest: saveRaceBest,
       playSound:sfx, step:footContact,
       venues:venues,nearVisitor:visitorNearby,

@@ -115,6 +115,55 @@ test('loaned slalom restarts safely, has a clock, and awards a first clear witho
   assert.equal(second.outing.state.money,600);
 });
 
+test('retry starts at the same line after a finish or timeout and keeps the best result',()=>{
+  let blocked=false, restartCount=0;
+  const play=park({
+    blocked:(x,z)=>blocked && Math.hypot(x-Skating.station.x,z-Skating.station.z)<.5,
+    slalomRestarted:()=>restartCount++
+  });
+  const {actor,outing,club}=play;
+  assert(club.purchase('skates') && club.toggle() && club.startSlalom());
+  driveGates(play);
+  assert.equal(club.state.trial.phase,'finished');
+  const saved=club.snapshot();
+  const {x,z,heading}=Skating.station;
+  const finish=[actor.x,actor.z];
+  assert.equal(outing.challengeControl()?.label,'Ещё заезд');
+
+  blocked=true;
+  outing.challengeAction();
+  assert.deepEqual([actor.x,actor.z],finish);
+  assert.equal(club.state.trial.phase,'finished');
+  assert.equal(restartCount,0);
+
+  blocked=false;
+  actor.heading=0;
+  actor.v=4;
+  outing.challengeAction();
+  assert.deepEqual([actor.x,actor.z,actor.heading,actor.v],[x,z,heading,0]);
+  assert.equal(club.state.trial.phase,'countdown');
+  assert.equal(club.state.trial.passed,0);
+  assert.deepEqual(club.snapshot(),saved);
+
+  club.timeBeforeMove(2);
+  actor.x+=9;
+  club.trialStep(Skating.duration,actor);
+  assert.equal(club.state.trial.phase,'failed');
+  const timeout=actor.x;
+  assert.equal(outing.challengeControl()?.label,'Ещё заезд');
+  actor.x+=12;
+  assert.equal(outing.challengeControl(),null);
+  outing.challengeAction();
+  assert.equal(actor.x,timeout+12);
+  actor.x=timeout;
+  outing.challengeAction();
+  assert.deepEqual([actor.x,actor.z,actor.heading,actor.v],[x,z,heading,0]);
+  assert.equal(club.state.trial.phase,'countdown');
+  assert.deepEqual(club.snapshot(),saved);
+  assert.equal(outing.state.money,240);
+  assert.equal(restartCount,2);
+});
+
 test('skates have incremental pavement speed, limited rough speed, and safe blocking',()=>{
   let surface=3,blocked=false,allowed=true;
   const {actor,outing,club}=park({surface:()=>surface,blocked:(x)=>blocked&&x>46,equipmentAllowed:()=>allowed});

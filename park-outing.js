@@ -310,6 +310,7 @@
       if (huntActive()) return {label:'Прервать поиск'};
       if (raceActive()) return {label:'Прервать заезд'};
       if (photo.active) return {label:'Отложить съёмку'};
+      if (club.canRetrySlalom()) return {id:'slalom-retry',label:'Ещё заезд'};
       if (state.vehicle === raceCart) return {label:'Ещё заезд',disabled:Math.abs(actor.v) >= .35};
       return null;
     }
@@ -331,6 +332,18 @@
 
     function challengeAction() {
       if (club.cancel()) return;
+      if (club.canRetrySlalom()) {
+        const {x,z,heading}=Skating.station;
+        if (walkObstacle(x,z)) {
+          say('Старт занят · попробуй ещё раз');
+          return;
+        }
+        if (club.retrySlalom()) {
+          change('walk',Skating.station);
+          world.slalomRestarted?.(heading);
+        }
+        return;
+      }
       if (huntActive()) {
         hunt.phase = 'idle';
         hunt.picked.length = 0;
@@ -379,9 +392,12 @@
       return true;
     }
 
+    function walkObstacle(x,z) {
+      return world.blocked(x,z,WALK_RADIUS) || landVehicles.some(vehicle => inVehicle(vehicle,x,z,WALK_RADIUS));
+    }
+
     function walkBlocked(x, z, fromX, fromZ) {
-      return world.blocked(x,z,WALK_RADIUS) || landVehicles.some(vehicle => inVehicle(vehicle,x,z,WALK_RADIUS)) ||
-        !!world.pedestrianBlocked?.(x,z,WALK_RADIUS,fromX,fromZ);
+      return walkObstacle(x,z) || !!world.pedestrianBlocked?.(x,z,WALK_RADIUS,fromX,fromZ);
     }
 
     function landBlocked(vehicle, x, z, heading) {

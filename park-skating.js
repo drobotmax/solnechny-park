@@ -4,7 +4,7 @@
   const station={x:44.3,z:-252,heading:2.86};
   const prices={skates:360,bearings:180};
   const speeds={standard:5.45,bearings:6.30,rough:2.05};
-  const duration=14, stationRange=2.25, checkRange=1.3;
+  const duration=14, stationRange=2.25, checkRange=1.3, retryRange=6;
   const courseHalfWidth=2.45;
   const clamp=(value,lo,hi)=>Math.max(lo,Math.min(hi,value));
   const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
@@ -37,7 +37,7 @@
     const state={owned:false,equipped:false,bearings:false,loaned:false,
       errand:{phase:'idle',index:0,cleared:false},
       trial:{phase:'idle',countdown:0,remaining:duration,passed:0,best:null,won:false}};
-    let previousEquipment=false;
+    let previousEquipment=false, resultPosition=null;
 
     function snapshot() {
       const {owned,equipped,bearings,loaned,errand:job,trial}=state;
@@ -61,6 +61,13 @@
       if (state.loaned) state.equipped=previousEquipment;
       state.loaned=false;
       Object.assign(state.trial,{phase:'idle',countdown:0,remaining:duration,passed:0});
+      resultPosition=null;
+    }
+
+    function finishTrial(phase) {
+      resetTrial();
+      state.trial.phase=phase;
+      resultPosition={x:actor.x,z:actor.z};
     }
 
     function restore(data) {
@@ -128,13 +135,26 @@
       return true;
     }
 
-    function startSlalom() {
-      if (!permitted() || !near() || !canStart() || active() || Math.abs(actor.v || 0)>.3) return false;
+    function beginTrial() {
+      resultPosition=null;
       previousEquipment=state.equipped;
       state.loaned=true;
       Object.assign(state.trial,{phase:'countdown',countdown:2,remaining:duration,passed:0});
       notify('Слалом · пройди ворота по порядку');
       return true;
+    }
+
+    function startSlalom() {
+      if (!permitted() || !near() || !canStart() || active() || Math.abs(actor.v || 0)>.3) return false;
+      return beginTrial();
+    }
+
+    function canRetrySlalom() {
+      return !!resultPosition && permitted() && !active() && canStart() && distance(actor,resultPosition)<=retryRange;
+    }
+
+    function retrySlalom() {
+      return canRetrySlalom() && beginTrial();
     }
 
     function cancel() {
@@ -199,8 +219,7 @@
           const award=!state.owned;
           trial.won=true;
           state.owned=true;
-          resetTrial();
-          trial.phase='finished';
+          finishTrial('finished');
           trial.passed=gates.length;
           trial.remaining=duration-elapsed;
           notify(award ? 'Слалом пройден · ролики твои' : 'Слалом пройден · '+elapsed.toFixed(2)+' с');
@@ -210,10 +229,9 @@
       }
       trial.remaining-=dt;
       if (trial.remaining>0) return;
-      resetTrial();
-      trial.phase='failed';
+      finishTrial('failed');
       trial.remaining=0;
-      notify('Время вышло · повтори слалом в клубе');
+      notify('Время вышло');
     }
 
     function challengeStep() {
@@ -228,7 +246,7 @@
     }
 
     return {state,snapshot,restore,purchase,canToggle,toggle,startErrand,startSlalom,cancel,onSkates,active,activeTrial,inTrialLane,near,
-      permitted,errandTarget,check,timeBeforeMove,trialStep,challengeStep,resetTrial};
+      permitted,errandTarget,check,canRetrySlalom,retrySlalom,timeBeforeMove,trialStep,challengeStep,resetTrial};
   }
 
   const api={station,stationRange,errand,gates,prices,speeds,duration,isPaved,crossing,create};
