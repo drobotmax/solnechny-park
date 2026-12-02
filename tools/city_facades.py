@@ -13,12 +13,15 @@ from shapely.ops import split
 
 
 BRICK, PANEL, HOUSE, SHOP, SERVICE = range(64, 69)
+PLASTER_HOUSE = 80
 PLAIN_WALL_OFFSET = 8
 APARTMENTS = {BRICK, PANEL}
+SMALL_HOUSES = {HOUSE, PLASTER_HOUSE}
 MATERIALS = {
     BRICK: ((196, 156, 120), (196, 172, 129), (180, 129, 106), (188, 156, 136)),
     PANEL: ((207, 204, 184), (185, 190, 188), (210, 192, 166), (181, 190, 195)),
     HOUSE: ((202, 178, 146), (176, 182, 151), (207, 192, 166), (177, 154, 127)),
+    PLASTER_HOUSE: ((220, 207, 180), (197, 200, 187), (211, 190, 163), (191, 181, 168)),
     SHOP: ((161, 168, 164), (197, 194, 179), (177, 179, 183)),
     SERVICE: ((157, 162, 146), (163, 142, 113), (158, 163, 171)),
 }
@@ -72,12 +75,13 @@ def style_for(identity, tags, area):
         material = BRICK if tags.get("building:material")=="brick" or old_masonry else PANEL
         nominal_floors, floor_height, bay = 5, 2.95, 3.15
     else:
-        material, nominal_floors, floor_height, bay = HOUSE, 1 if area<130 else 2, 2.85, 2.6
+        material = PLASTER_HOUSE if tags.get("building:material")=="plaster" else HOUSE
+        nominal_floors, floor_height, bay = 1 if area<130 else 2, 2.85, 2.6
     floors = levels or nominal_floors
     height = max(2.4,min(105,number(tags.get("height")) or floor_height*floors+.2))
     roof_shape = tags.get("roof:shape")
     pitched = roof_shape in {"gabled","hipped","half-hipped","pyramidal"} or (
-        not roof_shape and material==HOUSE and floors<=2 and area<360)
+        not roof_shape and material in SMALL_HOUSES and floors<=2 and area<360)
     colors=MATERIALS[material]
     roofing=PITCHED_ROOFS if pitched else FLAT_ROOFS
     return Style(material,color(tags.get("building:colour"),colors[identity%len(colors)]),
@@ -208,7 +212,7 @@ def entrance(mesh, at, middle, normal, terrain, style):
 
     threshold=grade(middle,.09)+.12
     tangent=(-normal[2],0,normal[0])
-    scale=.76 if style.material==HOUSE else 1
+    scale=.76 if style.material in SMALL_HOUSES else 1
     vertical=min(1.,(style.height-.15)/2.53)
 
     def face(width, low, high, depth, color, material=0):
@@ -258,7 +262,7 @@ def entrance_sites(edges, style, paths, blockers):
         return {}
     options=[]
     apartment=style.material in APARTMENTS
-    margin=.86 if style.material==HOUSE else 1.12
+    margin=.86 if style.material in SMALL_HOUSES else 1.12
     for a,b in edges:
         if math.dist(a,b)<(7.5 if apartment else 3.4):
             continue

@@ -625,7 +625,8 @@
       }
       vec4 world=uModel*local,p=uView*world;gl_Position=uProj*p;
       vPos=world.xyz;vLocal=aPos;vNormal=mat3(uModel)*normal;vColor=aColor;vDistance=-p.z;vAO=aAO;
-      if((aMaterial>=64.&&aMaterial<=68.)||(aMaterial>=72.&&aMaterial<=75.)||aMaterial==78.)vLocal=vec3(aBarkUV,aPos.y);
+      if((aMaterial>=64.&&aMaterial<=68.)||(aMaterial>=72.&&aMaterial<=75.)||
+          aMaterial==78.||aMaterial==80.||aMaterial==88.)vLocal=vec3(aBarkUV,aPos.y);
       if(aMaterial==24.){
         vLocal=vec3(aBarkUV,aPos.y);
         vColor=mix(vec3(.49,.405,.30),vec3(.64,.615,.525),smoothstep(.61,.96,aColor.b));
@@ -659,9 +660,11 @@
     in float vDistance,vAO;
     uniform vec3 uEye;
     uniform sampler2D uTicketAtlas,uRideAtlas,uShoreAtlas,uVerandaAtlas,uPlanetariumAtlas,uCanopyShade,uBarkRelief;
+    uniform sampler2D uCityAppearance;
+    uniform vec3 uCityTile;
     uniform vec4 uShadeFrame;
     uniform float uFogNear,uFogFar,uLight,uTime,uMeshCoverage;
-  ` + COLOR + ParkAtmosphere.glsl + ParkCity.facadeGLSL + `
+  ` + COLOR + ParkAtmosphere.glsl + ParkCity.appearanceGLSL + ParkCity.facadeGLSL + `
     out vec4 o;
     float noise(vec3 p){return fract(sin(dot(floor(p),vec3(17.1,89.7,43.2)))*43758.5453);}
     float roughness(float material){
@@ -689,8 +692,8 @@
         float grain=noise(vec3(vPos.x*45.,vPos.y*2.,vPos.z*45.));
         c*=mix(1.,.78+.30*grain,detail);
       }
-      bool entranceWall=vMaterial>=72.&&vMaterial<=75.;
-      if((vMaterial>=64.&&vMaterial<=68.)||entranceWall){
+      bool entranceWall=(vMaterial>=72.&&vMaterial<=75.)||vMaterial==88.;
+      if((vMaterial>=64.&&vMaterial<=68.)||vMaterial==80.||entranceWall){
         float facadeDetail=1.-smoothstep(70.,190.,vDistance);
         c=cityFacade(c,vLocal.xy,entranceWall?vMaterial-8.:vMaterial,facadeDetail,entranceWall);
         shade=.69+.31*max(0.,dot(n,light));
@@ -711,6 +714,10 @@
       }
       if(vMaterial==6.){c=texture(uTicketAtlas,vColor.rg).rgb;shade=.94;}
       if(vMaterial==78.){c=texture(uTicketAtlas,vLocal.xy).rgb;shade=.96;}
+      if(vMaterial==79.&&uCityTile.z>0.){
+        vec2 uv=(vPos.xz-uCityTile.xy)/uCityTile.z;
+        c*=streetShade(streetAppearance(uCityAppearance,uv).b);
+      }
       if(vMaterial==9.){c=texture(uRideAtlas,vColor.rg).rgb;shade=.88+.12*max(0.,dot(n,light));}
       if(vMaterial==13.){c=texture(uShoreAtlas,vColor.rg).rgb;shade=.94;}
       if(vMaterial==15.){c=texture(uVerandaAtlas,vColor.rg).rgb;shade=.94;}
@@ -879,7 +886,7 @@
   }
   var P = program(PTS_VS, PTS_FS, ['uModel', 'uFocal', 'uMaxPt', 'uAnim', 'uInstanced', 'uDensity', 'uPointSun', 'uRound', 'uFoliage']);
   var G = program(GROUND_VS, GROUND_FS, ['uGround', 'uAlbedo', 'uShadow', 'uAsphaltDetail', 'uEarthDetail', 'uPavementDistance', 'uCurbField', 'uPavementFrame', 'uForestContacts', 'uForestContactFrame', 'uEye', 'uStroller', 'uVisitorContacts[0]', 'uVisitorContactCount', 'uFrame', 'uTrainContact', 'uRampFrame', 'uRampShape', 'uRampPass', 'uWaterPass', 'uShoreMask', 'uEveningShade', 'uShoreLamps[0]', 'uForestJoin', 'uForestLegs', 'uWestLeg', 'uWaterMirror', 'uWoodlandFloor', 'uScenePixel', 'uMirrorStrength', 'uWakeRegion', 'uWakeSamples', 'uElephantTrough', 'uGiraffeFeeder']);
-  var meshUniforms=['uEye', 'uModel', 'uTicketAtlas', 'uRideAtlas', 'uShoreAtlas', 'uVerandaAtlas', 'uPlanetariumAtlas', 'uCanopyShade', 'uShadeFrame', 'uMeshCoverage', 'uBarkRelief'];
+  var meshUniforms=['uEye', 'uModel', 'uTicketAtlas', 'uRideAtlas', 'uShoreAtlas', 'uVerandaAtlas', 'uPlanetariumAtlas', 'uCanopyShade', 'uShadeFrame', 'uMeshCoverage', 'uBarkRelief', 'uCityAppearance', 'uCityTile'];
   var M = program(MESH_VS, MESH_FS, meshUniforms.concat(['uVisitorRig','uVisitorBones[0]']));
   var I = program(INSTANCE_VS,MESH_FS,meshUniforms);
   gl.useProgram(M.prog);
@@ -1498,7 +1505,7 @@
   }
 
   var park = null, cats = null, groundTex = null, albedoTex = null, shadowTex = null, foliageTex = null, ticketAtlasTex = null, rideAtlasTex = null, shoreAtlasTex = null, verandaAtlasTex = null, planetariumAtlasTex = null, groundVAO = null, waterVAO = null, waterVertexCount = 0, rampVAO = null, rampVertexCount = 0, rampBankVertexCount = 0, world = null, stroller = null;
-  var city = null, cityGround = null, cityArrival = null, citySignsTex = null;
+  var city = null, cityGround = null, cityArrival = null, citySignsTex = null, cityAppearanceFallback = null;
   var curbFieldTex = null;
   var asphaltDetailTex = null, earthDetailTex = null, pavementDistanceTex = null, forestContactTex = null, shoreMaskTex = null;
   var ferris = null, jets = null, bottleGPU = null;
@@ -3092,11 +3099,20 @@
         gl.activeTexture(gl.TEXTURE4);
         gl.bindTexture(gl.TEXTURE_2D,citySignsTex);
       }
-      for (const {value:{mesh}} of city.stream.resident.values()) {
+      for (const {entry,value:{mesh,appearance}} of city.stream.resident.values()) {
         if (!mesh || !ParkPerformance.visible(view,mesh.center[0],mesh.center[1],mesh.center[2],mesh.radius,fov,aspect,fogFar+30)) continue;
+        gl.activeTexture(gl.TEXTURE15);
+        gl.bindTexture(gl.TEXTURE_2D,appearance||cityAppearanceFallback);
+        gl.uniform3f(M.uCityTile,entry.x,entry.z,appearance ? city.size : 0);
         gl.bindVertexArray(mesh.vao);drawMesh(mesh);meshTriangles+=mesh.n/3;calls++;
       }
-      if (citySignsTex) gl.bindTexture(gl.TEXTURE_2D,ticketAtlasTex);
+      gl.uniform3f(M.uCityTile,0,0,0);
+      gl.activeTexture(gl.TEXTURE15);
+      gl.bindTexture(gl.TEXTURE_2D,cityAppearanceFallback);
+      if (citySignsTex) {
+        gl.activeTexture(gl.TEXTURE4);
+        gl.bindTexture(gl.TEXTURE_2D,ticketAtlasTex);
+      }
     }
     meshes.resident.forEach(function(item){
       var m=item.value;meshBytes+=m.bytes;
@@ -4950,7 +4966,7 @@
       if (!response.ok) throw new Error('City tile '+response.status);
       const bytes=await SPZ.gunzip(await response.arrayBuffer());
       if (signal.aborted) throw new DOMException('Aborted','AbortError');
-      const {cells,paving:coverage,mesh:packed}=ParkCity.decode(bytes,entry,layer.pixels);
+      const {cells,paving:coverage,appearance:street,mesh:packed}=ParkCity.decode(bytes,entry,layer.pixels);
       const map=document.createElement('canvas'), side=128;
       map.width=map.height=side;
       const ctx=map.getContext('2d'), image=ctx.createImageData(side,side), stride=layer.pixels/side;
@@ -4967,22 +4983,30 @@
         gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
         gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
       }
+      const streetSide=layer.pixels/2+2;
+      const appearance=street ? texture(15,gl.RGB8,gl.RGB,streetSide,streetSide,street) : null;
+      if (appearance) {
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+      }
       const mesh=packed.n ? uploadPackedMesh(packed) : null;
       const relief=layer.elevation.patch(entry.x,entry.z,layer.terrainSide);
       const elevationBuffer=gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER,elevationBuffer);
       gl.bufferData(gl.ARRAY_BUFFER,relief,gl.STATIC_DRAW);
-      return {cells,map,surface,paving,mesh,elevationBuffer,n:0,
-        bytes:cells.length*2+image.data.length+relief.byteLength+(coverage?.byteLength||0)+(mesh?.bytes||0)};
+      return {cells,map,surface,paving,appearance,mesh,elevationBuffer,n:0,
+        bytes:cells.length*2+image.data.length+relief.byteLength+(coverage?.byteLength||0)+
+          (street ? streetSide**2*4 : 0)+(mesh?.bytes||0)};
     },value=>{
       gl.deleteTexture(value.surface);
       if (value.paving) gl.deleteTexture(value.paving);
+      if (value.appearance) gl.deleteTexture(value.appearance);
       gl.deleteBuffer(value.elevationBuffer);
       if (value.mesh) releaseMesh(value.mesh);
       value.map.width=value.map.height=1;
     });
     cityGround=program(ParkCity.groundVS,ParkCity.groundFS(COLOR,ParkAtmosphere.glsl),
-      ['uTile','uLakeLevel','uGrid','uParkRect','uSurface','uGrain','uWater','uPaving','uHasPaving','uEarth']);
+      ['uTile','uLakeLevel','uGrid','uParkRect','uSurface','uGrain','uWater','uPaving','uHasPaving','uEarth','uCityAppearance']);
     cityGround.vao=gl.createVertexArray();
     const indices=ParkCity.terrainIndices(layer.terrainSide);
     cityGround.count=indices.length;
@@ -5002,6 +5026,7 @@
     gl.uniform4f(shader.uParkRect,rect.minX,rect.minZ,rect.maxX,rect.maxZ);
     gl.uniform1i(shader.uSurface,0);
     gl.uniform1i(shader.uPaving,4);
+    gl.uniform1i(shader.uCityAppearance,15);
     gl.uniform1i(shader.uGrid,city.terrainSide);
     gl.uniform1f(shader.uLakeLevel,ParkWater.LEVEL);
     gl.activeTexture(gl.TEXTURE3);
@@ -5017,6 +5042,8 @@
       gl.activeTexture(gl.TEXTURE4);
       gl.bindTexture(gl.TEXTURE_2D,value.paving||value.surface);
       gl.uniform1i(shader.uHasPaving,value.paving?1:0);
+      gl.activeTexture(gl.TEXTURE15);
+      gl.bindTexture(gl.TEXTURE_2D,value.appearance||cityAppearanceFallback);
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D,value.surface);
       gl.bindBuffer(gl.ARRAY_BUFFER,value.elevationBuffer);
@@ -5071,7 +5098,7 @@
       loadImage('park/recorded-asphalt.webp').catch(function () { return null; }),
       loadImage('park/bark-relief.webp').catch(function () { return null; }),
       loadImage('park/woodland-floor.webp').catch(function () { return null; }),
-      fetch('park/city/manifest.json?v=7').then(r=>r.ok ? r.json() : null).catch(()=>null),
+      fetch('park/city/manifest.json?v=8').then(r=>r.ok ? r.json() : null).catch(()=>null),
     ]);
     if (res[4].version !== 2) throw new Error('Unsupported park stream manifest version');
     park = res[0];
@@ -5277,6 +5304,7 @@
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
     gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D, shadowTex);
+    cityAppearanceFallback=texture(15,gl.RGB8,gl.RGB,1,1,new Uint8Array(3));
     var leaves=ParkAtmosphere.foliageMask();
     foliageTex=texture(3,gl.RG8,gl.RG,leaves.width,leaves.height,leaves.data);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
@@ -5305,6 +5333,7 @@
       gl.useProgram(u.prog);
       gl.uniform1i(u.uTicketAtlas,4);gl.uniform1i(u.uRideAtlas,5);gl.uniform1i(u.uShoreAtlas,6);gl.uniform1i(u.uVerandaAtlas,7);
       gl.uniform1i(u.uPlanetariumAtlas,9);gl.uniform1i(u.uCanopyShade,2);
+      gl.uniform1i(u.uCityAppearance,15);
       gl.uniform4f(u.uShadeFrame,park.x0,park.z0,park.w*park.mpp,park.h*park.mpp);
     });
     rgba=null; cv.width=cv.height=1; res[1]=res[2]=null;

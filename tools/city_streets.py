@@ -59,7 +59,7 @@ def terrain_marking(mesh, marking, terrain, color=(237,230,204)):
                     for face in parts(constrained_delaunay_triangles(polygon),"Polygon"):
                         coords = list(orient(face,sign=-1).exterior.coords)[:3]
                         vertices = [(px,terrain.height(px,pz)+.035,pz) for px,pz in coords]
-                        mesh.tri(vertices,(0,1,0),color)
+                        mesh.tri(vertices,(0,1,0),color,79)
 
 
 def tree_sites(city,greens,barriers):

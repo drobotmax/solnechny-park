@@ -19,6 +19,7 @@ from shapely.ops import polygonize, unary_union
 from shapely.strtree import STRtree
 from city_access import paved_links
 from city_facades import Mesh, bake_building, entrance_sites, number, parts, style_for
+from city_shade import DaylightShade
 from city_streets import (bake_lamp, bake_sign, bake_tree, crossing_markings, lamp_sites,
                           lane_markings, sign_sites, terrain_marking, tree_sites)
 from city_terrain import STEP, Terrain
@@ -37,6 +38,9 @@ STREET_NAMES = {
     "city-selezneva": ["Селезнёва","Стасова"],
 }
 LAWN, PATH, ROAD, WATER, BUILDING, SAND, WOOD, PARKING, OUTSIDE, FENCE = 1, 2, 3, 4, 5, 6, 8, 9, 10, 13
+ASPHALT_PATH, CONCRETE_PATH = 40, 41
+PATH_FINISHES = {"asphalt": ASPHALT_PATH, "concrete": CONCRETE_PATH,
+                 "concrete:plates": CONCRETE_PATH, "concrete:lanes": CONCRETE_PATH}
 DRIVING_WIDTH = {
     "motorway": 13, "trunk": 12, "primary": 10, "secondary": 9, "tertiary": 7,
     "unclassified": 5.5, "residential": 5.5, "living_street": 4.5, "service": 3.5, "road": 5,
@@ -98,6 +102,7 @@ def features(source, projector):
     timestamps = {}
     ground, buildings, crossings, road_lights = [], [], [], []
     road_axes, painted_axes = [], []
+    path_finishes = {}
     for group in ("context", "roads", "buildings"):
         timestamps[group], objects = get_elements(source, group)
         for obj in objects:
@@ -134,8 +139,11 @@ def features(source, projector):
                     paved = tags.get("surface") not in UNPAVED and highway not in {"track", "bridleway", "steps"}
                     width = number(tags.get("width")) or WALKING_WIDTH[highway]
                     crossing = tags.get("footway")=="crossing"
-                    ground.append((4 if crossing else 6, PATH if paved else SAND,
-                                   line.buffer(max(1, min(12, width))/2, quad_segs=3)))
+                    shape = line.buffer(max(1,min(12,width))/2,quad_segs=3)
+                    ground.append((4 if crossing else 6,PATH if paved else SAND,shape))
+                    finish = PATH_FINISHES.get(tags.get("surface"))
+                    if paved and finish:
+                        path_finishes[id(shape)] = finish
                     if crossing and paved and tags.get("crossing") not in {"no","unmarked"} and tags.get("crossing:markings")!="no":
                         crossings.append((line,min(4.2,max(2.4,width))))
                 continue
@@ -152,7 +160,7 @@ def features(source, projector):
             else:
                 category = WOOD if tags.get("natural") == "wood" else LAWN
                 ground.append((2, category, geometry))
-    return timestamps, ground, buildings, crossings, road_lights, road_axes, painted_axes
+    return timestamps, ground, buildings, crossings, road_lights, road_axes, painted_axes, path_finishes
 
 
 def paint(image, polygon, value, pixels):
@@ -170,7 +178,7 @@ def paint(image, polygon, value, pixels):
     image.paste(value, (0, 0), mask)
 
 
-def paving_coverage(ground, buildings, park_bounds, x0, z0):
+def surface_layers(ground, buildings, park_bounds, finishes, shade, x0, z0):
     # One shared texel on either side lets the GPU filter across tile boundaries.
     side = PIXELS + 2
     resolution = PIXELS/SIZE*PAVING_SAMPLES
@@ -185,24 +193,35 @@ def paving_coverage(ground, buildings, park_bounds, x0, z0):
         if value not in (PATH, ROAD, SAND):
             continue
         # Rasterize the same ring in both tiles to keep scanlines aligned.
+        finish = 0 if value==SAND else finishes.get(id(geometry),value)
         for polygon in parts(geometry, "Polygon"):
-            paint(field, polygon, value if value != SAND else 0, pixels)
+            paint(field, polygon, finish, pixels)
     paint(field, park_bounds, 0, pixels)
-    if not field.getbbox():
-        return None
+    shadow = shade.tile(x0+SIZE/PIXELS,z0+SIZE/PIXELS,SIZE,paint)
+    if not field.getbbox() and not shadow.getbbox():
+        return None,None
     for geometry in buildings:
         for polygon in parts(geometry, "Polygon"):
             paint(field, polygon, 0, pixels)
-    path, road = (field.point([255 if i == value else 0 for i in range(256)])
-                  .resize((side, side), Image.Resampling.BOX) for value in (PATH, ROAD))
-    return Image.merge("LA", (path, road)).tobytes()
+    def coverage(image, values, extent):
+        return image.point([255 if i in values else 0 for i in range(256)]).resize((extent,extent),Image.Resampling.BOX)
+
+    path = coverage(field,(PATH,ASPHALT_PATH,CONCRETE_PATH),side)
+    road = coverage(field,(ROAD,),side)
+    end = (PIXELS+1)*PAVING_SAMPLES
+    interior = field.crop((PAVING_SAMPLES,PAVING_SAMPLES,end,end))
+    asphalt = coverage(interior,(ASPHALT_PATH,),SIZE)
+    concrete = coverage(interior,(CONCRETE_PATH,),SIZE)
+    appearance = Image.merge("RGB",(asphalt,concrete,shadow))
+    padded = np.pad(np.asarray(appearance),((1,1),(1,1),(0,0)),mode="edge")
+    return Image.merge("LA",(path,road)).tobytes(),padded.tobytes()
 
 
-def match_paving_edges(jobs):
+def match_tile_edges(jobs, layer, side, channels):
     # Copy neighboring interior samples into the gutter, including diagonal corners.
-    shape=(PIXELS+2,PIXELS+2,2)
-    tiles={(job["ix"],job["iz"]):np.memmap(job["paving"],dtype=np.uint8,mode="r+",shape=shape)
-           for job in jobs if job["paving"]}
+    shape=(side+2,side+2,channels)
+    tiles={(job["ix"],job["iz"]):np.memmap(job[layer],dtype=np.uint8,mode="r+",shape=shape)
+           for job in jobs if job[layer]}
     inner=slice(1,-1)
     padding={-1:(0,-2),0:(inner,inner),1:(-1,1)}
     for (x,z), tile in tiles.items():
@@ -238,7 +257,7 @@ def make_tiles(source, park_path, dem, out):
     if not world.covers(park_bounds):
         raise ValueError("The pilot must contain the existing park")
     projection = Projector(park["origin"], world.buffer(32))
-    timestamps, ground, buildings, crossings, road_lights, road_axes, painted_axes = features(source, projection)
+    timestamps, ground, buildings, crossings, road_lights, road_axes, painted_axes, finishes = features(source, projection)
     if len(set(timestamps.values())) != 1:
         raise ValueError("City extracts must come from the same OSM snapshot")
     water = unary_union([geometry for _,category,geometry in ground if category==WATER])
@@ -268,6 +287,7 @@ def make_tiles(source, park_path, dem, out):
                     *(geometry for _,category,geometry in ground if category in (PATH,ROAD,SAND))]
     greens = [geometry for _,category,geometry in ground if category in (WOOD,LAWN)]
     trees = list(tree_sites(city,greens,STRtree(obstructions)))
+    shade = DaylightShade(buildings,trees,terrain)
     tree_trunks = [Point(site[:2]).buffer(.31) for site in trees]
     lamps = lamp_sites(city,road_lights,STRtree([*obstructions,*tree_trunks]))
     signs = list(sign_sites({key:STARTS[key] for key in STREET_NAMES},lamps,city,
@@ -325,11 +345,14 @@ def make_tiles(source, park_path, dem, out):
                     bake_lamp(mesh,lamps[index],terrain)
                 for index in sorted(sign_index.query(area,predicate="covers")):
                     bake_sign(mesh,signs[index],len(STREET_NAMES),terrain)
-                coverage = paving_coverage(tile_ground, (buildings[i][2] for i in tile_buildings),
-                                           park_bounds, x0-texel, z0-texel)
+                coverage,appearance = surface_layers(tile_ground,(buildings[i][2] for i in tile_buildings),
+                                                     park_bounds,finishes,shade,x0-texel,z0-texel)
                 coverage_path = scratch/f"paving-{ix}-{iz}" if coverage is not None else None
+                appearance_path = scratch/f"appearance-{ix}-{iz}" if appearance is not None else None
                 if coverage_path is not None:
                     coverage_path.write_bytes(coverage)
+                if appearance_path is not None:
+                    appearance_path.write_bytes(appearance)
                 mask_source, mesh_source, uv_source = (scratch/f"{prefix}-{ix}-{iz}" for prefix in ("mask","mesh","uv"))
                 mask_source.write_bytes(image.tobytes())
                 if sys.byteorder != "little":
@@ -339,8 +362,10 @@ def make_tiles(source, park_path, dem, out):
                 uv_source.write_bytes(mesh.uv.tobytes())
                 jobs.append(dict(ix=ix, iz=iz, cx=x0+SIZE/2, cz=z0+SIZE/2, pixels=PIXELS,
                                  paving=str(coverage_path) if coverage_path is not None else None,
+                                 appearance=str(appearance_path) if appearance_path is not None else None,
                                  mask=str(mask_source), mesh=str(mesh_source), uv=str(uv_source)))
-        match_paving_edges(jobs)
+        match_tile_edges(jobs,"paving",PIXELS,2)
+        match_tile_edges(jobs,"appearance",SIZE,3)
         job_file = scratch/"jobs.json"
         job_file.write_text(json.dumps(jobs))
         packer = Path(__file__).with_name("pack-city-tile.cjs")

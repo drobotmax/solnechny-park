@@ -10,13 +10,17 @@
     if (bytes.length<16) throw new Error('Invalid city tile '+entry.id);
     const header = new DataView(bytes.buffer,bytes.byteOffset,16);
     const format = header.getUint32(0,true), coverageStart=16+pixels*pixels;
-    const coverageSize = format===0x32595443 ? (pixels+2)**2*2 : 0;
-    const meshOffset = coverageStart+coverageSize;
-    if (bytes.length<meshOffset+32 || (format!==0x31595443 && format!==0x32595443) ||
+    const hasAppearance = format===0x33595443;
+    const coverageSize = hasAppearance || format===0x32595443 ? (pixels+2)**2*2 : 0;
+    const appearanceStart = coverageStart+coverageSize;
+    const meshOffset = appearanceStart+(hasAppearance ? (pixels/2+2)**2*3 : 0);
+    if (bytes.length<meshOffset+32 || (hasAppearance && pixels%4!==0) ||
+        (format!==0x31595443 && !coverageSize) ||
         header.getInt32(4,true)!==entry.ix || header.getInt32(8,true)!==entry.iz ||
         header.getUint32(12,true)!==pixels) throw new Error('Invalid city tile '+entry.id);
     return {cells:bytes.slice(16,coverageStart),
-      paving:coverageSize ? bytes.subarray(coverageStart,meshOffset) : null,
+      paving:coverageSize ? bytes.subarray(coverageStart,appearanceStart) : null,
+      appearance:hasAppearance ? bytes.subarray(appearanceStart,meshOffset) : null,
       mesh:root.ParkMeshFormat.decode(bytes.subarray(meshOffset))};
   }
 
@@ -234,6 +238,17 @@
       gl_Position=uProj*view;
     }`;
 
+  const appearanceGLSL=`
+    vec3 streetAppearance(sampler2D field,vec2 uv) {
+      vec2 side=vec2(textureSize(field,0));
+      return texture(field,(uv*max(side-2.,vec2(0.))+1.)/side).rgb;
+    }
+    vec3 streetShade(float shade) {
+      // The baked cast belongs to the high daylight sun.
+      float weight=shade*uNatural*uDay*smoothstep(.55,.81,uSunDirection.y);
+      return mix(vec3(1.),vec3(.57,.64,.76),weight);
+    }`;
+
   function groundFS(color,atmosphere) {
     return `#version 300 es
       precision highp float;
@@ -242,11 +257,11 @@
       in vec3 vWorld;
       in float vDepth;
       uniform vec4 uParkRect;
-      uniform sampler2D uSurface,uGrain,uPaving,uEarth;
+      uniform sampler2D uSurface,uGrain,uPaving,uEarth,uCityAppearance;
       uniform bool uHasPaving;
       uniform int uWater;
       uniform float uFogNear,uFogFar,uTime,uLight;
-      `+color+atmosphere+`
+      `+color+atmosphere+appearanceGLSL+`
       out vec4 o;
       vec3 landColor(int cell, vec2 p,vec4 grad) {
         if(cell==2){
@@ -292,7 +307,7 @@
         return mix(mix(landColor(at(i,extent),p,grad),landColor(at(i+ivec2(1,0),extent),p,grad),f.x),
           mix(landColor(at(i+ivec2(0,1),extent),p,grad),landColor(at(i+1,extent),p,grad),f.x),f.y);
       }
-      vec3 pavedLand(vec2 p,int cell,vec4 grad) {
+      vec3 pavedLand(vec2 p,int cell,vec4 grad,vec2 appearance) {
         vec2 extent=vec2(textureSize(uSurface,0));
         vec2 coverage=texture(uPaving,(vUV*extent+1.)/(extent+2.)).rg;
         vec2 weight=smoothstep(vec2(.32),vec2(.68),coverage);
@@ -300,6 +315,16 @@
         vec3 base=landColor(cell==2||cell==3?1:cell,p,grad);
         if(paved<.003)return base;
         vec3 stone=landColor(2,p,grad), asphalt=landColor(3,p,grad);
+        vec2 finish=smoothstep(vec2(.12),vec2(.65),appearance);
+        float smoothWeight=finish.x+finish.y;
+        if(smoothWeight>.002){
+          vec2 slab=p*.63, seam=min(fract(slab),1.-fract(slab));
+          float clear=1.-smoothstep(.1,.45,.63*(length(grad.xy)+length(grad.zw)));
+          float joint=1.-smoothstep(.012,.036,min(seam.x,seam.y));
+          vec3 concrete=vec3(.55,.53,.483)*(.91+.15*skyNoise(floor(slab))-.13*joint*clear);
+          vec3 sealed=(asphalt*1.14*finish.x+concrete*finish.y)/smoothWeight;
+          stone=mix(stone,sealed,min(1.,smoothWeight));
+        }
         vec3 surface=(stone*weight.x+asphalt*weight.y)/(weight.x+weight.y);
         float curb=smoothstep(.24,.45,min(coverage.x,coverage.y));
         surface=mix(surface,vec3(.58,.56,.51),.83*curb);
@@ -317,10 +342,12 @@
           float ripple=sin(vXZ.x*1.7+vXZ.y*1.1+uTime*2.);
           c=mix(vec3(.15,.31,.32),vec3(.27,.40,.44),.5+.2*ripple+.28*skyNoise(vXZ*.82));
         }else{
-          c=uHasPaving?pavedLand(vXZ,cell,grad):blendedLand(vXZ,cell,grad);
+          vec3 appearance=streetAppearance(uCityAppearance,vUV);
+          c=uHasPaving?pavedLand(vXZ,cell,grad,appearance.rg):blendedLand(vXZ,cell,grad);
           vec3 n=normalize(vec3(-vSlope.x,1.,-vSlope.y));
           c*=(.86+.15*max(0.,dot(n,uSunDirection)))*(.91+.14*skyNoise(vXZ*.21));
-          if(cell!=5 && vDepth<48.){
+          c*=streetShade(appearance.b);
+          if(textureSize(uCityAppearance,0).x==1 && cell!=5 && vDepth<48.){
             float contact=0.;
             for(int i=0;i<4;i++){
               float angle=float(i)*1.5708;
@@ -356,6 +383,10 @@
         float column=step(.66,mod(bay.x,3.)*.45);
         wall=mix(wall,wall*vec3(.83,.88,.90),column*.59+slab*.41);
       }
+      if(material==80.){
+        float worn=skyNoise(uv*vec2(6.7,2.1));
+        wall*=.94+.10*worn-.09*(1.-smoothstep(.22,.40,uv.y))*worn;
+      }
       wall*=.94+.11*faceNoise;
       float foundation=smoothstep(.18,.26,uv.y);
       wall=mix(wall*vec3(.56,.59,.56),wall,foundation);
@@ -387,9 +418,15 @@
       vec3 panel=mix(wall,wall*.58,opening);
       panel=mix(panel,frameColor,trim);
       panel=mix(panel,mix(reflection,frameColor,max(mullion,sill)),glass);
+      if(!shop){
+        float ledge=cityBox(local+vec2(0.,size.y+.029),vec2(size.x+.046,.016),aa);
+        float under=cityBox(local+vec2(0.,size.y+.060),vec2(size.x+.035,.020),aa);
+        panel=mix(panel,panel*.73,under);
+        panel=mix(panel,frameColor*.92,ledge);
+      }
       return mix(wall,panel,detail*close*smoothstep(-.05,.14,uv.y));
     }`;
 
-  const api={World,Elevation,terrainIndices,decode,groundVS,groundFS,facadeGLSL,signAtlas};
+  const api={World,Elevation,terrainIndices,decode,groundVS,groundFS,appearanceGLSL,facadeGLSL,signAtlas};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.ParkCity=api;
 })(typeof window!=='undefined'?window:globalThis);

@@ -59,22 +59,33 @@ test('packed façades keep separate UVs when two wall bays share a vertex',()=>{
 
 test('city coverage decodes separately from collisions and legacy tiles still load',()=>{
   const entry={id:'0,-1',ix:0,iz:-1};
+  const pixels=4;
   const header=Buffer.alloc(16);
   header.writeInt32LE(-1,8);
-  header.writeUInt32LE(2,12);
-  const cells=Buffer.from([1,2,3,5]);
+  header.writeUInt32LE(pixels,12);
+  const cells=Buffer.from([1,2,3,5,1,2,3,5,1,2,3,5,1,2,3,5]);
   const model=pack({data:new Float32Array(0),n:0});
   header.write('CTY1');
-  const original=decodeTile(Buffer.concat([header,cells,model]),entry,2);
+  const original=decodeTile(Buffer.concat([header,cells,model]),entry,pixels);
   assert.deepEqual(original.cells,cells);
   assert.equal(original.paving,null);
+  assert.equal(original.appearance,null);
   header.write('CTY2');
-  const paving=Buffer.alloc(2*(2+2)**2,64);
-  const upgraded=decodeTile(Buffer.concat([header,cells,paving,model]),entry,2);
+  const paving=Buffer.alloc(2*(pixels+2)**2,64);
+  const upgraded=decodeTile(Buffer.concat([header,cells,paving,model]),entry,pixels);
   assert.deepEqual(upgraded.cells,original.cells);
   assert.deepEqual(upgraded.paving,paving);
+  assert.equal(upgraded.appearance,null);
   assert.equal(upgraded.mesh.n,0);
-  assert.throws(()=>decodeTile(Buffer.concat([header,cells,model]),entry,2),/Invalid city tile/);
+  assert.throws(()=>decodeTile(Buffer.concat([header,cells,model]),entry,pixels),/Invalid city tile/);
+  header.write('CTY3');
+  const appearance=Buffer.alloc(3*(pixels/2+2)**2,191);
+  const detailed=decodeTile(Buffer.concat([header,cells,paving,appearance,model]),entry,pixels);
+  assert.deepEqual(detailed.cells,cells);
+  assert.deepEqual(detailed.paving,paving);
+  assert.deepEqual(detailed.appearance,appearance);
+  assert.equal(detailed.mesh.n,0);
+  assert.throws(()=>decodeTile(Buffer.concat([header,cells,paving,model]),entry,pixels),/Invalid city tile/);
 });
 
 test('paving coverage has matching shared samples where streets cross a tile seam',()=>{
@@ -104,4 +115,20 @@ test('a diagonal entrance approach stays paved through a tile seam and into the 
     const sample=2*((row+1)*side+col+1);
     assert.ok(tile.paving[sample]+tile.paving[sample+1]>=128,`coverage at ${x},${z}`);
   }
+});
+
+test('street appearance shares nonempty daylight shadows across tile boundaries',()=>{
+  const side=manifest.pixels/2+2;
+  const west=readTile(-3,-2).appearance,east=readTile(-2,-2).appearance;
+  assert.ok(west && east);
+  let shadow=false;
+  for(let row=0;row<side;row++){
+    const start=row*side*3;
+    const edge=west.subarray(start+3*(side-2),start+3*side);
+    shadow ||= edge[2]>100 && edge[5]>100;
+    assert.deepEqual(edge,east.subarray(start,start+6),`appearance seam at row ${row}`);
+  }
+  assert.ok(shadow);
+  assert.ok(west.some((value,i)=>i%3===0 && value>128),'asphalt footways');
+  assert.ok(readTile(-3,-3).appearance.some((value,i)=>i%3===1 && value>128),'concrete footways');
 });
