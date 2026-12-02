@@ -154,6 +154,49 @@ def gear_checkpoint(page):
     return saved["revision"]
 
 
+def skate_during_track_check(page, *, touch=False):
+    def activate(selector):
+        button = page.locator(selector)
+        (button.tap if touch else button.click)()
+
+    open_map(page, "skating")
+    open_club(page, touch=touch)
+    activate("#clubBuySkates")
+    wait_record(page, money=240, owned=True)
+    activate("#clubErrand")
+    continue_from_club(page, touch=touch)
+    place(page, page.evaluate("ParkSkating.errand[0]"))
+    page.wait_for_function("__outing.prompt()?.id==='skating-check'")
+    touch_or_press(page, touch=touch)
+    checking = wait_record(page, money=240, equipped=False, cone=1)
+    assert checking["data"]["club"]["errand"]["active"]
+
+    activate("#menu")
+    activate('[data-menu-view="club"]')
+    equip = page.locator("#clubEquip")
+    expect(equip).to_be_enabled(timeout=4000)
+    expect(equip).to_have_text("Надеть ролики и поехать")
+    expect(page.locator("#clubGear")).to_contain_text("Отмеченные конусы сохранятся")
+    activate("#clubEquip")
+    page.wait_for_function("__game.mode==='walk' && __outing.club.onSkates()")
+    riding = wait_record(page, money=240, owned=True, equipped=True, cone=1, after=checking["revision"])
+    assert riding["data"]["club"]["errand"] == {"index": 1, "active": False, "cleared": False}
+
+    open_map(page, "skating")
+    page.wait_for_function("__game.mode==='walk' && __outing.club.onSkates()")
+    open_club(page, touch=touch)
+    expect(page.locator("#clubErrand")).to_have_text("Продолжить проверку")
+    activate("#clubErrand")
+    page.wait_for_function("""__game.mode==='walk' && !__outing.club.onSkates() &&
+      __outing.club.errandTarget()?.point===ParkSkating.errand[1]""")
+    open_club(page, touch=touch)
+    expect(page.locator("#clubErrand")).to_have_text("Отложить проверку")
+    activate("#clubErrand")
+    expect(page.locator("#clubSlalom")).to_be_enabled()
+    expect(page.locator("#clubErrand")).to_have_text("Продолжить проверку")
+    return riding["revision"]
+
+
 def conflicting_tabs(browser):
     context = browser.new_context(viewport={"width": 1200, "height": 760})
     stale = context.new_page()
@@ -374,6 +417,14 @@ def main():
         print("Skates persisted after reload and fast travel", flush=True)
         page.close()
 
+        page = browser.new_page(viewport={"width":1280,"height":800})
+        page_errors = []
+        page.on("pageerror", lambda error: page_errors.append(str(error)))
+        deferred_check = skate_during_track_check(page)
+        check_no_errors(page, page_errors)
+        print("Skating from a paused check kept the marked cone", flush=True)
+        page.close()
+
         conflict = conflicting_tabs(browser)
         print("Stale field-check award did not roll back the charge", flush=True)
         retried = retry_after_conflict(browser)
@@ -383,7 +434,8 @@ def main():
         future = future_version_checkpoint(browser)
         aborted = aborted_purchase_checkpoint(browser)
         browser.close()
-    evidence = {"catamaranRevision":boat,"gearRevision":gear,"conflict":conflict,"postConflictRetry":retried,"touchRevision":touch,
+    evidence = {"catamaranRevision":boat,"gearRevision":gear,"deferredCheckRevision":deferred_check,
+                "conflict":conflict,"postConflictRetry":retried,"touchRevision":touch,
                 "unavailableStorage":unavailable,"futureStorage":future,"abortedPurchase":aborted}
     (OUT / "validation.json").write_text(json.dumps(evidence,indent=2) + "\n")
     print(json.dumps(evidence),OUT,flush=True)

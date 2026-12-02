@@ -93,10 +93,22 @@
       return true;
     }
 
+    function canToggle() {
+      return permitted() && state.owned && !activeTrial() && Math.abs(actor.v || 0)<=.3;
+    }
+
+    function pauseErrand() {
+      if (state.errand.phase!=='active') return false;
+      state.errand.phase='idle';
+      return true;
+    }
+
     function toggle() {
-      if (!permitted() || !state.owned || active() || Math.abs(actor.v || 0)>.3) return false;
+      if (!canToggle()) return false;
+      const deferred=pauseErrand();
       state.equipped=!state.equipped;
-      notify(state.equipped ? 'Ролики надеты · быстрее на асфальте' : 'Ролики сняты');
+      notify(deferred ? 'Ролики надеты · проверка трассы отложена' :
+        state.equipped ? 'Ролики надеты · быстрее на асфальте' : 'Ролики сняты');
       changed();
       return true;
     }
@@ -124,8 +136,7 @@
       if (activeTrial()) {
         resetTrial();
         notify('Заезд слалома прерван');
-      } else if (state.errand.phase==='active') {
-        state.errand.phase='idle';
+      } else if (pauseErrand()) {
         notify('Проверку можно продолжить в роллер-клубе');
       } else return false;
       changed();
@@ -211,7 +222,7 @@
       return null;
     }
 
-    return {state,snapshot,restore,purchase,toggle,startErrand,startSlalom,cancel,onSkates,active,activeTrial,near,
+    return {state,snapshot,restore,purchase,canToggle,toggle,startErrand,startSlalom,cancel,onSkates,active,activeTrial,near,
       permitted,errandTarget,check,timeBeforeMove,trialStep,challengeStep,resetTrial};
   }
 

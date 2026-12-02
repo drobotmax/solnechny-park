@@ -58,9 +58,11 @@
         club.owned?'Свои ролики в рюкзаке':'Роликов пока нет');
       text('clubBlockedReason',club.blockedReason||'');
       const shortForSkates=Number.isFinite(wallet)&&wallet<club.skatesPrice;
-      text('clubGear',club.owned?'Надевай или снимай ролики, когда стоишь на месте.':
-        shortForSkates?'На свою пару пока не хватает денег. Для слалома есть прокат.':
-        'Купи свою пару у стойки или возьми прокатную на слалом.');
+      const gearHint=club.owned ? club.equipHint||'' : shortForSkates ?
+        'Получи пару за проверку трассы. Для слалома есть прокат.' :
+        'Купи ролики у стойки или получи пару за проверку трассы.';
+      text('clubGear',gearHint);
+      byId('clubGear').hidden=!gearHint;
       const progress=Math.min(3,Math.max(0,Math.trunc(club.errandProgress)||0));
       text('clubErrandProgress',club.errandCleared?'Проверка сдана':
         progress===3?'Все конусы отмечены. Вернись к стойке.':'Отмечено '+progress+' из 3 конусов');
@@ -75,9 +77,13 @@
         short?'Доступны, но пока не хватает денег.':'Доступны у стойки.':
         'Откроются после проверки трассы или победы в слаломе.');
 
-      text('clubBuySkates',club.owned?'Своя пара':priced('Купить ролики',club.skatesPrice));
-      text('clubEquip',club.equipped?'Снять ролики':'Надеть ролики');
-      text('clubErrand',club.errandCleared?'Проверка сдана':club.errandActive?'Проверка идёт':'Проверить трассу');
+      text('clubBuySkates',priced('Купить ролики',club.skatesPrice));
+      byId('clubBuySkates').hidden=!!club.owned;
+      text('clubEquip',club.equipped?'Снять ролики':'Надеть ролики и поехать');
+      byId('clubEquip').hidden=!club.owned;
+      byId('clubEquip').classList.toggle('club-ride',!club.equipped);
+      text('clubErrand',club.errandCleared?'Проверка сдана':club.errandActive?'Отложить проверку':
+        progress?'Продолжить проверку':'Проверить трассу');
       text('clubBuyBearings',club.bearings?'Куплены':priced('Купить',club.bearingsPrice));
       available('clubBuySkates',club.canBuySkates);
       available('clubEquip',club.canEquip);
@@ -85,7 +91,7 @@
       available('clubSlalom',club.canSlalom);
       available('clubBuyBearings',club.canBuyBearings);
       available('clubGo',club.canGo);
-      text('clubGo',club.atClub?'На дорожку →':'К стойке →');
+      text('clubGo',club.atClub?'К прогулке →':'К стойке →');
     }
 
     return {render,clearStatus:()=>text('walkSaveStatus','')};

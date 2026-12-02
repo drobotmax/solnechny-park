@@ -2084,7 +2084,8 @@
     if (!journal) return;
     const active=isWalkingSession(), live=active ? outing.club : null, gear=live ? live.state : savedWalk?.club;
     const wallet=active ? outing.state.money : savedWalk?.money ?? 600;
-    const near=!!(live && live.near() && live.permitted()), busy=!!live?.active(), trial=gear?.trial||{}, job=gear?.errand||{};
+    const allowed=!!live?.permitted(), near=allowed && live.near(), busy=!!live?.active();
+    const trial=gear?.trial||{}, job=gear?.errand||{}, checking=job.phase==='active'||job.active===true;
     const otherTask=live && (outing.routeStep() || outing.deliveryStep() || outing.photoTask() ||
       outing.state.chase.active || ['search','return'].includes(outing.state.hunt.phase) ||
       ['countdown','running'].includes(outing.state.race.phase));
@@ -2102,13 +2103,16 @@
         gear?.owned ? (gear.equipped ? 'Ролики надеты' : 'Ролики в рюкзаке') : 'Пешком',
       saveStatus:message,canSave:active && ready,
       club:{atClub:near,owned:!!gear?.owned,equipped:!!gear?.equipped,bearings:!!gear?.bearings,loaned:!!gear?.loaned,
-        blockedReason:near && otherTask ? 'Заверши текущее задание, чтобы начать другое.' :
-          near && live.activeTrial() ? 'Заверши или прерви слалом.' : '',
-        errandProgress:job.index||0,errandCleared:!!job.cleared,errandActive:job.phase==='active'||job.active===true,
+        blockedReason:live?.activeTrial() ? 'Заверши или прерви слалом.' :
+          near && otherTask ? 'Заверши текущее задание, чтобы начать другое.' : '',
+        equipHint:!allowed ? 'Ролики можно надеть или снять во время пешей прогулки.' :
+          !stopped ? 'Остановись, чтобы надеть или снять ролики.' :
+          checking ? 'Проверка отложится. Отмеченные конусы сохранятся.' : '',
+        errandProgress:job.index||0,errandCleared:!!job.cleared,errandActive:checking,
         trialBest:trial.best??null,trialWon:!!trial.won,skatesPrice:ParkSkating.prices.skates,bearingsPrice:ParkSkating.prices.bearings,
         canBuySkates:near && canSpend && !gear.owned && wallet>=ParkSkating.prices.skates && !live.activeTrial(),
-        canEquip:!!(live && live.permitted() && gear.owned && !busy && stopped),
-        canErrand:near && idle && !job.cleared && stopped,canSlalom:near && idle && stopped,
+        canEquip:!!live?.canToggle(),
+        canErrand:(allowed && checking) || (near && idle && !job.cleared && stopped),canSlalom:near && idle && stopped,
         canBuyBearings:near && canSpend && gear.owned && !gear.bearings && (job.cleared || trial.won) &&
           wallet>=ParkSkating.prices.bearings && !live.activeTrial(),canGo:!!stroller}});
   }
@@ -2200,13 +2204,13 @@
     }
     if (!isWalkingSession()) return;
     const club=outing.club;
+    const checking=club.state.errand.phase==='active';
     const actions={clubBuySkates:()=>walkProfile.mode==='ready' && !writeFailed && club.purchase('skates'),
       clubBuyBearings:()=>walkProfile.mode==='ready' && !writeFailed && club.purchase('bearings'),clubEquip:()=>club.toggle(),
-      clubErrand:()=>club.startErrand(),clubSlalom:()=>club.startSlalom()};
+      clubErrand:()=>checking ? club.permitted() && club.cancel() : club.startErrand(),clubSlalom:()=>club.startSlalom()};
     if (actions[id]?.()) {
-      if (id==='clubErrand' || id==='clubSlalom') {
-        if (pausedMode==='walk') resumeGame();
-      }
+      const resume=id==='clubSlalom' || (id==='clubErrand' && !checking) || (id==='clubEquip' && club.state.equipped);
+      if (resume && pausedMode==='walk') resumeGame();
       saveWalk();
     }
     renderJournal();

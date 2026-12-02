@@ -202,6 +202,8 @@ body.menu-open #gameUI { visibility: hidden; }
 .club-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 #card .club-item button { justify-self: start; padding: 7px 12px; background: #263f32; font-size: 14px; text-align: left; }
 #card .club-item button:not(:disabled):hover, #card #clubGo:not(:disabled):hover, #card #saveWalk:not(:disabled):hover { background: #365746; }
+#card .club-item .club-ride:not(:disabled) { border-color: var(--menu-accent); color: #252719; background: var(--menu-accent); font-weight: 740; }
+#card .club-item .club-ride:not(:disabled):hover { border-color: #ffe1a7; background: #ffe1a7; }
 
 #settingsSlot #panel {
   position: static;
