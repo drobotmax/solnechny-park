@@ -1,0 +1,65 @@
+"""Fit the open ground-elevation crop to the park's existing height datum."""
+
+import numpy as np
+import rasterio
+from shapely import distance, points
+
+
+STEP = 8
+LAKE_DATUM = (-398, -262)
+LAKE_LEVEL = -.5
+SEAM_WIDTH = 112
+
+
+def ease(t):
+    p = np.clip(t, 0, 1)
+    return p*p*(3-2*p)
+
+
+class Terrain:
+    def __init__(self, path, projector, world, park, water):
+        x0, z0, x1, z1 = world.bounds
+        self.x0, self.z0 = x0, z0
+        cols, rows = round((x1-x0)/STEP)+1, round((z1-z0)/STEP)+1
+        x, z = np.meshgrid(x0+STEP*np.arange(cols), z0+STEP*np.arange(rows))
+        with rasterio.open(path) as src:
+            if src.crs.to_epsg() != 4326:
+                raise ValueError("City elevation must be in WGS84")
+            ground = src.read(1, masked=True).astype(float)
+            if np.any(ground.mask):
+                raise ValueError("Fill voids in the city elevation crop before baking")
+            ground = np.asarray(ground)*src.scales[0]+src.offsets[0]
+            transform = ~src.transform
+
+        def measure(px,pz):
+            col,row = transform*(projector.lon+px/projector.kx, projector.lat-pz/projector.kz)
+            col,row = np.asarray(col)-.5,np.asarray(row)-.5
+            i,j = np.floor(col).astype(int),np.floor(row).astype(int)
+            if np.any(i<0) or np.any(j<0) or np.any(i+1>=ground.shape[1]) or np.any(j+1>=ground.shape[0]):
+                raise ValueError("City elevation crop needs a margin around the entire pilot")
+            u,v = col-i,row-j
+            return (ground[j,i]*(1-u)+ground[j,i+1]*u)*(1-v)+(ground[j+1,i]*(1-u)+ground[j+1,i+1]*u)*v
+
+        self.datum = float(measure(*LAKE_DATUM))-LAKE_LEVEL
+        heights = np.maximum(LAKE_LEVEL+.14,measure(x,z)-self.datum)
+        if not water.is_empty:
+            shore = distance(points(x,z), water)
+            mix = ease(shore/29)
+            heights = (LAKE_LEVEL+.14)*(1-mix)+heights*mix
+        west,north,east,south = park.bounds
+        from_park = np.hypot(np.maximum(0,np.maximum(west-x,x-east)),
+                             np.maximum(0,np.maximum(north-z,z-south)))
+        # A full vertex interval at park grade also covers cells cut by its non-grid-aligned edge.
+        blend = ease((from_park-STEP)/(SEAM_WIDTH-STEP))
+        self.grid = np.rint(100*heights*blend).astype("<i2")
+
+    def height(self, x, z):
+        col,row = (x-self.x0)/STEP,(z-self.z0)/STEP
+        i = min(self.grid.shape[1]-2,max(0,int(col)))
+        j = min(self.grid.shape[0]-2,max(0,int(row)))
+        u,v = min(1,max(0,col-i)),min(1,max(0,row-j))
+        a,b = (int(y) for y in self.grid[j,i:i+2])
+        c,d = (int(y) for y in self.grid[j+1,i:i+2])
+        if u+v<=1:
+            return (a+u*(b-a)+v*(c-a))/100
+        return (d+(1-u)*(c-d)+(1-v)*(b-d))/100

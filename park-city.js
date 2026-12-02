@@ -15,10 +15,53 @@
     return {cells:bytes.slice(16,offset),mesh:root.ParkMeshFormat.decode(bytes.subarray(offset))};
   }
 
+  class Elevation {
+    constructor(spec,bounds,bytes) {
+      const {rows,cols,step}=spec;
+      if (step!==8 || cols!==(bounds.maxX-bounds.minX)/step+1 || rows!==(bounds.maxZ-bounds.minZ)/step+1 ||
+          bytes.length!==cols*rows*2) throw new Error('Invalid city elevation');
+      this.cols=cols;
+      this.rows=rows;
+      this.step=step;
+      this.bounds=bounds;
+      this.cm=new Int16Array(cols*rows);
+      const values=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+      for (let i=0;i<this.cm.length;i++) this.cm[i]=values.getInt16(i*2,true);
+    }
+
+    height(x,z) {
+      const col=(x-this.bounds.minX)/this.step,row=(z-this.bounds.minZ)/this.step;
+      const i=Math.min(this.cols-2,Math.max(0,Math.floor(col))),j=Math.min(this.rows-2,Math.max(0,Math.floor(row)));
+      const u=Math.min(1,Math.max(0,col-i)),v=Math.min(1,Math.max(0,row-j)),k=j*this.cols+i;
+      const a=this.cm[k],b=this.cm[k+1],c=this.cm[k+this.cols],d=this.cm[k+this.cols+1];
+      return (u+v<=1 ? a+u*(b-a)+v*(c-a) : d+(1-u)*(c-d)+(1-v)*(b-d))/100;
+    }
+
+    patch(x,z,side) {
+      const i=Math.round((x-this.bounds.minX)/this.step),j=Math.round((z-this.bounds.minZ)/this.step);
+      const heights=new Float32Array(side*side);
+      for (let row=0;row<side;row++) for (let col=0;col<side;col++) {
+        heights[row*side+col]=this.cm[(row+j)*this.cols+col+i]/100;
+      }
+      return heights;
+    }
+  }
+
+  function terrainIndices(side) {
+    const indices=new Uint16Array((side-1)**2*6);
+    let at=0;
+    for (let z=0;z<side-1;z++) for (let x=0;x<side-1;x++) {
+      const a=z*side+x,b=a+1,c=a+side,d=c+1;
+      indices.set([a,c,b,b,c,d],at);
+      at+=6;
+    }
+    return indices;
+  }
+
   class World {
-    constructor(manifest,park,load,release) {
+    constructor(manifest,park,heightBytes,load,release) {
       const {version,size,pixels,origin,limits,start,tiles} = manifest;
-      if (version!==1 || size!==512 || ![512,1024].includes(pixels) ||
+      if (version!==2 || size!==512 || ![512,1024].includes(pixels) ||
           origin?.length!==2 || !origin.every(Number.isFinite) ||
           limits?.length!==4 || !limits.every(Number.isInteger) || !Array.isArray(tiles) ||
           start?.length!==3 || !start.every(Number.isFinite)) throw new Error('Invalid city manifest');
@@ -31,6 +74,8 @@
       const [left,top,right,bottom]=limits;
       this.bounds={minX:origin[0]+left*size,minZ:origin[1]+top*size,
         maxX:origin[0]+right*size,maxZ:origin[1]+bottom*size};
+      this.elevation=new Elevation(manifest.elevation,this.bounds,heightBytes);
+      this.terrainSide=size/this.elevation.step+1;
       this.index=new Map();
       for (const tile of tiles) {
         const {ix,iz,src}=tile,id=key(ix,iz);
@@ -112,20 +157,27 @@
       let bytes=0;
       for (const {value} of this.stream.resident.values()) bytes+=value.bytes;
       return {total:this.index.size,resident:this.stream.resident.size,pending:this.stream.pending.size,
-        failures:this.stream.failed.size,loaded:this.stream.loaded,evicted:this.stream.evicted,bytes};
+        failures:this.stream.failed.size,loaded:this.stream.loaded,evicted:this.stream.evicted,bytes,
+        elevationBytes:this.elevation.cm.byteLength};
     }
   }
 
   const groundVS=`#version 300 es
+    layout(location=0) in float aHeight;
     uniform mat4 uView,uProj;
     uniform vec3 uTile;
-    uniform float uHeight;
-    out vec2 vUV,vXZ;
+    uniform float uLakeLevel;
+    uniform int uWater,uGrid;
+    out vec2 vUV;
+    out vec3 vWorld;
     out float vDepth;
     void main() {
-      vUV=vec2(float(gl_VertexID&1),float(gl_VertexID>>1));
-      vXZ=uTile.xy+vUV*uTile.z;
-      vec4 view=uView*vec4(vXZ.x,uHeight,vXZ.y,1.);
+      bool water=uWater==1;
+      vUV=water ? vec2(float(gl_VertexID&1),float(gl_VertexID>>1)) :
+        vec2(gl_VertexID%uGrid,gl_VertexID/uGrid)/float(uGrid-1);
+      vec2 xz=uTile.xy+vUV*uTile.z;
+      vWorld=vec3(xz.x,water?uLakeLevel:aHeight,xz.y);
+      vec4 view=uView*vec4(vWorld,1.);
       vDepth=-view.z;
       gl_Position=uProj*view;
     }`;
@@ -133,33 +185,123 @@
   function groundFS(color,atmosphere) {
     return `#version 300 es
       precision highp float;
-      in vec2 vUV,vXZ;
+      precision highp int;
+      in vec2 vUV;
+      in vec3 vWorld;
       in float vDepth;
       uniform vec4 uParkRect;
-      uniform sampler2D uSurface;
+      uniform sampler2D uSurface,uGrain;
       uniform int uWater;
       uniform float uFogNear,uFogFar,uTime,uLight;
       `+color+atmosphere+`
       out vec4 o;
+      vec3 landColor(int cell, vec2 p) {
+        if(cell==2){
+          vec2 tile=p*1.72;
+          tile.x+=.5*mod(floor(tile.y),2.);
+          vec2 seams=min(fract(tile),1.-fract(tile));
+          float line=(1.-smoothstep(.032,.09,min(seams.x,seams.y)))*(1.-smoothstep(.11,.45,length(fwidth(tile))));
+          return vec3(.54,.50,.44)*(.94+.11*skyNoise(floor(tile))-.13*line);
+        }
+        if(cell==3||cell==9){
+          float grain=texture(uGrain,p*.48).r;
+          return vec3(.37,.365,.35)*(.87+grain*.25);
+        }
+        if(cell==5)return vec3(.40,.35,.29);
+        if(cell==6)return vec3(.51,.44,.33);
+        if(cell==8)return vec3(.31,.38,.245);
+        if(cell==4)return vec3(.36,.34,.23);
+        return mix(vec3(.33,.40,.22),vec3(.46,.48,.30),skyNoise(p*.09));
+      }
+      int at(ivec2 cell,ivec2 extent) {
+        return int(texelFetch(uSurface,clamp(cell,ivec2(0),extent-1),0).r*255.+.5);
+      }
+      vec3 blendedLand(vec2 p,int cell) {
+        if (vDepth>52.) return landColor(cell,p);
+        ivec2 extent=textureSize(uSurface,0);
+        vec2 grid=vUV*vec2(extent)-.5;
+        ivec2 i=ivec2(floor(grid));
+        vec2 f=smoothstep(.04,.96,fract(grid));
+        return mix(mix(landColor(at(i,extent),p),landColor(at(i+ivec2(1,0),extent),p),f.x),
+          mix(landColor(at(i+ivec2(0,1),extent),p),landColor(at(i+1,extent),p),f.x),f.y);
+      }
       void main() {
+        vec2 vXZ=vWorld.xz;
         if (all(greaterThanEqual(vXZ,uParkRect.xy)) && all(lessThan(vXZ,uParkRect.zw))) discard;
         int cell=int(texture(uSurface,vUV).r*255.+.5);
         bool water=cell==4;
         if (water!=(uWater==1)) discard;
-        vec3 c=vec3(.39,.43,.30);
-        if(cell==1)c=vec3(.37,.45,.26);
-        if(cell==2)c=vec3(.50,.48,.43);
-        if(cell==3)c=vec3(.35,.34,.325);
-        if(cell==5)c=vec3(.38,.34,.28);
-        if(cell==6)c=vec3(.48,.43,.33);
-        if(cell==8)c=vec3(.28,.36,.225);
-        if(cell==9)c=vec3(.42,.41,.38);
-        if(water)c=vec3(.15,.32,.32)+.018*sin(vXZ.x*1.7+vXZ.y*1.1+uTime*2.);
-        float detail=1.-smoothstep(20.,100.,vDepth);
-        c*=.93+.125*skyNoise(vXZ*.13)+detail*.04*skyNoise(vXZ*8.);
+        vec3 c=blendedLand(vXZ,cell);
+        if(water){
+          float ripple=sin(vXZ.x*1.7+vXZ.y*1.1+uTime*2.);
+          c=mix(vec3(.15,.31,.32),vec3(.27,.40,.44),.5+.2*ripple+.28*skyNoise(vXZ*.82));
+        }else{
+          vec3 n=normalize(cross(dFdx(vWorld),dFdy(vWorld)));
+          if(n.y<0.)n=-n;
+          c*=(.86+.15*max(0.,dot(n,uSunDirection)))*(.91+.14*skyNoise(vXZ*.21));
+          if(cell!=5 && vDepth<48.){
+            float contact=0.;
+            for(int i=0;i<4;i++){
+              float angle=float(i)*1.5708;
+              vec2 direction=vec2(cos(angle),sin(angle))*.0025;
+              contact+=step(.5,1.-abs(texture(uSurface,vUV+direction).r*255.-5.));
+            }
+            c*=1.-contact*.10*(1.-smoothstep(27.,48.,vDepth));
+          }
+        }
         o=vec4(colorize(c*eveningTint()*uLight,smoothstep(uFogNear,uFogFar,vDepth)),1.);
       }`;
   }
 
-  root.ParkCity={World,decode,groundVS,groundFS};
+  const facadeGLSL=`
+    float cityBox(vec2 p,vec2 size,vec2 aa) {
+      vec2 inside=1.-smoothstep(size-aa,size+aa,abs(p));
+      return inside.x*inside.y;
+    }
+    vec3 cityFacade(vec3 wall,vec2 uv,float material,float detail) {
+      vec2 cell=fract(uv), bay=floor(uv);
+      vec2 aa=clamp(fwidth(uv),vec2(.007),vec2(.15));
+      float close=1.-smoothstep(.11,.38,length(fwidth(uv)));
+      float faceNoise=skyNoise(bay*1.83);
+      if(material==64.||material==66.){
+        vec2 brick=uv*vec2(13.,35.);
+        brick.x+=.5*mod(floor(brick.y),2.);
+        vec2 edge=min(fract(brick),1.-fract(brick));
+        float wedge=(1.-smoothstep(.02,.12,min(edge.x,edge.y)))*(1.-smoothstep(.18,.75,length(fwidth(brick))));
+        wall*=.96+.11*skyNoise(floor(brick))-.145*wedge;
+      }
+      if(material==65.){
+        float slab=(1.-smoothstep(.021,.052,min(cell.y,1.-cell.y)))*close;
+        float column=step(.66,mod(bay.x,3.)*.45);
+        wall=mix(wall,wall*vec3(.83,.88,.90),column*.59+slab*.41);
+      }
+      wall*=.94+.11*faceNoise;
+      float foundation=smoothstep(.18,.26,uv.y);
+      wall=mix(wall*vec3(.56,.59,.56),wall,foundation);
+      if(material==68.){
+        float gate=cityBox(cell-vec2(.5,.36),vec2(.38,.37),aa)*(1.-step(1.,uv.y));
+        float lines=(.96+.07*sin(uv.y*141.))*close+1.-close;
+        return mix(wall,vec3(.30,.34,.31)*lines,gate*detail);
+      }
+      bool shop=material==67.;
+      bool loggia=(material==64.||material==65.)&&mod(bay.x,3.)>=2.;
+      vec2 size=shop?vec2(.406,.34):loggia?vec2(.342,.345):vec2(.282,.269);
+      vec2 local=cell-vec2(.5,shop?.53:.57);
+      float opening=cityBox(local,size+vec2(.024,.022),aa);
+      float trim=cityBox(local,size,aa), glass=cityBox(local,size-vec2(.037,.035),aa);
+      float glazing=clamp(.17+cell.y*.66+.15*faceNoise,0.,1.);
+      vec3 reflection=mix(vec3(.16,.196,.207),vec3(.43,.58,.62),glazing);
+      float blinds=step(.72,faceNoise)*step(.65,cell.y)*.19;
+      reflection=mix(reflection,vec3(.74,.67,.55),blinds);
+      float mullion=(1.-smoothstep(.019,.032+aa.x,abs(cell.x-.5)))*close;
+      float sill=(1.-smoothstep(.018,.04+aa.y,abs(local.y+size.y-.035)))*close;
+      vec3 frameColor=mix(vec3(.55,.53,.47),vec3(.83,.82,.76),faceNoise);
+      vec3 panel=mix(wall,wall*.58,opening);
+      panel=mix(panel,frameColor,trim);
+      panel=mix(panel,mix(reflection,frameColor,max(mullion,sill)),glass);
+      return mix(wall,panel,detail*close*smoothstep(-.05,.14,uv.y));
+    }`;
+
+  const api={World,Elevation,terrainIndices,decode,groundVS,groundFS,facadeGLSL};
+  if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.ParkCity=api;
 })(typeof window!=='undefined'?window:globalThis);

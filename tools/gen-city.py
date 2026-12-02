@@ -1,21 +1,23 @@
-"""Bake the city pilot from Overpass out geom JSON (Shapely >= 2.1 and Pillow)."""
+"""Bake streamed city assets from Overpass out geom JSON and a terrain GeoTIFF."""
 
 import argparse
-from array import array
+import gzip
+from hashlib import sha256
 import json
 import math
 from pathlib import Path
-import re
 import subprocess
 import sys
 import tempfile
 
 from PIL import Image, ImageDraw
-from shapely import constrained_delaunay_triangles, make_valid
+from shapely import make_valid
 from shapely.geometry import LineString, Polygon, box
 from shapely.geometry.polygon import orient
 from shapely.ops import polygonize, unary_union
 from shapely.strtree import STRtree
+from city_facades import Mesh, bake_building, number, parts
+from city_terrain import STEP, Terrain
 
 SIZE = 512
 PIXELS = 1024
@@ -29,23 +31,6 @@ DRIVING_WIDTH = {
 WALKING_WIDTH = {"footway": 2, "path": 1.8, "cycleway": 2.5, "pedestrian": 6, "steps": 2, "track": 3, "bridleway": 2}
 UNPAVED = {"unpaved", "dirt", "ground", "earth", "grass", "sand", "gravel", "fine_gravel", "compacted", "mud"}
 INACTIVE = {"no", "construction", "proposed", "razed", "demolished", "disused"}
-FACADES = [(188, 171, 146), (176, 185, 176), (185, 149, 129), (204, 198, 180), (157, 167, 177), (192, 175, 153)]
-ROOFS = [(103, 105, 97), (137, 108, 91), (123, 123, 119), (118, 130, 120)]
-
-
-def number(tag):
-    match = re.fullmatch(r"\s*(\d+(?:[.,]\d+)?)\s*m?\s*", tag or "")
-    return float(match[1].replace(",", ".")) if match else 0
-
-
-def parts(geometry, kind):
-    if geometry.is_empty:
-        return
-    if geometry.geom_type == kind:
-        yield geometry
-        return
-    for member in getattr(geometry, "geoms", ()):
-        yield from parts(member, kind)
 
 
 def get_elements(source, group):
@@ -96,14 +81,6 @@ class Projector:
         return outer.difference(inner)
 
 
-def solid_height(tags):
-    height = number(tags.get("height")) or 3.05 * number(tags.get("building:levels"))
-    if not height:
-        height = {"garage": 2.7, "garages": 2.7, "shed": 2.8, "house": 4.4,
-                  "detached": 4.1, "apartments": 15, "commercial": 7}.get(tags["building"], 5.5)
-    return max(2.4, min(60, height))
-
-
 def features(source, projector):
     timestamps = {}
     ground, buildings = [], []
@@ -123,12 +100,16 @@ def features(source, projector):
                 highway = tags["highway"].removesuffix("_link")
                 if highway in DRIVING_WIDTH:
                     width = number(tags.get("width")) or 3.15*number(tags.get("lanes")) or DRIVING_WIDTH[highway]
-                    ground.append((4, ROAD if tags.get("surface") not in UNPAVED else SAND,
-                                   line.buffer(max(2, min(24, width))/2, quad_segs=3)))
+                    half = max(2, min(24, width))/2
+                    paved = tags.get("surface") not in UNPAVED
+                    if (paved and highway in {"primary","secondary","tertiary","residential"} and
+                            tags.get("sidewalk") not in {"no","separate"} and tags.get("bridge") in {None,"no"}):
+                        ground.append((4, PATH, line.buffer(half+1.35, quad_segs=3)))
+                    ground.append((5, ROAD if paved else SAND, line.buffer(half, quad_segs=3)))
                 elif highway in WALKING_WIDTH:
                     paved = tags.get("surface") not in UNPAVED and highway not in {"track", "bridleway", "steps"}
                     width = number(tags.get("width")) or WALKING_WIDTH[highway]
-                    ground.append((5, PATH if paved else SAND, line.buffer(max(1, min(12, width))/2, quad_segs=3)))
+                    ground.append((6, PATH if paved else SAND, line.buffer(max(1, min(12, width))/2, quad_segs=3)))
                 continue
             geometry = projector.area(obj)
             if geometry is None or geometry.is_empty or not projector.window.intersects(geometry):
@@ -164,32 +145,7 @@ def paint(image, polygon, value, x0, z0):
     image.paste(value, (0, 0), mask)
 
 
-def triangle(buffer, vertices, normal, color, material):
-    for vertex in vertices:
-        buffer.extend((*vertex, *normal, *(c / 255 for c in color), material))
-
-
-def walls(buffer, edges, height, color):
-    for edge in parts(edges, "LineString"):
-        coords = list(edge.coords)
-        for (x0,z0),(x1,z1) in zip(coords, coords[1:]):
-            length = math.hypot(x1-x0,z1-z0)
-            if length < .03:
-                continue
-            normal = ((z1-z0)/length, 0, (x0-x1)/length)
-            a, b = (x0,0,z0), (x1,0,z1)
-            c, d = (x0,height,z0), (x1,height,z1)
-            triangle(buffer, (b,a,c), normal, color, 25)
-            triangle(buffer, (b,c,d), normal, color, 25)
-
-
-def roof(buffer, polygon, height, color):
-    for face in parts(constrained_delaunay_triangles(polygon), "Polygon"):
-        coords = list(orient(face, sign=-1).exterior.coords)[:3]
-        triangle(buffer, [(x,height,z) for x,z in coords], (0,1,0), color, 0)
-
-
-def make_tiles(source, park_path, out):
+def make_tiles(source, park_path, dem, out):
     park = json.loads(park_path.read_text())
     park_bounds = box(park["x0"], park["z0"], park["x0"]+park["w"]*park["mpp"],
                       park["z0"]+park["h"]*park["mpp"])
@@ -201,9 +157,25 @@ def make_tiles(source, park_path, out):
     timestamps, ground, buildings = features(source, projection)
     if len(set(timestamps.values())) != 1:
         raise ValueError("City extracts must come from the same OSM snapshot")
+    water = unary_union([geometry for _,category,geometry in ground if category==WATER])
+    terrain = Terrain(dem,projection,world,park_bounds,water)
     ground_index = STRtree([item[2] for item in ground])
     buildings_index = STRtree([item[2] for item in buildings])
+    park_buildings = [corrected(Polygon(building["pts"])) for building in park["buildings"]]
+    legacy_index = STRtree(park_buildings)
+    inherited = set()
+    for i,(_,_,footprint) in enumerate(buildings):
+        if park_bounds.covers(footprint):
+            continue
+        # A building crossing the park's edge still has one complete legacy
+        # mesh. Include its outside collision mask without adding a second skin.
+        if any(footprint.intersection(park_buildings[j]).area>=.88*max(footprint.area,park_buildings[j].area)
+               for j in legacy_index.query(footprint)):
+            inherited.add(i)
     out.mkdir(parents=True, exist_ok=True)
+    elevation_bytes=gzip.compress(terrain.grid.tobytes(),mtime=0)
+    elevation_name=f"elevation-{sha256(elevation_bytes).hexdigest()[:12]}.bin.gz"
+    (out/elevation_name).write_bytes(elevation_bytes)
     with tempfile.TemporaryDirectory(prefix="park-city-") as directory:
         scratch = Path(directory)
         jobs = []
@@ -214,40 +186,47 @@ def make_tiles(source, park_path, out):
                 area = rect.difference(park_bounds)
                 if area.is_empty:
                     continue
-                image, mesh = Image.new("L", (PIXELS,PIXELS), OUTSIDE), array("f")
+                image, mesh = Image.new("L", (PIXELS,PIXELS), OUTSIDE), Mesh()
                 for index in sorted(ground_index.query(area), key=lambda index: (ground[index][0], index)):
                     _, value, geometry = ground[index]
                     for polygon in parts(geometry.intersection(area), "Polygon"):
                         paint(image, polygon, value, x0, z0)
                 for index in sorted(buildings_index.query(area)):
                     identity, tags, geometry = buildings[index]
-                    height = solid_height(tags)
-                    for polygon in parts(geometry.intersection(area), "Polygon"):
+                    clipped = geometry.intersection(area)
+                    if clipped.area<=.03:
+                        continue
+                    for polygon in parts(clipped, "Polygon"):
                         paint(image, polygon, BUILDING, x0, z0)
-                        roof(mesh, polygon, height, ROOFS[identity % len(ROOFS)])
-                    walls(mesh, geometry.boundary.intersection(area), height, FACADES[identity % len(FACADES)])
-                mask_source, mesh_source = scratch/f"mask-{ix}-{iz}", scratch/f"mesh-{ix}-{iz}"
+                    if index not in inherited:
+                        bake_building(mesh, geometry, clipped, area, terrain, tags, identity)
+                mask_source, mesh_source, uv_source = (scratch/f"{prefix}-{ix}-{iz}" for prefix in ("mask","mesh","uv"))
                 mask_source.write_bytes(image.tobytes())
                 if sys.byteorder != "little":
-                    mesh.byteswap()
-                mesh_source.write_bytes(mesh.tobytes())
+                    mesh.data.byteswap()
+                    mesh.uv.byteswap()
+                mesh_source.write_bytes(mesh.data.tobytes())
+                uv_source.write_bytes(mesh.uv.tobytes())
                 jobs.append(dict(ix=ix, iz=iz, cx=x0+SIZE/2, cz=z0+SIZE/2, pixels=PIXELS,
-                                 mask=str(mask_source), mesh=str(mesh_source)))
+                                 mask=str(mask_source), mesh=str(mesh_source), uv=str(uv_source)))
         job_file = scratch/"jobs.json"
         job_file.write_text(json.dumps(jobs))
         packer = Path(__file__).with_name("pack-city-tile.cjs")
         packed = subprocess.check_output(["node", str(packer), str(job_file), str(out)], text=True)
         tiles = json.loads(packed)
-    manifest = dict(version=1, size=SIZE, pixels=PIXELS, origin=GRID, limits=LIMITS,
-                    start=[4.5,-451,-0.22], timestamp=timestamps["roads"], tiles=tiles)
+    elevation = dict(step=STEP, cols=terrain.grid.shape[1], rows=terrain.grid.shape[0],
+                     src=elevation_name, bytes=len(elevation_bytes), datum=round(terrain.datum,3))
+    manifest = dict(version=2, size=SIZE, pixels=PIXELS, origin=GRID, limits=LIMITS,
+                    start=[4.5,-451,-0.22], timestamp=timestamps["roads"], elevation=elevation, tiles=tiles)
     (out/"manifest.json").write_text(json.dumps(manifest, indent=2)+"\n")
-    print(f"{len(tiles)} tiles, {sum(t['bytes'] for t in tiles):,} bytes, {len(buildings)} candidate buildings")
+    print(f"{len(tiles)} tiles, {sum(t['bytes'] for t in tiles):,} bytes, {len(inherited)} legacy buildings retained")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path)
     parser.add_argument("--park", type=Path, default=Path("park/park.json"))
+    parser.add_argument("--elevation", type=Path, default=Path("tools/data/krasnodar-gedtm30.tif"))
     parser.add_argument("--out", type=Path, default=Path("park/city"))
     args = parser.parse_args()
-    make_tiles(args.source, args.park, args.out)
+    make_tiles(args.source, args.park, args.elevation, args.out)

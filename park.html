@@ -115,7 +115,7 @@
   body.calibration #status, body.calibration #grain,
   body.calibration #visitDetails { display: none; }
 </style>
-<link rel="stylesheet" href="park-menu.css?v=20261202-city">
+<link rel="stylesheet" href="park-menu.css?v=20261202-city-relief">
 <link rel="stylesheet" href="park-photo.css?v=20261201-living-park">
 <link rel="stylesheet" href="park-world.css?v=20261130-controls">
 </head>
@@ -352,7 +352,10 @@
             <button type="button" data-start-tour="gallery" data-route-tags="activity places" data-route-terms="стрельба тир мишени" data-game-start disabled><strong>Тир</strong><span>Сбивай светящиеся мишени</span></button>
           </div>
           <p id="routeEmpty" role="status" hidden>Маршруты не найдены. Попробуй другой запрос.</p>
-          <a id="cityCredit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" hidden>Данные города © OpenStreetMap</a>
+          <p id="cityCredit" hidden>
+            <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>
+            · <a href="https://doi.org/10.5069/G9BV7DT1" target="_blank" rel="noopener">Рельеф GEDTM30</a>
+          </p>
           <button id="newWalk" type="button" data-game-start disabled hidden>Прогулка от входа</button>
         </div>
         <h2>С коляской</h2>
@@ -477,12 +480,12 @@
 <script src="park-east-courts.js?v=20261128-layout4"></script>
 <script src="park-facades.js?v=20261129-surfaces"></script>
 <script src="park-meshes.js?v=20261201-park-polish"></script>
-<script src="park-mesh-format.js?v=20261201-packed-shore"></script>
+<script src="park-mesh-format.js?v=20261202-city-relief"></script>
 <script src="park-stroller.js?v=20261023-stroller1"></script>
 <script src="park-atmosphere.js?v=20261201-joined-shores"></script>
 <script src="park-performance.js?v=20261201-progression"></script>
 <script src="park-streaming.js?v=20261202-city"></script>
-<script src="park-city.js?v=20261202-city"></script>
+<script src="park-city.js?v=20261202-city-relief"></script>
 <script src="small-wildlife.js?v=20261201-park-polish"></script>
 <script src="park-audio.js?v=20261201-living-park"></script>
 <script src="park-gaussians.js?v=20261201-packed-shore"></script>
@@ -498,6 +501,6 @@
 <script src="park-walk-checkpoint.js?v=20261201-progression"></script>
 <script src="park-journal.js?v=20261202-playability"></script>
 <script src="park-gamepad.js?v=20261201-gamepad"></script>
-<script src="park.js?v=20261202-city"></script>
+<script src="park.js?v=20261202-city-relief"></script>
 </body>
 </html>

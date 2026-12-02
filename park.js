@@ -625,6 +625,7 @@
       }
       vec4 world=uModel*local,p=uView*world;gl_Position=uProj*p;
       vPos=world.xyz;vLocal=aPos;vNormal=mat3(uModel)*normal;vColor=aColor;vDistance=-p.z;vAO=aAO;
+      if(aMaterial>=64.&&aMaterial<=68.)vLocal=vec3(aBarkUV,aPos.y);
       if(aMaterial==24.){
         vLocal=vec3(aBarkUV,aPos.y);
         vColor=mix(vec3(.49,.405,.30),vec3(.64,.615,.525),smoothstep(.61,.96,aColor.b));
@@ -660,7 +661,7 @@
     uniform sampler2D uTicketAtlas,uRideAtlas,uShoreAtlas,uVerandaAtlas,uPlanetariumAtlas,uCanopyShade,uBarkRelief;
     uniform vec4 uShadeFrame;
     uniform float uFogNear,uFogFar,uLight,uTime,uMeshCoverage;
-  ` + COLOR + ParkAtmosphere.glsl + `
+  ` + COLOR + ParkAtmosphere.glsl + ParkCity.facadeGLSL + `
     out vec4 o;
     float noise(vec3 p){return fract(sin(dot(floor(p),vec3(17.1,89.7,43.2)))*43758.5453);}
     float roughness(float material){
@@ -688,14 +689,9 @@
         float grain=noise(vec3(vPos.x*45.,vPos.y*2.,vPos.z*45.));
         c*=mix(1.,.78+.30*grain,detail);
       }
-      if(vMaterial==25.){
-        vec2 face=vec2(dot(vPos.xz,vec2(n.z,-n.x))/2.25,vPos.y/3.05);
-        vec2 pane=abs(fract(face)-vec2(.5,.57));
-        vec2 aa=clamp(fwidth(face),vec2(.012),vec2(.16));
-        vec2 insideWindow=1.-smoothstep(vec2(.20,.21)-aa,vec2(.20,.21)+aa,pane);
-        float covered=insideWindow.x*insideWindow.y*detail*(1.-smoothstep(.16,.42,length(fwidth(face))));
-        vec3 glass=mix(vec3(.18,.22,.23),vec3(.29,.34,.36),noise(vec3(floor(face),4.)));
-        c=mix(c,glass,.83*covered);
+      if(vMaterial>=64.&&vMaterial<=68.){
+        c=cityFacade(c,vLocal.xy,vMaterial,detail);
+        shade=.69+.31*max(0.,dot(n,light));
       }
       if(vMaterial==24. && uNatural>.5){
         vec3 bark=texture(uBarkRelief,vLocal.xy).rgb;
@@ -1736,6 +1732,11 @@
     return ParkOuting.dockHeight(x, z) === null ? catRaw(x, z) & 31 : PATH;
   }
 
+  function terrainHeight(x,z) {
+    if (city && !outbreakScene() && !city.isPark(x,z) && city.contains(x,z)) return city.elevation.height(x,z);
+    return ParkMeshes.terrainHeight(x,z);
+  }
+
   function loadImage(url) {
     return new Promise(function (res, rej) { var im = new Image(); im.onload = function () { res(im); }; im.onerror = function () { rej(new Error(url)); }; im.src = url; });
   }
@@ -1908,7 +1909,7 @@
   }
 
   function walkCameraBlocked(x, y, z, radius) {
-    var above = y - ParkMeshes.terrainHeight(x, z);
+    var above = y - terrainHeight(x, z);
     if (above < radius) return true;
     if (above > 7 + radius) return false;
     if (ParkSkateArt.solid(x,z,radius,ParkSkating.station,above)) return true;
@@ -2019,7 +2020,7 @@
     }
     if (!(fwd && back) && (fwd || back || Math.abs(car.v) > 0.05)) {
       var hx = Math.sin(car.heading) * 0.5, hz = -Math.cos(car.heading) * 0.5;
-      var grade = ParkMeshes.terrainHeight(car.x + hx, car.z + hz) - ParkMeshes.terrainHeight(car.x - hx, car.z - hz);
+      var grade = terrainHeight(car.x + hx, car.z + hz) - terrainHeight(car.x - hx, car.z - hz);
       car.v = Math.max(-REVERSE * state.speedMul, Math.min(top, car.v - 6 * grade * dt));
     }
 
@@ -2577,7 +2578,7 @@
 
   function mixParkAudio(dt,mode) {
     if(!parkAudio.ready())return;
-    var yaw=cam.yaw+cam.orbit, earHeight=ParkMeshes.terrainHeight(car.x,car.z)+1.55;
+    var yaw=cam.yaw+cam.orbit, earHeight=terrainHeight(car.x,car.z)+1.55;
     parkAudio.listener(car.x,earHeight,car.z,yaw);
     mixAt-=dt;
     if(mixAt>0)return;
@@ -2885,10 +2886,10 @@
     var seated = walkingMode ? outing.seat() : null;
     var sailing = seated && outing.state.mode === 'sail';
     if (sailing) seated.y += vesselBob(time, outing.state.vehicle);
-    var groundY = ParkMeshes.terrainHeight(car.x, car.z);
+    var groundY = terrainHeight(car.x, car.z);
     var fx = Math.sin(car.heading), fz = -Math.cos(car.heading);
-    var rise = ParkMeshes.terrainHeight(car.x + fx * 0.6, car.z + fz * 0.6) -
-      ParkMeshes.terrainHeight(car.x - fx * 0.6, car.z - fz * 0.6);
+    var rise = terrainHeight(car.x + fx * 0.6, car.z + fz * 0.6) -
+      terrainHeight(car.x - fx * 0.6, car.z - fz * 0.6);
     var tilt = Math.atan2(rise, 1.2), ct = Math.cos(tilt), st = Math.sin(tilt);
     var model = mat4mul(yawMat(car.heading, car.x, groundY + bob, car.z),
       [1, 0, 0, 0, 0, ct, st, 0, 0, -st, ct, 0, 0, 0, 0, 1]);
@@ -3668,7 +3669,7 @@
 
     var aspect = canvas.width / canvas.height;
     function drawCart(cart) {
-      var height = ParkMeshes.terrainHeight(cart.x,cart.z);
+      var height = terrainHeight(cart.x,cart.z);
       if (!ParkPerformance.visible(view,cart.x,height + .6,cart.z,1.55,fov,aspect,fogFar + 30)) return;
       var cartRoot = yawMat(cart.heading,cart.x,height,cart.z);
       if (activity.vehicle !== cart) {
@@ -3763,7 +3764,7 @@
     if (outing.club.activeTrial()) {
       drawProp('slalomGuide',ParkSkating.gates[outing.club.state.trial.passed],1.4,1.05);
     }
-    var bike = activity.bike, bikeHeight = ParkMeshes.terrainHeight(bike.x,bike.z);
+    var bike = activity.bike, bikeHeight = terrainHeight(bike.x,bike.z);
     if (ParkPerformance.visible(view,bike.x,bikeHeight + .5,bike.z,1.23,fov,aspect,fogFar + 30)) {
       part(outingGPU.bicycle,yawMat(bike.heading,bike.x,bikeHeight,bike.z));
     }
@@ -4006,7 +4007,7 @@
     fpsFrames++;
     if (!fpsSince) fpsSince = now;
     if (now - fpsSince >= 1000) { window.__stats.fps = Math.round(fpsFrames * 1000 / (now - fpsSince)); fpsFrames = 0; fpsSince = now; }
-    window.__stats.car = { x: +car.x.toFixed(2), y: +ParkMeshes.terrainHeight(car.x,car.z).toFixed(2), z: +car.z.toFixed(2), heading: +car.heading.toFixed(3), v: +car.v.toFixed(2), cat: catAt(car.x, car.z) };
+    window.__stats.car = { x: +car.x.toFixed(2), y: +terrainHeight(car.x,car.z).toFixed(2), z: +car.z.toFixed(2), heading: +car.heading.toFixed(3), v: +car.v.toFixed(2), cat: catAt(car.x, car.z) };
     window.__stats.game = { mode: game.mode, milk: +game.milk.toFixed(1), found: game.found, bottles: game.bottles.length };
     if (debugEl && now - debugAt > 1000) {
       debugAt = now;
@@ -4871,8 +4872,13 @@
     return t;
   }
 
-  function initCity(manifest) {
-    const layer=new ParkCity.World(manifest,park,async (entry,signal)=>{
+  async function initCity(manifest) {
+    const source=manifest.elevation?.src;
+    if (!/^elevation-[a-f0-9]{12}\.bin\.gz$/.test(source || '')) throw new Error('Invalid city elevation source');
+    const elevation=await fetch('park/city/'+source);
+    if (!elevation.ok) throw new Error('City elevation '+elevation.status);
+    const heightBytes=await SPZ.gunzip(await elevation.arrayBuffer());
+    const layer=new ParkCity.World(manifest,park,heightBytes,async (entry,signal)=>{
       const response=await fetch('park/city/'+entry.src,{signal});
       if (!response.ok) throw new Error('City tile '+response.status);
       const bytes=await SPZ.gunzip(await response.arrayBuffer());
@@ -4889,15 +4895,28 @@
       ctx.putImageData(image,0,0);
       const surface=texture(0,gl.R8,gl.RED,layer.pixels,layer.pixels,cells);
       const mesh=packed.n ? uploadPackedMesh(packed) : null;
-      return {cells,map,surface,mesh,n:0,bytes:cells.length*2+image.data.length+(mesh?.bytes||0)};
+      const heights=layer.elevation.patch(entry.x,entry.z,layer.terrainSide);
+      const elevationBuffer=gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER,elevationBuffer);
+      gl.bufferData(gl.ARRAY_BUFFER,heights,gl.STATIC_DRAW);
+      return {cells,map,surface,mesh,elevationBuffer,n:0,
+        bytes:cells.length*2+image.data.length+heights.byteLength+(mesh?.bytes||0)};
     },value=>{
       gl.deleteTexture(value.surface);
+      gl.deleteBuffer(value.elevationBuffer);
       if (value.mesh) releaseMesh(value.mesh);
       value.map.width=value.map.height=1;
     });
     cityGround=program(ParkCity.groundVS,ParkCity.groundFS(COLOR,ParkAtmosphere.glsl),
-      ['uTile','uHeight','uParkRect','uSurface','uWater']);
+      ['uTile','uLakeLevel','uGrid','uParkRect','uSurface','uGrain','uWater']);
     cityGround.vao=gl.createVertexArray();
+    const indices=ParkCity.terrainIndices(layer.terrainSide);
+    cityGround.count=indices.length;
+    gl.bindVertexArray(cityGround.vao);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.bindVertexArray(null);
     return layer;
   }
 
@@ -4908,15 +4927,22 @@
     gl.uniform1f(shader.uFogNear,fogNear);gl.uniform1f(shader.uFogFar,fogFar);gl.uniform1f(shader.uTime,time);
     gl.uniform4f(shader.uParkRect,rect.minX,rect.minZ,rect.maxX,rect.maxZ);
     gl.uniform1i(shader.uSurface,0);
+    gl.uniform1i(shader.uGrid,city.terrainSide);
+    gl.uniform1f(shader.uLakeLevel,ParkWater.LEVEL);
+    gl.activeTexture(gl.TEXTURE3);
+    gl.bindTexture(gl.TEXTURE_2D,asphaltDetailTex);
+    gl.uniform1i(shader.uGrain,3);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindVertexArray(shader.vao);
     let calls=0;
     for (const {entry,value} of city.stream.resident.values()) {
       gl.uniform3f(shader.uTile,entry.x,entry.z,city.size);
       gl.bindTexture(gl.TEXTURE_2D,value.surface);
-      gl.uniform1f(shader.uHeight,.004);gl.uniform1i(shader.uWater,0);
-      gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
-      gl.uniform1f(shader.uHeight,ParkWater.LEVEL);gl.uniform1i(shader.uWater,1);
+      gl.bindBuffer(gl.ARRAY_BUFFER,value.elevationBuffer);
+      gl.vertexAttribPointer(0,1,gl.FLOAT,false,0,0);
+      gl.uniform1i(shader.uWater,0);
+      gl.drawElements(gl.TRIANGLES,shader.count,gl.UNSIGNED_SHORT,0);
+      gl.uniform1i(shader.uWater,1);
       gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
       calls+=2;
     }
@@ -4964,11 +4990,14 @@
       loadImage('park/recorded-asphalt.webp').catch(function () { return null; }),
       loadImage('park/bark-relief.webp').catch(function () { return null; }),
       loadImage('park/woodland-floor.webp').catch(function () { return null; }),
-      fetch('park/city/manifest.json?v=1').then(r=>r.ok ? r.json() : null).catch(()=>null),
+      fetch('park/city/manifest.json?v=2').then(r=>r.ok ? r.json() : null).catch(()=>null),
     ]);
     if (res[4].version !== 2) throw new Error('Unsupported park stream manifest version');
     park = res[0];
-    if (res[8]) city=initCity(res[8]);
+    if (res[8]) {
+      try { city=await initCity(res[8]); }
+      catch (error) { console.warn('City preview unavailable',error); }
+    }
     $('cityTour').hidden=!city;
     $('cityCredit').hidden=!city;
     var meshEntries=ParkMeshes.entries(park);
@@ -5377,7 +5406,7 @@
     });
     if (city) islandPlaces.push({id:'city',name:'Мост к парку',color:'#f5bd77',x:city.start[0],z:city.start[1]});
     const outingWorld = {
-      blocked: blockedCircle, height: ParkMeshes.terrainHeight, surface: catAt, water:openWater, changed: outingChanged,
+      blocked: blockedCircle, height: terrainHeight, surface: catAt, water:openWater, changed: outingChanged,
       pathBlocked:function (x,z,radius,fromX,fromZ) {
         if (!city || outbreakScene() || !Number.isFinite(fromX) || !Number.isFinite(fromZ)) return false;
         const reach=radius+Math.max(Math.abs(x-fromX),Math.abs(z-fromZ))/2;

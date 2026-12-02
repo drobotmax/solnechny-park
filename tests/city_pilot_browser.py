@@ -70,6 +70,7 @@ def run(browser, out):
     page.evaluate("()=>__outing.club.restore({version:1,owned:true,equipped:true,bearings:true,trial:{won:true,best:10}})")
     outbound = ride(page, CITY_ROUTE)
     assert outbound["car"]["z"] < -768 and outbound["maxSpeed"] > 5
+    assert outbound["car"]["y"] > 4, outbound
     assert outbound["peakTiles"] < outbound["city"]["total"]
     assert outbound["city"]["evicted"] > 0 and not outbound["city"]["failures"], outbound
     page.screenshot(path=str(out / "city-outbound.png"))
@@ -131,6 +132,7 @@ def run(browser, out):
 
     inbound = ride(page, [*CITY_ROUTE[7:-1][::-1], [18,-604]])
     assert inbound["car"]["z"] > -607
+    assert abs(inbound["car"]["y"]) < .02, inbound
     page.screenshot(path=str(out / "city-return.png"))
     quality = page.evaluate("""()=>{
       const gl=document.querySelector('#c').getContext('webgl2');
