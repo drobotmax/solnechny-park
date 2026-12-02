@@ -812,6 +812,7 @@
       c+=vec3(1.,.96,.88)*spec;
       c*=mix(1.,vAO,uNatural)*shade*(.78+.22*smoothstep(0.,1.2,vPos.y))*uLight*eveningTint();
       c+=eveningEmission(vPos,vMaterial,vColor);
+      if(vMaterial==77.)c+=vec3(.82,.56,.27)*uEvening.y;
       o=vec4(colorize(c,smoothstep(uFogNear,uFogFar,vDistance)),uMeshCoverage);
     }
   `;
@@ -1495,7 +1496,7 @@
   }
 
   var park = null, cats = null, groundTex = null, albedoTex = null, shadowTex = null, foliageTex = null, ticketAtlasTex = null, rideAtlasTex = null, shoreAtlasTex = null, verandaAtlasTex = null, planetariumAtlasTex = null, groundVAO = null, waterVAO = null, waterVertexCount = 0, rampVAO = null, rampVertexCount = 0, rampBankVertexCount = 0, world = null, stroller = null;
-  var city = null, cityGround = null, cityRestore = null;
+  var city = null, cityGround = null, cityArrival = null;
   var curbFieldTex = null;
   var asphaltDetailTex = null, earthDetailTex = null, pavementDistanceTex = null, forestContactTex = null, shoreMaskTex = null;
   var ferris = null, jets = null, bottleGPU = null;
@@ -2285,28 +2286,44 @@
     showMenu();
   }
 
-  async function restoreCityWalk() {
-    const checkpoint=savedWalk, revision=menuRevision;
-    if (cityRestore===checkpoint) return;
-    cityRestore=checkpoint;
-    const current=()=>game.mode==='menu' && menuRevision===revision && savedWalk===checkpoint;
-    statusEl.textContent='Загрузка сохранённого квартала…';
-    statusEl.style.display='';
-    let updated=false;
-    const ready=await city.prepare(checkpoint.position,current,async()=>{
-      updated=await walkProfile.refresh();
-    });
-    if (cityRestore!==checkpoint) return;
-    cityRestore=null;
-    if (current() && !ready) {
-      statusEl.textContent='Квартал не загрузился. Нажми «Продолжить» ещё раз.';
-      return;
-    }
+  function cancelCityArrival() {
+    if (!cityArrival) return;
+    cityArrival=null;
+    $('cancelCityLoad').hidden=true;
     statusEl.style.display='none';
-    if (current()) {
-      if (updated) loadSavedWalk();
-      startGame('walk',true);
+  }
+
+  async function prepareCityArea(key,pose,message,failure,stillWanted=()=>true,refresh) {
+    if (cityArrival?.key===key) return false;
+    const request={key,revision:++menuRevision};
+    cityArrival=request;
+    const current=()=>cityArrival===request && game.mode==='menu' && menuRevision===request.revision && stillWanted();
+    statusEl.textContent=message;
+    statusEl.style.display='';
+    $('cancelCityLoad').hidden=false;
+    let ready=false;
+    try { ready=await city.prepare(pose,current,refresh); }
+    catch (error) { console.warn('City arrival failed',error); }
+    if (cityArrival!==request) return false;
+    const wanted=current();
+    cancelCityArrival();
+    if (wanted && !ready) {
+      statusEl.textContent=failure;
+      statusEl.style.display='';
     }
+    return wanted && ready;
+  }
+
+  async function restoreCityWalk() {
+    const checkpoint=savedWalk;
+    let updated=false;
+    const ready=await prepareCityArea(checkpoint,checkpoint.position,'Загрузка сохранённого квартала…',
+      'Квартал не загрузился. Нажми «Продолжить» ещё раз.',()=>savedWalk===checkpoint,async()=>{
+        updated=await walkProfile.refresh();
+      });
+    if (!ready) return;
+    if (updated) loadSavedWalk();
+    startGame('walk',true);
   }
 
   function startGame(mode,restorePosition) {
@@ -2320,6 +2337,7 @@
       restoreCityWalk();
       return;
     }
+    cancelCityArrival();
     statusEl.style.display='none';
     if (isWalkingSession()) saveWalk();
     const session=mode==='survival' ? nightSession : parkSession;
@@ -2388,7 +2406,7 @@
   }
 
   function walkTour(id) {
-    if (id === 'city') return city?.start || null;
+    if (id === 'city' || id?.startsWith('city-')) return city?.startFor(id) || null;
     if (id === 'feeding') {
       var start=ParkZooFeeding.start;
       return [start.x,start.z,start.heading];
@@ -2406,6 +2424,23 @@
     }
     if (Object.hasOwn(ParkOuting.tours,id)) return ParkOuting.tours[id];
     return Object.hasOwn(ParkIsland.tours,id) ? ParkIsland.tours[id] : null;
+  }
+
+  async function beginWalkTour(id) {
+    const stop=walkTour(id);
+    if (!stop || !outing) return;
+    if (city?.startFor(id)) {
+      const [x,z]=stop;
+      if (city.needsCheckpoint({x,z}) && !await prepareCityArea(id,{x,z},'Загрузка квартала…',
+        'Квартал не загрузился. Выбери маршрут ещё раз.')) return;
+      if (outing.walkBlocked(x,z) && !visitorCrowd.blocked(x,z)) {
+        statusEl.textContent='Старт перекрыт. Выбери другой маршрут.';
+        statusEl.style.display='';
+        return;
+      }
+    }
+    startGame('walk');
+    positionWalkTour(stop,id);
   }
 
   var eveningTurns=[[139,-250.5],[138.5,-251],[139.5,-252],[157,-252],[170.5,-252.5],[188,-252.5],[205.5,-252]], eveningTurn=-1;
@@ -4747,15 +4782,17 @@
   });
   document.querySelectorAll('#card [data-start-tour]').forEach(function (button) {
     button.addEventListener('click',function () {
-      var id = button.dataset.startTour, stop = walkTour(id);
-      if (!stop || !outing) return;
-      startGame('walk');
-      positionWalkTour(stop,id);
+      beginWalkTour(button.dataset.startTour);
     });
+  });
+  $('cancelCityLoad').addEventListener('click',function () {
+    cancelCityArrival();
+    $('walk').focus({preventScroll:true});
   });
 
   function setMenuView(view,focusTab) {
     menuRevision++;
+    cancelCityArrival();
     var panel = $('panel'), slot = $('settingsSlot');
     if (view === 'settings' && panel.parentElement !== slot) {
       panelWasCollapsed = panel.classList.contains('hidden');
@@ -5005,7 +5042,7 @@
       loadImage('park/recorded-asphalt.webp').catch(function () { return null; }),
       loadImage('park/bark-relief.webp').catch(function () { return null; }),
       loadImage('park/woodland-floor.webp').catch(function () { return null; }),
-      fetch('park/city/manifest.json?v=5').then(r=>r.ok ? r.json() : null).catch(()=>null),
+      fetch('park/city/manifest.json?v=6').then(r=>r.ok ? r.json() : null).catch(()=>null),
     ]);
     if (res[4].version !== 2) throw new Error('Unsupported park stream manifest version');
     park = res[0];
@@ -5013,7 +5050,9 @@
       try { city=await initCity(res[8]); }
       catch (error) { console.warn('City preview unavailable',error); }
     }
-    $('cityTour').hidden=!city;
+    document.querySelectorAll('[data-city-tour]').forEach(button=>{
+      button.hidden=!city?.startFor(button.dataset.startTour);
+    });
     $('cityCredit').hidden=!city;
     var meshEntries=ParkMeshes.entries(park);
     var meshContacts=meshEntries.filter(function(e){
@@ -5502,9 +5541,9 @@
     document.querySelectorAll('#card [data-game-start]').forEach(function (button) { button.disabled = false; });
     showMenu();
     if (tour === 'fountains') visitScans(true);
-    if (tour === 'walk' || tour === 'route' || islandStop) startGame('walk');
+    if (islandStop) beginWalkTour(tour);
+    if (tour === 'walk' || tour === 'route') startGame('walk');
     if (tour === 'route') outing.startRoute();
-    positionWalkTour(islandStop,tour);
     if (benchmark || streamTest) startGame('free');
     if(tour==='details') visitDetails();
     if(preview==='khutorok-toilet'){

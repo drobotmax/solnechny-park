@@ -84,6 +84,7 @@ body.menu-open #gameUI { visibility: hidden; }
 #card .menu-nav button { border-color: transparent; padding: 4px; color: var(--menu-muted); font-size: 14px; }
 #card .menu-nav button[aria-pressed="true"] { color: var(--menu-ink); background: #30483a; }
 #status { margin-top: 16px; padding: 8px 11px; border: 1px solid var(--menu-line); border-radius: 8px; color: var(--menu-muted); background: #101d16; }
+#card #cancelCityLoad { margin-top: 6px; }
 
 #title {
   margin: 20px 0 15px;

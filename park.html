@@ -115,7 +115,7 @@
   body.calibration #status, body.calibration #grain,
   body.calibration #visitDetails { display: none; }
 </style>
-<link rel="stylesheet" href="park-menu.css?v=20261202-city-relief">
+<link rel="stylesheet" href="park-menu.css?v=20261202-city-districts">
 <link rel="stylesheet" href="park-photo.css?v=20261201-living-park">
 <link rel="stylesheet" href="park-world.css?v=20261130-controls">
 </head>
@@ -295,6 +295,7 @@
       <button type="button" data-menu-view="controls" aria-controls="menuControls" aria-pressed="false">Управление</button>
     </nav>
     <div id="status" role="status">Загрузка…</div>
+    <button id="cancelCityLoad" type="button" hidden>Отменить загрузку</button>
     <section id="menuHome">
       <h1 id="title">Солнечный остров</h1>
       <p id="padMenuHint" hidden>Крестовина — выбор · A / × — подтвердить · B / ○ — назад</p>
@@ -336,7 +337,9 @@
           </div>
           <div class="menu-destinations">
             <button type="button" data-start-tour="skating" data-route-tags="activity places" data-route-terms="роллер-клуб ролики прокат слалом подшипники конусы" data-game-start disabled><strong>Роллер-клуб</strong><span>Ролики и слалом</span></button>
-            <button type="button" id="cityTour" data-start-tour="city" data-route-tags="places" data-route-terms="город трамвайная ставропольская селезнёва выезд кварталы" data-game-start disabled hidden><strong>Из парка в город</strong><span>К Трамвайной улице от моста</span></button>
+            <button type="button" id="cityTour" data-city-tour data-start-tour="city" data-route-tags="places" data-route-terms="город трамвайная ставропольская селезнёва выезд кварталы" data-game-start disabled hidden><strong>Из парка в город</strong><span>К Трамвайной улице от моста</span></button>
+            <button type="button" data-city-tour data-start-tour="city-aivazovsky" data-route-tags="places" data-route-terms="город айвазовского ставропольская квартал ролики" data-game-start disabled hidden><strong>Айвазовского</strong><span>Старт у Ставропольской</span></button>
+            <button type="button" data-city-tour data-start-tour="city-selezneva" data-route-tags="places" data-route-terms="город селезнёва селезнева стасова квартал ролики" data-game-start disabled hidden><strong>Селезнёва</strong><span>Старт у перехода возле Стасова</span></button>
             <button type="button" data-start-tour="safari" data-route-tags="nature places" data-route-terms="сафари зоопарк звери доставка" data-game-start disabled><strong>Сафари</strong><span>Доставка у зоопарка</span></button>
             <button type="button" data-start-tour="feeding" data-route-tags="nature activity" data-route-terms="слоны кормление фото фотография зоопарк" data-game-start disabled><strong>Кормление слона</strong><span>Снимок у вольера</span></button>
             <button type="button" data-start-tour="evening" data-route-tags="water places" data-route-terms="река закат хуторок прогулка" data-game-start disabled><strong>Вечер у воды</strong><span>От «Хуторка» к причалу</span></button>
@@ -485,7 +488,7 @@
 <script src="park-atmosphere.js?v=20261201-joined-shores"></script>
 <script src="park-performance.js?v=20261201-progression"></script>
 <script src="park-streaming.js?v=20261202-city"></script>
-<script src="park-city.js?v=20261202-city-level"></script>
+<script src="park-city.js?v=20261202-city-districts"></script>
 <script src="small-wildlife.js?v=20261201-park-polish"></script>
 <script src="park-audio.js?v=20261201-living-park"></script>
 <script src="park-gaussians.js?v=20261201-packed-shore"></script>
@@ -501,6 +504,6 @@
 <script src="park-walk-checkpoint.js?v=20261201-progression"></script>
 <script src="park-journal.js?v=20261202-playability"></script>
 <script src="park-gamepad.js?v=20261201-gamepad"></script>
-<script src="park.js?v=20261202-city-access"></script>
+<script src="park.js?v=20261202-city-districts"></script>
 </body>
 </html>

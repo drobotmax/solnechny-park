@@ -87,6 +87,14 @@
       const [left,top,right,bottom]=limits;
       this.bounds={minX:origin[0]+left*size,minZ:origin[1]+top*size,
         maxX:origin[0]+right*size,maxZ:origin[1]+bottom*size};
+      this.starts=new Map([['city',start]]);
+      for (const [id,at] of Object.entries(manifest.starts||{})) {
+        if (!/^city-[a-z-]+$/.test(id) || !Array.isArray(at) || at.length!==3 ||
+            !at.every(Number.isFinite) || !this.contains(at[0],at[1],WALK_MARGIN)) {
+          throw new Error('Invalid city start');
+        }
+        this.starts.set(id,at);
+      }
       this.elevation=new Elevation(manifest.elevation,this.bounds,heightBytes);
       this.terrainSide=size/this.elevation.step+1;
       this.index=new Map();
@@ -116,6 +124,7 @@
 
     isPark(x,z,radius=0) { return inside(this.park,x,z,radius); }
     contains(x,z,radius=0) { return inside(this.bounds,x,z,radius); }
+    startFor(id) { return this.starts.get(id); }
 
     required(x,z,radius) {
       return this.nearby(x,z,radius).filter(tile =>
@@ -143,7 +152,7 @@
         while (isCurrent()) {
           this.stream.update(target.x,target.z,this.radius);
           if (required.every(entry=>this.stream.resident.has(entry.id))) {
-            await checkRevision();
+            await checkRevision?.();
             return isCurrent();
           }
           if (performance.now()>deadline || required.some(entry=>this.stream.failed.has(entry.id))) return false;
