@@ -70,7 +70,9 @@
       cones.value=club.errandCleared?3:progress;
       text('clubSlalomRecord',Number.isFinite(club.trialBest)&&club.trialBest>0?
         'Лучшее время — '+number.format(club.trialBest)+' с':club.trialWon?
-        'Слалом пройден':'Пройди ворота по порядку на прокатных роликах.');
+        'Слалом пройден':club.trialGateCount?
+        'На прокатных роликах пройди '+club.trialGateCount+' ворот за '+club.trialTime+' с. Флажки покажут следующие ворота.':
+        'Пройди ворота по порядку на прокатных роликах.');
       const bearingUnlocked=club.errandCleared||club.trialWon;
       const short=Number.isFinite(wallet)&&wallet<club.bearingsPrice;
       text('clubBearingState',club.bearings?'Установлены':bearingUnlocked?

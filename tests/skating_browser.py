@@ -137,15 +137,46 @@ def buy_and_roll(page):
 
 def loaned_slalom(page):
     landing(page, 'skating')
+    page.evaluate("""() => {
+      // Pin the crowd while keeping its collision checks active.
+      __visitorCrowd.update = () => {};
+      const {x,z} = ParkSkating.gates[1];
+      Object.assign(__visitorCrowd.pose(__visitors[0]), {x,z});
+    }""")
+    gate_blocked = """() => {
+      const {x,z} = ParkSkating.gates[1];
+      return __outing.walkBlocked(x,z);
+    }"""
+    assert page.evaluate(gate_blocked)
     club_menu(page)
     page.click('#clubSlalom')
     resume_if_needed(page)
+    page.wait_for_function("document.querySelector('#outingTitle').textContent==='На роликах'")
+    assert not page.evaluate(gate_blocked)
+    page.wait_for_function("__outing.club.state.trial.phase==='running'")
+    assert page.evaluate("""() => {
+      const {club,walkBlocked} = __outing, crowd = __visitorCrowd;
+      const inside = 50.775, outside = 50.795, z = -242;
+      const blocked = crowd.blocked;
+      try {
+        crowd.blocked = () => false;
+        if (walkBlocked(inside,z) || walkBlocked(outside,z) ||
+            !club.inTrialLane(inside,z) || club.inTrialLane(outside,z)) {
+          throw new Error('Invalid lane boundary test points');
+        }
+        crowd.blocked = () => true;
+        return walkBlocked(outside,z,inside,z) && !walkBlocked(inside,z,outside,z);
+      } finally {
+        crowd.blocked = blocked;
+      }
+    }""")
     speed = steer(page, 'slalom')
     result = club_state(page)
     assert result['club']['trial']['phase'] == 'finished', result
     assert result['club']['trial']['passed'] == 7 and result['club']['trial']['best'] < 14
     assert result['club']['owned'] and not result['club']['loaned']
     assert result['money'] == 600
+    assert page.evaluate(gate_blocked)
     return {'best': result['club']['trial']['best'], 'speed': speed}
 
 

@@ -5,6 +5,7 @@
   const prices={skates:360,bearings:180};
   const speeds={standard:5.45,bearings:6.30,rough:2.05};
   const duration=14, stationRange=2.25, checkRange=1.3;
+  const courseHalfWidth=2.45;
   const clamp=(value,lo,hi)=>Math.max(lo,Math.min(hi,value));
   const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
   const heading=2.88;
@@ -48,9 +49,13 @@
     function changed() { world.clubChanged?.(snapshot()); }
     function permitted() { return outing.mode==='walk' && (world.equipmentAllowed?.() ?? true); }
     function near() { return distance(actor,station)<=stationRange; }
-    function activeTrial() { return ['countdown','running'].includes(state.trial.phase); }
+    function activeTrial() { return state.trial.phase==='countdown' || state.trial.phase==='running'; }
     function active() { return state.errand.phase==='active' || activeTrial(); }
     function onSkates() { return permitted() && (state.loaned || state.equipped); }
+    function inTrialLane(x,z) {
+      return activeTrial() && z>=station.z-1 && z<=gates[gates.length-1].z+2 &&
+        Math.abs(x-lane(z,0).x)<=courseHalfWidth;
+    }
 
     function resetTrial() {
       if (state.loaned) state.equipped=previousEquipment;
@@ -222,7 +227,7 @@
       return null;
     }
 
-    return {state,snapshot,restore,purchase,canToggle,toggle,startErrand,startSlalom,cancel,onSkates,active,activeTrial,near,
+    return {state,snapshot,restore,purchase,canToggle,toggle,startErrand,startSlalom,cancel,onSkates,active,activeTrial,inTrialLane,near,
       permitted,errandTarget,check,timeBeforeMove,trialStep,challengeStep,resetTrial};
   }
 

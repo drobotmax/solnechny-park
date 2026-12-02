@@ -9,6 +9,7 @@ const color={
 };
 const wheelZ=[-.155,-.073,.009,.091], wheelRadius=.039;
 const standOffset=2.28;
+const gateHalfSpan=.91;
 const standFootprints=[
   {z:0,halfX:.42,halfZ:1.07,height:1.85},
   {z:1.94,halfX:.43,halfZ:.71,height:.83},
@@ -196,7 +197,15 @@ function legTransform(foot,side){
 function actors(Geometry){
   return {
     skateBoot:mesh(Geometry,g=>boot(g,color.teal)), loanBoot:mesh(Geometry,g=>boot(g,color.amber)),
-    skatePants:mesh(Geometry,pants)
+    skatePants:mesh(Geometry,pants),
+    slalomGuide:mesh(Geometry,g=>{
+      for(const side of [-1,1]){
+        const x=side*gateHalfSpan;
+        g.beam([x,.32,0],[x,1.90,0],.024,color.cream,7,6);
+        g.box(x-side*.14,1.58,0,.32,.20,.045,color.amber,7);
+        g.box(x-side*.14,1.78,0,.32,.069,.045,color.cream,7);
+      }
+    })
   };
 }
 
@@ -227,7 +236,7 @@ function site(Geometry,terrain,station,gates,errand=[]){
     gates.forEach((gate,i)=>{
       const finish=i===gates.length-1;
       for(const side of [-1,1]){
-        const [x,z]=perpendicular(gate,side,.91);
+        const [x,z]=perpendicular(gate,side,gateHalfSpan);
         marker(g,x,z,terrain(x,z),finish?color.teal:i%2===0?color.coral:color.amber);
       }
     });

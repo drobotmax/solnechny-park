@@ -1814,8 +1814,15 @@
     canRearm:function () { return survival.canRearm(); },
     focus:function () { stage.focus({preventScroll:true}); }
   });
-  var outingLabels = { walk: 'Пешком', drive: 'Электромобиль', bike:'Велосипед', train: 'Паровозик', carousel: 'Карусель', fish: 'Рыбалка',
+  var outingLabels = { walk: 'Пешком', skates: 'На роликах', drive: 'Электромобиль', bike:'Велосипед', train: 'Паровозик', carousel: 'Карусель', fish: 'Рыбалка',
     cafe:'Кафе',gallery:'Тир',attraction:'Аттракцион' };
+  var outingControls = {
+    drive:'W / S — газ и тормоз · A / D — руль',
+    bike:'W / S — ход и тормоз · A / D — руль',
+    sail:'W / S — ход · A / D — поворот · Shift — тормоз',
+    walk:'WASD / стрелки · Shift — бег · E — действие',
+    skates:'Отпусти движение, чтобы затормозить. На асфальте быстрее.'
+  };
   var outingYaw = { train: 1.14, carousel: Math.PI, fish: -.31 };
 
   function playerMode() { return game.mode==='walk' || game.mode==='survival'; }
@@ -1950,12 +1957,7 @@
       cam.footReach = 1;
     }
     $('outingTitle').textContent = mode === 'sail' ? outing.state.vehicle.name : outingLabels[mode];
-    $('outingHelp').textContent = {
-      drive:'W / S — газ и тормоз · A / D — руль',
-      bike:'W / S — ход и тормоз · A / D — руль',
-      sail:'W / S — ход · A / D — поворот · Shift — тормоз',
-      walk:'WASD / стрелки · Shift — бег · E — действие'
-    }[mode] || '';
+    $('outingHelp').textContent = outingControls[mode] || '';
     $('pad').querySelector('[data-k="turbo"]').textContent = mode === 'sail' ? 'стоп' : mode === 'walk' ? 'бег' : 'турбо';
     document.body.classList.toggle('outing-drive', steerable(mode));
     document.body.classList.toggle('outing-mounted', mode !== 'walk');
@@ -1967,7 +1969,7 @@
     document.body.classList.toggle('outing', active);
     $('outingInfo').hidden = !active;
     if (!active) {
-      document.body.classList.remove('outing-drive', 'outing-mounted', 'outing-sail');
+      document.body.classList.remove('outing-drive', 'outing-mounted', 'outing-sail', 'outing-skates');
       $('outingPrompt').hidden = true;
       $('pad').querySelector('[data-k="turbo"]').textContent = 'турбо';
     }
@@ -2097,10 +2099,12 @@
       const when=new Date(walkProfile.record.savedAt);
       message='Сохранено '+when.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
     }
+    const equipment=gear?.loaned ? 'Прокатные ролики' : gear?.equipped ?
+      gear.bearings ? 'Ролики с быстрыми подшипниками' : 'Ролики надеты' :
+      gear?.owned ? 'Ролики в рюкзаке' : 'Пешком';
     journal.render({location:active ? checkpointLocation() : savedWalk?.place || 'Центральная аллея',
       objective:active ? walkObjective() : savedWalk?.objective,
-      positionSaved:!!savedWalk,wallet,equipment:gear?.loaned ? 'Прокатные ролики' : gear?.bearings ? 'Ролики с быстрыми подшипниками' :
-        gear?.owned ? (gear.equipped ? 'Ролики надеты' : 'Ролики в рюкзаке') : 'Пешком',
+      positionSaved:!!savedWalk,wallet,equipment,
       saveStatus:message,canSave:active && ready,
       club:{atClub:near,owned:!!gear?.owned,equipped:!!gear?.equipped,bearings:!!gear?.bearings,loaned:!!gear?.loaned,
         blockedReason:live?.activeTrial() ? 'Заверши или прерви слалом.' :
@@ -2109,6 +2113,7 @@
           !stopped ? 'Остановись, чтобы надеть или снять ролики.' :
           checking ? 'Проверка отложится. Отмеченные конусы сохранятся.' : '',
         errandProgress:job.index||0,errandCleared:!!job.cleared,errandActive:checking,
+        trialGateCount:ParkSkating.gates.length,trialTime:ParkSkating.duration,
         trialBest:trial.best??null,trialWon:!!trial.won,skatesPrice:ParkSkating.prices.skates,bearingsPrice:ParkSkating.prices.bearings,
         canBuySkates:near && canSpend && !gear.owned && wallet>=ParkSkating.prices.skates && !live.activeTrial(),
         canEquip:!!live?.canToggle(),
@@ -3695,6 +3700,9 @@
       var gateModel = nextGate === ParkChallenges.gates.length - 1 ? 'raceFinish' : 'raceGate';
       drawProp(gateModel,ParkChallenges.gates[nextGate],2.3,.75);
     }
+    if (outing.club.activeTrial()) {
+      drawProp('slalomGuide',ParkSkating.gates[outing.club.state.trial.passed],1.4,1.05);
+    }
     var bike = activity.bike, bikeHeight = ParkMeshes.terrainHeight(bike.x,bike.z);
     if (ParkPerformance.visible(view,bike.x,bikeHeight + .5,bike.z,1.23,fov,aspect,fogFar + 30)) {
       part(outingGPU.bicycle,yawMat(bike.heading,bike.x,bikeHeight,bike.z));
@@ -4000,6 +4008,13 @@
 
   function outingHud() {
     var activity = outing.state, prompt = outing.prompt(), activeMessage = activity.messageTime > 0;
+    var skating = outing.club.onSkates();
+    document.body.classList.toggle('outing-skates',skating);
+    if (activity.mode==='walk') {
+      var movement = skating ? 'skates' : 'walk';
+      setText($('outingTitle'),outingLabels[movement]);
+      setText($('outingHelp'),outingControls[movement]);
+    }
     var button = $('outingAction'), notice = $('outingMessage');
     $('outingPrompt').hidden = !prompt && !activeMessage;
     button.hidden = !prompt;
@@ -4748,7 +4763,7 @@
     $('title').textContent = pausedMode ? 'Пауза' : 'Солнечный остров';
     var activity = outing && outing.state;
     var description = pausedMode === 'walk' ? (activity.chase.active ? 'Догонялки с охранником' :
-      activity.mode === 'sail' ? activity.vehicle.name : outingLabels[activity.mode]) :
+      activity.mode === 'sail' ? activity.vehicle.name : outingLabels[outing.club.onSkates() ? 'skates' : activity.mode]) :
       pausedMode === 'play' ? 'Молоко для малыша' : pausedMode === 'free' ? 'Свободный заезд' : pausedMode==='survival' ? 'Ночь заражённых' : '';
     $('body').hidden = !description;
     $('body').textContent = description;
@@ -5120,7 +5135,8 @@
       var c=await loadPackedCloud(entry,signal);
       var gpu=cloudVAO(c.pos,c.col,c.size);gpu.cx=entry.cx;gpu.cz=entry.cz;return gpu;
     }, releaseCloud, 2);
-    var tour=new URLSearchParams(location.search).get('tour');
+    var launchParams=new URLSearchParams(location.search);
+    var tour=launchParams.get('tour'),preview=launchParams.get('preview');
     var islandStop=walkTour(tour);
     var walkerStart=[ParkOuting.start.x,ParkOuting.start.z];
     var initial=tour==='fountains' ? park.scans[1].at
@@ -5132,9 +5148,11 @@
     detailedScanStream=new ParkStreaming.Stream(F?park.scans.map(function(scan){return Object.assign({cx:scan.at[0],cz:scan.at[1]},scan);}):[],loadDetailedScan,releaseDetailedScan,1);
     scanStream.update(initial[0],initial[1],scanRadius);
     detailedScanStream.update(initial[0],initial[1],detailedScanRadius);
+    // Let the renderer stream the distant sectors once the nearest scenery is ready.
+    var warmRadius=preview || benchmark || streamTest || tour==='details' || tour==='fountains' ? 220 : CHUNK*2;
     var warmStart=performance.now();
     while(true) {
-      world.update(initial[0],initial[1],220);
+      world.update(initial[0],initial[1],warmRadius);
       if(world.failed.size) throw new Error('Не загрузился участок парка. Обновите страницу.');
       var waited=performance.now()-warmStart;
       if(!world.pending.size && (!scanStream.pending.size || waited>10000)) break;
@@ -5236,7 +5254,7 @@
       playSound:sfx, step:footContact,
       venues:venues,nearVisitor:visitorNearby,
       pedestrianBlocked:function (x,z,radius,fromX,fromZ) {
-        return game.mode==='walk' && (visitorCrowd.blocked(x,z,radius,fromX,fromZ) ||
+        return game.mode==='walk' && ((!outing.club.inTrialLane(x,z) && visitorCrowd.blocked(x,z,radius,fromX,fromZ)) ||
           ParkZooFeeding.blocked(zoo,x,z,radius,fromX,fromZ));
       }
     };
@@ -5304,7 +5322,6 @@
     positionWalkTour(islandStop,tour);
     if (benchmark || streamTest) startGame('free');
     if(tour==='details') visitDetails();
-    var preview=new URLSearchParams(location.search).get('preview');
     if(preview==='khutorok-toilet'){
       startGame('free');car.x=ParkKhutorokToilet.station[0];car.z=ParkKhutorokToilet.station[1];car.v=0;
       var toiletView=new URLSearchParams(location.search).get('view');car.heading=Object.hasOwn(ParkKhutorokToilet.views,toiletView)?ParkKhutorokToilet.views[toiletView]:ParkKhutorokToilet.views.east;
