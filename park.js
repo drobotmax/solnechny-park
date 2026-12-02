@@ -4883,7 +4883,7 @@
       if (!response.ok) throw new Error('City tile '+response.status);
       const bytes=await SPZ.gunzip(await response.arrayBuffer());
       if (signal.aborted) throw new DOMException('Aborted','AbortError');
-      const {cells,mesh:packed}=ParkCity.decode(bytes,entry,layer.pixels);
+      const {cells,paving:coverage,mesh:packed}=ParkCity.decode(bytes,entry,layer.pixels);
       const map=document.createElement('canvas'), side=128;
       map.width=map.height=side;
       const ctx=map.getContext('2d'), image=ctx.createImageData(side,side), stride=layer.pixels/side;
@@ -4894,21 +4894,28 @@
       }
       ctx.putImageData(image,0,0);
       const surface=texture(0,gl.R8,gl.RED,layer.pixels,layer.pixels,cells);
+      const paddedSide=layer.pixels+2;
+      const paving=coverage ? texture(4,gl.RG8,gl.RG,paddedSide,paddedSide,coverage) : null;
+      if (paving) {
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+      }
       const mesh=packed.n ? uploadPackedMesh(packed) : null;
       const heights=layer.elevation.patch(entry.x,entry.z,layer.terrainSide);
       const elevationBuffer=gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER,elevationBuffer);
       gl.bufferData(gl.ARRAY_BUFFER,heights,gl.STATIC_DRAW);
-      return {cells,map,surface,mesh,elevationBuffer,n:0,
-        bytes:cells.length*2+image.data.length+heights.byteLength+(mesh?.bytes||0)};
+      return {cells,map,surface,paving,mesh,elevationBuffer,n:0,
+        bytes:cells.length*2+image.data.length+heights.byteLength+(coverage?.byteLength||0)+(mesh?.bytes||0)};
     },value=>{
       gl.deleteTexture(value.surface);
+      if (value.paving) gl.deleteTexture(value.paving);
       gl.deleteBuffer(value.elevationBuffer);
       if (value.mesh) releaseMesh(value.mesh);
       value.map.width=value.map.height=1;
     });
     cityGround=program(ParkCity.groundVS,ParkCity.groundFS(COLOR,ParkAtmosphere.glsl),
-      ['uTile','uLakeLevel','uGrid','uParkRect','uSurface','uGrain','uWater']);
+      ['uTile','uLakeLevel','uGrid','uParkRect','uSurface','uGrain','uWater','uPaving','uHasPaving','uEarth']);
     cityGround.vao=gl.createVertexArray();
     const indices=ParkCity.terrainIndices(layer.terrainSide);
     cityGround.count=indices.length;
@@ -4927,16 +4934,23 @@
     gl.uniform1f(shader.uFogNear,fogNear);gl.uniform1f(shader.uFogFar,fogFar);gl.uniform1f(shader.uTime,time);
     gl.uniform4f(shader.uParkRect,rect.minX,rect.minZ,rect.maxX,rect.maxZ);
     gl.uniform1i(shader.uSurface,0);
+    gl.uniform1i(shader.uPaving,4);
     gl.uniform1i(shader.uGrid,city.terrainSide);
     gl.uniform1f(shader.uLakeLevel,ParkWater.LEVEL);
     gl.activeTexture(gl.TEXTURE3);
     gl.bindTexture(gl.TEXTURE_2D,asphaltDetailTex);
     gl.uniform1i(shader.uGrain,3);
-    gl.activeTexture(gl.TEXTURE0);
+    gl.activeTexture(gl.TEXTURE5);
+    gl.bindTexture(gl.TEXTURE_2D,earthDetailTex);
+    gl.uniform1i(shader.uEarth,5);
     gl.bindVertexArray(shader.vao);
     let calls=0;
     for (const {entry,value} of city.stream.resident.values()) {
       gl.uniform3f(shader.uTile,entry.x,entry.z,city.size);
+      gl.activeTexture(gl.TEXTURE4);
+      gl.bindTexture(gl.TEXTURE_2D,value.paving||value.surface);
+      gl.uniform1i(shader.uHasPaving,value.paving?1:0);
+      gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D,value.surface);
       gl.bindBuffer(gl.ARRAY_BUFFER,value.elevationBuffer);
       gl.vertexAttribPointer(0,1,gl.FLOAT,false,0,0);
@@ -4990,7 +5004,7 @@
       loadImage('park/recorded-asphalt.webp').catch(function () { return null; }),
       loadImage('park/bark-relief.webp').catch(function () { return null; }),
       loadImage('park/woodland-floor.webp').catch(function () { return null; }),
-      fetch('park/city/manifest.json?v=2').then(r=>r.ok ? r.json() : null).catch(()=>null),
+      fetch('park/city/manifest.json?v=3').then(r=>r.ok ? r.json() : null).catch(()=>null),
     ]);
     if (res[4].version !== 2) throw new Error('Unsupported park stream manifest version');
     park = res[0];

@@ -7,12 +7,17 @@
     x+margin<bounds.maxX && z+margin<bounds.maxZ;
 
   function decode(bytes,entry,pixels) {
-    const header = new DataView(bytes.buffer,bytes.byteOffset,Math.min(16,bytes.byteLength));
-    const offset = 16+pixels*pixels;
-    if (bytes.length<offset+32 || header.getUint32(0,true)!==0x31595443 ||
+    if (bytes.length<16) throw new Error('Invalid city tile '+entry.id);
+    const header = new DataView(bytes.buffer,bytes.byteOffset,16);
+    const format = header.getUint32(0,true), coverageStart=16+pixels*pixels;
+    const coverageSize = format===0x32595443 ? (pixels+2)**2*2 : 0;
+    const meshOffset = coverageStart+coverageSize;
+    if (bytes.length<meshOffset+32 || (format!==0x31595443 && format!==0x32595443) ||
         header.getInt32(4,true)!==entry.ix || header.getInt32(8,true)!==entry.iz ||
         header.getUint32(12,true)!==pixels) throw new Error('Invalid city tile '+entry.id);
-    return {cells:bytes.slice(16,offset),mesh:root.ParkMeshFormat.decode(bytes.subarray(offset))};
+    return {cells:bytes.slice(16,coverageStart),
+      paving:coverageSize ? bytes.subarray(coverageStart,meshOffset) : null,
+      mesh:root.ParkMeshFormat.decode(bytes.subarray(meshOffset))};
   }
 
   class Elevation {
@@ -190,7 +195,8 @@
       in vec3 vWorld;
       in float vDepth;
       uniform vec4 uParkRect;
-      uniform sampler2D uSurface,uGrain;
+      uniform sampler2D uSurface,uGrain,uPaving,uEarth;
+      uniform bool uHasPaving;
       uniform int uWater;
       uniform float uFogNear,uFogFar,uTime,uLight;
       `+color+atmosphere+`
@@ -209,9 +215,12 @@
         }
         if(cell==5)return vec3(.40,.35,.29);
         if(cell==6)return vec3(.51,.44,.33);
-        if(cell==8)return vec3(.31,.38,.245);
         if(cell==4)return vec3(.36,.34,.23);
-        return mix(vec3(.33,.40,.22),vec3(.46,.48,.30),skyNoise(p*.09));
+        float field=.65*skyNoise(p*.24)+.35*skyNoise(p*.69);
+        vec3 turf=mix(vec3(.28,.39,.18),vec3(.44,.49,.25),field);
+        if(uNatural<.5)return turf;
+        vec2 earth=texture(uEarth,mat2(.93,.37,-.37,.93)*p/2.35).rg;
+        return mix(turf*(.71+.56*earth.x),vec3(.45,.36,.19),earth.y*(cell==8?.66:.18));
       }
       int at(ivec2 cell,ivec2 extent) {
         return int(texelFetch(uSurface,clamp(cell,ivec2(0),extent-1),0).r*255.+.5);
@@ -225,17 +234,31 @@
         return mix(mix(landColor(at(i,extent),p),landColor(at(i+ivec2(1,0),extent),p),f.x),
           mix(landColor(at(i+ivec2(0,1),extent),p),landColor(at(i+1,extent),p),f.x),f.y);
       }
+      vec3 pavedLand(vec2 p,int cell) {
+        vec2 extent=vec2(textureSize(uSurface,0));
+        vec2 coverage=texture(uPaving,(vUV*extent+1.)/(extent+2.)).rg;
+        vec2 weight=smoothstep(vec2(.32),vec2(.68),coverage);
+        float paved=clamp(weight.x+weight.y,0.,1.);
+        vec3 base=landColor(cell==2||cell==3?1:cell,p);
+        if(paved<.003)return base;
+        vec3 stone=landColor(2,p), asphalt=landColor(3,p);
+        vec3 surface=(stone*weight.x+asphalt*weight.y)/(weight.x+weight.y);
+        float curb=smoothstep(.24,.45,min(coverage.x,coverage.y));
+        surface=mix(surface,vec3(.58,.56,.51),.83*curb);
+        return mix(base,surface,paved);
+      }
       void main() {
         vec2 vXZ=vWorld.xz;
         if (all(greaterThanEqual(vXZ,uParkRect.xy)) && all(lessThan(vXZ,uParkRect.zw))) discard;
         int cell=int(texture(uSurface,vUV).r*255.+.5);
         bool water=cell==4;
         if (water!=(uWater==1)) discard;
-        vec3 c=blendedLand(vXZ,cell);
+        vec3 c;
         if(water){
           float ripple=sin(vXZ.x*1.7+vXZ.y*1.1+uTime*2.);
           c=mix(vec3(.15,.31,.32),vec3(.27,.40,.44),.5+.2*ripple+.28*skyNoise(vXZ*.82));
         }else{
+          c=uHasPaving?pavedLand(vXZ,cell):blendedLand(vXZ,cell);
           vec3 n=normalize(cross(dFdx(vWorld),dFdy(vWorld)));
           if(n.y<0.)n=-n;
           c*=(.86+.15*max(0.,dot(n,uSunDirection)))*(.91+.14*skyNoise(vXZ*.21));

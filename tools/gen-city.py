@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 
+import numpy as np
 from PIL import Image, ImageDraw
 from shapely import make_valid
 from shapely.geometry import LineString, Polygon, box
@@ -21,6 +22,7 @@ from city_terrain import STEP, Terrain
 
 SIZE = 512
 PIXELS = 1024
+PAVING_SAMPLES = 4
 GRID = (0, -256)
 LIMITS = (-3, -2, 1, 2)
 LAWN, PATH, ROAD, WATER, BUILDING, SAND, WOOD, PARKING, OUTSIDE = 1, 2, 3, 4, 5, 6, 8, 9, 10
@@ -127,11 +129,8 @@ def features(source, projector):
     return timestamps, ground, buildings
 
 
-def paint(image, polygon, value, x0, z0):
+def paint(image, polygon, value, pixels):
     # Local patch painting preserves any previous surface in courtyard holes.
-    def pixels(ring):
-        return [((x-x0)*PIXELS/SIZE, (z-z0)*PIXELS/SIZE) for x,z in ring.coords]
-
     outer = pixels(polygon.exterior)
     draw = ImageDraw.Draw(image)
     if not polygon.interiors:
@@ -143,6 +142,50 @@ def paint(image, polygon, value, x0, z0):
     for ring in polygon.interiors:
         mask_draw.polygon(pixels(ring), fill=0)
     image.paste(value, (0, 0), mask)
+
+
+def paving_coverage(ground, buildings, park_bounds, x0, z0):
+    # One shared texel on either side lets the GPU filter across tile boundaries.
+    side = PIXELS + 2
+    resolution = PIXELS/SIZE*PAVING_SAMPLES
+    origin_x,origin_z=round(x0*resolution),round(z0*resolution)
+
+    def pixels(ring):
+        return [(math.floor(x*resolution)-origin_x, math.floor(z*resolution)-origin_z)
+                for x,z in ring.coords]
+
+    field = Image.new("L", (side*PAVING_SAMPLES,)*2)
+    for _, value, geometry in ground:
+        if value not in (PATH, ROAD, SAND):
+            continue
+        # Rasterize the same ring in both tiles to keep scanlines aligned.
+        for polygon in parts(geometry, "Polygon"):
+            paint(field, polygon, value if value != SAND else 0, pixels)
+    paint(field, park_bounds, 0, pixels)
+    if not field.getbbox():
+        return None
+    for geometry in buildings:
+        for polygon in parts(geometry, "Polygon"):
+            paint(field, polygon, 0, pixels)
+    path, road = (field.point([255 if i == value else 0 for i in range(256)])
+                  .resize((side, side), Image.Resampling.BOX) for value in (PATH, ROAD))
+    return Image.merge("LA", (path, road)).tobytes()
+
+
+def match_paving_edges(jobs):
+    # Copy neighboring interior samples into the gutter, including diagonal corners.
+    shape=(PIXELS+2,PIXELS+2,2)
+    tiles={(job["ix"],job["iz"]):np.memmap(job["paving"],dtype=np.uint8,mode="r+",shape=shape)
+           for job in jobs if job["paving"]}
+    inner=slice(1,-1)
+    padding={-1:(0,-2),0:(inner,inner),1:(-1,1)}
+    for (x,z), tile in tiles.items():
+        for dz,(out_z,in_z) in padding.items():
+            for dx,(out_x,in_x) in padding.items():
+                neighbor=tiles.get((x+dx,z+dz))
+                if neighbor is not None and (dx or dz):
+                    tile[out_z,out_x]=neighbor[in_z,in_x]
+        tile.flush()
 
 
 def make_tiles(source, park_path, dem, out):
@@ -187,19 +230,32 @@ def make_tiles(source, park_path, dem, out):
                 if area.is_empty:
                     continue
                 image, mesh = Image.new("L", (PIXELS,PIXELS), OUTSIDE), Mesh()
-                for index in sorted(ground_index.query(area), key=lambda index: (ground[index][0], index)):
-                    _, value, geometry = ground[index]
+                texel = SIZE/PIXELS
+                gutter = box(x0-texel, z0-texel, x0+SIZE+texel, z0+SIZE+texel).difference(park_bounds)
+                tile_ground = [ground[index] for index in sorted(ground_index.query(gutter),
+                               key=lambda index: (ground[index][0], index))]
+                tile_buildings = sorted(buildings_index.query(gutter))
+
+                def mask_pixels(ring):
+                    return [((x-x0)*PIXELS/SIZE, (z-z0)*PIXELS/SIZE) for x,z in ring.coords]
+
+                for _, value, geometry in tile_ground:
                     for polygon in parts(geometry.intersection(area), "Polygon"):
-                        paint(image, polygon, value, x0, z0)
-                for index in sorted(buildings_index.query(area)):
+                        paint(image, polygon, value, mask_pixels)
+                for index in tile_buildings:
                     identity, tags, geometry = buildings[index]
                     clipped = geometry.intersection(area)
                     if clipped.area<=.03:
                         continue
                     for polygon in parts(clipped, "Polygon"):
-                        paint(image, polygon, BUILDING, x0, z0)
+                        paint(image, polygon, BUILDING, mask_pixels)
                     if index not in inherited:
                         bake_building(mesh, geometry, clipped, area, terrain, tags, identity)
+                coverage = paving_coverage(tile_ground, (buildings[i][2] for i in tile_buildings),
+                                           park_bounds, x0-texel, z0-texel)
+                coverage_path = scratch/f"paving-{ix}-{iz}" if coverage is not None else None
+                if coverage_path is not None:
+                    coverage_path.write_bytes(coverage)
                 mask_source, mesh_source, uv_source = (scratch/f"{prefix}-{ix}-{iz}" for prefix in ("mask","mesh","uv"))
                 mask_source.write_bytes(image.tobytes())
                 if sys.byteorder != "little":
@@ -208,7 +264,9 @@ def make_tiles(source, park_path, dem, out):
                 mesh_source.write_bytes(mesh.data.tobytes())
                 uv_source.write_bytes(mesh.uv.tobytes())
                 jobs.append(dict(ix=ix, iz=iz, cx=x0+SIZE/2, cz=z0+SIZE/2, pixels=PIXELS,
+                                 paving=str(coverage_path) if coverage_path is not None else None,
                                  mask=str(mask_source), mesh=str(mesh_source), uv=str(uv_source)))
+        match_paving_edges(jobs)
         job_file = scratch/"jobs.json"
         job_file.write_text(json.dumps(jobs))
         packer = Path(__file__).with_name("pack-city-tile.cjs")

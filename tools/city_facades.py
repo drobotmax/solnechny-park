@@ -169,22 +169,58 @@ def balconies(mesh, at, left, right, base, style, bays, normal, identity, length
             mesh.quad(rail,normal,(188,182,155))
 
 
-def entrance(mesh, at, middle, normal, terrain):
-    x,_,z=at(middle,0,.09)
-    base=terrain.height(x,z)
+def plinth(mesh, at, left, right, cap, normal, wall, terrain):
+    # Keep one level cap and bury the lower edge across the changing grade.
+    count=math.ceil((right-left)/1.4)
+    stone=tuple(round(c*.45+35) for c in wall)
+    rim=tuple(round(c*.72+28) for c in wall)
+    samples=[]
+    for i in range(count+1):
+        s=left+(right-left)*i/count
+        x,_,z=at(s,0,.038)
+        samples.append((s,min(cap,terrain.height(x,z)-.13)))
+    for (a,y1),(b,y2) in zip(samples,samples[1:]):
+        if min(y1,y2)>=cap:
+            continue
+        mesh.quad([at(b,y2,.038),at(a,y1,.038),at(a,cap,.038),at(b,cap,.038)],normal,stone,14)
+        mesh.quad([at(b,cap-.078,.078),at(a,cap-.078,.078),
+                   at(a,cap,.078),at(b,cap,.078)],normal,rim)
+
+
+def entrance(mesh, at, middle, normal, terrain, style):
+    def grade(s,depth):
+        x,_,z=at(s,0,depth)
+        return terrain.height(x,z)
+
+    threshold=grade(middle,.09)+.12
+    tangent=(-normal[2],0,normal[0])
 
     def face(width, low, high, depth, color, material=0):
         l,r=middle-width,middle+width
-        mesh.quad([at(r,base+low,depth),at(l,base+low,depth),at(l,base+high,depth),at(r,base+high,depth)],
+        mesh.quad([at(r,threshold+low,depth),at(l,threshold+low,depth),
+                   at(l,threshold+high,depth),at(r,threshold+high,depth)],
                   normal,color,material)
 
-    face(.8,-.25,2.4,.039,(129,124,111))
-    face(.61,.025,2.16,.045,(65,82,80))
-    face(.47,1.3,1.99,.052,(109,146,153),3)
-    face(.95,2.26,2.43,.34,(174,170,152))
-    l,r=middle-.95,middle+.95
-    mesh.quad([at(l,base+2.26,.34),at(r,base+2.26,.34),at(r,base+2.26,0),at(l,base+2.26,0)],
-              (0,-1,0),(132,132,119))
+    def slab(width, depth, top, bottom_at, finish):
+        l,r=middle-width,middle+width
+        corners=((l,0),(r,0),(r,depth),(l,depth))
+        upper=[at(s,top,d) for s,d in corners]
+        lower=[at(s,min(top,bottom_at(s,d)),d) for s,d in corners]
+        mesh.quad(upper,(0,1,0),finish,1)
+        mesh.quad(lower[::-1],(0,-1,0),finish,1)
+        nosing=tuple(round(c*.85) for c in finish)
+        for i,j,n in ((0,3,tuple(-v for v in tangent)),(3,2,normal),(2,1,tangent)):
+            mesh.quad([lower[j],lower[i],upper[i],upper[j]],n,nosing,1)
+
+    surround=tuple(round(c*.67+20) for c in style.wall)
+    face(.96,-.24,2.53,.10,surround,1)
+    face(.72,0,2.22,.13,(136,130,113))
+    face(.64,.012,2.14,.146,(55,70,69) if style.material==PANEL else (75,70,59))
+    face(.49,1.37,1.96,.158,(91,127,137),3)
+    face(.49,.15,.82,.158,(68,79,73),1)
+    finish=(178,173,155)
+    slab(1.09,.92,threshold+2.47,lambda s,d:threshold+2.28,finish)
+    slab(1.05,1.02,threshold,lambda s,d:grade(s,d)-.10,finish)
 
 
 def bake_building(mesh, footprint, clipped, area, terrain, tags, identity):
@@ -235,9 +271,10 @@ def bake_building(mesh, footprint, clipped, area, terrain, tags, identity):
                          at(left,roof.top,.045),at(right,roof.top,.045)]
                     mesh.quad(cap,normal,trim)
                 if detailed and length>=6 and ring.is_ccw:
+                    plinth(mesh,at,left,right,base+min(.66,.21*style.height/style.floors),normal,style.wall,terrain)
                     balconies(mesh,at,left,right,base,style,bays,normal,identity,length)
                 middle=(max(0,bays//2)+.5)*length/bays
-                if detailed and ring.is_ccw and length>=8 and left+.97<middle<right-.97:
-                    entrance(mesh,at,middle,normal,terrain)
+                if detailed and ring.is_ccw and length>=8 and left+1.12<middle<right-1.12:
+                    entrance(mesh,at,middle,normal,terrain,style)
     for polygon in parts(clipped,"Polygon"):
         roof_faces(mesh,polygon,roof,style.roof)

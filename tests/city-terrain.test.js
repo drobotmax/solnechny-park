@@ -2,10 +2,12 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const {gunzipSync} = require('node:zlib');
 const {test} = require('node:test');
-const {Elevation,terrainIndices} = require('../park-city.js');
-const {decode,pack,barkStride} = require('../park-mesh-format.js');
+const {Elevation,terrainIndices,decode:decodeTile} = require('../park-city.js');
+const meshFormat = require('../park-mesh-format.js');
+const {decode,pack,barkStride} = meshFormat;
 const manifest = require('../park/city/manifest.json');
 const park = require('../park/park.json');
+globalThis.ParkMeshFormat=meshFormat;
 
 test('city height sampling follows the triangles used for rendering',()=>{
   const floor=new Elevation({cols:2,rows:2,step:8},{minX:0,minZ:0,maxX:8,maxZ:8},
@@ -43,4 +45,45 @@ test('packed façades keep separate UVs when two wall bays share a vertex',()=>{
   assert.deepEqual([...mesh.indices],[0,1,0]);
   const bytes=new DataView(mesh.data.buffer,mesh.data.byteOffset);
   assert.equal(bytes.getFloat32(barkStride+24,true),1);
+});
+
+test('city coverage decodes separately from collisions and legacy tiles still load',()=>{
+  const entry={id:'0,-1',ix:0,iz:-1};
+  const header=Buffer.alloc(16);
+  header.writeInt32LE(-1,8);
+  header.writeUInt32LE(2,12);
+  const cells=Buffer.from([1,2,3,5]);
+  const model=pack({data:new Float32Array(0),n:0});
+  header.write('CTY1');
+  const original=decodeTile(Buffer.concat([header,cells,model]),entry,2);
+  assert.deepEqual(original.cells,cells);
+  assert.equal(original.paving,null);
+  header.write('CTY2');
+  const paving=Buffer.alloc(2*(2+2)**2,64);
+  const upgraded=decodeTile(Buffer.concat([header,cells,paving,model]),entry,2);
+  assert.deepEqual(upgraded.cells,original.cells);
+  assert.deepEqual(upgraded.paving,paving);
+  assert.equal(upgraded.mesh.n,0);
+  assert.throws(()=>decodeTile(Buffer.concat([header,cells,model]),entry,2),/Invalid city tile/);
+});
+
+test('paving coverage has matching shared samples where streets cross a tile seam',()=>{
+  const side=manifest.pixels+2;
+  function tile(ix,iz) {
+    const entry=manifest.tiles.find(item=>item.ix===ix&&item.iz===iz);
+    const bytes=gunzipSync(fs.readFileSync(require.resolve('../park/city/'+entry.src)));
+    return decodeTile(bytes,entry,manifest.pixels).paving;
+  }
+  for (const [ix,iz] of [[-2,-2],[-1,-1]]) {
+    const left=tile(ix,iz),right=tile(ix+1,iz);
+    assert.ok(left&&right);
+    let active=false;
+    for(let row=0;row<side;row++) {
+      const start=row*side*2;
+      const edge=left.subarray(start+2*(side-2),start+2*side);
+      active ||= edge.some(channel=>channel>0);
+      assert.deepEqual(edge,right.subarray(start,start+4),`seam ${ix},${iz} at row ${row}`);
+    }
+    assert.ok(active);
+  }
 });
