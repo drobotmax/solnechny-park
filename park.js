@@ -625,7 +625,7 @@
       }
       vec4 world=uModel*local,p=uView*world;gl_Position=uProj*p;
       vPos=world.xyz;vLocal=aPos;vNormal=mat3(uModel)*normal;vColor=aColor;vDistance=-p.z;vAO=aAO;
-      if((aMaterial>=64.&&aMaterial<=68.)||(aMaterial>=72.&&aMaterial<=75.))vLocal=vec3(aBarkUV,aPos.y);
+      if((aMaterial>=64.&&aMaterial<=68.)||(aMaterial>=72.&&aMaterial<=75.)||aMaterial==78.)vLocal=vec3(aBarkUV,aPos.y);
       if(aMaterial==24.){
         vLocal=vec3(aBarkUV,aPos.y);
         vColor=mix(vec3(.49,.405,.30),vec3(.64,.615,.525),smoothstep(.61,.96,aColor.b));
@@ -691,7 +691,8 @@
       }
       bool entranceWall=vMaterial>=72.&&vMaterial<=75.;
       if((vMaterial>=64.&&vMaterial<=68.)||entranceWall){
-        c=cityFacade(c,vLocal.xy,entranceWall?vMaterial-8.:vMaterial,detail,entranceWall);
+        float facadeDetail=1.-smoothstep(70.,190.,vDistance);
+        c=cityFacade(c,vLocal.xy,entranceWall?vMaterial-8.:vMaterial,facadeDetail,entranceWall);
         shade=.69+.31*max(0.,dot(n,light));
       }
       if(vMaterial==24. && uNatural>.5){
@@ -709,6 +710,7 @@
         shade=.8+.2*max(0.,n.y);
       }
       if(vMaterial==6.){c=texture(uTicketAtlas,vColor.rg).rgb;shade=.94;}
+      if(vMaterial==78.){c=texture(uTicketAtlas,vLocal.xy).rgb;shade=.96;}
       if(vMaterial==9.){c=texture(uRideAtlas,vColor.rg).rgb;shade=.88+.12*max(0.,dot(n,light));}
       if(vMaterial==13.){c=texture(uShoreAtlas,vColor.rg).rgb;shade=.94;}
       if(vMaterial==15.){c=texture(uVerandaAtlas,vColor.rg).rgb;shade=.94;}
@@ -1496,7 +1498,7 @@
   }
 
   var park = null, cats = null, groundTex = null, albedoTex = null, shadowTex = null, foliageTex = null, ticketAtlasTex = null, rideAtlasTex = null, shoreAtlasTex = null, verandaAtlasTex = null, planetariumAtlasTex = null, groundVAO = null, waterVAO = null, waterVertexCount = 0, rampVAO = null, rampVertexCount = 0, rampBankVertexCount = 0, world = null, stroller = null;
-  var city = null, cityGround = null, cityArrival = null;
+  var city = null, cityGround = null, cityArrival = null, citySignsTex = null;
   var curbFieldTex = null;
   var asphaltDetailTex = null, earthDetailTex = null, pavementDistanceTex = null, forestContactTex = null, shoreMaskTex = null;
   var ferris = null, jets = null, bottleGPU = null;
@@ -2077,7 +2079,13 @@
     if (Math.hypot(car.x-ParkSkating.station.x,car.z-ParkSkating.station.z)<32) return 'Роллер-клуб';
     if (Math.hypot(car.x-ParkZooFeeding.start.x,car.z-ParkZooFeeding.start.z)<42) return 'У вольеров';
     if (Math.hypot(car.x-ParkOuting.dock.x,car.z-ParkOuting.dock.z)<40) return 'Причал';
-    if (city && !city.isPark(car.x,car.z) && city.contains(car.x,car.z)) return 'Городские кварталы';
+    if (city && !city.isPark(car.x,car.z) && city.contains(car.x,car.z)) {
+      const street=city.streets.find(({id})=>{
+        const [x,z]=city.startFor(id);
+        return Math.hypot(car.x-x,car.z-z)<70;
+      });
+      return street?.name || 'Городские кварталы';
+    }
     return walkPlace;
   }
 
@@ -2976,8 +2984,14 @@
       Math.max(0, Math.min(1, (95 - Math.abs(car.z)) / 30)) *
       Math.max(0, Math.min(1, (cfx - .42) / .42));
     var shoreView = state.night || infectedWorld ? 0 : Math.max(supView,eastView);
-    var fogFar = localFog + 385 * shoreView;
-    fogNear += 175 * shoreView;
+    var cityView = 0;
+    if (city && !state.night && !infectedWorld && !topView && city.contains(car.x,car.z)) {
+      const {minX,minZ,maxX,maxZ}=city.park;
+      const outside=Math.max(minX-car.x,car.x-maxX,minZ-car.z,car.z-maxZ);
+      cityView=Math.max(0,Math.min(1,(outside-12)/88));
+    }
+    var fogFar = localFog + 385 * shoreView + 65 * cityView;
+    fogNear += 175 * shoreView + 39 * cityView;
     if (topView) { localFog *= 2; fogFar *= 2; fogNear *= 2; }
     var aspect = canvas.width / canvas.height, fov = takingPhoto || gallery ? ParkPhoto.lensFov(FOV0,aspect,takingPhoto ? lens.zoom : 1) : cam.fov;
     var proj = perspective(fov, aspect, 0.08, fogFar + 30);
@@ -3072,9 +3086,17 @@
     gl.uniformMatrix4fv(M.uModel,false,IDENT);
     gl.uniform3fv(M.uEye,eye);gl.uniform1f(M.uFogNear,fogNear);gl.uniform1f(M.uFogFar,fogFar);
     var meshTriangles=0,meshBytes=0,farTreeSectors=0,savedTreeTriangles=0,facadeTriangles=0,wheelTriangles=0;
-    if (city && !infectedWorld) for (const {value:{mesh}} of city.stream.resident.values()) {
-      if (!mesh || !ParkPerformance.visible(view,mesh.center[0],mesh.center[1],mesh.center[2],mesh.radius,fov,aspect,fogFar+30)) continue;
-      gl.bindVertexArray(mesh.vao);drawMesh(mesh);meshTriangles+=mesh.n/3;calls++;
+    if (city && !infectedWorld) {
+      // City signs share the park sign sampler only while drawing city meshes.
+      if (citySignsTex) {
+        gl.activeTexture(gl.TEXTURE4);
+        gl.bindTexture(gl.TEXTURE_2D,citySignsTex);
+      }
+      for (const {value:{mesh}} of city.stream.resident.values()) {
+        if (!mesh || !ParkPerformance.visible(view,mesh.center[0],mesh.center[1],mesh.center[2],mesh.radius,fov,aspect,fogFar+30)) continue;
+        gl.bindVertexArray(mesh.vao);drawMesh(mesh);meshTriangles+=mesh.n/3;calls++;
+      }
+      if (citySignsTex) gl.bindTexture(gl.TEXTURE_2D,ticketAtlasTex);
     }
     meshes.resident.forEach(function(item){
       var m=item.value;meshBytes+=m.bytes;
@@ -4133,7 +4155,7 @@
     var photoTask = outing.photoTask();
     var atSea = activity.mode === 'sail', angling = activity.angling, reeling = angling.phase === 'reeling';
     var routeButton = $('outingRoute');
-    routeButton.hidden = tag.active || !!challenge || (route.started && !delivery);
+    routeButton.hidden = tag.active || !!challenge || (!delivery && (route.started || !parkRouteAvailable()));
     setText(routeButton,delivery ? 'Отменить доставку' : 'Начать маршрут');
     var control = outing.challengeControl(), challengeButton = $('outingChallengeControl');
     challengeButton.hidden = !control;
@@ -4179,9 +4201,12 @@
     var target = outingTarget();
     $('outingGoal').hidden = !target;
     if (target) {
+      const distance = Math.hypot(target.x-car.x,target.z-car.z);
+      const arrived = target.city && distance<8;
       var angle = Math.atan2(target.x - car.x, car.z - target.z) - cam.yaw - cam.orbit;
+      $('outingArrow').hidden = !!arrived;
       $('outingArrow').style.transform = 'rotate(' + angle + 'rad)';
-      setText($('outingDistance'), Math.round(Math.hypot(target.x - car.x, target.z - car.z)) + ' м');
+      setText($('outingDistance'), arrived ? 'Вы на месте' : Math.round(distance) + ' м');
     }
   }
 
@@ -4204,6 +4229,10 @@
     }
     if (id) return outing.destinations().find(function (d) { return d.id === id; });
     return outing.routeStep()?.point;
+  }
+
+  function parkRouteAvailable() {
+    return !city || city.isPark(car.x,car.z);
   }
 
   var mini = $('mini'), miniCtx = mini.getContext('2d'), mapCanvas = null, miniAt = 0;
@@ -4753,7 +4782,7 @@
     e.currentTarget.blur();
     if (game.mode !== 'walk') return;
     if (outing.deliveryStep()) outing.cancelDelivery();
-    else if (outing.startRoute()) $('outingPlaces').value = '';
+    else if (parkRouteAvailable() && outing.startRoute()) $('outingPlaces').value = '';
   });
   $('outingChallengeControl').addEventListener('click',function (e) {
     e.currentTarget.blur();
@@ -5042,7 +5071,7 @@
       loadImage('park/recorded-asphalt.webp').catch(function () { return null; }),
       loadImage('park/bark-relief.webp').catch(function () { return null; }),
       loadImage('park/woodland-floor.webp').catch(function () { return null; }),
-      fetch('park/city/manifest.json?v=6').then(r=>r.ok ? r.json() : null).catch(()=>null),
+      fetch('park/city/manifest.json?v=7').then(r=>r.ok ? r.json() : null).catch(()=>null),
     ]);
     if (res[4].version !== 2) throw new Error('Unsupported park stream manifest version');
     park = res[0];
@@ -5252,6 +5281,11 @@
     foliageTex=texture(3,gl.RG8,gl.RG,leaves.width,leaves.height,leaves.data);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.generateMipmap(gl.TEXTURE_2D);
+    if (city?.streets.length) {
+      citySignsTex=texture(4,gl.RGBA8,gl.RGBA,0,0,null,ParkCity.signAtlas(city.streets));
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.generateMipmap(gl.TEXTURE_2D);
+    }
     ticketAtlasTex=texture(4,gl.RGBA8,gl.RGBA,0,0,null,ParkTicketOffice.atlas());
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.generateMipmap(gl.TEXTURE_2D);
@@ -5458,7 +5492,13 @@
       ['rink', 'Бывший каток', ParkRinkSite.tour], ['courts', 'Спортплощадки', ParkEastCourts.tour]].forEach(function ([id,name,at]) {
         islandPlaces.push({id:id, name:name, color:'#a8dca1', x:at[0], z:at[1]});
     });
-    if (city) islandPlaces.push({id:'city',name:'Мост к парку',color:'#f5bd77',x:city.start[0],z:city.start[1]});
+    if (city) {
+      const cityPlaces=[{id:'city',name:'Мост к парку'},...city.streets];
+      cityPlaces.forEach(({id,name})=>{
+        const [x,z]=city.startFor(id);
+        islandPlaces.push({id,name,color:'#f5bd77',x,z,city:true});
+      });
+    }
     const outingWorld = {
       blocked: blockedCircle, height: terrainHeight, surface: catAt, water:openWater, changed: outingChanged,
       pathBlocked:function (x,z,radius,fromX,fromZ) {
@@ -5507,12 +5547,16 @@
     horizonGPU = uploadMeshData(ParkMeshes.build({ cx: 624, cz: -126, kind: 'outingHorizon' }));
     var venueOptions=document.createElement('optgroup');
     venueOptions.label='Аттракционы и кафе';
+    var cityOptions=document.createElement('optgroup');
+    cityOptions.label='Город';
     outing.destinations().forEach(function (target) {
       var option=new Option(target.name,target.id);
       if (target.venue) venueOptions.append(option);
+      else if (target.city) cityOptions.append(option);
       else $('outingPlaces').add(option);
     });
     $('outingPlaces').append(venueOptions);
+    if (cityOptions.childElementCount) $('outingPlaces').append(cityOptions);
     if (new URLSearchParams(location.search).get('outingtest') === '1') {
       Object.defineProperty(window,'__outing',{get:()=>outing});
       window.__photoUI = photoUI;

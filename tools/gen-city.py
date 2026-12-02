@@ -19,7 +19,8 @@ from shapely.ops import polygonize, unary_union
 from shapely.strtree import STRtree
 from city_access import paved_links
 from city_facades import Mesh, bake_building, entrance_sites, number, parts, style_for
-from city_streets import bake_lamp, bake_tree, crossing_markings, lamp_sites, terrain_marking, tree_sites
+from city_streets import (bake_lamp, bake_sign, bake_tree, crossing_markings, lamp_sites,
+                          lane_markings, sign_sites, terrain_marking, tree_sites)
 from city_terrain import STEP, Terrain
 
 SIZE = 512
@@ -30,6 +31,10 @@ LIMITS = (-5, -4, 1, 2)
 STARTS = {
     "city-aivazovsky": [-1707.2,-1218.03,1.87],
     "city-selezneva": [-902.24,-1752.08,.40],
+}
+STREET_NAMES = {
+    "city-aivazovsky": ["Айвазовского","Ставропольская"],
+    "city-selezneva": ["Селезнёва","Стасова"],
 }
 LAWN, PATH, ROAD, WATER, BUILDING, SAND, WOOD, PARKING, OUTSIDE, FENCE = 1, 2, 3, 4, 5, 6, 8, 9, 10, 13
 DRIVING_WIDTH = {
@@ -92,6 +97,7 @@ class Projector:
 def features(source, projector):
     timestamps = {}
     ground, buildings, crossings, road_lights = [], [], [], []
+    road_axes, painted_axes = [], []
     for group in ("context", "roads", "buildings"):
         timestamps[group], objects = get_elements(source, group)
         for obj in objects:
@@ -116,6 +122,14 @@ def features(source, projector):
                     ground.append((5, ROAD if paved else SAND, line.buffer(half, quad_segs=3)))
                     if paved and tags.get("lit")=="yes" and tags.get("bridge") in {None,"no"}:
                         road_lights.append((line,half))
+                    if all(tags.get(tag) in (None,"no","0") for tag in ("bridge","tunnel","layer")):
+                        road_axes.append(line)
+                        lanes = number(tags.get("lanes"))
+                        if (paved and tags["highway"] in {"primary","secondary","tertiary"}
+                                and line.length>24 and half>=3
+                                and tags.get("junction") not in {"roundabout","circular"}
+                                and (lanes==2 or not lanes and tags.get("oneway") in (None,"no"))):
+                            painted_axes.append(line)
                 elif highway in WALKING_WIDTH:
                     paved = tags.get("surface") not in UNPAVED and highway not in {"track", "bridleway", "steps"}
                     width = number(tags.get("width")) or WALKING_WIDTH[highway]
@@ -138,7 +152,7 @@ def features(source, projector):
             else:
                 category = WOOD if tags.get("natural") == "wood" else LAWN
                 ground.append((2, category, geometry))
-    return timestamps, ground, buildings, crossings, road_lights
+    return timestamps, ground, buildings, crossings, road_lights, road_axes, painted_axes
 
 
 def paint(image, polygon, value, pixels):
@@ -224,7 +238,7 @@ def make_tiles(source, park_path, dem, out):
     if not world.covers(park_bounds):
         raise ValueError("The pilot must contain the existing park")
     projection = Projector(park["origin"], world.buffer(32))
-    timestamps, ground, buildings, crossings, road_lights = features(source, projection)
+    timestamps, ground, buildings, crossings, road_lights, road_axes, painted_axes = features(source, projection)
     if len(set(timestamps.values())) != 1:
         raise ValueError("City extracts must come from the same OSM snapshot")
     water = unary_union([geometry for _,category,geometry in ground if category==WATER])
@@ -248,16 +262,22 @@ def make_tiles(source, park_path, dem, out):
     ground.extend((2.5,PATH,shape) for shape,_ in links)
     marked = crossing_markings(crossings,[geometry for _,category,geometry in ground if category==ROAD])
     marked_index = STRtree(marked)
+    lane_dashes = list(lane_markings(road_axes,painted_axes,marked))
+    lane_index = STRtree(lane_dashes)
     obstructions = [*entrances_blocked_by.geometries, *park_buildings,
                     *(geometry for _,category,geometry in ground if category in (PATH,ROAD,SAND))]
     greens = [geometry for _,category,geometry in ground if category in (WOOD,LAWN)]
     trees = list(tree_sites(city,greens,STRtree(obstructions)))
     tree_trunks = [Point(site[:2]).buffer(.31) for site in trees]
     lamps = lamp_sites(city,road_lights,STRtree([*obstructions,*tree_trunks]))
+    signs = list(sign_sites({key:STARTS[key] for key in STREET_NAMES},lamps,city,
+                            STRtree([*obstructions,*tree_trunks])))
     ground.extend((3.5,FENCE,footprint) for footprint in tree_trunks)
     ground.extend((3.5,FENCE,Point(site[:2]).buffer(.22)) for site in lamps)
+    ground.extend((3.5,FENCE,Point(sign[:2]).buffer(.19)) for sign in signs if sign[-1])
     tree_index = STRtree([Point(site[:2]) for site in trees])
     lamp_index = STRtree([Point(site[:2]) for site in lamps])
+    sign_index = STRtree([Point(sign[:2]) for sign in signs])
     ground_index = STRtree([item[2] for item in ground])
     out.mkdir(parents=True, exist_ok=True)
     elevation_bytes=gzip.compress(terrain.grid.tobytes(),mtime=0)
@@ -297,10 +317,14 @@ def make_tiles(source, park_path, dem, out):
                         bake_building(mesh, geometry, clipped, area, terrain, tags, identity, sites[index], entrances_blocked_by)
                 for index in sorted(marked_index.query(area,predicate="intersects")):
                     terrain_marking(mesh,marked[index].intersection(area),terrain)
+                for index in sorted(lane_index.query(area,predicate="intersects")):
+                    terrain_marking(mesh,lane_dashes[index].intersection(area),terrain,(213,208,190))
                 for index in sorted(tree_index.query(area,predicate="covers")):
                     bake_tree(mesh,trees[index],terrain)
                 for index in sorted(lamp_index.query(area,predicate="covers")):
                     bake_lamp(mesh,lamps[index],terrain)
+                for index in sorted(sign_index.query(area,predicate="covers")):
+                    bake_sign(mesh,signs[index],len(STREET_NAMES),terrain)
                 coverage = paving_coverage(tile_ground, (buildings[i][2] for i in tile_buildings),
                                            park_bounds, x0-texel, z0-texel)
                 coverage_path = scratch/f"paving-{ix}-{iz}" if coverage is not None else None
@@ -324,12 +348,15 @@ def make_tiles(source, park_path, dem, out):
         tiles = json.loads(packed)
     elevation = dict(step=STEP, cols=terrain.grid.shape[1], rows=terrain.grid.shape[0],
                      src=elevation_name, bytes=len(elevation_bytes), datum=round(terrain.datum,3))
+    streets = [dict(id=key,name=name,crossStreet=cross_street) for key,(name,cross_street) in STREET_NAMES.items()]
     manifest = dict(version=2, size=SIZE, pixels=PIXELS, origin=GRID, limits=LIMITS,
-                    start=[4.5,-451,-0.22], starts=STARTS, timestamp=timestamps["roads"], elevation=elevation, tiles=tiles)
-    (out/"manifest.json").write_text(json.dumps(manifest, indent=2)+"\n")
+                    start=[4.5,-451,-0.22], starts=STARTS, streets=streets,
+                    timestamp=timestamps["roads"], elevation=elevation, tiles=tiles)
+    (out/"manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False)+"\n")
     print(f"{len(tiles)} tiles, {sum(t['bytes'] for t in tiles):,} bytes, "
           f"{len(inherited)} legacy buildings retained, {len(links)} entrance walkways")
-    print(f"{len(marked)} marked crossings, {len(trees)} trees, {len(lamps)} lamps")
+    print(f"{len(marked)} marked crossings, {len(lane_dashes)} lane dashes, "
+          f"{len(trees)} trees, {len(lamps)} lamps, {len(signs)} street signs")
 
 
 if __name__ == "__main__":

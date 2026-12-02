@@ -1,4 +1,4 @@
-"""Exercise the expanded city's starts, streaming and saved walk recovery."""
+"""Exercise city starts, wayfinding, streaming and saved walk recovery."""
 
 import json
 import os
@@ -63,6 +63,21 @@ def run(browser, out):
     same_pose(page, dict(x=exact[0], z=exact[1], heading=exact[2]))
     page.wait_for_function("getComputedStyle(document.querySelector('#c')).opacity==='1'")
     page.screenshot(path=str(out/"selezneva.png"))
+    places = page.locator("#outingPlaces")
+    assert places.locator("optgroup[label='Город'] option").all_text_contents() == [
+        "Мост к парку", "Айвазовского", "Селезнёва",
+    ]
+    places.select_option("city-selezneva")
+    expect(page.locator("#outingDistance")).to_have_text("Вы на месте")
+    expect(page.locator("#outingArrow")).to_be_hidden()
+    places.select_option("city-aivazovsky")
+    distance = page.evaluate("([x,z])=>Math.round(Math.hypot(__car.x-x,__car.z-z))",
+                             manifest["starts"]["city-aivazovsky"])
+    expect(page.locator("#outingDistance")).to_have_text(f"{distance} м")
+    expect(page.locator("#outingArrow")).to_be_visible()
+    expect(page.locator("#outingRoute")).to_be_hidden()
+    page.locator("#outingRoute").evaluate("button=>button.click()")
+    expect(places).to_have_value("city-aivazovsky")
     page.evaluate("()=>__outing.club.restore({version:1,owned:true,equipped:true,bearings:true})")
     crossed = ride(page, [[-899,-1760.5],[-895.3,-1768.8],[-890.8,-1779.2]])
     assert crossed["car"]["z"] < -1776 and crossed["maxSpeed"] > 4, crossed
@@ -76,6 +91,11 @@ def run(browser, out):
     page.screenshot(path=str(out/"aivazovsky.png"))
     assert page.evaluate("__stats.city.resident<__stats.city.total && __catAt(__car.x,__car.z)===2")
     assert page.evaluate("document.querySelector('#c').getContext('webgl2').getError()") == 0 and not errors, errors
+    open_map(page, "walk")
+    page.wait_for_function("__game.mode==='walk'")
+    expect(page.locator("#outingRoute")).to_be_visible()
+    page.locator("#outingRoute").click()
+    expect(page.locator("#outingTask")).to_contain_text("1/")
     page.close()
     return {"tiles":len(manifest["tiles"]),"north":north["data"]["position"],"west":west["data"]["position"],
             "crossed":crossed,"preservedCheckpoint":baseline["revision"]}

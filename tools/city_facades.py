@@ -153,6 +153,8 @@ def balconies(mesh, at, left, right, base, style, bays, normal, identity, length
     bay=length/bays
     slab_color=tuple(round(c*.83) for c in style.wall)
     glass=(93,128,135) if style.material==PANEL else (136,150,137)
+    rail_color=(173,176,168) if style.material==PANEL else (184,168,143)
+    tangent=(-normal[2],0,normal[0])
     spacing=max(3,math.ceil(bays/4))
     width=.86 if style.material==PANEL else .71
     for i in range(bays):
@@ -173,7 +175,16 @@ def balconies(mesh, at, left, right, base, style, bays, normal, identity, length
             guard=[at(x1,y+.19,width-.04),at(x0,y+.19,width-.04),at(x0,y+.98,width-.04),at(x1,y+.98,width-.04)]
             mesh.quad(guard,normal,glass,3)
             rail=[at(x1,y+.95,width),at(x0,y+.95,width),at(x0,y+1.04,width),at(x1,y+1.04,width)]
-            mesh.quad(rail,normal,(188,182,155))
+            mesh.quad(rail,normal,rail_color)
+            for s,side in ((x0,-1),(x1,1)):
+                outward=tuple(side*v for v in tangent)
+                for low,high,depth,color,material in (
+                    (0,.19,width,slab_color,0),
+                    (.19,.95,width-.04,glass,3),
+                    (.95,1.04,width,rail_color,0),
+                ):
+                    face=[at(s,y+low,0),at(s,y+low,depth),at(s,y+high,depth),at(s,y+high,0)]
+                    mesh.quad(face if side>0 else face[::-1],outward,color,material)
 
 
 def plinth(mesh, at, left, right, cap, normal, wall, terrain):

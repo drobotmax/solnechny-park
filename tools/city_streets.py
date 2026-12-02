@@ -6,7 +6,7 @@ from random import Random
 from shapely import constrained_delaunay_triangles
 from shapely.geometry import LineString, Point, Polygon
 from shapely.geometry.polygon import orient
-from shapely.ops import unary_union
+from shapely.ops import substring, unary_union
 from shapely.strtree import STRtree
 
 from city_facades import parts
@@ -31,7 +31,21 @@ def crossing_markings(crossings, roads):
     return marks
 
 
-def terrain_marking(mesh, marking, terrain):
+def lane_markings(axes, painted_axes, crossings):
+    junctions = STRtree(axes)
+    crossings_index = STRtree(crossings)
+    for line in painted_axes:
+        # Leave space for vehicles turning into side streets and for pedestrians.
+        gaps = [part.buffer(5) for i in junctions.query(line,predicate="intersects")
+                for part in parts(line.intersection(axes[i]),"Point")]
+        gaps.extend(crossings[i].buffer(1.6) for i in crossings_index.query(line,predicate="dwithin",distance=2))
+        keep_clear = unary_union(gaps)
+        for start in range(7,math.floor(line.length)-10,8):
+            dash = substring(line,start,start+3.1).buffer(.077,cap_style="flat")
+            yield from (part for part in parts(dash.difference(keep_clear),"Polygon") if part.area>.14)
+
+
+def terrain_marking(mesh, marking, terrain, color=(237,230,204)):
     if marking.is_empty:
         return
     x0,z0,x1,z1 = marking.bounds
@@ -45,7 +59,7 @@ def terrain_marking(mesh, marking, terrain):
                     for face in parts(constrained_delaunay_triangles(polygon),"Polygon"):
                         coords = list(orient(face,sign=-1).exterior.coords)[:3]
                         vertices = [(px,terrain.height(px,pz)+.035,pz) for px,pz in coords]
-                        mesh.tri(vertices,(0,1,0),(237,230,204))
+                        mesh.tri(vertices,(0,1,0),color)
 
 
 def tree_sites(city,greens,barriers):
@@ -85,6 +99,59 @@ def lamp_sites(city, road_lights, barriers):
     return placed
 
 
+def sign_sites(starts, lamps, city, barriers):
+    for row,(x,z,heading) in enumerate(starts.values()):
+        forward = (math.sin(heading),-math.cos(heading))
+        candidates = []
+        for px,pz,_,_ in lamps:
+            dx,dz = px-x,pz-z
+            distance = math.hypot(dx,dz)
+            ahead = dx*forward[0]+dz*forward[1]
+            if 5<distance<40 and ahead>distance*.75:
+                candidates.append((distance+24*(1-ahead/distance),px,pz,-dx/distance,-dz/distance))
+        if candidates:
+            _,px,pz,nx,nz = min(candidates)
+            yield px,pz,nx,nz,row,False
+            continue
+
+        # A street without mapped lights gets its own post clear of the pavement.
+        for ahead in range(10,38,2):
+            for offset in (-3,3,-5,5,-7,7,-9,9):
+                dx = ahead*forward[0]-offset*forward[1]
+                dz = ahead*forward[1]+offset*forward[0]
+                anchor = Point(x+dx,z+dz)
+                if city.covers(anchor) and not len(barriers.query(anchor,predicate="dwithin",distance=.65)):
+                    length = math.hypot(dx,dz)
+                    candidates.append((ahead+abs(offset),anchor.x,anchor.y,-dx/length,-dz/length))
+        if candidates:
+            _,px,pz,nx,nz = min(candidates)
+            yield px,pz,nx,nz,row,True
+
+
+def bake_sign(mesh, sign, rows, terrain):
+    x,z,nx,nz,row,post = sign
+    base = terrain.height(x,z)
+    if post:
+        joined_rings(mesh,ring(x,base-.05,z,.063,0,6),ring(x,base+3.13,z,.057,0,6),
+                     0,(112,124,122),1)
+    y = base+3.04
+    width,height = 2.8,.66
+    finish = (26,60,81)
+
+    def corners(depth):
+        return [(x+nx*depth+s*nz,y+h,z+nz*depth-s*nx)
+                for s,h in ((-width/2,-height/2),(width/2,-height/2),(width/2,height/2),(-width/2,height/2))]
+
+    front,back = corners(.094),corners(-.094)
+    lo,hi = (row+.02)/rows,(row+.98)/rows
+    uv = [(.01,hi),(.99,hi),(.99,lo),(.01,lo)]
+    mesh.quad(front,(nx,0,nz),finish,78,uv)
+    mesh.quad([back[i] for i in (1,0,3,2)],(-nx,0,-nz),finish,78,uv)
+    for i,normal in enumerate(((0,-1,0),(nz,0,-nx),(0,1,0),(-nz,0,nx))):
+        j = (i+1)%4
+        mesh.quad([front[j],front[i],back[i],back[j]],normal,finish)
+
+
 def ring(x,y,z,radius,phase,sides):
     return [(x+radius*math.cos(phase+i*math.tau/sides),y,z+radius*math.sin(phase+i*math.tau/sides))
             for i in range(sides)]
@@ -106,18 +173,28 @@ def bake_tree(mesh, site, terrain):
     radius = height*(.29+variety*.015)
     stem = height*.024
     bottom = ring(x,base-.12,z,stem,phase,6)
-    top = ring(x,base+height*.68,z,stem*.57,phase,6)
+    top = ring(x+.09,base+height*.74,z-.12,stem*.51,phase,6)
     joined_rings(mesh,bottom,top,phase,(112,85,56),1)
     leaf = ((92,121,63),(110,134,66),(79,112,65),(120,139,79))[variety]
-    lower = ring(x,base+height*.36,z,radius*.46,phase,7)
-    middle = ring(x,base+height*.59,z,radius,phase,7)
-    upper = ring(x+.14,base+height*.83,z-.17,radius*.67,phase,7)
-    joined_rings(mesh,lower,middle,phase,tuple(round(c*.85) for c in leaf),16,-.36)
-    joined_rings(mesh,middle,upper,phase,leaf,16,.20)
-    peak = (x+.18,base+height,z-.25)
-    for i in range(len(upper)):
-        angle = phase+(i+.5)*math.tau/len(upper)
-        mesh.tri((upper[(i+1)%len(upper)],upper[i],peak),(.54*math.cos(angle),.84,.54*math.sin(angle)),leaf,16)
+    bake_crown(mesh,x+.10,base+height*.69,z-.15,radius*.70,height*.31,phase,leaf,8)
+    for i in range(3):
+        angle = phase+i*math.tau/3
+        scale = .40+.07*((i+variety)%3)
+        cx,cz = x+math.cos(angle)*radius*.44,z+math.sin(angle)*radius*.44
+        color = tuple(round(c*(.88+.06*i)) for c in leaf)
+        bake_crown(mesh,cx,base+height*(.54+i*.056),cz,radius*scale,height*.21,angle,color,6)
+
+
+def bake_crown(mesh, x, y, z, radius, height, phase, leaf, sides):
+    lower = ring(x,y-height*.69,z,radius*.43,phase,sides)
+    middle = ring(x,y,z,radius,phase,sides)
+    upper = ring(x,y+height*.66,z,radius*.68,phase,sides)
+    joined_rings(mesh,lower,middle,phase,tuple(round(c*.82) for c in leaf),16,-.43)
+    joined_rings(mesh,middle,upper,phase,leaf,16,.28)
+    for i in range(sides):
+        angle = phase+(i+.5)*math.tau/sides
+        mesh.tri((upper[(i+1)%sides],upper[i],(x,y+height,z)),
+                 (.54*math.cos(angle),.84,.54*math.sin(angle)),leaf,16)
 
 
 def bake_lamp(mesh, site, terrain):

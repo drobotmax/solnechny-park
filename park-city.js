@@ -95,6 +95,12 @@
         }
         this.starts.set(id,at);
       }
+      this.streets=manifest.streets ?? [];
+      if (!Array.isArray(this.streets) || this.streets.length>this.starts.size-1 ||
+          this.streets.some(street=>!street || street.id==='city' || !this.starts.has(street.id) ||
+            typeof street.name!=='string' || typeof street.crossStreet!=='string')) {
+        throw new Error('Invalid city street signs');
+      }
       this.elevation=new Elevation(manifest.elevation,this.bounds,heightBytes);
       this.terrainSide=size/this.elevation.step+1;
       this.index=new Map();
@@ -184,6 +190,29 @@
     }
   }
 
+  function signAtlas(streets) {
+    const canvas=document.createElement('canvas'), ctx=canvas.getContext('2d');
+    const rowHeight=120;
+    canvas.width=512;
+    canvas.height=rowHeight*streets.length;
+    ctx.fillStyle='#174363';
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.textAlign='center';
+    ctx.textBaseline='middle';
+    streets.forEach(({name,crossStreet},i)=>{
+      const top=rowHeight*i;
+      ctx.strokeStyle='#e2e8de';
+      ctx.lineWidth=3;
+      ctx.strokeRect(7,top+7,498,106);
+      ctx.fillStyle='#f8f6e8';
+      ctx.font='700 51px system-ui, sans-serif';
+      ctx.fillText(name,256,top+44,474);
+      ctx.font='600 25px system-ui, sans-serif';
+      ctx.fillText(crossStreet,256,top+88,474);
+    });
+    return canvas;
+  }
+
   const groundVS=`#version 300 es
     layout(location=0) in vec3 aRelief;
     uniform mat4 uView,uProj;
@@ -219,17 +248,25 @@
       uniform float uFogNear,uFogFar,uTime,uLight;
       `+color+atmosphere+`
       out vec4 o;
-      vec3 landColor(int cell, vec2 p) {
+      vec3 landColor(int cell, vec2 p,vec4 grad) {
         if(cell==2){
-          vec2 tile=p*1.72;
+          vec2 scale=vec2(1./.38,1./.24);
+          vec2 tile=p*scale;
           tile.x+=.5*mod(floor(tile.y),2.);
           vec2 seams=min(fract(tile),1.-fract(tile));
-          float line=(1.-smoothstep(.032,.09,min(seams.x,seams.y)))*(1.-smoothstep(.11,.45,length(fwidth(tile))));
-          return vec3(.54,.50,.44)*(.94+.11*skyNoise(floor(tile))-.13*line);
+          vec2 aa=(abs(grad.xy)+abs(grad.zw))*scale;
+          float clear=1.-smoothstep(.18,.85,max(aa.x,aa.y));
+          vec2 joint=1.-smoothstep(vec2(.012),vec2(.036)+aa*.32,seams);
+          float variation=skyNoise(floor(tile));
+          vec3 stone=mix(vec3(.47,.456,.433),vec3(.61,.55,.473),variation);
+          float grain=textureGrad(uGrain,p*1.12,grad.xy*1.12,grad.zw*1.12).r;
+          stone=mix(vec3(.54,.509,.459),stone,clear)*(.95+.11*grain);
+          return stone*(1.-max(joint.x,joint.y)*.19*clear);
         }
         if(cell==3||cell==9){
-          float grain=texture(uGrain,p*.48).r;
-          return vec3(.37,.365,.35)*(.87+grain*.25);
+          float grain=textureGrad(uGrain,p*.74,grad.xy*.74,grad.zw*.74).r;
+          float wear=.65*skyNoise(p*.38)+.35*skyNoise(p*.83);
+          return vec3(.348,.349,.341)*(.87+grain*.20+wear*.13);
         }
         if(cell==5)return vec3(.40,.35,.29);
         if(cell==6)return vec3(.51,.44,.33);
@@ -239,29 +276,30 @@
         float exposed=smoothstep(.12,.38,length(vSlope))*(.28+.32*field);
         turf=mix(turf,vec3(.46,.395,.27),exposed);
         if(uNatural<.5)return turf;
-        vec2 earth=texture(uEarth,mat2(.93,.37,-.37,.93)*p/2.35).rg;
+        mat2 earthBasis=mat2(.93,.37,-.37,.93)/2.35;
+        vec2 earth=textureGrad(uEarth,earthBasis*p,earthBasis*grad.xy,earthBasis*grad.zw).rg;
         return mix(turf*(.71+.56*earth.x),vec3(.45,.36,.19),earth.y*(cell==8?.66:.18));
       }
       int at(ivec2 cell,ivec2 extent) {
         return int(texelFetch(uSurface,clamp(cell,ivec2(0),extent-1),0).r*255.+.5);
       }
-      vec3 blendedLand(vec2 p,int cell) {
-        if (vDepth>52.) return landColor(cell,p);
+      vec3 blendedLand(vec2 p,int cell,vec4 grad) {
+        if (vDepth>52.) return landColor(cell,p,grad);
         ivec2 extent=textureSize(uSurface,0);
         vec2 grid=vUV*vec2(extent)-.5;
         ivec2 i=ivec2(floor(grid));
         vec2 f=smoothstep(.04,.96,fract(grid));
-        return mix(mix(landColor(at(i,extent),p),landColor(at(i+ivec2(1,0),extent),p),f.x),
-          mix(landColor(at(i+ivec2(0,1),extent),p),landColor(at(i+1,extent),p),f.x),f.y);
+        return mix(mix(landColor(at(i,extent),p,grad),landColor(at(i+ivec2(1,0),extent),p,grad),f.x),
+          mix(landColor(at(i+ivec2(0,1),extent),p,grad),landColor(at(i+1,extent),p,grad),f.x),f.y);
       }
-      vec3 pavedLand(vec2 p,int cell) {
+      vec3 pavedLand(vec2 p,int cell,vec4 grad) {
         vec2 extent=vec2(textureSize(uSurface,0));
         vec2 coverage=texture(uPaving,(vUV*extent+1.)/(extent+2.)).rg;
         vec2 weight=smoothstep(vec2(.32),vec2(.68),coverage);
         float paved=clamp(weight.x+weight.y,0.,1.);
-        vec3 base=landColor(cell==2||cell==3?1:cell,p);
+        vec3 base=landColor(cell==2||cell==3?1:cell,p,grad);
         if(paved<.003)return base;
-        vec3 stone=landColor(2,p), asphalt=landColor(3,p);
+        vec3 stone=landColor(2,p,grad), asphalt=landColor(3,p,grad);
         vec3 surface=(stone*weight.x+asphalt*weight.y)/(weight.x+weight.y);
         float curb=smoothstep(.24,.45,min(coverage.x,coverage.y));
         surface=mix(surface,vec3(.58,.56,.51),.83*curb);
@@ -269,6 +307,7 @@
       }
       void main() {
         vec2 vXZ=vWorld.xz;
+        vec4 grad=vec4(dFdx(vXZ),dFdy(vXZ));
         if (all(greaterThanEqual(vXZ,uParkRect.xy)) && all(lessThan(vXZ,uParkRect.zw))) discard;
         int cell=int(texture(uSurface,vUV).r*255.+.5);
         bool water=cell==4;
@@ -278,7 +317,7 @@
           float ripple=sin(vXZ.x*1.7+vXZ.y*1.1+uTime*2.);
           c=mix(vec3(.15,.31,.32),vec3(.27,.40,.44),.5+.2*ripple+.28*skyNoise(vXZ*.82));
         }else{
-          c=uHasPaving?pavedLand(vXZ,cell):blendedLand(vXZ,cell);
+          c=uHasPaving?pavedLand(vXZ,cell,grad):blendedLand(vXZ,cell,grad);
           vec3 n=normalize(vec3(-vSlope.x,1.,-vSlope.y));
           c*=(.86+.15*max(0.,dot(n,uSunDirection)))*(.91+.14*skyNoise(vXZ*.21));
           if(cell!=5 && vDepth<48.){
@@ -304,7 +343,7 @@
       vec2 cell=fract(uv), bay=floor(uv);
       vec2 aa=clamp(fwidth(uv),vec2(.007),vec2(.15));
       float close=1.-smoothstep(.11,.38,length(fwidth(uv)));
-      float faceNoise=skyNoise(bay*1.83);
+      float faceNoise=skyNoise(bay*1.83+floor(wall.rg*255.));
       if(material==64.||material==66.){
         vec2 brick=uv*vec2(13.,35.);
         brick.x+=.5*mod(floor(brick.y),2.);
@@ -326,18 +365,24 @@
         float lines=(.96+.07*sin(uv.y*141.))*close+1.-close;
         return mix(wall,vec3(.30,.34,.31)*lines,gate*detail);
       }
-      bool shop=material==67.;
+      bool shop=material==67.&&uv.y<1.;
       bool loggia=(material==64.||material==65.)&&mod(bay.x,3.)>=2.;
-      vec2 size=shop?vec2(.406,.34):loggia?vec2(.342,.345):vec2(.282,.269);
-      vec2 local=cell-vec2(.5,shop?.53:.57);
+      vec2 size=shop?vec2(.414,.394):loggia?vec2(.342,.345):vec2(.282,.269);
+      vec2 local=cell-vec2(.5,shop?.49:.57);
       float opening=cityBox(local,size+vec2(.024,.022),aa);
       float trim=cityBox(local,size,aa), glass=cityBox(local,size-vec2(.037,.035),aa);
       float glazing=clamp(.17+cell.y*.66+.15*faceNoise,0.,1.);
       vec3 reflection=mix(vec3(.16,.196,.207),vec3(.43,.58,.62),glazing);
-      float blinds=step(.72,faceNoise)*step(.65,cell.y)*.19;
+      float blinds=step(.67,faceNoise)*smoothstep(.57,.74,cell.y)*.35;
       reflection=mix(reflection,vec3(.74,.67,.55),blinds);
-      float mullion=(1.-smoothstep(.019,.032+aa.x,abs(cell.x-.5)))*close;
+      float mullion=shop ? abs(fract((cell.x-.5)*3.+.5)-.5)/3. : abs(cell.x-.5);
+      mullion=(1.-smoothstep(.012,.024+aa.x,mullion))*close;
       float sill=(1.-smoothstep(.018,.04+aa.y,abs(local.y+size.y-.035)))*close;
+      if(shop){
+        float transom=(1.-smoothstep(.016,.03+aa.y,abs(cell.y-.69)))*close;
+        sill=max(sill,transom);
+        reflection=mix(reflection,vec3(.31,.28,.21),(.13+.34*faceNoise)*(1.-smoothstep(.38,.60,cell.y)));
+      }
       vec3 frameColor=mix(vec3(.55,.53,.47),vec3(.83,.82,.76),faceNoise);
       vec3 panel=mix(wall,wall*.58,opening);
       panel=mix(panel,frameColor,trim);
@@ -345,6 +390,6 @@
       return mix(wall,panel,detail*close*smoothstep(-.05,.14,uv.y));
     }`;
 
-  const api={World,Elevation,terrainIndices,decode,groundVS,groundFS,facadeGLSL};
+  const api={World,Elevation,terrainIndices,decode,groundVS,groundFS,facadeGLSL,signAtlas};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.ParkCity=api;
 })(typeof window!=='undefined'?window:globalThis);
