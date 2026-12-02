@@ -1,5 +1,6 @@
 """Fit the open ground-elevation crop to the park's existing height datum."""
 
+import math
 import numpy as np
 import rasterio
 from shapely import distance, points
@@ -63,3 +64,15 @@ class Terrain:
         if u+v<=1:
             return (a+u*(b-a)+v*(c-a))/100
         return (d+(1-u)*(c-d)+(1-v)*(b-d))/100
+
+    def profile(self, start, end):
+        """Sample a segment at every edge of the height field's triangles."""
+        ax,az=(start[0]-self.x0)/STEP,(start[1]-self.z0)/STEP
+        bx,bz=(end[0]-self.x0)/STEP,(end[1]-self.z0)/STEP
+        cuts={0.,1.}
+        for a,b in ((ax,bx),(az,bz),(ax+az,bx+bz)):
+            low,high=sorted((a,b))
+            for edge in range(math.floor(low)+1,math.ceil(high)):
+                cuts.add(round((edge-a)/(b-a),10))
+        dx,dz=end[0]-start[0],end[1]-start[1]
+        return [(t,self.height(start[0]+t*dx,start[1]+t*dz)) for t in sorted(cuts)]

@@ -23,7 +23,7 @@
   class Elevation {
     constructor(spec,bounds,bytes) {
       const {rows,cols,step}=spec;
-      if (step!==8 || cols!==(bounds.maxX-bounds.minX)/step+1 || rows!==(bounds.maxZ-bounds.minZ)/step+1 ||
+      if (step!==8 || cols<2 || rows<2 || cols!==(bounds.maxX-bounds.minX)/step+1 || rows!==(bounds.maxZ-bounds.minZ)/step+1 ||
           bytes.length!==cols*rows*2) throw new Error('Invalid city elevation');
       this.cols=cols;
       this.rows=rows;
@@ -44,11 +44,19 @@
 
     patch(x,z,side) {
       const i=Math.round((x-this.bounds.minX)/this.step),j=Math.round((z-this.bounds.minZ)/this.step);
-      const heights=new Float32Array(side*side);
-      for (let row=0;row<side;row++) for (let col=0;col<side;col++) {
-        heights[row*side+col]=this.cm[(row+j)*this.cols+col+i]/100;
+      const relief=new Float32Array(side*side*3);
+      const scale=this.step*100;
+      let out=0;
+      for (let row=j;row<j+side;row++) for (let col=i;col<i+side;col++) {
+        // Use the full atlas for gradients, including the samples beyond this tile.
+        const left=Math.max(0,col-1),right=Math.min(this.cols-1,col+1);
+        const top=Math.max(0,row-1),bottom=Math.min(this.rows-1,row+1);
+        const offset=row*this.cols;
+        relief[out++]=this.cm[offset+col]/100;
+        relief[out++]=(this.cm[offset+right]-this.cm[offset+left])/((right-left)*scale);
+        relief[out++]=(this.cm[bottom*this.cols+col]-this.cm[top*this.cols+col])/((bottom-top)*scale);
       }
-      return heights;
+      return relief;
     }
   }
 
@@ -168,12 +176,12 @@
   }
 
   const groundVS=`#version 300 es
-    layout(location=0) in float aHeight;
+    layout(location=0) in vec3 aRelief;
     uniform mat4 uView,uProj;
     uniform vec3 uTile;
     uniform float uLakeLevel;
     uniform int uWater,uGrid;
-    out vec2 vUV;
+    out vec2 vUV,vSlope;
     out vec3 vWorld;
     out float vDepth;
     void main() {
@@ -181,7 +189,8 @@
       vUV=water ? vec2(float(gl_VertexID&1),float(gl_VertexID>>1)) :
         vec2(gl_VertexID%uGrid,gl_VertexID/uGrid)/float(uGrid-1);
       vec2 xz=uTile.xy+vUV*uTile.z;
-      vWorld=vec3(xz.x,water?uLakeLevel:aHeight,xz.y);
+      vWorld=vec3(xz.x,water?uLakeLevel:aRelief.x,xz.y);
+      vSlope=water ? vec2(0.) : aRelief.yz;
       vec4 view=uView*vec4(vWorld,1.);
       vDepth=-view.z;
       gl_Position=uProj*view;
@@ -191,7 +200,7 @@
     return `#version 300 es
       precision highp float;
       precision highp int;
-      in vec2 vUV;
+      in vec2 vUV,vSlope;
       in vec3 vWorld;
       in float vDepth;
       uniform vec4 uParkRect;
@@ -218,6 +227,8 @@
         if(cell==4)return vec3(.36,.34,.23);
         float field=.65*skyNoise(p*.24)+.35*skyNoise(p*.69);
         vec3 turf=mix(vec3(.28,.39,.18),vec3(.44,.49,.25),field);
+        float exposed=smoothstep(.12,.38,length(vSlope))*(.28+.32*field);
+        turf=mix(turf,vec3(.46,.395,.27),exposed);
         if(uNatural<.5)return turf;
         vec2 earth=texture(uEarth,mat2(.93,.37,-.37,.93)*p/2.35).rg;
         return mix(turf*(.71+.56*earth.x),vec3(.45,.36,.19),earth.y*(cell==8?.66:.18));
@@ -259,8 +270,7 @@
           c=mix(vec3(.15,.31,.32),vec3(.27,.40,.44),.5+.2*ripple+.28*skyNoise(vXZ*.82));
         }else{
           c=uHasPaving?pavedLand(vXZ,cell):blendedLand(vXZ,cell);
-          vec3 n=normalize(cross(dFdx(vWorld),dFdy(vWorld)));
-          if(n.y<0.)n=-n;
+          vec3 n=normalize(vec3(-vSlope.x,1.,-vSlope.y));
           c*=(.86+.15*max(0.,dot(n,uSunDirection)))*(.91+.14*skyNoise(vXZ*.21));
           if(cell!=5 && vDepth<48.){
             float contact=0.;
@@ -281,7 +291,7 @@
       vec2 inside=1.-smoothstep(size-aa,size+aa,abs(p));
       return inside.x*inside.y;
     }
-    vec3 cityFacade(vec3 wall,vec2 uv,float material,float detail) {
+    vec3 cityFacade(vec3 wall,vec2 uv,float material,float detail,bool plain) {
       vec2 cell=fract(uv), bay=floor(uv);
       vec2 aa=clamp(fwidth(uv),vec2(.007),vec2(.15));
       float close=1.-smoothstep(.11,.38,length(fwidth(uv)));
@@ -301,6 +311,7 @@
       wall*=.94+.11*faceNoise;
       float foundation=smoothstep(.18,.26,uv.y);
       wall=mix(wall*vec3(.56,.59,.56),wall,foundation);
+      if(plain)return wall;
       if(material==68.){
         float gate=cityBox(cell-vec2(.5,.36),vec2(.38,.37),aa)*(1.-step(1.,uv.y));
         float lines=(.96+.07*sin(uv.y*141.))*close+1.-close;

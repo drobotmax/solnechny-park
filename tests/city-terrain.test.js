@@ -16,6 +16,7 @@ test('city height sampling follows the triangles used for rendering',()=>{
   assert.equal(floor.height(4,4),0);
   assert.equal(floor.height(6,6),1);
   assert.equal(floor.height(8,8),2);
+  assert.deepEqual([...floor.patch(0,0,2)],[0,0,0,0,0,.25,0,.25,0,2,.25,.25]);
 });
 
 test('the baked ground has relief, identical shared edges, and a level connection into the old park',()=>{
@@ -27,7 +28,10 @@ test('the baked ground has relief, identical shared edges, and a level connectio
   const floor=new Elevation(elevation,bounds,bytes);
   const stepIndex=size/elevation.step,side=stepIndex+1;
   const first=floor.patch(-size,-768,side),second=floor.patch(0,-768,side);
-  for(let row=0;row<side;row++) assert.equal(first[row*side+stepIndex],second[row*side]);
+  for(let row=0;row<side;row++) {
+    const left=3*(row*side+stepIndex),right=3*row*side;
+    assert.deepEqual(first.subarray(left,left+3),second.subarray(right,right+3));
+  }
   for(let x=-480;x<450;x+=24) {
     assert.equal(floor.height(x,park.z0-1),0);
     assert.equal(floor.height(x,park.z0+1),0);

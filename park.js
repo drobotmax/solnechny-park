@@ -625,7 +625,7 @@
       }
       vec4 world=uModel*local,p=uView*world;gl_Position=uProj*p;
       vPos=world.xyz;vLocal=aPos;vNormal=mat3(uModel)*normal;vColor=aColor;vDistance=-p.z;vAO=aAO;
-      if(aMaterial>=64.&&aMaterial<=68.)vLocal=vec3(aBarkUV,aPos.y);
+      if((aMaterial>=64.&&aMaterial<=68.)||(aMaterial>=72.&&aMaterial<=75.))vLocal=vec3(aBarkUV,aPos.y);
       if(aMaterial==24.){
         vLocal=vec3(aBarkUV,aPos.y);
         vColor=mix(vec3(.49,.405,.30),vec3(.64,.615,.525),smoothstep(.61,.96,aColor.b));
@@ -689,8 +689,9 @@
         float grain=noise(vec3(vPos.x*45.,vPos.y*2.,vPos.z*45.));
         c*=mix(1.,.78+.30*grain,detail);
       }
-      if(vMaterial>=64.&&vMaterial<=68.){
-        c=cityFacade(c,vLocal.xy,vMaterial,detail);
+      bool entranceWall=vMaterial>=72.&&vMaterial<=75.;
+      if((vMaterial>=64.&&vMaterial<=68.)||entranceWall){
+        c=cityFacade(c,vLocal.xy,entranceWall?vMaterial-8.:vMaterial,detail,entranceWall);
         shade=.69+.31*max(0.,dot(n,light));
       }
       if(vMaterial==24. && uNatural>.5){
@@ -4901,12 +4902,12 @@
         gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
       }
       const mesh=packed.n ? uploadPackedMesh(packed) : null;
-      const heights=layer.elevation.patch(entry.x,entry.z,layer.terrainSide);
+      const relief=layer.elevation.patch(entry.x,entry.z,layer.terrainSide);
       const elevationBuffer=gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER,elevationBuffer);
-      gl.bufferData(gl.ARRAY_BUFFER,heights,gl.STATIC_DRAW);
+      gl.bufferData(gl.ARRAY_BUFFER,relief,gl.STATIC_DRAW);
       return {cells,map,surface,paving,mesh,elevationBuffer,n:0,
-        bytes:cells.length*2+image.data.length+heights.byteLength+(coverage?.byteLength||0)+(mesh?.bytes||0)};
+        bytes:cells.length*2+image.data.length+relief.byteLength+(coverage?.byteLength||0)+(mesh?.bytes||0)};
     },value=>{
       gl.deleteTexture(value.surface);
       if (value.paving) gl.deleteTexture(value.paving);
@@ -4953,7 +4954,7 @@
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D,value.surface);
       gl.bindBuffer(gl.ARRAY_BUFFER,value.elevationBuffer);
-      gl.vertexAttribPointer(0,1,gl.FLOAT,false,0,0);
+      gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);
       gl.uniform1i(shader.uWater,0);
       gl.drawElements(gl.TRIANGLES,shader.count,gl.UNSIGNED_SHORT,0);
       gl.uniform1i(shader.uWater,1);
@@ -5004,7 +5005,7 @@
       loadImage('park/recorded-asphalt.webp').catch(function () { return null; }),
       loadImage('park/bark-relief.webp').catch(function () { return null; }),
       loadImage('park/woodland-floor.webp').catch(function () { return null; }),
-      fetch('park/city/manifest.json?v=3').then(r=>r.ok ? r.json() : null).catch(()=>null),
+      fetch('park/city/manifest.json?v=4').then(r=>r.ok ? r.json() : null).catch(()=>null),
     ]);
     if (res[4].version !== 2) throw new Error('Unsupported park stream manifest version');
     park = res[0];

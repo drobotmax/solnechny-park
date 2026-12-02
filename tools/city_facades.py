@@ -7,12 +7,13 @@ import re
 
 from PIL import ImageColor
 from shapely import constrained_delaunay_triangles
-from shapely.geometry import LineString
+from shapely.geometry import LineString, Point, Polygon
 from shapely.geometry.polygon import orient
 from shapely.ops import split
 
 
 BRICK, PANEL, HOUSE, SHOP, SERVICE = range(64, 69)
+PLAIN_WALL_OFFSET = 8
 APARTMENTS = {BRICK, PANEL}
 MATERIALS = {
     BRICK: ((196, 156, 120), (196, 172, 129), (180, 129, 106), (188, 156, 136)),
@@ -142,22 +143,28 @@ def roof_faces(mesh, polygon, roof, rgb):
                 mesh.tri(pts,tuple(component/length for component in n),rgb,4 if roof.ridge else 0)
 
 
-def balconies(mesh, at, left, right, base, style, bays, normal, identity, length):
+def clear_front(at, left, right, depth, blockers):
+    area=Polygon([at(s,0,d)[::2] for s,d in ((left,.04),(right,.04),(right,depth),(left,depth))])
+    return not len(blockers.query(area,predicate="intersects"))
+
+
+def balconies(mesh, at, left, right, base, style, bays, normal, identity, length, blockers):
     floor=style.height/style.floors
     bay=length/bays
     slab_color=tuple(round(c*.83) for c in style.wall)
     glass=(93,128,135) if style.material==PANEL else (136,150,137)
+    spacing=max(3,math.ceil(bays/4))
+    width=.86 if style.material==PANEL else .71
     for i in range(bays):
-        if (i+identity)%3!=0:
+        if (i+identity)%spacing!=0:
             continue
         x0,x1=bay*(i+.1),bay*(i+.9)
-        if x0<left+.03 or x1>right-.03:
+        if x0<left+.03 or x1>right-.03 or not clear_front(at,x0,x1,width,blockers):
             continue
         for j in range(1,min(26,math.ceil(style.floors))):
             y=base+floor*j
             if y+1.12>=base+style.height:
                 break
-            width=.86 if style.material==PANEL else .71
             front=[at(x1,y,width),at(x0,y,width),at(x0,y+.19,width),at(x1,y+.19,width)]
             mesh.quad(front,normal,slab_color)
             for h,n in ((y,(0,-1,0)),(y+.19,(0,1,0))):
@@ -170,15 +177,11 @@ def balconies(mesh, at, left, right, base, style, bays, normal, identity, length
 
 
 def plinth(mesh, at, left, right, cap, normal, wall, terrain):
-    # Keep one level cap and bury the lower edge across the changing grade.
-    count=math.ceil((right-left)/1.4)
+    # Match the slopes rendered by the terrain triangles under this wall.
     stone=tuple(round(c*.45+35) for c in wall)
     rim=tuple(round(c*.72+28) for c in wall)
-    samples=[]
-    for i in range(count+1):
-        s=left+(right-left)*i/count
-        x,_,z=at(s,0,.038)
-        samples.append((s,min(cap,terrain.height(x,z)-.13)))
+    start,end=at(left,0,.038),at(right,0,.038)
+    samples=[(left+(right-left)*t,min(cap,y-.13)) for t,y in terrain.profile(start[::2],end[::2])]
     for (a,y1),(b,y2) in zip(samples,samples[1:]):
         if min(y1,y2)>=cap:
             continue
@@ -194,15 +197,17 @@ def entrance(mesh, at, middle, normal, terrain, style):
 
     threshold=grade(middle,.09)+.12
     tangent=(-normal[2],0,normal[0])
+    scale=.76 if style.material==HOUSE else 1
+    vertical=min(1.,(style.height-.15)/2.53)
 
     def face(width, low, high, depth, color, material=0):
-        l,r=middle-width,middle+width
-        mesh.quad([at(r,threshold+low,depth),at(l,threshold+low,depth),
-                   at(l,threshold+high,depth),at(r,threshold+high,depth)],
+        l,r=middle-width*scale,middle+width*scale
+        mesh.quad([at(r,threshold+low*vertical,depth),at(l,threshold+low*vertical,depth),
+                   at(l,threshold+high*vertical,depth),at(r,threshold+high*vertical,depth)],
                   normal,color,material)
 
     def slab(width, depth, top, bottom_at, finish):
-        l,r=middle-width,middle+width
+        l,r=middle-width*scale,middle+width*scale
         corners=((l,0),(r,0),(r,depth),(l,depth))
         upper=[at(s,top,d) for s,d in corners]
         lower=[at(s,min(top,bottom_at(s,d)),d) for s,d in corners]
@@ -219,40 +224,110 @@ def entrance(mesh, at, middle, normal, terrain, style):
     face(.49,1.37,1.96,.158,(91,127,137),3)
     face(.49,.15,.82,.158,(68,79,73),1)
     finish=(178,173,155)
-    slab(1.09,.92,threshold+2.47,lambda s,d:threshold+2.28,finish)
-    slab(1.05,1.02,threshold,lambda s,d:grade(s,d)-.10,finish)
+    canopy=min(2.47,style.height-.12)
+    slab(1.09,.92,threshold+canopy,lambda s,d:threshold+canopy-.19,finish)
+    footing=lambda s,d:grade(s,d)-.10
+    if threshold-grade(middle,1.32)>.25:
+        slab(1.05,1.32,threshold-.15,footing,finish)
+    slab(1.05,1.02,threshold,footing,finish)
 
 
-def bake_building(mesh, footprint, clipped, area, terrain, tags, identity):
+def wall_frame(a,b):
+    length=math.dist(a,b)
+    ux,uz=(b[0]-a[0])/length,(b[1]-a[1])/length
+
+    def at(s,y,out=0):
+        return (a[0]+s*ux+out*uz,y,a[1]+s*uz-out*ux)
+
+    return length,(uz,0,-ux),at
+
+
+def entrance_sites(edges, style, paths, blockers):
+    if style.material==SERVICE:
+        return {}
+    options=[]
+    apartment=style.material in APARTMENTS
+    margin=.86 if style.material==HOUSE else 1.12
+    for a,b in edges:
+        if math.dist(a,b)<(7.5 if apartment else 3.4):
+            continue
+        length,_,at=wall_frame(a,b)
+        bays=max(1,round(length/style.bay))
+        # Choose an intact bay with room for a landing, facing the nearest pavement.
+        for bay in range(bays):
+            middle=(bay+.5)*length/bays
+            if not margin<middle<length-margin:
+                continue
+            if not clear_front(at,middle-margin,middle+margin,1.33,blockers):
+                continue
+            front=Point(*at(middle,0,1.33)[::2])
+            nearest=paths.nearest(front)
+            distance=paths.geometries[nearest].distance(front) if nearest is not None else 0
+            center_penalty=1.1*abs(bay-bays//2)*length/bays if apartment else abs(middle/length-.5)*3
+            options.append((distance+center_penalty,-length,(a,b),middle))
+    if not options:
+        return {}
+    limit=8 if apartment else 1
+    sites={}
+    ordered=sorted(options)
+    for distance,_,edge,middle in ordered:
+        if len(sites)>=limit or distance>ordered[0][0]+12:
+            break
+        sites.setdefault(edge,middle)
+    return sites
+
+
+def bake_building(mesh, footprint, clipped, area, terrain, tags, identity, paths, blockers):
     style=style_for(identity,tags,footprint.area)
     center=footprint.representative_point()
     base=terrain.height(center.x,center.y)
-    ground=min([base]+[terrain.height(x,z) for x,z in footprint.exterior.coords])-.18
+    rings=[list(ring.coords) for ring in [footprint.exterior,*footprint.interiors]]
+    walls=[list(zip(points,points[1:])) for points in rings]
+    exterior=walls[0]
+    sites=entrance_sites(exterior,style,paths,blockers)
+    if sites and style.material not in APARTMENTS:
+        (a,b),middle=next(iter(sites.items()))
+        _,_,at=wall_frame(a,b)
+        x,_,z=at(middle,0,.09)
+        base=max(base,terrain.height(x,z))
+    ground=min([base]+[y for edges in walls for a,b in edges for _,y in terrain.profile(a,b)])-.18
     roof=Roof(footprint,style.pitched,base+style.height)
-    detailed=style.material in APARTMENTS and math.hypot(center.x-15,center.y+674)<132
-    for ring in [footprint.exterior,*footprint.interiors]:
-        for a,b in zip(ring.coords,list(ring.coords)[1:]):
+    longest=max(math.dist(a,b) for a,b in exterior)
+    for edges in walls:
+        for a,b in edges:
             length=math.dist(a,b)
             if length<.03:
                 continue
-            ux,uz=(b[0]-a[0])/length,(b[1]-a[1])/length
-            nx,nz=uz,-ux
+            _,normal,at=wall_frame(a,b)
             segment=LineString((a,b))
             bays=max(1,round(length/style.bay))
             material=style.material if length>=1.55 else 0
+            us,vs=bays/length,style.floors/style.height
+            middle=sites.get((a,b))
 
-            def at(s,y,out=0):
-                return (a[0]+s*ux+out*nx,y,a[1]+s*uz+out*nz)
+            def wall(left,right,bottom,top,finish=material):
+                if right-left<=.02 or top-bottom<=.02:
+                    return
+                l,r=left*us,right*us
+                low,high=(bottom-base)*vs,(top-base)*vs
+                pts=[at(right,bottom),at(left,bottom),at(left,top),at(right,top)]
+                mesh.quad(pts,normal,style.wall,finish,((r,low),(l,low),(l,high),(r,high)))
 
             for line in parts(segment.intersection(area),"LineString"):
                 left,right=sorted(segment.project(end) for end in (line.boundary.geoms[0],line.boundary.geoms[1]))
                 if right-left<.02:
                     continue
-                normal=(nx,0,nz)
-                l,r=left*bays/length,right*bays/length
-                low=(ground-base)*style.floors/style.height
-                wall=[at(right,ground),at(left,ground),at(left,roof.top),at(right,roof.top)]
-                mesh.quad(wall,normal,style.wall,material,((r,low),(l,low),(l,style.floors),(r,style.floors)))
+                half_bay=.5/us
+                if middle is not None and middle+half_bay>left and middle-half_bay<right:
+                    begin,end=max(left,middle-half_bay),min(right,middle+half_bay)
+                    x,_,z=at(middle,0,.09)
+                    lintel=min(roof.top,max(base+1/vs,terrain.height(x,z)+2.64))
+                    wall(left,begin,ground,roof.top)
+                    wall(begin,end,ground,lintel,material+PLAIN_WALL_OFFSET)
+                    wall(begin,end,lintel,roof.top)
+                    wall(end,right,ground,roof.top)
+                else:
+                    wall(left,right,ground,roof.top)
                 if roof.ridge is not None:
                     ax,_,az=at(left,0)
                     bx,_,bz=at(right,0)
@@ -270,11 +345,11 @@ def bake_building(mesh, footprint, clipped, area, terrain, tags, identity):
                     cap=[at(right,roof.top-.26,.045),at(left,roof.top-.26,.045),
                          at(left,roof.top,.045),at(right,roof.top,.045)]
                     mesh.quad(cap,normal,trim)
-                if detailed and length>=6 and ring.is_ccw:
+                if length>=2.8:
                     plinth(mesh,at,left,right,base+min(.66,.21*style.height/style.floors),normal,style.wall,terrain)
-                    balconies(mesh,at,left,right,base,style,bays,normal,identity,length)
-                middle=(max(0,bays//2)+.5)*length/bays
-                if detailed and ring.is_ccw and length>=8 and left+1.12<middle<right-1.12:
+                if style.material in APARTMENTS and edges is exterior and length>=max(6,longest*.38):
+                    balconies(mesh,at,left,right,base,style,bays,normal,identity,length,blockers)
+                if middle is not None and left<=middle<right:
                     entrance(mesh,at,middle,normal,terrain,style)
     for polygon in parts(clipped,"Polygon"):
         roof_faces(mesh,polygon,roof,style.roof)

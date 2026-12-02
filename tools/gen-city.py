@@ -204,6 +204,8 @@ def make_tiles(source, park_path, dem, out):
     terrain = Terrain(dem,projection,world,park_bounds,water)
     ground_index = STRtree([item[2] for item in ground])
     buildings_index = STRtree([item[2] for item in buildings])
+    paths = STRtree([geometry for _,category,geometry in ground if category in (PATH,ROAD)])
+    entrances_blocked_by = STRtree([*buildings_index.geometries, water])
     park_buildings = [corrected(Polygon(building["pts"])) for building in park["buildings"]]
     legacy_index = STRtree(park_buildings)
     inherited = set()
@@ -250,7 +252,7 @@ def make_tiles(source, park_path, dem, out):
                     for polygon in parts(clipped, "Polygon"):
                         paint(image, polygon, BUILDING, mask_pixels)
                     if index not in inherited:
-                        bake_building(mesh, geometry, clipped, area, terrain, tags, identity)
+                        bake_building(mesh, geometry, clipped, area, terrain, tags, identity, paths, entrances_blocked_by)
                 coverage = paving_coverage(tile_ground, (buildings[i][2] for i in tile_buildings),
                                            park_bounds, x0-texel, z0-texel)
                 coverage_path = scratch/f"paving-{ix}-{iz}" if coverage is not None else None
