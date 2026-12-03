@@ -324,9 +324,12 @@ class PublicRealm:
         return [*(bounds.buffer(-.19) for *_,bounds in self.details),
                 *(bounds for _,_,bounds in self.cars)]
 
-    def bake(self, mesh, area, terrain):
+    def bake(self, mesh, area, terrain, driveway_gaps=None):
         for i in sorted(self.curbs.query(area,predicate="intersects")):
-            for line in parts(self.curbs.geometries[i].intersection(area),"LineString"):
+            outline = self.curbs.geometries[i].intersection(area)
+            if driveway_gaps is not None and outline.intersects(driveway_gaps):
+                outline = outline.difference(driveway_gaps)
+            for line in parts(outline,"LineString"):
                 bake_curb(mesh,line,terrain,self.roads)
         for i,(kind,x,z,heading,_) in enumerate(self.details):
             if not area.covers(Point(x,z)):

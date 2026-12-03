@@ -19,6 +19,7 @@ from shapely.ops import polygonize, unary_union
 from shapely.strtree import STRtree
 from city_access import paved_links
 from city_beetle import bake_body, bake_wheel
+from city_courtyard import CourtyardDressing
 from city_facades import Mesh, bake_building, entrance_sites, number, parts, style_for
 from city_frontages import FRONTAGE_SIGNS, bake_frontage, frontage_entrances, frontage_style
 from city_public_realm import BEETLE_SITE, BEETLE_START, PublicRealm, mapped_parking, street_tree
@@ -320,9 +321,15 @@ def make_tiles(source, park_path, dem, out):
     shade = DaylightShade(buildings,trees,terrain)
     occupied = [*tree_trunks,*street_fixtures]
     realm = PublicRealm(STARTS,ground,obstructions,crossings,occupied,city,parking)
-    ground.extend((2.4,PARKING,shape) for shape in parking)
+    dressing = CourtyardDressing(courts,obstructions,occupied,realm)
+    driveway_gaps = unary_union(dressing.parking).buffer(.24)
+    ground.extend((2.4,PARKING,shape) for shape in [*parking,*dressing.parking])
     ground.append((2.4,PARKING,realm.beetle_bay))
-    ground.extend((3.6,FENCE,shape) for shape in realm.obstacles())
+    ground.extend((2.3,SAND,shape) for shape,_ in dressing.pads)
+    for link in dressing.links:
+        ground.append((2.5,PATH,link))
+        finishes[id(link)] = CONCRETE_PATH
+    ground.extend((3.6,FENCE,shape) for shape in [*realm.obstacles(),*dressing.obstacles()])
     ground.extend((3.5,FENCE,footprint) for footprint in tree_trunks)
     ground.extend((3.5,FENCE,Point(site[:2]).buffer(.22)) for site in lamps)
     ground.extend((3.5,FENCE,Point(sign[:2]).buffer(.19)) for sign in signs if sign[-1])
@@ -382,8 +389,9 @@ def make_tiles(source, park_path, dem, out):
                 for index in sorted(sign_index.query(area,predicate="covers")):
                     bake_sign(mesh,signs[index],sign_rows,terrain)
                 scenes.tile(mesh,area,terrain,len(STREET_NAMES),sign_rows)
-                realm.bake(mesh,area,terrain)
+                realm.bake(mesh,area,terrain,driveway_gaps)
                 courts.bake(mesh,area,terrain)
+                dressing.bake(mesh,area,terrain)
                 coverage,appearance = surface_layers(tile_ground,(buildings[i][2] for i in tile_buildings),
                                                      park_bounds,finishes,shade,x0-texel,z0-texel)
                 coverage_path = scratch/f"paving-{ix}-{iz}" if coverage is not None else None
@@ -437,6 +445,8 @@ def make_tiles(source, park_path, dem, out):
           f"{len(trees)} trees, {len(lamps)} lamps, {len(signs)} street signs")
     print(f"{len(realm.details)} furniture sites, {len(realm.parking)} parking bays, {len(realm.cars)} parked cars")
     print(f"{len(courtyard_trees)} courtyard trees, {sum(walk.area for walk in courts.walks):.0f} m² of courtyard paving")
+    print(f"{len(dressing.pads)} courtyard playgrounds, {len(dressing.cars)} residential cars, "
+          f"{len(dressing.plants)} planted patches")
 
 
 if __name__ == "__main__":

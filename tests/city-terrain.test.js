@@ -202,7 +202,7 @@ test('the Beetle model fits a driveable parking space at Selezneva 130',()=>{
   }
 });
 
-test('Selezneva courtyard sidewalks cross tile seams and leave the drive and parking open',()=>{
+test('Selezneva sidewalks and playground approaches stay open beside residential parking',()=>{
   const {pixels,size,origin}=manifest;
   const tiles=new Map();
   function surface(x,z) {
@@ -231,4 +231,22 @@ test('Selezneva courtyard sidewalks cross tile seams and leave the drive and par
   assert.equal(surface(-950,-1758.2),2,'shops have a paved frontage');
   assert.equal(surface(-990,-1705.27),3,'player starts on an open driveway');
   assert.equal(surface(-988.99,-1701.54),9,'parking approach remains open');
+  for(const [x,z] of [[-997,-1720],[-970,-1671]]) {
+    assert.equal(surface(x,z),6,'playground has an open surface between pieces');
+    const heading=.4191;
+    for(let d=5.0;d<6.2;d+=.3) {
+      assert.equal(surface(x+d*Math.cos(heading),z+d*Math.sin(heading)),2,'walkway leads into the play area');
+    }
+  }
+  const bays=[
+    [-1054.61,-1692.84,.4077],[-982.23,-1722.56,.4205],[-963.52,-1640.40,.4303],[-957.63,-1729.96,1.9965],
+  ];
+  for(const [x,z,heading] of bays) {
+    const c=Math.cos(heading),s=Math.sin(heading);
+    assert.equal(surface(x,z),3,'original drive stays open beside each pair of parked cars');
+    assert.equal(surface(x+3.24*c,z+3.24*s),9,'parking surface stays open between the cars');
+    for(const v of [-2.66,2.66]) {
+      assert.equal(surface(x+3.24*c+v*s,z+3.24*s-v*c),13,'each parked body has its own footprint');
+    }
+  }
 });
