@@ -1506,7 +1506,7 @@
 
   var park = null, cats = null, groundTex = null, albedoTex = null, shadowTex = null, foliageTex = null, ticketAtlasTex = null, rideAtlasTex = null, shoreAtlasTex = null, verandaAtlasTex = null, planetariumAtlasTex = null, groundVAO = null, waterVAO = null, waterVertexCount = 0, rampVAO = null, rampVertexCount = 0, rampBankVertexCount = 0, world = null, stroller = null;
   var city = null, cityGround = null, cityArrival = null, citySignsTex = null, cityAppearanceFallback = null;
-  var cityLife = null, cityVehicles = null;
+  var cityLife = null, cityVehicles = null, bridgeRoute = null;
   var curbFieldTex = null;
   var asphaltDetailTex = null, earthDetailTex = null, pavementDistanceTex = null, forestContactTex = null, shoreMaskTex = null;
   var ferris = null, jets = null, bottleGPU = null;
@@ -1837,11 +1837,13 @@
     canRearm:function () { return survival.canRearm(); },
     focus:function () { stage.focus({preventScroll:true}); }
   });
-  var outingLabels = { walk: 'Пешком', skates: 'На роликах', drive: 'Электромобиль', bike:'Велосипед', train: 'Паровозик', carousel: 'Карусель', fish: 'Рыбалка',
+  var outingLabels = { walk: 'Пешком', skates: 'На роликах', drive: 'Электромобиль', bike:'Велосипед', scooter:'Самокат',
+    train: 'Паровозик', carousel: 'Карусель', fish: 'Рыбалка',
     cafe:'Кафе',gallery:'Тир',attraction:'Аттракцион' };
   var outingControls = {
     drive:'W / S — газ и тормоз · A / D — руль',
     bike:'W / S — ход и тормоз · A / D — руль',
+    scooter:'W / S — ход и тормоз · A / D — поворот',
     sail:'W / S — ход · A / D — поворот · Shift — тормоз',
     walk:'WASD / стрелки · Shift — бег · E — действие',
     skates:'Отпусти движение, чтобы затормозить. На асфальте быстрее.'
@@ -1851,7 +1853,7 @@
   function playerMode() { return game.mode==='walk' || game.mode==='survival'; }
   function outbreakScene() { return game.mode==='survival' || pausedMode==='survival'; }
   function inPark() { return game.mode === 'play' || game.mode === 'free' || playerMode(); }
-  function steerable(mode) { return mode === 'drive' || mode === 'bike' || mode === 'sail'; }
+  function steerable(mode) { return mode === 'drive' || mode === 'bike' || mode === 'scooter' || mode === 'sail'; }
   function combatActive() { return game.mode==='survival' && survival && !survival.state.over; }
 
   function combatPrecision() {
@@ -1972,17 +1974,18 @@
   }
 
   function outingChanged(mode,preserveCamera) {
+    const roadCar=mode==='drive' && outing.state.vehicle.kind==='car';
     if (!preserveCamera) {
       if (mode === 'walk') cam.yaw += cam.orbit;
       else cam.yaw = car.heading + (outingYaw[mode] || 0);
       cam.orbit = 0;
       cam.top = false;
       cam.pitch = { train:.145, carousel:.33, fish:.27, sail:.22,attraction:.16,gallery:.1,cafe:.22 }[mode] || .25;
-      cam.dist = { walk:4.35, drive:5.7, bike:4.65, sail:6.15, train:4.95, carousel:5.1, fish:4.55,
+      cam.dist = { walk:4.35, drive:roadCar?6.75:5.7, bike:4.65, scooter:4.85, sail:6.15, train:4.95, carousel:5.1, fish:4.55,
         attraction:3.6,gallery:2.7,cafe:4.35 }[mode];
       cam.footReach = 1;
     }
-    $('outingTitle').textContent = mode === 'sail' ? outing.state.vehicle.name : outingLabels[mode];
+    $('outingTitle').textContent = mode === 'sail' ? outing.state.vehicle.name : roadCar ? 'Машина' : outingLabels[mode];
     $('outingHelp').textContent = outingControls[mode] || '';
     $('pad').querySelector('[data-k="turbo"]').textContent = mode === 'sail' ? 'стоп' : mode === 'walk' ? 'бег' : 'турбо';
     document.body.classList.toggle('outing-drive', steerable(mode));
@@ -2423,6 +2426,7 @@
 
   function walkTour(id) {
     if (id === 'city' || id?.startsWith('city-')) return city?.startFor(id) || null;
+    if (id==='transport' && !city) return null;
     if (id === 'feeding') {
       var start=ParkZooFeeding.start;
       return [start.x,start.z,start.heading];
@@ -2480,6 +2484,7 @@
         Array.from($('outingPlaces').options).find(function (option) {return option.value===id;})?.textContent || 'Центральная аллея';
     }
     if (id === 'safari') outing.trackDelivery();
+    if (id==='transport') $('outingPlaces').value='city-road';
     if (id === 'evening') {
       eveningClock.startEarly();
       eveningTurn=0;
@@ -3868,6 +3873,29 @@
         return ParkPerformance.visible(view,x,y,z,1.1,fov,aspect,Math.min(fogFar,58));
       },part);
     }
+    function landModel(vehicle,y) {
+      const dx=Math.sin(vehicle.heading)*vehicle.axle,dz=-Math.cos(vehicle.heading)*vehicle.axle;
+      const pitch=Math.atan2(terrainHeight(vehicle.x+dx,vehicle.z+dz)-terrainHeight(vehicle.x-dx,vehicle.z-dz),2*vehicle.axle);
+      return mat4mul(yawMat(vehicle.heading,vehicle.x,y,vehicle.z),pitchAt(pitch,0,0,0));
+    }
+    for (const vehicle of activity.roadCars) {
+      if (!city.readyAt(vehicle.x,vehicle.z,vehicle.radius)) continue;
+      const y=terrainHeight(vehicle.x,vehicle.z);
+      if (ParkPerformance.visible(view,vehicle.x,y+.68,vehicle.z,2.4,fov,aspect,fogFar)) {
+        part(cityVehicles.cars[vehicle.color],landModel(vehicle,y));
+      }
+    }
+    for (const vehicle of activity.scooters) {
+      if (city && !city.readyAt(vehicle.x,vehicle.z,vehicle.radius)) continue;
+      const y=terrainHeight(vehicle.x,vehicle.z);
+      if (!ParkPerformance.visible(view,vehicle.x,y+.55,vehicle.z,1.0,fov,aspect,fogFar)) continue;
+      const base=landModel(vehicle,y), spin=-vehicle.travel/.127;
+      const steering=mat4mul(base,yawMat(vehicle.steer*.43,0,0,-vehicle.axle));
+      part(outingGPU.scooterDeck,base);
+      part(outingGPU.scooterSteering,steering);
+      part(outingGPU.scooterWheel,mat4mul(steering,pitchAt(spin,0,.127,0)));
+      part(outingGPU.scooterWheel,mat4mul(base,pitchAt(spin,0,.127,vehicle.axle)));
+    }
     var attraction=activity.visit.site;
     if (activity.mode==='attraction' && attraction.model!=='orbiter' && attraction.type!=='wheel' && attraction.type!=='jump' && attraction.type!=='slide') {
       var cartModel=outingGPU[attraction.type==='water' ? 'rowboat' : 'ridePod'];
@@ -3911,13 +3939,14 @@
     }
 
     // Keep the scene visible even if the camera retracts into the player's body.
-    if (playerCoverage === 0) return { calls: n, triangles: tris };
+    if (playerCoverage === 0 || activity.vehicle?.kind==='car') return { calls: n, triangles: tris };
     if (playerCoverage < 1) {
       gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
       gl.uniform1f(M.uMeshCoverage, playerCoverage);
     }
     var waterLine = activity.angling.bobber;
     var fishing = activity.mode === 'fish' || !!waterLine, biking = activity.mode === 'bike';
+    var scooting = activity.mode === 'scooter';
     var snack = (activity.mode === 'walk' || activity.mode==='cafe') && activity.snackTime > 0;
     var carrying = activity.mode === 'walk' && activity.delivery.phase === 'carrying';
     var stride = Math.min(.65, Math.abs(car.v) * .20), phase = activity.gaitPhase;
@@ -3950,7 +3979,7 @@
       var holdingOrder = carrying && side < 0;
       var holdingSnack = snack && side > 0;
       var walkPitch = holdingOrder ? .9 : holdingSnack ? 1.18 : rolling ? -.12-.32*swing : -.78 * swing;
-      var armPitch = holdingSnack ? walkPitch : biking ? 1.37 : fishing ? side > 0 ? .99 : .52 : sitting ? .76 : walkPitch;
+      var armPitch = holdingSnack ? walkPitch : biking || scooting ? 1.37 : fishing ? side > 0 ? .99 : .52 : sitting ? .76 : walkPitch;
       var arm = mat4mul(torso, pitchAt(armPitch, side * .235, .47, 0));
       part(outingGPU.arm, arm);
       if (holdingSnack) {
@@ -4268,7 +4297,8 @@
     var target = outingTarget();
     $('outingGoal').hidden = !target;
     if (target) {
-      const distance = Math.hypot(target.x-car.x,target.z-car.z);
+      const destination=target.destination || target;
+      const distance = Math.hypot(destination.x-car.x,destination.z-car.z);
       const arrived = target.city && distance<8;
       var angle = Math.atan2(target.x - car.x, car.z - target.z) - cam.yaw - cam.orbit;
       $('outingArrow').hidden = !!arrived;
@@ -4294,8 +4324,23 @@
         eveningTurn++;
       }
     }
-    if (id) return outing.destinations().find(function (d) { return d.id === id; });
+    if (id) return bridgeTarget(outing.destinations().find(function (d) { return d.id === id; }));
     return outing.routeStep()?.point;
+  }
+
+  function bridgeTarget(target) {
+    if (!bridgeRoute || !target) return target;
+    const intoPark=['transport','city','scooter-bridge','car-bridge'].includes(target.id);
+    if (!intoPark && !target.city) return target;
+    const first=bridgeRoute.at(0), last=bridgeRoute.at(bridgeRoute.length);
+    const inPark=city.isPark(car.x,car.z);
+    if (intoPark ? inPark && car.z>=first.z : !inPark && car.z<=last.z) return target;
+    const progress=bridgeRoute.closest(car.x,car.z), nearest=bridgeRoute.at(progress);
+    const near=Math.hypot(car.x-nearest.x,car.z-nearest.z)<32;
+    const look=Math.min(15,6+Math.abs(car.v)*.7);
+    const next=near ? bridgeRoute.at(progress+(intoPark?-look:look)) : intoPark ? last : first;
+    if (intoPark && near && progress<look && target.id!=='city') return target;
+    return {...target,...next,destination:target,bridge:true};
   }
 
   function parkRouteAvailable() {
@@ -4382,6 +4427,15 @@
     if (game.mode === 'walk') {
       var goal = outingTarget();
       if (goal) {
+        if (goal.bridge) {
+          miniCtx.beginPath();
+          for (const [i,[x,z]] of ParkOuting.transport.road.entries()) {
+            const px=mx+(x-car.x)*k/park.mpp,pz=my+(z-car.z)*k/park.mpp;
+            if (i===0) miniCtx.moveTo(px,pz);
+            else miniCtx.lineTo(px,pz);
+          }
+          miniCtx.strokeStyle='#ffdc86';miniCtx.lineWidth=2;miniCtx.stroke();miniCtx.lineWidth=1;
+        }
         var dx = (goal.x-car.x)*k/park.mpp, dz = (goal.z-car.z)*k/park.mpp;
         var scale = Math.min(1, (mx-5)/Math.max(1,Math.abs(dx),Math.abs(dz)));
         var tx = Math.round(mx+dx*scale), tz = Math.round(my+dz*scale);
@@ -5159,13 +5213,12 @@
     }
     if (city) {
       cityLife=ParkCityLife.create(res[8].districts,city.starts);
-      if (cityLife) {
-        const models=ParkCityLife.build(ParkMeshes.Geometry);
-        cityVehicles={trams:models.trams.map(uploadMeshData),cars:models.cars.map(uploadMeshData)};
-      }
+      const models=ParkCityLife.build(ParkMeshes.Geometry);
+      cityVehicles={trams:models.trams.map(uploadMeshData),cars:models.cars.map(uploadMeshData)};
+      bridgeRoute=ParkCityLife.route(ParkOuting.transport.road);
     }
     document.querySelectorAll('[data-city-tour]').forEach(button=>{
-      button.hidden=!city?.startFor(button.dataset.startTour);
+      button.hidden=!(city && (button.dataset.startTour==='transport' || city.startFor(button.dataset.startTour)));
     });
     $('cityCredit').hidden=!city;
     var meshEntries=ParkMeshes.entries(park);
@@ -5585,6 +5638,9 @@
         const [x,z]=city.startFor(id);
         islandPlaces.push({id,name,color:'#f5bd77',x,z,city:true});
       });
+      const last=bridgeRoute.at(bridgeRoute.length), [x,z]=ParkOuting.transport.entrance;
+      islandPlaces.push({id:'city-road',name:'К Трамвайной через мост',color:'#f5bd77',x:last.x,z:last.z,city:true,transport:true},
+        {id:'transport',name:'Транспорт у моста',color:'#f5bd77',x,z,city:true,transport:true});
     }
     const outingWorld = {
       blocked: blockedCircle, height: terrainHeight, surface: catAt, water:openWater, changed: outingChanged,
@@ -5601,7 +5657,7 @@
         stage.focus({preventScroll:true});
         saveWalk();
       },
-      places: islandPlaces, fountain: park.scans[1].at, raceBest: readRaceBest(), saveRaceBest: saveRaceBest,
+      places: islandPlaces, cityTransport:!!city, fountain: park.scans[1].at, raceBest: readRaceBest(), saveRaceBest: saveRaceBest,
       playSound:sfx, step:footContact,
       venues:venues,nearVisitor:visitorNearby,
       pedestrianBlocked:function (x,z,radius,fromX,fromZ) {
@@ -5612,7 +5668,7 @@
     outing=ParkOuting.create(car,avenueTrain,carousel,outingWorld);
     parkSession={outing,train:avenueTrain,paused:null};
     const nightTrain=ParkAvenueTrain.make();
-    nightSession={outing:ParkOuting.create(car,nightTrain,carousel,outingWorld),train:nightTrain,paused:null};
+    nightSession={outing:ParkOuting.create(car,nightTrain,carousel,{...outingWorld,cityTransport:false,parkScooters:false}),train:nightTrain,paused:null};
     var newModels = ParkOutingMeshes.models(ParkMeshes.Geometry,trainParts.wheel);
     Object.assign(newModels,ParkSkateArt.actors(ParkMeshes.Geometry));
     skateArt=Object.values(ParkSkateArt.site(ParkMeshes.Geometry,ParkMeshes.terrainHeight,
@@ -5636,14 +5692,18 @@
     venueOptions.label='Аттракционы и кафе';
     var cityOptions=document.createElement('optgroup');
     cityOptions.label='Город';
+    var transportOptions=document.createElement('optgroup');
+    transportOptions.label='Транспорт';
     outing.destinations().forEach(function (target) {
       var option=new Option(target.name,target.id);
       if (target.venue) venueOptions.append(option);
+      else if (target.transport) transportOptions.append(option);
       else if (target.city) cityOptions.append(option);
       else $('outingPlaces').add(option);
     });
     $('outingPlaces').append(venueOptions);
     if (cityOptions.childElementCount) $('outingPlaces').append(cityOptions);
+    if (transportOptions.childElementCount) $('outingPlaces').append(transportOptions);
     if (new URLSearchParams(location.search).get('outingtest') === '1') {
       Object.defineProperty(window,'__outing',{get:()=>outing});
       window.__photoUI = photoUI;
