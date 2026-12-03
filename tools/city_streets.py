@@ -45,7 +45,7 @@ def lane_markings(axes, painted_axes, crossings):
             yield from (part for part in parts(dash.difference(keep_clear),"Polygon") if part.area>.14)
 
 
-def terrain_marking(mesh, marking, terrain, color=(237,230,204)):
+def terrain_marking(mesh, marking, terrain, color=(237,230,204), lift=.035):
     if marking.is_empty:
         return
     x0,z0,x1,z1 = marking.bounds
@@ -58,7 +58,7 @@ def terrain_marking(mesh, marking, terrain, color=(237,230,204)):
                 for polygon in parts(clipped,"Polygon"):
                     for face in parts(constrained_delaunay_triangles(polygon),"Polygon"):
                         coords = list(orient(face,sign=-1).exterior.coords)[:3]
-                        vertices = [(px,terrain.height(px,pz)+.035,pz) for px,pz in coords]
+                        vertices = [(px,terrain.height(px,pz)+lift,pz) for px,pz in coords]
                         mesh.tri(vertices,(0,1,0),color,79)
 
 
@@ -134,9 +134,12 @@ def bake_sign(mesh, sign, rows, terrain):
     if post:
         joined_rings(mesh,ring(x,base-.05,z,.063,0,6),ring(x,base+3.13,z,.057,0,6),
                      0,(112,124,122),1)
-    y = base+3.04
-    width,height = 2.8,.66
-    finish = (26,60,81)
+    sign_panel(mesh,(x,base+3.04,z),(nx,nz),2.8,.66,row,rows)
+
+
+def sign_panel(mesh, at, facing, width, height, row, rows, finish=(26,60,81)):
+    x,y,z = at
+    nx,nz = facing
 
     def corners(depth):
         return [(x+nx*depth+s*nz,y+h,z+nz*depth-s*nx)
@@ -175,6 +178,11 @@ def bake_tree(mesh, site, terrain):
     bottom = ring(x,base-.12,z,stem,phase,6)
     top = ring(x+.09,base+height*.74,z-.12,stem*.51,phase,6)
     joined_rings(mesh,bottom,top,phase,(112,85,56),1)
+    if variety==4:
+        for i in range(3):
+            bake_crown(mesh,x,base+height*(.45+i*.18),z,radius*(.78-i*.18),
+                       height*.19,phase+i*.29,(71+i*6,105+i*5,65),7)
+        return
     leaf = ((92,121,63),(110,134,66),(79,112,65),(120,139,79))[variety]
     bake_crown(mesh,x+.10,base+height*.69,z-.15,radius*.70,height*.31,phase,leaf,8)
     for i in range(3):

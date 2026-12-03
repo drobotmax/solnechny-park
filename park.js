@@ -1506,6 +1506,7 @@
 
   var park = null, cats = null, groundTex = null, albedoTex = null, shadowTex = null, foliageTex = null, ticketAtlasTex = null, rideAtlasTex = null, shoreAtlasTex = null, verandaAtlasTex = null, planetariumAtlasTex = null, groundVAO = null, waterVAO = null, waterVertexCount = 0, rampVAO = null, rampVertexCount = 0, rampBankVertexCount = 0, world = null, stroller = null;
   var city = null, cityGround = null, cityArrival = null, citySignsTex = null, cityAppearanceFallback = null;
+  var cityLife = null, cityVehicles = null;
   var curbFieldTex = null;
   var asphaltDetailTex = null, earthDetailTex = null, pavementDistanceTex = null, forestContactTex = null, shoreMaskTex = null;
   var ferris = null, jets = null, bottleGPU = null;
@@ -3114,6 +3115,13 @@
         gl.bindTexture(gl.TEXTURE_2D,ticketAtlasTex);
       }
     }
+    if (cityLife && !infectedWorld) {
+      const traffic=drawCityLife(time,view,fov,aspect);
+      window.__stats.cityLife=traffic;
+      calls+=traffic.calls;
+      meshTriangles+=traffic.triangles;
+      gl.uniformMatrix4fv(M.uModel,false,IDENT);
+    } else window.__stats.cityLife=null;
     meshes.resident.forEach(function(item){
       var m=item.value;meshBytes+=m.bytes;
       if(!ParkPerformance.visible(view,m.center[0],m.center[1],m.center[2],m.radius,fov,canvas.width/canvas.height,fogFar+30))return;
@@ -3709,6 +3717,13 @@
     return count;
   }
 
+  function drawVisitor(program,pose,id,color,height,part) {
+    ParkVisitorModel.writePose(visitorBones,pose,id);
+    gl.uniformMatrix4fv(program['uVisitorBones[0]'],false,visitorBones);
+    var mesh=outingGPU['visitor'+color];
+    part(mesh,yawMat(pose.heading,pose.x,height,pose.z),mesh.n);
+  }
+
   function drawVisitors(program, visible, part) {
     gl.uniform1i(program.uVisitorRig,1);
     for (var visitor of visitors) {
@@ -3716,12 +3731,48 @@
       if (!pose) continue;
       var y=ParkMeshes.terrainHeight(pose.x,pose.z);
       if (!visible(pose.x,y+.85,pose.z)) continue;
-      ParkVisitorModel.writePose(visitorBones,pose,visitor.id);
-      gl.uniformMatrix4fv(program['uVisitorBones[0]'],false,visitorBones);
-      var mesh=outingGPU['visitor'+visitor.color];
-      part(mesh,yawMat(pose.heading,pose.x,y,pose.z),mesh.n);
+      drawVisitor(program,pose,visitor.id,visitor.color,y,part);
     }
     gl.uniform1i(program.uVisitorRig,0);
+  }
+
+  function drawCityLife(time,view,fov,aspect) {
+    const {district,actors}=cityLife.frame(time,car.x,car.z);
+    const stats={district,tram:0,car:0,person:0,calls:0,triangles:0};
+    if(!actors.length)return stats;
+    function part(mesh,pose,count=mesh.n) {
+      gl.uniformMatrix4fv(M.uModel,false,pose);
+      gl.bindVertexArray(mesh.vao);
+      drawMesh(mesh,count);
+      stats.calls++;
+      stats.triangles+=count/3;
+    }
+    gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+    for (const actor of actors) {
+      const {x,z,type,heading}=actor;
+      const walker=type==='person', radius=walker?1.05:type==='tram'?7.2:2.4;
+      const coverage=walker ? Math.min(1,(Math.hypot(x-car.x,z-car.z)-.76)/.72) : actor.opacity;
+      if (coverage<=0) continue;
+      if (!city.readyAt(x,z,1.0)) continue;
+      const y=city.elevation.height(x,z);
+      if (!ParkPerformance.visible(view,x,y+(walker?.83:1.55),z,radius,fov,aspect,walker?90:185)) continue;
+      gl.uniform1f(M.uMeshCoverage,coverage);
+      if (walker) {
+        gl.uniform1i(M.uVisitorRig,1);
+        drawVisitor(M,actor,actor.id,actor.id%ParkVisitorModel.variantCount,y,part);
+        gl.uniform1i(M.uVisitorRig,0);
+      } else {
+        const mesh=type==='tram'?cityVehicles.tram:cityVehicles.cars[actor.color];
+        const span=type==='tram'?5.2:1.28;
+        const dx=Math.sin(heading)*span,dz=-Math.cos(heading)*span;
+        const pitch=Math.atan2(city.elevation.height(x+dx,z+dz)-city.elevation.height(x-dx,z-dz),2*span);
+        part(mesh,mat4mul(yawMat(heading,x,y+(type==='tram'?.065:0),z),pitchAt(pitch,0,0,0)));
+      }
+      stats[type]++;
+    }
+    gl.uniform1f(M.uMeshCoverage,1);
+    gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+    return stats;
   }
 
   function drawOuting(time, groundY, seated, view, fov, fogFar, playerCoverage,infectedWorld) {
@@ -5098,13 +5149,20 @@
       loadImage('park/recorded-asphalt.webp').catch(function () { return null; }),
       loadImage('park/bark-relief.webp').catch(function () { return null; }),
       loadImage('park/woodland-floor.webp').catch(function () { return null; }),
-      fetch('park/city/manifest.json?v=8').then(r=>r.ok ? r.json() : null).catch(()=>null),
+      fetch('park/city/manifest.json?v=9').then(r=>r.ok ? r.json() : null).catch(()=>null),
     ]);
     if (res[4].version !== 2) throw new Error('Unsupported park stream manifest version');
     park = res[0];
     if (res[8]) {
       try { city=await initCity(res[8]); }
       catch (error) { console.warn('City preview unavailable',error); }
+    }
+    if (city) {
+      cityLife=ParkCityLife.create(res[8].districts,city.starts);
+      if (cityLife) {
+        const models=ParkCityLife.build(ParkMeshes.Geometry);
+        cityVehicles={tram:uploadMeshData(models.tram),cars:models.cars.map(uploadMeshData)};
+      }
     }
     document.querySelectorAll('[data-city-tour]').forEach(button=>{
       button.hidden=!city?.startFor(button.dataset.startTour);
@@ -5309,8 +5367,8 @@
     foliageTex=texture(3,gl.RG8,gl.RG,leaves.width,leaves.height,leaves.data);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.generateMipmap(gl.TEXTURE_2D);
-    if (city?.streets.length) {
-      citySignsTex=texture(4,gl.RGBA8,gl.RGBA,0,0,null,ParkCity.signAtlas(city.streets));
+    if (city?.placards.length) {
+      citySignsTex=texture(4,gl.RGBA8,gl.RGBA,0,0,null,ParkCity.signAtlas(city.placards));
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.generateMipmap(gl.TEXTURE_2D);
     }

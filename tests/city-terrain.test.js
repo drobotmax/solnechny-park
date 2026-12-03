@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const {gunzipSync} = require('node:zlib');
 const {test} = require('node:test');
 const {Elevation,terrainIndices,decode:decodeTile} = require('../park-city.js');
+const ParkCityLife = require('../park-city-life.js');
 const meshFormat = require('../park-mesh-format.js');
 const {decode,pack,barkStride} = meshFormat;
 const manifest = require('../park/city/manifest.json');
@@ -131,4 +132,23 @@ test('street appearance shares nonempty daylight shadows across tile boundaries'
   assert.ok(shadow);
   assert.ok(west.some((value,i)=>i%3===0 && value>128),'asphalt footways');
   assert.ok(readTile(-3,-3).appearance.some((value,i)=>i%3===1 && value>128),'concrete footways');
+});
+
+test('both city starts have bounded moving trams, cars and pedestrians',()=>{
+  const starts=new Map(Object.entries(manifest.starts));
+  const life=ParkCityLife.create(manifest.districts,starts);
+  assert.ok(life);
+  for (const [id,[x,z]] of starts) {
+    const first=life.frame(0,x,z), later=life.frame(1,x,z);
+    assert.equal(first.district,id);
+    assert.ok(first.actors.length<=20);
+    for (const type of ['tram','car','person']) {
+      const before=first.actors.find(actor=>actor.type===type);
+      assert.ok(before,`${id} includes a ${type}`);
+      const after=later.actors.find(actor=>actor.id===before.id && actor.type===type);
+      assert.ok(after&&Math.hypot(after.x-before.x,after.z-before.z)>.4,`${id} ${type} advances`);
+    }
+  }
+  assert.deepEqual(life.frame(2,0,-451),{district:null,actors:[]});
+  assert.equal(ParkCityLife.create(undefined,starts),null);
 });

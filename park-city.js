@@ -105,6 +105,12 @@
             typeof street.name!=='string' || typeof street.crossStreet!=='string')) {
         throw new Error('Invalid city street signs');
       }
+      const placards=manifest.placards ?? [];
+      if (!Array.isArray(placards) || placards.length>24 ||
+          placards.some(sign=>!sign || typeof sign.name!=='string' || typeof sign.crossStreet!=='string')) {
+        throw new Error('Invalid city placards');
+      }
+      this.placards=[...this.streets,...placards];
       this.elevation=new Elevation(manifest.elevation,this.bounds,heightBytes);
       this.terrainSide=size/this.elevation.step+1;
       this.index=new Map();
@@ -199,20 +205,27 @@
     const rowHeight=120;
     canvas.width=512;
     canvas.height=rowHeight*streets.length;
-    ctx.fillStyle='#174363';
-    ctx.fillRect(0,0,canvas.width,canvas.height);
     ctx.textAlign='center';
     ctx.textBaseline='middle';
-    streets.forEach(({name,crossStreet},i)=>{
+    streets.forEach(({name,crossStreet,kind},i)=>{
       const top=rowHeight*i;
-      ctx.strokeStyle='#e2e8de';
-      ctx.lineWidth=3;
-      ctx.strokeRect(7,top+7,498,106);
-      ctx.fillStyle='#f8f6e8';
-      ctx.font='700 51px system-ui, sans-serif';
-      ctx.fillText(name,256,top+44,474);
+      ctx.fillStyle={stop:'#275067',square:'#364a3c',facade:'#cecdbc',theatre:'#233342'}[kind]||'#174363';
+      ctx.fillRect(0,top,canvas.width,rowHeight);
+      if(kind!=='facade'){
+        ctx.strokeStyle='#e2e8de';
+        ctx.lineWidth=3;
+        ctx.strokeRect(7,top+7,498,106);
+      }
+      ctx.fillStyle=kind==='facade'?'#514c3e':'#f8f6e8';
+      ctx.save();
+      ctx.translate(256,top);
+      const aspect=kind==='facade'?.14:kind==='theatre'?.26:1;
+      ctx.scale(aspect,1);
+      ctx.font=kind==='facade'?'700 65px system-ui, sans-serif':'700 53px system-ui, sans-serif';
+      ctx.fillText(name,0,crossStreet?43:61,474/aspect);
       ctx.font='600 25px system-ui, sans-serif';
-      ctx.fillText(crossStreet,256,top+88,474);
+      ctx.fillText(crossStreet,0,88,474/aspect);
+      ctx.restore();
     });
     return canvas;
   }

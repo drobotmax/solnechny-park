@@ -27,6 +27,12 @@ MATERIALS = {
 }
 PITCHED_ROOFS = ((127, 74, 59), (100, 103, 99), (118, 100, 75), (94, 103, 106))
 FLAT_ROOFS = ((105, 103, 92), (111, 106, 101), (118, 115, 105))
+LANDMARK_WALLS = {
+    44677834: (205,202,186),
+    44677835: (188,188,171),
+    31789177: (194,194,179),
+    30809764: (193,200,201),
+}
 
 
 def parts(geometry, kind):
@@ -84,7 +90,8 @@ def style_for(identity, tags, area):
         not roof_shape and material in SMALL_HOUSES and floors<=2 and area<360)
     colors=MATERIALS[material]
     roofing=PITCHED_ROOFS if pitched else FLAT_ROOFS
-    return Style(material,color(tags.get("building:colour"),colors[identity%len(colors)]),
+    wall = LANDMARK_WALLS.get(identity,colors[identity%len(colors)])
+    return Style(material,color(tags.get("building:colour"),wall),
                  color(tags.get("roof:colour"),roofing[identity%len(roofing)]),floors,height,pitched,bay)
 
 
@@ -361,7 +368,8 @@ def bake_building(mesh, footprint, clipped, area, terrain, tags, identity, sites
                     mesh.quad(cap,normal,trim)
                 if length>=2.8:
                     plinth(mesh,at,left,right,base+min(.66,.21*style.height/style.floors),normal,style.wall,terrain)
-                if style.material in APARTMENTS and edges is exterior and length>=max(6,longest*.38):
+                if (style.material in APARTMENTS and identity not in LANDMARK_WALLS
+                        and edges is exterior and length>=max(6,longest*.38)):
                     balconies(mesh,at,left,right,base,style,bays,normal,identity,length,blockers)
                 if middle is not None and left<=middle<right:
                     entrance(mesh,at,middle,normal,terrain,style)

@@ -19,6 +19,14 @@ def wait_start(page, district, previous):
     return saved
 
 
+def street_life(page, district):
+    page.wait_for_function("""district=>{
+        const scene=__stats.cityLife;
+        return scene?.district===district && scene.tram>0 && scene.car>0 && scene.person>0;
+    }""",arg=district,timeout=14000)
+    return page.evaluate("__stats.cityLife")
+
+
 def run(browser, out):
     page = browser.new_page(viewport={"width":1100,"height":650})
     errors = []
@@ -62,6 +70,7 @@ def run(browser, out):
     exact = manifest["starts"]["city-selezneva"]
     same_pose(page, dict(x=exact[0], z=exact[1], heading=exact[2]))
     page.wait_for_function("getComputedStyle(document.querySelector('#c')).opacity==='1'")
+    north_life = street_life(page,"city-selezneva")
     page.screenshot(path=str(out/"selezneva.png"))
     places = page.locator("#outingPlaces")
     assert places.locator("optgroup[label='Город'] option").all_text_contents() == [
@@ -88,6 +97,7 @@ def run(browser, out):
     exact = manifest["starts"]["city-aivazovsky"]
     same_pose(page, dict(x=exact[0], z=exact[1], heading=exact[2]))
     page.wait_for_function("getComputedStyle(document.querySelector('#c')).opacity==='1'")
+    west_life = street_life(page,"city-aivazovsky")
     page.screenshot(path=str(out/"aivazovsky.png"))
     assert page.evaluate("__stats.city.resident<__stats.city.total && __catAt(__car.x,__car.z)===2")
     assert page.evaluate("document.querySelector('#c').getContext('webgl2').getError()") == 0 and not errors, errors
@@ -98,7 +108,7 @@ def run(browser, out):
     expect(page.locator("#outingTask")).to_contain_text("1/")
     page.close()
     return {"tiles":len(manifest["tiles"]),"north":north["data"]["position"],"west":west["data"]["position"],
-            "crossed":crossed,"preservedCheckpoint":baseline["revision"]}
+            "crossed":crossed,"streetLife":[north_life,west_life],"preservedCheckpoint":baseline["revision"]}
 
 
 if __name__ == "__main__":
