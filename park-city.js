@@ -2,6 +2,8 @@
 (function (root) {
   'use strict';
   const WALK_MARGIN = 2;
+  // A blocked city save can move up to four meters plus the player's radius.
+  const CHECKPOINT_MARGIN = 5;
   const key = (ix,iz) => ix+','+iz;
   const inside = (bounds,x,z,margin=0) => x-margin>=bounds.minX && z-margin>=bounds.minZ &&
     x+margin<bounds.maxX && z+margin<bounds.maxZ;
@@ -155,12 +157,12 @@
 
     needsCheckpoint(pose) {
       return pose && [pose.x,pose.z].every(Number.isFinite) && this.contains(pose.x,pose.z) &&
-        !this.isPark(pose.x,pose.z,WALK_MARGIN) &&
-        this.required(pose.x,pose.z,WALK_MARGIN).some(tile=>!this.stream.resident.has(tile.id));
+        !this.isPark(pose.x,pose.z,CHECKPOINT_MARGIN) &&
+        this.required(pose.x,pose.z,CHECKPOINT_MARGIN).some(tile=>!this.stream.resident.has(tile.id));
     }
 
     async prepare(pose,isCurrent,checkRevision) {
-      const target={x:pose.x,z:pose.z}, required=this.required(target.x,target.z,WALK_MARGIN);
+      const target={x:pose.x,z:pose.z}, required=this.required(target.x,target.z,CHECKPOINT_MARGIN);
       for (const entry of required) this.stream.failed.delete(entry.id);
       this.preparing=target;
       const deadline=performance.now()+8000;
@@ -202,23 +204,28 @@
 
   function signAtlas(streets) {
     const canvas=document.createElement('canvas'), ctx=canvas.getContext('2d');
-    const rowHeight=120;
+    const rowHeight=Math.min(120,Math.floor(2048/Math.max(1,streets.length)));
+    const colors={stop:'#275067',square:'#364a3c',facade:'#cecdbc',theatre:'#233342',
+      cafe:'#424b3d',bakery:'#8e5662',pharmacy:'#286b4d',food:'#874731',shop:'#33465c',
+      institution:'#9c8b65',mall:'#2a617a'};
     canvas.width=512;
     canvas.height=rowHeight*streets.length;
     ctx.textAlign='center';
     ctx.textBaseline='middle';
     streets.forEach(({name,crossStreet,kind},i)=>{
       const top=rowHeight*i;
-      ctx.fillStyle={stop:'#275067',square:'#364a3c',facade:'#cecdbc',theatre:'#233342'}[kind]||'#174363';
-      ctx.fillRect(0,top,canvas.width,rowHeight);
+      ctx.save();
+      ctx.translate(0,top);
+      ctx.scale(1,rowHeight/120);
+      ctx.fillStyle=colors[kind]||'#174363';
+      ctx.fillRect(0,0,canvas.width,120);
       if(kind!=='facade'){
         ctx.strokeStyle='#e2e8de';
         ctx.lineWidth=3;
-        ctx.strokeRect(7,top+7,498,106);
+        ctx.strokeRect(7,7,498,106);
       }
       ctx.fillStyle=kind==='facade'?'#514c3e':'#f8f6e8';
-      ctx.save();
-      ctx.translate(256,top);
+      ctx.translate(256,0);
       const aspect=kind==='facade'?.14:kind==='theatre'?.26:1;
       ctx.scale(aspect,1);
       ctx.font=kind==='facade'?'700 65px system-ui, sans-serif':'700 53px system-ui, sans-serif';

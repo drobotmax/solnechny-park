@@ -33,28 +33,39 @@ def frame(x, y, z, heading):
 
 
 def box_part(mesh, at, left, right, bottom, top, front, back, color, material=0):
+    front,back = max(front,back),min(front,back)
     ring = ((left,front),(right,front),(right,back),(left,back))
     low,high = ([at(u,y,v) for u,v in ring] for y in (bottom,top))
     for i in range(4):
         j = (i+1)%4
         dx,dz = low[j][0]-low[i][0],low[j][2]-low[i][2]
         length = math.hypot(dx,dz)
-        mesh.quad([low[i],low[j],high[j],high[i]],(-dz/length,0,dx/length),color,material)
-    mesh.quad(high,(0,1,0),color,material)
-    mesh.quad(low[::-1],(0,-1,0),color,material)
+        mesh.quad([low[j],low[i],high[i],high[j]],(dz/length,0,-dx/length),color,material)
+    mesh.quad(high[::-1],(0,1,0),color,material)
+    mesh.quad(low,(0,-1,0),color,material)
 
 
-def shelter(mesh, stop, row, rows, terrain):
+def shelter(mesh, stop, row, rows, terrain, variant):
     x,z = stop["at"]
     heading = stop["heading"]
     y = terrain.height(x,z)
     at = frame(x,y,z,heading)
-    steel, roof = (87,102,102),(46,76,88)
+    steel, roof = (77,91,92),((55,76,99),(72,91,75))[variant]
     for v in (-1.9,1.9):
         box_part(mesh,at,-.45,-.35,-.06,2.38,v-.045,v+.045,steel)
     box_part(mesh,at,-.58,.63,2.30,2.46,-2.16,2.16,roof)
     box_part(mesh,at,-.38,-.31,.37,2.07,-1.84,1.84,(108,151,154),3)
-    box_part(mesh,at,-.35,.04,.45,.53,-1.23,1.23,(128,92,55))
+    for v in (-1.84,-.59,.66,1.84):
+        box_part(mesh,at,-.414,-.29,.34,2.15,v-.033,v+.033,steel,1)
+    for u in (-.295,-.19,-.085,.020):
+        box_part(mesh,at,u-.045,u+.045,.455,.51,1.23,-1.23,(139,100,64),1)
+    for v in (-.94,.94):
+        box_part(mesh,at,-.25,-.11,.03,.46,v-.053,v+.053,steel,1)
+    box_part(mesh,at,-.29,-.245,.70,1.83,-1.13,-1.77,(195,197,173),1)
+    for j in range(6):
+        ink=(96,83,56) if j==0 else (106,132,129)
+        box_part(mesh,at,-.245,-.230,1.69-j*.122,1.725-j*.122,-1.22,-1.68,ink)
+    box_part(mesh,at,-.29,-.24,.55,1.98,1.81,1.20,(70,93,105),3)
     tx,ty,tz = at(.61,2.20,0)
     sign_panel(mesh,(tx,ty,tz),(math.cos(heading),math.sin(heading)),3.6,.59,row,rows,roof)
 
@@ -205,5 +216,5 @@ class CityScenes:
         for i,district in enumerate(self.districts.values()):
             for stop in district["stops"]:
                 if area.covers(Point(stop["at"])):
-                    shelter(mesh,stop,row_base+i,rows,terrain)
+                    shelter(mesh,stop,row_base+i,rows,terrain,i)
         square_details(mesh,terrain,area,row_base+2,rows)

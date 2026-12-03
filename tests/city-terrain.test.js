@@ -152,3 +152,17 @@ test('both city starts have bounded moving trams, cars and pedestrians',()=>{
   assert.deepEqual(life.frame(2,0,-451),{district:null,actors:[]});
   assert.equal(ParkCityLife.create(undefined,starts),null);
 });
+
+test('the mapped MediaPlaza lot has distinct parking, traffic and parked-car cells',()=>{
+  const {origin,size,pixels}=manifest;
+  const tile=readTile(-2,-4);
+  function cell(x,z) {
+    const col=Math.floor((x-origin[0]+2*size)*pixels/size);
+    const row=Math.floor((z-origin[1]+4*size)*pixels/size);
+    assert.ok(col>=0 && col<pixels && row>=0 && row<pixels);
+    return tile.cells[row*pixels+col];
+  }
+  assert.equal(cell(-764.7,-1825),13,'parked-car footprint is solid');
+  assert.equal(cell(-769,-1825),9,'neighboring parking aisle stays open');
+  assert.equal(cell(-778.8,-1825),3,'original road keeps its surface');
+});

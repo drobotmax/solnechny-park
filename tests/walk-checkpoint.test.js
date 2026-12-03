@@ -109,6 +109,20 @@ test('a walking reload avoids invalid or blocked poses and bounds camera and obj
   assert.equal(play.outing.state.money,120);
 });
 
+test('a city checkpoint resumes next to a newly occupied parking space',()=>{
+  const saved={version:1,world:'city',mode:'walk',money:531,position:{x:-764.7,z:-1825,heading:1.04},
+    club:{version:1,owned:true,equipped:true,bearings:true}};
+  const bounds={minX:-2560,maxX:512,minZ:-2304,maxZ:768};
+  const play=open({blocked:(x,z)=>Math.abs(x+764.7)<=2.45 && Math.abs(z+1825)<=1.18});
+  assert(restore(play,saved,{bounds}));
+  const distance=Math.hypot(play.car.x-saved.position.x,play.car.z-saved.position.z);
+  assert.ok(distance>1.18 && distance<=4,'the saved walk stays in the same part of the city');
+  assert.equal(play.car.heading,saved.position.heading);
+  assert.equal(play.outing.state.money,531);
+  assert(play.outing.club.onSkates());
+  assert(!play.outing.walkBlocked(play.car.x,play.car.z));
+});
+
 test('paid wheeled transport restores directly, while explicit travel leaves it at home',()=>{
   const source=open(),bike=source.outing.state.bike;
   Object.assign(source.car,bike,{v:0});

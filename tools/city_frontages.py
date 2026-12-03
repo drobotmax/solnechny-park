@@ -1,0 +1,329 @@
+"""Individual street elevations on the existing Krasnodar building footprints."""
+
+from dataclasses import replace
+import math
+
+from shapely.geometry import LineString, Point
+
+from city_facades import BRICK, PANEL, PLASTER_HOUSE, style_for, wall_frame
+from city_scenes import box_part, frame
+from city_streets import joined_rings, ring, sign_panel
+
+
+ARCHIVE = 41407114
+MAIN_CAMPUS = 44677834
+THEATRE = 30809764
+CHURCH = 294171544
+CHAPEL = 115371836
+PARISH_HALL = 294171548
+MEDIA_PLAZA = 37767199
+
+# Storefront points come from the corresponding OSM amenities at the entrances.
+# Sign styling and shop interiors are approximations.
+SHOPS = (
+    (26940774, (-1776.4,-1223.4), "NEWS & COFFEE", "КОФЕ", "cafe", (74,99,76), 6.3, True),
+    (26940774, (-1734.3,-1208.1), "ДЕЛСТИ", "ОДЕЖДА", "shop", (75,83,100), 7.8, False),
+    (26940774, (-1712.5,-1203.1), "ЗДЕСЬ АПТЕКА", "", "pharmacy", (52,130,97), 6.2, False),
+    (717182410, (-1699.9,-1209.2), "ЛАКИ ФАРМА", "АПТЕКА", "pharmacy", (49,110,86), 5.1, False),
+    (26939872, (-1667.4,-1194.8), "ВСЁ ЧТО НУЖНО", "", "shop", (51,91,117), 7.6, False),
+    (26939872, (-1635.2,-1186.9), "HAPPY PC", "КОМПЬЮТЕРЫ", "shop", (92,75,111), 7.4, False),
+    (26939872, (-1597.8,-1178.7), "УДАЧА", "ОДЕЖДА", "shop", (112,82,63), 6.2, False),
+    (26941217, (-1614.6,-1253.6), "АГРОКОМПЛЕКС", "ПРОДУКТЫ", "food", (123,76,51), 8.2, True),
+    (26941217, (-1607.0,-1251.0), "DIALOGUE", "КОФЕ", "cafe", (71,83,72), 5.8, True),
+    (232733033, (-900.6,-1721.7), "ВАНИЛЬ", "КОНДИТЕРСКАЯ", "bakery", (155,94,105), 5.2, True),
+    (232733035, (-862.9,-1733.9), "ЛАКИ ФАРМА", "АПТЕКА", "pharmacy", (49,110,86), 5.1, False),
+    (30809700, (-842.8,-1694.7), "АГРОКОМПЛЕКС", "ПРОДУКТЫ", "food", (123,76,51), 8.2, True),
+    (237621528, (-807.2,-1694.1), "DIM COFFEE", "", "cafe", (103,69,55), 5.7, True),
+    (37767199, (-751.0,-1874.6), "СВЯЗЬ", "ТЕХНИКА", "shop", (59,66,79), 5.8, False),
+)
+
+ARCHIVE_ROW, MEDIA_ROW, THEATRE_ROW = range(len(SHOPS),len(SHOPS)+3)
+FRONTAGE_SIGNS = [dict(name=name,crossStreet=sub,kind=kind) for _,_,name,sub,kind,*_ in SHOPS]+[
+    dict(name="ГОСУДАРСТВЕННЫЙ АРХИВ",crossStreet="Ставропольская, 151А",kind="institution"),
+    dict(name="МЕДИАПЛАЗА",crossStreet="ТОРГОВЫЙ КОМПЛЕКС",kind="mall"),
+    dict(name="ПРЕМЬЕРА",crossStreet="КАССЫ  •  ВХОД",kind="theatre"),
+]
+
+# Different base finishes and balcony forms follow the selected blocks, not all houses on a street.
+APARTMENT_PROFILES = {
+    26940774: (PANEL,(197,185,158),3.12,"enclosed"),   # Stavropolskaya 228
+    26939872: (PANEL,(212,201,187),3.25,"enclosed"),   # Stavropolskaya 230
+    26940700: (PANEL,(190,176,145),3.06,"open"),       # Stavropolskaya 226
+    26941217: (BRICK,(181,152,125),3.22,"enclosed"),   # Stavropolskaya 151
+    26940767: (BRICK,(185,158,143),2.88,"open"),       # Aivazovsky 115
+    26939833: (PANEL,(185,184,172),3.10,"enclosed"),   # Aivazovsky 110
+    26941170: (PANEL,(187,174,157),2.94,"open"),       # Stavropolskaya 155
+    26940726: (BRICK,(173,141,120),3.06,"enclosed"),   # Stavropolskaya 155/1
+    237621527: (PANEL,(199,186,165),3.39,"enclosed"),  # Selezneva 134
+    237621524: (PANEL,(181,168,158),3.23,"open"),      # Selezneva 126
+    30809700: (BRICK,(173,139,112),3.14,"enclosed"),   # Selezneva 136
+    237621526: (BRICK,(196,172,140),2.97,"open"),      # Selezneva 130
+    26942225: (PANEL,(190,197,182),3.12,"enclosed"),   # Selezneva 132
+    244932318: (BRICK,(169,143,128),2.94,"open"),      # Selezneva 142
+    1554213891: (PANEL,(157,165,171),3.54,"enclosed"),  # Stasova 174/3
+}
+
+
+def frontage_style(identity, tags, area):
+    style = style_for(identity,tags,area)
+    if identity in APARTMENT_PROFILES:
+        material,wall,bay,balcony = APARTMENT_PROFILES[identity]
+        return replace(style,material=material,wall=wall,bay=bay,balcony=balcony)
+    if identity==ARCHIVE:
+        return replace(style,material=PLASTER_HOUSE,wall=(180,165,125),roof=(90,85,69),pitched=False,bay=3.0)
+    if identity==CHURCH:
+        return replace(style,wall=(217,226,228),roof=(116,155,175),height=10.4,pitched=False,bare=True)
+    if identity==CHAPEL:
+        return replace(style,wall=(222,213,181),roof=(67,111,143),height=5.1,pitched=True,bare=True)
+    if identity==PARISH_HALL:
+        return replace(style,wall=(181,199,207),roof=(57,106,144),height=3.45,pitched=True,bay=2.42)
+    if identity==MEDIA_PLAZA:
+        return replace(style,wall=(149,163,165),roof=(98,114,118),bare=True)
+    return style
+
+
+def frontage_frame(footprint, target, min_length):
+    points = list(footprint.exterior.coords)
+    point = Point(target)
+    edges = [(a,b) for a,b in zip(points,points[1:]) if math.dist(a,b)>=min_length]
+    return wall_frame(*min(edges,key=lambda edge:LineString(edge).distance(point))) if edges else None
+
+
+def face(mesh, at, left, right, low, high, depth, normal, color, material=0):
+    mesh.quad([at(right,low,depth),at(left,low,depth),at(left,high,depth),at(right,high,depth)],
+              normal,color,material)
+
+
+def tiled_span(mesh, at, left, right, low, high, depth, normal, bays, glass, frame_color):
+    bay = (right-left)/bays
+    for i in range(bays):
+        tone = (.92,1.04,.97,1.10,1.0,1.03)[i%6]
+        color=tuple(min(255,round(value*tone)) for value in glass)
+        face(mesh,at,left+i*bay,left+(i+1)*bay,low,high,depth,normal,color,3)
+    for i in range(bays+1):
+        u = left+i*bay
+        face(mesh,at,u-.045,u+.045,low,high,depth+.025,normal,frame_color)
+    face(mesh,at,left,right,low,low+.09,depth+.025,normal,frame_color)
+    face(mesh,at,left,right,high-.09,high,depth+.025,normal,frame_color)
+
+
+def store(mesh, footprint, record, area, terrain, row, rows):
+    _,target,_,_,_,trim,width,awning = record
+    frame_data = frontage_frame(footprint,target,3.8)
+    if frame_data is None:
+        return
+    length,normal,at = frame_data
+    a,b = at(0,0),at(length,0)
+    edge = LineString((a[::2],b[::2]))
+    width = min(width,length-.20)
+    middle = max(width/2+.1,min(length-width/2-.1,edge.project(Point(target))))
+    x,_,z = at(middle,0,.12)
+    if not area.covers(Point(x,z)):
+        return
+    ground = terrain.height(x,z)
+    left,right = middle-width/2,middle+width/2
+    tile = (65,64,59) if awning else (89,98,93)
+    window=(48,76,83) if awning else (72,110,118)
+    face(mesh,at,left,right,ground+.04,ground+3.03,.095,normal,tile,1)
+    tiled_span(mesh,at,left+.12,right-.12,ground+.27,ground+2.42,.127,normal,max(2,round(width/1.35)),window,(192,194,179))
+    for u in (left+width*.19,left+width*.75):
+        face(mesh,at,u-.32,u+.32,ground+.38,ground+.81,.155,normal,(148,135,105))
+    door=middle+width*.16
+    face(mesh,at,door-.44,door+.48,ground+.15,ground+2.24,.166,normal,(38,60,65),3)
+    face(mesh,at,door+.29,door+.34,ground+1.01,ground+1.29,.19,normal,(199,186,165))
+    box_part(mesh,at,left,right,ground+2.47,ground+3.00,.20,.04,trim)
+    p = at(middle,ground+2.73,.19)
+    sign_panel(mesh,p,normal[::2],width*.92,.47,row,rows,trim)
+    if awning:
+        a,b = ground+2.45,ground+2.34
+        mesh.quad([at(right,a,.06),at(left,a,.06),at(left,b,.83),at(right,b,.83)],(0,1,0),trim)
+        face(mesh,at,left,right,b-.105,b,.83,normal,trim)
+
+
+def arch(mesh, at, center, width, lo, spring, depth, normal, color):
+    radius = width/2
+    face(mesh,at,center-radius,center+radius,lo,spring,depth,normal,color)
+    for i in range(7):
+        a,b = i*math.pi/7,(i+1)*math.pi/7
+        mesh.tri([at(center,spring,depth),at(center+radius*math.cos(b),spring+radius*math.sin(b),depth),
+                  at(center+radius*math.cos(a),spring+radius*math.sin(a),depth)],normal,color)
+
+
+def lathe(mesh, x, y, z, profile, color, material=0, sides=12, phase=0):
+    for ((h0,r0),(h1,r1)) in zip(profile,profile[1:]):
+        a,b = ring(x,y+h0,z,r0,phase,sides),ring(x,y+h1,z,r1,phase,sides)
+        incline = (r0-r1)/math.hypot(r0-r1,h1-h0)
+        joined_rings(mesh,a,b,phase,color,material,incline)
+
+
+def dome(mesh, x, roof, z, radius, spire=False):
+    blue,white,gold = (75,129,161),(218,226,221),(193,143,55)
+    lathe(mesh,x,roof,z,((0,radius),(.24,radius*1.04),(.46,radius)),blue)
+    lathe(mesh,x,roof+.46,z,((0,radius*.92),(1.57,radius*.92),(1.74,radius*1.01)),white)
+    y = roof+2.20
+    profile = ((0,.91),(.25,1),(.48,.78),(.88,.52),(1.48,.06)) if spire else (
+        (0,.86),(.16,1.02),(.36,1.03),(.58,.78),(.83,.42),(1.,.09))
+    lathe(mesh,x,y,z,tuple((h*radius,r*radius) for h,r in profile),gold,2,sides=16)
+    top = y+profile[-1][0]*radius
+    at=frame(x,top,z,.18)
+    box_part(mesh,at,-.055,.055,.01,1.19,-.055,.055,gold,2)
+    box_part(mesh,at,-.38,.38,.76,.84,-.049,.049,gold,2)
+    box_part(mesh,at,-.25,.25,.52,.57,-.042,.042,gold,2)
+
+
+def church(mesh, footprint, area, terrain, style):
+    p = footprint.representative_point()
+    base = terrain.height(p.x,p.y)
+    blue,white,glass = (80,139,174),(222,229,224),(51,77,91)
+    points = list(footprint.exterior.coords)
+    for a,b in zip(points,points[1:]):
+        if math.dist(a,b)<2.7:
+            continue
+        length,normal,at = wall_frame(a,b)
+        if not area.covers(Point(*at(length/2,0)[::2])):
+            continue
+        for y in (.64,style.height-1.0):
+            box_part(mesh,at,.01,length-.01,base+y,base+y+.17,.115,.01,blue)
+        for u in (length*.09,length*.91):
+            face(mesh,at,u-.13,u+.13,base+.6,base+style.height-.87,.16,normal,blue)
+        for i in range(max(1,round(length/3.65))):
+            u=(i+.5)*length/max(1,round(length/3.65))
+            arch(mesh,at,u,1.24,base+2.65,base+5.88,.045,normal,blue)
+            arch(mesh,at,u,.86,base+2.89,base+5.67,.064,normal,glass)
+            face(mesh,at,u-.044,u+.044,base+2.89,base+5.97,.077,normal,white)
+    x,z = -801.15,-1954.10
+    if area.covers(Point(x,z)):
+        lathe(mesh,x,base+style.height-.03,z,((0,5.51),(1.86,4.87),(3.78,2.88)),blue)
+        dome(mesh,x,base+style.height+3.75,z,2.84)
+    x,z = -817.11,-1954.18
+    if area.covers(Point(x,z)):
+        at = frame(x,base,z,0)
+        for j,(lo,hi,r) in enumerate(((8.8,12.1,2.8),(12.1,16.3,2.48),(16.3,20.23,2.14))):
+            box_part(mesh,at,-r,r,lo,hi,r,-r,white)
+            box_part(mesh,at,-r-.18,r+.18,lo,lo+.21,r+.18,-r-.18,blue)
+            for step in range(4):
+                heading=step*math.pi/2
+                side=frame(x,base,z,heading)
+                normal=(math.sin(heading),0,-math.cos(heading))
+                arch(mesh,side,0,1.88-j*.19,lo+.56,hi-1.36,r+.035,normal,blue)
+                arch(mesh,side,0,1.46-j*.15,lo+.78,hi-1.46,r+.048,normal,glass)
+        dome(mesh,x,base+20.23,z,1.98,spire=True)
+
+
+def archive(mesh, footprint, area, terrain, row, rows):
+    frame_data=frontage_frame(footprint,(-1687,-1274),9)
+    if frame_data is None:
+        return
+    length,normal,at = frame_data
+    u=length*.51
+    x,_,z=at(u,0,.1)
+    if not area.covers(Point(x,z)):
+        return
+    ground=terrain.height(x,z)
+    trim,wall=(110,111,96),(183,169,132)
+    face(mesh,at,u-1.62,u+1.62,ground+.18,ground+2.77,.16,normal,wall,1)
+    tiled_span(mesh,at,u-.93,u+.93,ground+.26,ground+2.37,.19,normal,2,(57,69,73),trim)
+    for i in range(7):
+        theta,other = i*math.pi/7,(i+1)*math.pi/7
+        a,b = u+1.95*math.cos(theta),u+1.95*math.cos(other)
+        hi,ho = ground+2.79+.56*math.sin(theta),ground+2.79+.56*math.sin(other)
+        mesh.quad([at(a,hi,.04),at(b,ho,.04),at(b,ho,1.6),at(a,hi,1.6)],(0,1,0),(132,121,96),1)
+    for v in (u-1.92,u+1.92):
+        box_part(mesh,at,v-.041,v+.041,ground+.02,ground+2.9,1.57,1.48,trim)
+    sign_panel(mesh,at(u,ground+3.63,.19),normal[::2],3.05,.51,row,rows,wall)
+    for u,y in ((2.20,3.59),(length-.84,7.77),(length-1.91,10.22)):
+        box_part(mesh,at,u-.31,u+.31,ground+y,ground+y+.42,.28,.022,(176,175,155),1)
+        face(mesh,at,u-.23,u+.23,ground+y+.10,ground+y+.29,.289,normal,(111,121,113),1)
+
+
+def campus_wing(mesh, footprint, target, area, terrain, style):
+    frame_data=frontage_frame(footprint,target,22)
+    if frame_data is None:
+        return
+    length,normal,at = frame_data
+    x,_,z = at(length/2,0,.1)
+    if not area.covers(Point(x,z)):
+        return
+    p=footprint.representative_point()
+    y=terrain.height(p.x,p.y)
+    frame_color,glass = (207,201,183),(63,105,124)
+    face(mesh,at,.04,length-.04,y+.045,y+style.height-.25,.033,normal,frame_color,1)
+    bay_count = round(length/4.0)
+    for level in range(int(style.floors)):
+        lo = y+level*style.height/style.floors+.70
+        hi = lo+1.83
+        tiled_span(mesh,at,.34,length-.34,lo,hi,.063,normal,bay_count,glass,frame_color)
+        if level==0:
+            continue
+        box_part(mesh,at,.15,length-.15,lo-.37,lo-.13,.31,.013,frame_color)
+    for i in range(bay_count+1):
+        u=.30+(length-.60)*i/bay_count
+        box_part(mesh,at,u-.14,u+.14,y+.12,y+style.height-.31,.27,.005,frame_color)
+
+
+def public_entrance(mesh, footprint, target, area, terrain, row, rows):
+    frame_data=frontage_frame(footprint,target,18)
+    if frame_data is None:
+        return
+    length,normal,at=frame_data
+    middle=length/2
+    x,_,z=at(middle,0,.5)
+    if not area.covers(Point(x,z)):
+        return
+    y=terrain.height(x,z)
+    trim,glass=(203,202,186),(47,81,98)
+    tiled_span(mesh,at,middle-5.3,middle+5.3,y+.15,y+2.95,.36,normal,7,glass,trim)
+    box_part(mesh,at,middle-5.55,middle+5.55,y+2.94,y+3.24,1.97,.10,trim)
+    for u in (middle-5.2,middle+5.2):
+        box_part(mesh,at,u-.12,u+.12,y-.04,y+3.05,1.77,1.53,trim)
+    if row is not None:
+        sign_panel(mesh,at(middle,y+3.21,3.39),normal[::2],5.62,.38,row,rows,(54,69,80))
+
+
+def mall(mesh, footprint, area, terrain, style, row, rows):
+    for j,target in enumerate(((-741.2,-1787.3),(-750.2,-1833.4),(-750.7,-1935.7))):
+        frame_data=frontage_frame(footprint,target,16)
+        if frame_data is None:
+            continue
+        length,normal,at=frame_data
+        x,_,z=at(length/2,0)
+        if not area.covers(Point(x,z)):
+            continue
+        base=terrain.height(x,z)
+        glass,trim=(52,94,108),(169,187,190)
+        tiled_span(mesh,at,.15,length-.15,base+.22,base+3.39,.16,normal,round(length/2.5),glass,trim)
+        color=(59,111,135) if j==1 else (86,112,123)
+        box_part(mesh,at,.08,length-.08,base+3.38,base+5.61,.64,.04,color)
+        box_part(mesh,at,.08,length-.08,base+5.61,base+5.86,.68,.04,(175,178,168))
+        u=length*.51
+        for column in (u-4.1,u+4.1):
+            box_part(mesh,at,column-.41,column+.41,base-.05,base+5.72,.80,.02,(171,65,56))
+        if j==1:
+            tiled_span(mesh,at,u-3.68,u+3.68,base+.10,base+3.23,.725,normal,4,(51,73,81),(166,176,168))
+            box_part(mesh,at,u-4.75,u+4.75,base+3.34,base+3.69,2.52,.62,(129,145,145),1)
+            sign_panel(mesh,at(u,base+4.53,.68),normal[::2],9.5,1.18,row,rows,color)
+        if style.height>6.38:
+            tiled_span(mesh,at,.27,length-.27,base+6.03,base+style.height-.40,.049,normal,
+                       round(length/2.85),(93,129,141),trim)
+
+
+def bake_frontage(mesh, identity, footprint, area, terrain, style, row_base, rows):
+    for i,record in enumerate(SHOPS):
+        if identity==record[0]:
+            store(mesh,footprint,record,area,terrain,row_base+i,rows)
+    if identity==ARCHIVE:
+        archive(mesh,footprint,area,terrain,row_base+ARCHIVE_ROW,rows)
+    elif identity==CHURCH:
+        church(mesh,footprint,area,terrain,style)
+    elif identity==CHAPEL:
+        x,z=-821.2,-1878.6
+        if area.covers(Point(x,z)):
+            dome(mesh,x,terrain.height(x,z)+style.height+1.93,z,1.18)
+    elif identity==MEDIA_PLAZA:
+        mall(mesh,footprint,area,terrain,style,row_base+MEDIA_ROW,rows)
+    elif identity==MAIN_CAMPUS:
+        public_entrance(mesh,footprint,(-1833.5,-1353.7),area,terrain,None,rows)
+    elif identity in (44677835,31789177):
+        campus_wing(mesh,footprint,(-1760.4,-1332.4) if identity==44677835 else (-1903.5,-1374.9),area,terrain,style)
+    elif identity==THEATRE:
+        public_entrance(mesh,footprint,(-889.1,-1965.6),area,terrain,row_base+THEATRE_ROW,rows)

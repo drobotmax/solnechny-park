@@ -66,6 +66,91 @@
       "name": "ПРЕМЬЕРА",
       "crossStreet": "ДВОРЕЦ ИСКУССТВ",
       "kind": "theatre"
+    },
+    {
+      "name": "NEWS & COFFEE",
+      "crossStreet": "КОФЕ",
+      "kind": "cafe"
+    },
+    {
+      "name": "ДЕЛСТИ",
+      "crossStreet": "ОДЕЖДА",
+      "kind": "shop"
+    },
+    {
+      "name": "ЗДЕСЬ АПТЕКА",
+      "crossStreet": "",
+      "kind": "pharmacy"
+    },
+    {
+      "name": "ЛАКИ ФАРМА",
+      "crossStreet": "АПТЕКА",
+      "kind": "pharmacy"
+    },
+    {
+      "name": "ВСЁ ЧТО НУЖНО",
+      "crossStreet": "",
+      "kind": "shop"
+    },
+    {
+      "name": "HAPPY PC",
+      "crossStreet": "КОМПЬЮТЕРЫ",
+      "kind": "shop"
+    },
+    {
+      "name": "УДАЧА",
+      "crossStreet": "ОДЕЖДА",
+      "kind": "shop"
+    },
+    {
+      "name": "АГРОКОМПЛЕКС",
+      "crossStreet": "ПРОДУКТЫ",
+      "kind": "food"
+    },
+    {
+      "name": "DIALOGUE",
+      "crossStreet": "КОФЕ",
+      "kind": "cafe"
+    },
+    {
+      "name": "ВАНИЛЬ",
+      "crossStreet": "КОНДИТЕРСКАЯ",
+      "kind": "bakery"
+    },
+    {
+      "name": "ЛАКИ ФАРМА",
+      "crossStreet": "АПТЕКА",
+      "kind": "pharmacy"
+    },
+    {
+      "name": "АГРОКОМПЛЕКС",
+      "crossStreet": "ПРОДУКТЫ",
+      "kind": "food"
+    },
+    {
+      "name": "DIM COFFEE",
+      "crossStreet": "",
+      "kind": "cafe"
+    },
+    {
+      "name": "СВЯЗЬ",
+      "crossStreet": "ТЕХНИКА",
+      "kind": "shop"
+    },
+    {
+      "name": "ГОСУДАРСТВЕННЫЙ АРХИВ",
+      "crossStreet": "Ставропольская, 151А",
+      "kind": "institution"
+    },
+    {
+      "name": "МЕДИАПЛАЗА",
+      "crossStreet": "ТОРГОВЫЙ КОМПЛЕКС",
+      "kind": "mall"
+    },
+    {
+      "name": "ПРЕМЬЕРА",
+      "crossStreet": "КАССЫ  •  ВХОД",
+      "kind": "theatre"
     }
   ],
   "districts": {
@@ -421,14 +506,14 @@
     {
       "ix": -3,
       "iz": -4,
-      "src": "tile--3_-4-2a170f4c0245.bin.gz",
-      "bytes": 947148
+      "src": "tile--3_-4-2af8944c76d5.bin.gz",
+      "bytes": 959925
     },
     {
       "ix": -2,
       "iz": -4,
-      "src": "tile--2_-4-94f946590798.bin.gz",
-      "bytes": 452675
+      "src": "tile--2_-4-da5491482f19.bin.gz",
+      "bytes": 660876
     },
     {
       "ix": -1,
@@ -451,20 +536,20 @@
     {
       "ix": -4,
       "iz": -3,
-      "src": "tile--4_-3-98b154a37fd5.bin.gz",
-      "bytes": 510699
+      "src": "tile--4_-3-fb3a1285f305.bin.gz",
+      "bytes": 591884
     },
     {
       "ix": -3,
       "iz": -3,
-      "src": "tile--3_-3-fae016f4a3e2.bin.gz",
-      "bytes": 761610
+      "src": "tile--3_-3-5a18483e617d.bin.gz",
+      "bytes": 802806
     },
     {
       "ix": -2,
       "iz": -3,
-      "src": "tile--2_-3-b4e48c625d46.bin.gz",
-      "bytes": 782020
+      "src": "tile--2_-3-4521acc1e07d.bin.gz",
+      "bytes": 951965
     },
     {
       "ix": -1,
@@ -487,14 +572,14 @@
     {
       "ix": -4,
       "iz": -2,
-      "src": "tile--4_-2-47018a4b31b4.bin.gz",
-      "bytes": 727487
+      "src": "tile--4_-2-8aab4e28c166.bin.gz",
+      "bytes": 942400
     },
     {
       "ix": -3,
       "iz": -2,
-      "src": "tile--3_-2-aef7271f3122.bin.gz",
-      "bytes": 772265
+      "src": "tile--3_-2-ef021d0f7989.bin.gz",
+      "bytes": 784093
     },
     {
       "ix": -2,

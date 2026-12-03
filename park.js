@@ -3762,7 +3762,7 @@
         drawVisitor(M,actor,actor.id,actor.id%ParkVisitorModel.variantCount,y,part);
         gl.uniform1i(M.uVisitorRig,0);
       } else {
-        const mesh=type==='tram'?cityVehicles.tram:cityVehicles.cars[actor.color];
+        const mesh=type==='tram'?cityVehicles.trams[actor.variant]:cityVehicles.cars[actor.color];
         const span=type==='tram'?5.2:1.28;
         const dx=Math.sin(heading)*span,dz=-Math.cos(heading)*span;
         const pitch=Math.atan2(city.elevation.height(x+dx,z+dz)-city.elevation.height(x-dx,z-dz),2*span);
@@ -5149,7 +5149,7 @@
       loadImage('park/recorded-asphalt.webp').catch(function () { return null; }),
       loadImage('park/bark-relief.webp').catch(function () { return null; }),
       loadImage('park/woodland-floor.webp').catch(function () { return null; }),
-      fetch('park/city/manifest.json?v=9').then(r=>r.ok ? r.json() : null).catch(()=>null),
+      fetch('park/city/manifest.json?v=10').then(r=>r.ok ? r.json() : null).catch(()=>null),
     ]);
     if (res[4].version !== 2) throw new Error('Unsupported park stream manifest version');
     park = res[0];
@@ -5161,7 +5161,7 @@
       cityLife=ParkCityLife.create(res[8].districts,city.starts);
       if (cityLife) {
         const models=ParkCityLife.build(ParkMeshes.Geometry);
-        cityVehicles={tram:uploadMeshData(models.tram),cars:models.cars.map(uploadMeshData)};
+        cityVehicles={trams:models.trams.map(uploadMeshData),cars:models.cars.map(uploadMeshData)};
       }
     }
     document.querySelectorAll('[data-city-tour]').forEach(button=>{

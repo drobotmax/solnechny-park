@@ -66,6 +66,8 @@ class Style:
     height: float
     pitched: bool
     bay: float
+    balcony: str = "standard"
+    bare: bool = False
 
 
 def style_for(identity, tags, area):
@@ -183,19 +185,36 @@ def balconies(mesh, at, left, right, base, style, bays, normal, identity, length
             for h,n in ((y,(0,-1,0)),(y+.19,(0,1,0))):
                 rim=[at(x0,h,0),at(x1,h,0),at(x1,h,width),at(x0,h,width)]
                 mesh.quad(rim if n[1]>0 else rim[::-1],n,slab_color)
-            guard=[at(x1,y+.19,width-.04),at(x0,y+.19,width-.04),at(x0,y+.98,width-.04),at(x1,y+.98,width-.04)]
-            mesh.quad(guard,normal,glass,3)
+            closed = style.balcony=="enclosed" and (i+2*j+identity)%5!=1
+            balcony_tone = glass if style.balcony=="standard" else (
+                (97,133,141),(174,184,179),(124,157,151),(155,148,128))[((i*3+j+identity)%4)]
+            depth=width-.04
+            guard=[at(x1,y+.19,depth),at(x0,y+.19,depth),at(x0,y+.98,depth),at(x1,y+.98,depth)]
+            mesh.quad(guard,normal,balcony_tone,3 if style.balcony=="standard" else 1)
             rail=[at(x1,y+.95,width),at(x0,y+.95,width),at(x0,y+1.04,width),at(x1,y+1.04,width)]
             mesh.quad(rail,normal,rail_color)
             for s,side in ((x0,-1),(x1,1)):
                 outward=tuple(side*v for v in tangent)
                 for low,high,depth,color,material in (
                     (0,.19,width,slab_color,0),
-                    (.19,.95,width-.04,glass,3),
+                    (.19,.95,width-.04,balcony_tone,3 if style.balcony=="standard" else 1),
                     (.95,1.04,width,rail_color,0),
                 ):
                     face=[at(s,y+low,0),at(s,y+low,depth),at(s,y+high,depth),at(s,y+high,0)]
                     mesh.quad(face if side>0 else face[::-1],outward,color,material)
+            if closed:
+                lintel=min(floor-.11,style.height-floor*j-.1)
+                if lintel>1.3:
+                    reveal=[at(x1,y+1.04,width-.03),at(x0,y+1.04,width-.03),
+                            at(x0,y+lintel,width-.03),at(x1,y+lintel,width-.03)]
+                    mesh.quad(reveal,normal,balcony_tone,3)
+                    for column in (0,.33,.67,1):
+                        middle=x0+(x1-x0)*column
+                        mesh.quad([at(middle+.03,y+1.03,width),at(middle-.03,y+1.03,width),
+                                   at(middle-.03,y+lintel,width),at(middle+.03,y+lintel,width)],normal,rail_color)
+                    for s,side in ((x0,-1),(x1,1)):
+                        face=[at(s,y+1.03,0),at(s,y+1.03,width),at(s,y+lintel,width),at(s,y+lintel,0)]
+                        mesh.quad(face if side>0 else face[::-1],tuple(side*v for v in tangent),balcony_tone,3)
 
 
 def plinth(mesh, at, left, right, cap, normal, wall, terrain):
@@ -299,8 +318,8 @@ def entrance_sites(edges, style, paths, blockers):
     return sites
 
 
-def bake_building(mesh, footprint, clipped, area, terrain, tags, identity, sites, blockers):
-    style=style_for(identity,tags,footprint.area)
+def bake_building(mesh, footprint, clipped, area, terrain, tags, identity, sites, blockers, style=None):
+    style=style or style_for(identity,tags,footprint.area)
     center=footprint.representative_point()
     base=terrain.height(center.x,center.y)
     rings=[list(ring.coords) for ring in [footprint.exterior,*footprint.interiors]]
@@ -322,9 +341,9 @@ def bake_building(mesh, footprint, clipped, area, terrain, tags, identity, sites
             _,normal,at=wall_frame(a,b)
             segment=LineString((a,b))
             bays=max(1,round(length/style.bay))
-            material=style.material if length>=1.55 else 0
+            material=(style.material+PLAIN_WALL_OFFSET*style.bare) if length>=1.55 else 0
             us,vs=bays/length,style.floors/style.height
-            middle=sites.get((a,b))
+            middle=None if style.bare else sites.get((a,b))
 
             def wall(left,right,bottom,top,finish=material):
                 if right-left<=.02 or top-bottom<=.02:

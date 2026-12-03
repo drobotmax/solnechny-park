@@ -46,7 +46,7 @@
           const seed=path.closest(x+Math.sin(heading)*look,z-Math.cos(heading)*look);
           for(let index=0;index<perPath;index++){
             const id=actors.length+lane*11;
-            actors.push({path,type,id,speed:speed*(1+.045*(id%3-1)),
+            actors.push({path,type,id,variant:type==='tram'?(lane+scenes.length)%2:0,speed:speed*(1+.045*(id%3-1)),
               offset:seed+spacing*index+(type==='tram'&&lane ? 72 : 0)});
           }
         });
@@ -65,7 +65,7 @@
         if(!active)return {district:null,actors:[]};
         const people=[];
         for(const actor of active.actors) {
-          const {path,type,id,speed}=actor;
+          const {path,type,id,variant,speed}=actor;
           const travel=(time-startTime)*speed, walk=type==='person';
           const distance=mod(actor.offset+travel,path.length*(walk?2:1));
           const reverse=distance>path.length;
@@ -73,7 +73,7 @@
           if(Math.hypot(pose.x-x,pose.z-z)>(walk?95:178))continue;
           const opacity=walk?1:Math.max(0,Math.min(1,(Math.min(distance,path.length-distance)-6)/14));
           if(!opacity)continue;
-          people.push({...pose,type,id,color:id%3,heading:pose.heading+(reverse?Math.PI:0),
+          people.push({...pose,type,id,variant,color:id%3,heading:pose.heading+(reverse?Math.PI:0),
             opacity,travel:travel+id*.43,strideWeight:.62,lookYaw:.11*Math.sin(travel*.3+id)});
         }
         return {district:active.id,actors:people};
@@ -97,6 +97,13 @@
           }
         }
       }
+    }
+    function collector(g) {
+      for(const s of [-1,1]){
+        g.beam([s*.31,3.41,1.28],[s*.27,4.29,-.16],.042,steel,2);
+        g.beam([s*.27,4.29,-.16],[s*.20,5.17,.77],.034,steel,2);
+      }
+      g.beam([-.67,5.17,.77],[.67,5.17,.77],.032,steel,2);
     }
     const tram=new Geometry(), cream=[.84,.81,.68], red=[.59,.119,.108];
     tram.box(0,.41,0,2.4,.34,13.2,steel,1);
@@ -122,11 +129,34 @@
       tram.box(0,2.76,z+side*.04,.86,.22,.034,[.21,.23,.20]);
       for(const x of [-.70,.70])tram.box(x,1.22,z,.23,.19,.09,side<0?bright:[.78,.12,.08],2);
     }
-    for(const s of [-1,1]){
-      tram.beam([s*.31,3.41,1.28],[s*.27,4.29,-.16],.042,steel,2);
-      tram.beam([s*.27,4.29,-.16],[s*.20,5.17,.77],.034,steel,2);
+    collector(tram);
+    const modern=new Geometry(), blue=[.18,.40,.56], pale=[.68,.78,.77], glass=[.085,.15,.19];
+    modern.box(0,.30,0,2.38,.31,12.42,steel,1);
+    modern.box(0,.60,0,2.50,1.11,12.20,blue,2);
+    modern.box(0,1.66,0,2.47,1.21,12.18,glass);
+    modern.box(0,2.88,0,2.47,.24,12.07,pale);
+    modern.box(0,3.12,.28,2.13,.19,11.31,blue);
+    modern.box(0,3.28,.61,1.66,.08,4.57,steel,2);
+    for (const side of [-1,1]) {
+      const direction=side*6.10;
+      modern.box(0,.39,direction,2.21,.40,.51,blue,2);
+      modern.box(0,1.0,direction,2.24,1.70,.47,pale);
+      modern.quad([-1.07,1.23,direction+side*.24],[1.07,1.23,direction+side*.24],
+        [.99,2.72,direction-side*.04],[-.99,2.72,direction-side*.04],glass,8);
+      modern.box(0,2.90,direction,2.15,.22,.35,blue);
+      modern.box(0,2.40,direction+side*.12,.91,.20,.045,[.30,.26,.16]);
+      for (const x of [-.77,.77])modern.box(x,.94,direction+side*.24,.34,.15,.043,side<0?bright:[.75,.14,.10],2);
+      for (let z=-5.4;z<5.6;z+=1.36) {
+        modern.box(side*1.249,1.69,z,.025,.99,1.20,[.17,.27,.32],8);
+      }
+      for (const z of [-4.26,.14,4.24]) {
+        modern.box(side*1.267,.64,z,.027,2.04,1.07,[.19,.25,.28]);
+        modern.box(side*1.286,1.04,z,.011,1.38,.86,[.29,.40,.43],8);
+        modern.box(side*1.30,1.02,z,.014,1.68,.039,pale);
+      }
+      for (const z of [-4.35,-3.22,3.24,4.33])wheel(modern,side*.77,z,.38,.20);
     }
-    tram.beam([-.67,5.17,.77],[.67,5.17,.77],.032,steel,2);
+    collector(modern);
     const cars=[[.65,.69,.68],[.20,.32,.41],[.58,.22,.19]].map((body,index)=>{
       const g=new Geometry(), width=1.77+index*.034, h=index===1?.60:.49;
       g.box(0,.29,0,width,.46,4.27,body,2);
@@ -147,7 +177,7 @@
       g.box(0,.38,2.159,.45,.116,.03,[.82,.81,.75]);
       return pack(g);
     });
-    return {tram:pack(tram),cars};
+    return {trams:[pack(tram),pack(modern)],cars};
   }
 
   const api={route,create,build};

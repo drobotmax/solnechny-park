@@ -19,6 +19,8 @@ from shapely.ops import polygonize, unary_union
 from shapely.strtree import STRtree
 from city_access import paved_links
 from city_facades import Mesh, bake_building, entrance_sites, number, parts, style_for
+from city_frontages import FRONTAGE_SIGNS, bake_frontage, frontage_style
+from city_public_realm import PublicRealm, mapped_parking, street_tree
 from city_scenes import CityScenes, PLACARDS, landmark_face
 from city_shade import DaylightShade
 from city_streets import (bake_lamp, bake_sign, bake_tree, crossing_markings, lamp_sites,
@@ -191,10 +193,10 @@ def surface_layers(ground, buildings, park_bounds, finishes, shade, x0, z0):
 
     field = Image.new("L", (side*PAVING_SAMPLES,)*2)
     for _, value, geometry in ground:
-        if value not in (PATH, ROAD, SAND):
+        if value not in (PATH, ROAD, PARKING, SAND):
             continue
         # Rasterize the same ring in both tiles to keep scanlines aligned.
-        finish = 0 if value==SAND else finishes.get(id(geometry),value)
+        finish = 0 if value==SAND else ROAD if value==PARKING else finishes.get(id(geometry),value)
         for polygon in parts(geometry, "Polygon"):
             paint(field, polygon, finish, pixels)
     paint(field, park_bounds, 0, pixels)
@@ -300,7 +302,16 @@ def make_tiles(source, park_path, dem, out):
     lamps = lamp_sites(city,road_lights,STRtree([*obstructions,*tree_trunks]))
     signs = list(sign_sites({key:STARTS[key] for key in STREET_NAMES},lamps,city,
                             STRtree([*obstructions,*tree_trunks])))
-    sign_rows = len(STREET_NAMES)+len(PLACARDS)
+    placards = [*PLACARDS,*FRONTAGE_SIGNS]
+    sign_rows = len(STREET_NAMES)+len(placards)
+    frontage_row_base = len(STREET_NAMES)+len(PLACARDS)
+    parking = mapped_parking()
+    occupied = [*tree_trunks,*(Point(site[:2]).buffer(.28) for site in lamps),
+                *(Point(sign[:2]).buffer(.27) for sign in signs),*tram_bounds,
+                *(Point(stop["at"]).buffer(2.35) for district in scenes.districts.values() for stop in district["stops"])]
+    realm = PublicRealm(STARTS,ground,obstructions,crossings,occupied,city,parking)
+    ground.extend((2.4,PARKING,shape) for shape in parking)
+    ground.extend((3.6,FENCE,shape) for shape in realm.obstacles())
     ground.extend((3.5,FENCE,footprint) for footprint in tree_trunks)
     ground.extend((3.5,FENCE,Point(site[:2]).buffer(.22)) for site in lamps)
     ground.extend((3.5,FENCE,Point(sign[:2]).buffer(.19)) for sign in signs if sign[-1])
@@ -343,19 +354,23 @@ def make_tiles(source, park_path, dem, out):
                     for polygon in parts(clipped, "Polygon"):
                         paint(image, polygon, BUILDING, mask_pixels)
                     if index not in inherited:
-                        bake_building(mesh, geometry, clipped, area, terrain, tags, identity, sites[index], entrances_blocked_by)
+                        style = frontage_style(identity,tags,geometry.area)
+                        bake_building(mesh, geometry, clipped, area, terrain, tags, identity, sites[index], entrances_blocked_by, style)
                         landmark_face(mesh,identity,tags,geometry,area,len(STREET_NAMES),sign_rows,terrain)
+                        bake_frontage(mesh,identity,geometry,area,terrain,style,frontage_row_base,sign_rows)
                 for index in sorted(marked_index.query(area,predicate="intersects")):
                     terrain_marking(mesh,marked[index].intersection(area),terrain)
                 for index in sorted(lane_index.query(area,predicate="intersects")):
                     terrain_marking(mesh,lane_dashes[index].intersection(area),terrain,(213,208,190))
                 for index in sorted(tree_index.query(area,predicate="covers")):
-                    bake_tree(mesh,trees[index],terrain)
+                    render_tree = street_tree if realm.district.covers(tree_index.geometries[index]) else bake_tree
+                    render_tree(mesh,trees[index],terrain)
                 for index in sorted(lamp_index.query(area,predicate="covers")):
                     bake_lamp(mesh,lamps[index],terrain)
                 for index in sorted(sign_index.query(area,predicate="covers")):
                     bake_sign(mesh,signs[index],sign_rows,terrain)
                 scenes.tile(mesh,area,terrain,len(STREET_NAMES),sign_rows)
+                realm.bake(mesh,area,terrain)
                 coverage,appearance = surface_layers(tile_ground,(buildings[i][2] for i in tile_buildings),
                                                      park_bounds,finishes,shade,x0-texel,z0-texel)
                 coverage_path = scratch/f"paving-{ix}-{iz}" if coverage is not None else None
@@ -389,13 +404,14 @@ def make_tiles(source, park_path, dem, out):
                  for key,data in scenes.districts.items()}
     manifest = dict(version=2, size=SIZE, pixels=PIXELS, origin=GRID, limits=LIMITS,
                     start=[4.5,-451,-0.22], starts=STARTS, streets=streets,
-                    placards=PLACARDS, districts=districts,
+                    placards=placards, districts=districts,
                     timestamp=timestamps["roads"], elevation=elevation, tiles=tiles)
     (out/"manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False)+"\n")
     print(f"{len(tiles)} tiles, {sum(t['bytes'] for t in tiles):,} bytes, "
           f"{len(inherited)} legacy buildings retained, {len(links)} entrance walkways")
     print(f"{len(marked)} marked crossings, {len(lane_dashes)} lane dashes, "
           f"{len(trees)} trees, {len(lamps)} lamps, {len(signs)} street signs")
+    print(f"{len(realm.details)} furniture sites, {len(realm.parking)} parking bays, {len(realm.cars)} parked cars")
 
 
 if __name__ == "__main__":
