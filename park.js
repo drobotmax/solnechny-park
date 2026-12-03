@@ -1353,6 +1353,14 @@
         cl.add(x, 3.95, z, [255, 210, 130], 0.22, true);
       }
     });
+    // Lamps mapped in OSM outside the park's hand-picked alleys.
+    (park.streetFurniture || []).forEach(function (f) {
+      if (f.kind !== 'street_lamp' || inside(plazaOpenSightline,f.x,f.z) || inside(bridgeLandingSightline,f.x,f.z)) return;
+      var base = f.y || 0;
+      for (var ly = 0; ly < 4; ly += 0.12) cl.add(f.x, base + ly, f.z, [52, 52, 56], 0.07, false);
+      cl.add(f.x, base + 4.1, f.z, [255, 226, 160], 0.32, true);
+      cl.add(f.x, base + 3.95, f.z, [255, 210, 130], 0.22, true);
+    });
     park.landmarks.forEach(function (lm) {
       if (!ParkMeshes.planetarium.isBust(lm)) buildLandmark(cl, r, lm);
     });
@@ -5228,9 +5236,11 @@
       loadImage('park/bark-relief.webp').catch(function () { return null; }),
       loadImage('park/woodland-floor.webp').catch(function () { return null; }),
       fetch('park/city/manifest.json?v=18').then(r=>r.ok ? r.json() : null).catch(()=>null),
+      fetch('park/street-furniture.json?v=20261204-street-furniture').then(function (r) { return r.ok ? r.json() : {items:[]}; }).catch(function () { return {items:[]}; }),
     ]);
     if (res[4].version !== 2) throw new Error('Unsupported park stream manifest version');
     park = res[0];
+    park.streetFurniture = (res[9] && res[9].items) || [];
     if (res[8]) {
       try { city=await initCity(res[8]); }
       catch (error) { console.warn('City preview unavailable',error); }
