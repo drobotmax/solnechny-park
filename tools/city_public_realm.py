@@ -8,6 +8,7 @@ from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union
 from shapely.strtree import STRtree
 
+from city_beetle import bake_beetle
 from city_facades import parts, wall_frame
 from city_frontages import face, lathe
 from city_scenes import box_part, frame
@@ -43,6 +44,10 @@ FURNITURE = (
 )
 FOOTPRINTS = {"bed":(2.6,.69),"hedge":(1.33,.33),"bench":(1.05,.48),"rack":(1.41,.63),"signal":(.31,.31),
               "bin":(.35,.34),"flag":(.28,.28),"gatov":(1.08,.88),"play":(3.1,2.25)}
+
+# Between two entrances on the west side of Selezneva 130 (OSM way 237621526).
+BEETLE_SITE = (-986.74, -1700.54, .4191)
+BEETLE_START = [-990.00, -1705.27, 2.30]
 
 
 def footprint(x,z,heading,half_width,half_depth):
@@ -263,12 +268,20 @@ class PublicRealm:
         self.district = unary_union([Point(x,z).buffer(216) for x,z,_ in starts.values()])
         road_areas=[g for _,kind,g in grounds if kind==3]
         paths=[g for priority,kind,g in grounds if kind==2 and priority in (2.5,6)]
-        curb_lines=list(curb_sections(road_areas,paths,crossings,self.district))
-        self.curbs=STRtree(curb_lines)
-        self.roads=STRtree(road_areas)
         self.details=[]
         avoid=STRtree([*blocked,*occupied,*parking])
-        reserved=[]
+        self.beetle_bounds=footprint(*BEETLE_SITE,.85,2.06)
+        if (not city.covers(self.beetle_bounds) or
+                len(avoid.query(self.beetle_bounds.buffer(.25),predicate="intersects"))):
+            raise ValueError("The Beetle parking spot at Selezneva 130 is obstructed")
+        x,z,heading=BEETLE_SITE
+        x,_,z=frame(x,0,z,heading)(-1.10,0,0)
+        bay=footprint(x,z,heading,2.45,2.67)
+        self.beetle_bay=bay.buffer(-.28).buffer(.28)
+        curb_lines=list(curb_sections(road_areas,[*paths,self.beetle_bay],crossings,self.district))
+        self.curbs=STRtree(curb_lines)
+        self.roads=STRtree(road_areas)
+        reserved=[self.beetle_bounds.buffer(.25)]
         for kind,x,z,heading in FURNITURE:
             w,h=FOOTPRINTS[kind]
             offsets=((0,0),(-1.3,0),(1.3,0),(0,-1.3),(0,1.3),(-2.6,0),(2.6,0),(0,-2.6),(0,2.6))
@@ -297,7 +310,8 @@ class PublicRealm:
         self.crossings=[(line,width) for line,width in crossings if self.district.intersects(line)]
 
     def obstacles(self):
-        return [*(bounds.buffer(-.19) for *_,bounds in self.details),*(bounds for _,_,bounds in self.cars)]
+        return [self.beetle_bounds,*(bounds.buffer(-.19) for *_,bounds in self.details),
+                *(bounds for _,_,bounds in self.cars)]
 
     def bake(self, mesh, area, terrain):
         for i in sorted(self.curbs.query(area,predicate="intersects")):
@@ -331,6 +345,10 @@ class PublicRealm:
         for i,(x,z,_) in enumerate(self.cars):
             if area.covers(Point(x,z)):
                 parked_car(mesh,x,z,terrain,i)
+        if area.covers(Point(BEETLE_SITE[:2])):
+            contact=self.beetle_bounds.buffer(-.35).buffer(.28)
+            terrain_marking(mesh,contact,terrain,(73,72,65),.012)
+            bake_beetle(mesh,*BEETLE_SITE,terrain)
         bays = {(x,z) for x,z,_ in self.parking}
         for x,z in sorted(bays):
             offsets = (1.5,) if (x,z-3) in bays else (-1.5,1.5)

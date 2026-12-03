@@ -20,7 +20,7 @@ from shapely.strtree import STRtree
 from city_access import paved_links
 from city_facades import Mesh, bake_building, entrance_sites, number, parts, style_for
 from city_frontages import FRONTAGE_SIGNS, bake_frontage, frontage_style
-from city_public_realm import PublicRealm, mapped_parking, street_tree
+from city_public_realm import BEETLE_START, PublicRealm, mapped_parking, street_tree
 from city_scenes import CityScenes, PLACARDS, landmark_face
 from city_shade import DaylightShade
 from city_streets import (bake_lamp, bake_sign, bake_tree, crossing_markings, lamp_sites,
@@ -311,6 +311,7 @@ def make_tiles(source, park_path, dem, out):
                 *(Point(stop["at"]).buffer(2.35) for district in scenes.districts.values() for stop in district["stops"])]
     realm = PublicRealm(STARTS,ground,obstructions,crossings,occupied,city,parking)
     ground.extend((2.4,PARKING,shape) for shape in parking)
+    ground.append((2.4,PARKING,realm.beetle_bay))
     ground.extend((3.6,FENCE,shape) for shape in realm.obstacles())
     ground.extend((3.5,FENCE,footprint) for footprint in tree_trunks)
     ground.extend((3.5,FENCE,Point(site[:2]).buffer(.22)) for site in lamps)
@@ -402,8 +403,9 @@ def make_tiles(source, park_path, dem, out):
     streets = [dict(id=key,name=name,crossStreet=cross_street) for key,(name,cross_street) in STREET_NAMES.items()]
     districts = {key:{mode:data[mode] for mode in ("tracks","roads","walks")}
                  for key,data in scenes.districts.items()}
+    starts = {**STARTS, "city-selezneva-beetle": BEETLE_START}
     manifest = dict(version=2, size=SIZE, pixels=PIXELS, origin=GRID, limits=LIMITS,
-                    start=[4.5,-451,-0.22], starts=STARTS, streets=streets,
+                    start=[4.5,-451,-0.22], starts=starts, streets=streets,
                     placards=placards, districts=districts,
                     timestamp=timestamps["roads"], elevation=elevation, tiles=tiles)
     (out/"manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False)+"\n")

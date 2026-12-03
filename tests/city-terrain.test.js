@@ -134,11 +134,12 @@ test('street appearance shares nonempty daylight shadows across tile boundaries'
   assert.ok(readTile(-3,-3).appearance.some((value,i)=>i%3===1 && value>128),'concrete footways');
 });
 
-test('both city starts have bounded moving trams, cars and pedestrians',()=>{
+test('both city districts have bounded moving trams, cars and pedestrians',()=>{
   const starts=new Map(Object.entries(manifest.starts));
   const life=ParkCityLife.create(manifest.districts,starts);
   assert.ok(life);
-  for (const [id,[x,z]] of starts) {
+  for (const {id} of manifest.streets) {
+    const [x,z]=starts.get(id);
     const first=life.frame(0,x,z), later=life.frame(1,x,z);
     assert.equal(first.district,id);
     assert.ok(first.actors.length<=20);
@@ -165,4 +166,24 @@ test('the mapped MediaPlaza lot has distinct parking, traffic and parked-car cel
   assert.equal(cell(-764.7,-1825),13,'parked-car footprint is solid');
   assert.equal(cell(-769,-1825),9,'neighboring parking aisle stays open');
   assert.equal(cell(-778.8,-1825),3,'original road keeps its surface');
+});
+
+test('the Beetle at Selezneva 130 leaves its courtyard drive clear',()=>{
+  const {size,pixels,origin}=manifest;
+  const ix=-2,iz=-3;
+  const tile=readTile(ix,iz);
+  function cell(x,z) {
+    const col=Math.floor((x-origin[0]-ix*size)*pixels/size);
+    const row=Math.floor((z-origin[1]-iz*size)*pixels/size);
+    assert.ok(col>=0 && col<pixels && row>=0 && row<pixels);
+    return tile.cells[row*pixels+col];
+  }
+  const [x,z,heading]=manifest.starts['city-selezneva-beetle'];
+  assert.equal(cell(x,z),3);
+  assert.equal(cell(-986.74,-1700.54),13);
+  assert.equal(cell(-988.99,-1701.54),9);
+  assert.equal(cell(-984.74,-1699.31),5);
+  assert.notEqual(cell(-983.1,-1707.91),13,'north entrance remains open');
+  assert.notEqual(cell(-989.63,-1693.24),13,'south entrance remains open');
+  assert.ok(Math.abs(heading-Math.atan2(-986.74-x,z+1700.54))<.26);
 });

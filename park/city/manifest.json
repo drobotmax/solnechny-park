@@ -27,6 +27,11 @@
       -902.24,
       -1752.08,
       0.4
+    ],
+    "city-selezneva-beetle": [
+      -990.0,
+      -1705.27,
+      2.3
     ]
   },
   "streets": [
@@ -548,8 +553,8 @@
     {
       "ix": -2,
       "iz": -3,
-      "src": "tile--2_-3-4521acc1e07d.bin.gz",
-      "bytes": 951965
+      "src": "tile--2_-3-8a2b7ead1d48.bin.gz",
+      "bytes": 990442
     },
     {
       "ix": -1,
