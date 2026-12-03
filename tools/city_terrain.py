@@ -18,7 +18,7 @@ def ease(t):
 
 
 class Terrain:
-    def __init__(self, path, projector, world, park, water):
+    def __init__(self, path, projector, world, park, water, park_cut=None):
         x0, z0, x1, z1 = world.bounds
         self.x0, self.z0 = x0, z0
         cols, rows = round((x1-x0)/STEP)+1, round((z1-z0)/STEP)+1
@@ -47,9 +47,17 @@ class Terrain:
             shore = distance(points(x,z), water)
             mix = ease(shore/29)
             heights = (LAKE_LEVEL+.14)*(1-mix)+heights*mix
+        def distance_to_rect(west,north,east,south):
+            return np.hypot(np.maximum(0,np.maximum(west-x,x-east)),
+                            np.maximum(0,np.maximum(north-z,z-south)))
+
         west,north,east,south = park.bounds
-        from_park = np.hypot(np.maximum(0,np.maximum(west-x,x-east)),
-                             np.maximum(0,np.maximum(north-z,z-south)))
+        if park_cut is None:
+            from_park = distance_to_rect(west,north,east,south)
+        else:
+            cut_x,cut_z = park_cut
+            from_park = np.minimum(distance_to_rect(cut_x,north,east,south),
+                                   distance_to_rect(west,cut_z,cut_x,south))
         # A full vertex interval at park grade also covers cells cut by its non-grid-aligned edge.
         blend = ease((from_park-STEP)/(SEAM_WIDTH-STEP))
         self.grid = np.rint(100*heights*blend).astype("<i2")

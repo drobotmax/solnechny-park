@@ -139,7 +139,7 @@
     'uniform mat4 uModel, uView, uProj;\n' +
     'uniform float uFocal, uFogNear, uFogFar, uMaxPt, uLight, uTime, uAnim, uNatural, uRound;\n' +
     'out vec3 vCol;\n' +
-    'out float vFog, vOrganic, vPointSize, vSeed;\n' +
+    'out float vFog, vOrganic, vPointSize, vSeed;\n' + ParkCity.parkCutGLSL +
     'void main() {\n' +
     '  vec3 p = aPos;\n' +
     '  vOrganic = aCol.a > 0.9 && aCol.a < 0.98 ? 1.0 : 0.0;\n' +
@@ -153,7 +153,7 @@
     '    p = vec3(aPos.x * ph, 0.6 + (5.5 - reach) * 4.0 * ph * (1.0 - ph), aPos.z * ph);\n' +
     '  }\n' +
     '  vec4 v = uView * (uInstanced ? aInstance : uModel) * vec4(p, 1.0);\n' +
-    '  gl_Position = uProj * v;\n' +
+    '  gl_Position = insideRect(aPos.xz,uParkCut) ? vec4(2.,2.,2.,1.) : uProj * v;\n' +
     '  gl_PointSize = clamp(2.0 * aSize * uDensity * uFocal / max(-v.z, 1e-3) * mix(1., 1.18, uNatural * max(vOrganic,uRound)), 1.0, uMaxPt);\n' +
     '  vPointSize = gl_PointSize;\n' +
     '  float em = aCol.a < 0.75 ? 1.0 : 0.0;\n' +
@@ -342,8 +342,9 @@
       }
       return ground;
     }
-    ` + ParkSurfaceDetails.glsl + `
+    ` + ParkSurfaceDetails.glsl + ParkCity.parkCutGLSL + `
     void main(){
+      if (insideRect(vXZ,uParkCut)) discard;
       vec2 uv=(vXZ-uFrame.xy)/uFrame.zw;
       bool outside=any(lessThan(uv,vec2(0.)))||any(greaterThanEqual(uv,vec2(1.)));
       int cell=outside?4:groundCell(uv),cat=cell&31,trail=cell>>5;
@@ -664,7 +665,7 @@
     uniform vec3 uCityTile;
     uniform vec4 uShadeFrame;
     uniform float uFogNear,uFogFar,uLight,uTime,uMeshCoverage;
-  ` + COLOR + ParkAtmosphere.glsl + ParkCity.appearanceGLSL + ParkCity.facadeGLSL + `
+  ` + COLOR + ParkAtmosphere.glsl + ParkCity.appearanceGLSL + ParkCity.facadeGLSL + ParkCity.parkCutGLSL + `
     out vec4 o;
     float noise(vec3 p){return fract(sin(dot(floor(p),vec3(17.1,89.7,43.2)))*43758.5453);}
     float roughness(float material){
@@ -676,6 +677,7 @@
       return .68;
     }
     void main(){
+      if (insideRect(vPos.xz,uParkCut)) discard;
       vec3 n=normalize(vNormal);if(!gl_FrontFacing)n=-n;
       vec3 light=uSunDirection;
       float shade=.58+.42*max(0.,dot(n,light));
@@ -884,9 +886,10 @@
       .forEach(function (k) { u[k] = gl.getUniformLocation(p, k); });
     return u;
   }
-  var P = program(PTS_VS, PTS_FS, ['uModel', 'uFocal', 'uMaxPt', 'uAnim', 'uInstanced', 'uDensity', 'uPointSun', 'uRound', 'uFoliage']);
+  var P = program(PTS_VS, PTS_FS, ['uModel', 'uFocal', 'uMaxPt', 'uAnim', 'uInstanced', 'uDensity', 'uPointSun', 'uRound', 'uFoliage', 'uParkCut']);
   var G = program(GROUND_VS, GROUND_FS, ['uGround', 'uAlbedo', 'uShadow', 'uAsphaltDetail', 'uEarthDetail', 'uPavementDistance', 'uCurbField', 'uPavementFrame', 'uForestContacts', 'uForestContactFrame', 'uEye', 'uStroller', 'uVisitorContacts[0]', 'uVisitorContactCount', 'uFrame', 'uTrainContact', 'uRampFrame', 'uRampShape', 'uRampPass', 'uWaterPass', 'uShoreMask', 'uEveningShade', 'uShoreLamps[0]', 'uForestJoin', 'uForestLegs', 'uWestLeg', 'uWaterMirror', 'uWoodlandFloor', 'uScenePixel', 'uMirrorStrength', 'uWakeRegion', 'uWakeSamples', 'uElephantTrough', 'uGiraffeFeeder']);
-  var meshUniforms=['uEye', 'uModel', 'uTicketAtlas', 'uRideAtlas', 'uShoreAtlas', 'uVerandaAtlas', 'uPlanetariumAtlas', 'uCanopyShade', 'uShadeFrame', 'uMeshCoverage', 'uBarkRelief', 'uCityAppearance', 'uCityTile'];
+  G.uParkCut=gl.getUniformLocation(G.prog,'uParkCut');
+  var meshUniforms=['uEye', 'uModel', 'uTicketAtlas', 'uRideAtlas', 'uShoreAtlas', 'uVerandaAtlas', 'uPlanetariumAtlas', 'uCanopyShade', 'uShadeFrame', 'uMeshCoverage', 'uBarkRelief', 'uCityAppearance', 'uCityTile', 'uParkCut'];
   var M = program(MESH_VS, MESH_FS, meshUniforms.concat(['uVisitorRig','uVisitorBones[0]']));
   var I = program(INSTANCE_VS,MESH_FS,meshUniforms);
   gl.useProgram(M.prog);
@@ -1501,11 +1504,18 @@
 
   var nearTrunk = ParkPerformance.trunkIndex([]);
   function indexTrunks(trees) {
-    nearTrunk = ParkPerformance.trunkIndex(trees);
+    const parkTrunks=ParkPerformance.trunkIndex(trees);
+    if (!city?.parkCut) {
+      nearTrunk=parkTrunks;
+      return;
+    }
+    const cityTrunks=ParkPerformance.trunkIndex(trees.filter(([x,z])=>!city.replacesPark(x,z)));
+    nearTrunk=(x,z,radius)=>(outbreakScene()?parkTrunks:cityTrunks)(x,z,radius);
   }
 
   var park = null, cats = null, groundTex = null, albedoTex = null, shadowTex = null, foliageTex = null, ticketAtlasTex = null, rideAtlasTex = null, shoreAtlasTex = null, verandaAtlasTex = null, planetariumAtlasTex = null, groundVAO = null, waterVAO = null, waterVertexCount = 0, rampVAO = null, rampVertexCount = 0, rampBankVertexCount = 0, world = null, stroller = null;
   var city = null, cityGround = null, cityArrival = null, citySignsTex = null, cityAppearanceFallback = null;
+  const NO_PARK_CUT=[0,0,0,0];
   var cityLife = null, cityVehicles = null, bridgeRoute = null;
   var curbFieldTex = null;
   var asphaltDetailTex = null, earthDetailTex = null, pavementDistanceTex = null, forestContactTex = null, shoreMaskTex = null;
@@ -1734,8 +1744,9 @@
     doomGunGPU = body.upload(); doomBarrelGPU = barrels.upload(); doomFlameGPU = flame.upload();
   }
   function catRaw(x, z) {
+    if (city && !outbreakScene() && !city.isPark(x,z)) return city.surface(x,z);
     var j = Math.floor((x - park.x0) / park.mpp), i = Math.floor((z - park.z0) / park.mpp);
-    if (i < 0 || j < 0 || i >= park.h || j >= park.w) return city && !outbreakScene() ? city.surface(x,z) : WATER;
+    if (i < 0 || j < 0 || i >= park.h || j >= park.w) return WATER;
     return cats[i * park.w + j];
   }
   function catAt(x, z) {
@@ -1927,8 +1938,12 @@
     if (above < radius) return true;
     if (above > 7 + radius) return false;
     if (ParkSkateArt.solid(x,z,radius,ParkSkating.station,above)) return true;
-    if (city && !outbreakScene() && !city.isPark(x,z,radius) &&
-        [[x,z],[x-radius,z],[x+radius,z],[x,z-radius],[x,z+radius]].some(([sx,sz])=>catRaw(sx,sz)===BUILDING)) return true;
+    const cityScene=city && !outbreakScene();
+    if (cityScene && !city.isPark(x,z,radius) &&
+        [[x,z],[x-radius,z],[x+radius,z],[x,z-radius],[x,z+radius]].some(([sx,sz])=>{
+          const surface=catRaw(sx,sz)&31;
+          return surface===BUILDING || (surface===FENCE && above<2.8+radius && city.replacesPark(sx,sz));
+        })) return true;
     // Use taller building footprints and a lower height for fences and kiosks.
     var minCol = Math.max(0, Math.floor((x - radius - park.x0) / park.mpp));
     var maxCol = Math.min(park.w - 1, Math.floor((x + radius - park.x0) / park.mpp));
@@ -1936,6 +1951,7 @@
     var maxRow = Math.min(park.h - 1, Math.floor((z + radius - park.z0) / park.mpp));
     for (var row = minRow; row <= maxRow; row++) {
       for (var col = minCol; col <= maxCol; col++) {
+        if (cityScene && city.replacesPark(park.x0+(col+.5)*park.mpp,park.z0+(row+.5)*park.mpp)) continue;
         var surface = cats[row * park.w + col] & 31;
         if (surface === BUILDING || (surface === FENCE && above < 2.8 + radius)) return true;
       }
@@ -2999,9 +3015,11 @@
       Math.max(0, Math.min(1, (cfx - .42) / .42));
     var shoreView = state.night || infectedWorld ? 0 : Math.max(supView,eastView);
     var cityView = 0;
+    const parkCut=(!infectedWorld && city?.parkCut) || NO_PARK_CUT;
     if (city && !state.night && !infectedWorld && !topView && city.contains(car.x,car.z)) {
       const {minX,minZ,maxX,maxZ}=city.park;
-      const outside=Math.max(minX-car.x,car.x-maxX,minZ-car.z,car.z-maxZ);
+      const cornerDepth=city.replacesPark(car.x,car.z) ? Math.min(parkCut[2]-car.x,parkCut[3]-car.z) : 0;
+      const outside=Math.max(minX-car.x,car.x-maxX,minZ-car.z,car.z-maxZ,cornerDepth);
       cityView=Math.max(0,Math.min(1,(outside-12)/88));
     }
     var fogFar = localFog + 385 * shoreView + 65 * cityView;
@@ -3044,6 +3062,7 @@
     gl.uniformMatrix4fv(G.uProj, false, proj);
     avenueTrain.units.forEach(function(p,i){var c=Math.abs(Math.cos(p.heading)),s=Math.abs(Math.sin(p.heading)),l=ParkAvenueTrain.spec.lengths[i]*.42;trainContacts.set([p.x,p.z,c*.62+s*l,s*.62+c*l],i*4);});
     gl.uniform4fv(G.uTrainContact,trainContacts);
+    gl.uniform4fv(G.uParkCut,parkCut);
     gl.uniform4f(G.uFrame, park.x0, park.z0, park.w * park.mpp, park.h * park.mpp);
     gl.uniform1f(G.uTime, time);
     gl.uniform1f(G.uFogNear, fogNear); gl.uniform1f(G.uFogFar, fogFar);
@@ -3128,6 +3147,7 @@
       meshTriangles+=traffic.triangles;
       gl.uniformMatrix4fv(M.uModel,false,IDENT);
     } else window.__stats.cityLife=null;
+    gl.uniform4fv(M.uParkCut,parkCut);
     meshes.resident.forEach(function(item){
       var m=item.value;meshBytes+=m.bytes;
       if(!ParkPerformance.visible(view,m.center[0],m.center[1],m.center[2],m.radius,fov,canvas.width/canvas.height,fogFar+30))return;
@@ -3153,6 +3173,7 @@
       if(!ParkPerformance.visible(view,m.center[0],m.center[1],m.center[2],m.radius,fov,aspect,44))return;
       gl.bindVertexArray(m.vao);drawMesh(m);meshTriangles+=m.n/3;calls++;
     });
+    gl.uniform4fv(M.uParkCut,NO_PARK_CUT);
     if (skateArt) skateArt.forEach(function(m){
       meshBytes+=m.bytes;
       if(!ParkPerformance.visible(view,m.center[0],m.center[1],m.center[2],m.radius,fov,aspect,53))return;
@@ -3396,6 +3417,7 @@
     var delayed=world.failed.size || meshes.failed.size || scanStats.failures || detailedScanStream.failed.size;
     notice.hidden=!delayed;
     setText(notice,delayed ? 'Часть парка не загрузилась. Повторяем загрузку…' : '');
+    gl.uniform4fv(P.uParkCut,parkCut);
     world.resident.forEach(function (item) {
       var ch=item.value;
       var dx = ch.cx - eye[0], dz = ch.cz - eye[2];
@@ -3407,6 +3429,7 @@
       gl.bindVertexArray(ch.vaos[stride]); gl.drawArrays(gl.POINTS,0,Math.ceil(ch.n/stride));
       submitted+=Math.ceil(ch.n/stride); calls++;
     });
+    gl.uniform4fv(P.uParkCut,NO_PARK_CUT);
     var detailedScans = [],scanDiagnostics=[];
     scanStream.resident.forEach(function(item){item.value.detailed=false;item.value.splats=null;});
     detailedScanStream.resident.forEach(function(item){
@@ -4345,9 +4368,9 @@
     if (!intoPark && !target.city) return target;
     const first=bridgeRoute.at(0), last=bridgeRoute.at(bridgeRoute.length);
     const inPark=city.isPark(car.x,car.z);
-    if (intoPark ? inPark && car.z>=first.z : !inPark && car.z<=last.z) return target;
     const progress=bridgeRoute.closest(car.x,car.z), nearest=bridgeRoute.at(progress);
     const near=Math.hypot(car.x-nearest.x,car.z-nearest.z)<32;
+    if (intoPark ? inPark && car.z>=first.z : !inPark && (!near || car.z<=last.z)) return target;
     const look=Math.min(15,6+Math.abs(car.v)*.7);
     const next=near ? bridgeRoute.at(progress+(intoPark?-look:look)) : intoPark ? last : first;
     if (intoPark && near && progress<look && target.id!=='city') return target;
@@ -4386,7 +4409,18 @@
         miniCtx.drawImage(value.map,(entry.x-x0)*scale,(entry.z-z0)*scale,city.size*scale,city.size*scale);
       }
     }
+    const cut=!outbreakScene() && city?.parkCut;
+    if (cut) {
+      const scale=mini.width/300;
+      miniCtx.save();
+      miniCtx.beginPath();
+      miniCtx.rect(0,0,mini.width,mini.height);
+      miniCtx.rect((cut[0]-car.x+150)*scale,(cut[1]-car.z+150)*scale,
+        (cut[2]-cut[0])*scale,(cut[3]-cut[1])*scale);
+      miniCtx.clip('evenodd');
+    }
     miniCtx.drawImage(mapCanvas, cx - span / 2, cz - span / 2, span, span, 0, 0, mini.width, mini.height);
+    if (cut) miniCtx.restore();
     miniCtx.fillStyle = '#6edce4';
     park.scans.forEach(function (scan) {
       var px = mini.width / 2 + (scan.at[0] - car.x) / park.mpp * k;
@@ -5122,7 +5156,7 @@
       value.map.width=value.map.height=1;
     });
     cityGround=program(ParkCity.groundVS,ParkCity.groundFS(COLOR,ParkAtmosphere.glsl),
-      ['uTile','uLakeLevel','uGrid','uParkRect','uSurface','uGrain','uWater','uPaving','uHasPaving','uEarth',
+      ['uTile','uLakeLevel','uGrid','uParkRect','uParkCut','uSurface','uGrain','uWater','uPaving','uHasPaving','uEarth',
         'uCityAppearance','uBeetleShadow']);
     cityGround.vao=gl.createVertexArray();
     const indices=ParkCity.terrainIndices(layer.terrainSide);
@@ -5141,6 +5175,7 @@
     gl.uniformMatrix4fv(shader.uView,false,view);gl.uniformMatrix4fv(shader.uProj,false,proj);
     gl.uniform1f(shader.uFogNear,fogNear);gl.uniform1f(shader.uFogFar,fogFar);gl.uniform1f(shader.uTime,time);
     gl.uniform4f(shader.uParkRect,rect.minX,rect.minZ,rect.maxX,rect.maxZ);
+    gl.uniform4fv(shader.uParkCut,city.parkCut||NO_PARK_CUT);
     const beetle=outing?.state.roadCars.find(vehicle=>vehicle.model==='beetle');
     gl.uniform4f(shader.uBeetleShadow,beetle?.x||0,beetle?.z||0,beetle?.heading||0,beetle?1:0);
     gl.uniform1i(shader.uSurface,0);
@@ -5217,7 +5252,7 @@
       loadImage('park/recorded-asphalt.webp').catch(function () { return null; }),
       loadImage('park/bark-relief.webp').catch(function () { return null; }),
       loadImage('park/woodland-floor.webp').catch(function () { return null; }),
-      fetch('park/city/manifest.json?v=14').then(r=>r.ok ? r.json() : null).catch(()=>null),
+      fetch('park/city/manifest.json?v=15').then(r=>r.ok ? r.json() : null).catch(()=>null),
     ]);
     if (res[4].version !== 2) throw new Error('Unsupported park stream manifest version');
     park = res[0];
@@ -5657,6 +5692,9 @@
     });
     if (city) {
       const cityPlaces=[{id:'city',name:'Мост к парку'},...city.streets];
+      if (city.startFor('city-kubanskaya-shore')) {
+        cityPlaces.push({id:'city-kubanskaya-shore',name:'Кубанская у Старой Кубани'});
+      }
       cityPlaces.forEach(({id,name})=>{
         const [x,z]=city.startFor(id);
         islandPlaces.push({id,name,color:'#f5bd77',x,z,city:true});

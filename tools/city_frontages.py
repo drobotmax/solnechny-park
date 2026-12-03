@@ -5,7 +5,7 @@ import math
 
 from shapely.geometry import LineString, Point
 
-from city_facades import BRICK, PANEL, PLASTER_HOUSE, CourtyardFacade, style_for, wall_frame
+from city_facades import BRICK, HOUSE, PANEL, PLASTER_HOUSE, CourtyardFacade, parts, style_for, wall_frame
 from city_scenes import box_part, frame
 from city_streets import joined_rings, ring, sign_panel
 
@@ -17,6 +17,107 @@ CHURCH = 294171544
 CHAPEL = 115371836
 PARISH_HALL = 294171548
 MEDIA_PLAZA = 37767199
+
+# The 45 complex has three matching beige towers, light slab edges and dark
+# window strips. Keep the two separate brick buildings at the lake distinct.
+KUBANSKAYA_BUILDINGS = {
+    171905772: ("45/3", (-610,-459), (163,139,112), (220,217,201), 3.08, .95),
+    172879226: ("45/2", (-550,-501), (163,139,112), (220,217,201), 3.08, .95),
+    172879227: ("45/1", (-498,-540), (163,139,112), (220,217,201), 3.08, .95),
+    158312856: ("47", (-482,-581), (188,157,127), (228,218,191), 3.12, .55),
+    292163344: ("52", (-369,-598), (192,156,120), (220,207,181), 2.98, .62),
+    1483263320: ("54", (-285,-625), (194,162,136), (227,216,185), 2.98, .61),
+    292163345: ("58", (-256,-511), (180,130,91), (223,211,182), 2.91, .86),
+    446077645: (None, None, (165,110,82), (221,208,186), 2.91, .86),
+}
+KUBANSKAYA_VENUES = (
+    (158312882, (-473,-591), "АРЕНА", "СПОРТКЛУБ", "institution", (130,76,56), 7.6, True),
+)
+
+KUBANSKAYA_HOUSES = (
+    ((196,170,130),(111,64,52)),
+    ((199,198,177),(86,97,103)),
+    ((193,146,108),(100,102,80)),
+    ((171,187,172),(85,99,86)),
+    ((210,201,181),(116,86,71)),
+)
+
+
+def kubanskaya_style(identity, tags, style):
+    profile = KUBANSKAYA_BUILDINGS.get(identity)
+    if profile:
+        _, _, wall, band, bay, _ = profile
+        roof = (102,94,83) if bay==3.08 else tuple(round(c*.68) for c in wall)
+        return replace(style, material=BRICK, wall=wall, roof=roof, bay=bay, pitched=False,
+                       balcony="enclosed")
+    if identity==158312882:
+        return replace(style, material=PLASTER_HOUSE, wall=(209,187,153), roof=(114,113,100),
+                       pitched=False, height=max(style.height,4.35), bay=3.0)
+    if tags.get("addr:street")=="Кубанская улица" and style.material in (HOUSE,PLASTER_HOUSE):
+        wall,roof=KUBANSKAYA_HOUSES[identity%len(KUBANSKAYA_HOUSES)]
+        return replace(style, wall=wall, roof=roof, bay=2.2+(identity%3)*.26)
+    return style
+
+
+def tower_bands(mesh, identity, footprint, area, terrain, style):
+    profile=KUBANSKAYA_BUILDINGS.get(identity)
+    if profile is None:
+        return
+    _,_,_,trim,_,balcony_scale=profile
+    origin=footprint.representative_point()
+    base=terrain.height(origin.x,origin.y)
+    if style.bay==3.08 and area.covers(origin):
+        top=base+style.height
+        corners=list(footprint.minimum_rotated_rectangle.exterior.coords)
+        a,b=max(zip(corners,corners[1:]),key=lambda edge:math.dist(*edge))
+        angle=math.atan2(b[1]-a[1],b[0]-a[0])
+        roof=frame(origin.x,top,origin.y,angle)
+        box_part(mesh,roof,-3.3,3.3,-.08,1.60,2.70,-2.70,(162,152,134),1)
+        for u in (-3.22,-1.60,0,1.60,3.22):
+            for v in (-2.62,2.62):
+                box_part(mesh,roof,u-.066,u+.066,1.57,2.74,v+.062,v-.062,trim,2)
+            box_part(mesh,roof,u-.062,u+.062,2.68,2.80,2.66,-2.66,trim,2)
+        for v in (-2.58,-.86,.86,2.58):
+            box_part(mesh,roof,-3.28,3.28,2.73,2.81,v+.05,v-.05,trim,2)
+    floor=style.height/style.floors
+    ring=list(footprint.exterior.coords)
+    for a,b in zip(ring,ring[1:]):
+        if math.dist(a,b)<2.2:
+            continue
+        length,normal,at=wall_frame(a,b)
+        edge=LineString((a,b))
+        for line in parts(edge.intersection(area),"LineString"):
+            lo,hi=sorted(edge.project(Point(p)) for p in (line.coords[0],line.coords[-1]))
+            if hi-lo<.08:
+                continue
+            for level in range(1,math.ceil(style.floors)):
+                y=base+floor*level
+                y2=y+(.15 if level>1 else .27)
+                mesh.quad([at(hi,y,.064),at(lo,y,.064),at(lo,y2,.064),at(hi,y2,.064)],normal,trim)
+            y=base+style.height
+            # The raised coping reads above the individual balcony stacks from the street.
+            box_part(mesh,at,lo,hi,y-.08,y+.43,.13,-.25,trim)
+            if length<7.6:
+                continue
+            bays=max(2,round(length/style.bay))
+            for i in range(1,bays-1):
+                if (i+identity)%4:
+                    continue
+                middle=(i+.5)*length/bays
+                if middle-1.10<lo or middle+1.10>hi:
+                    continue
+                for level in range(2,math.ceil(style.floors)):
+                    y=base+floor*level
+                    if y+.98>=base+style.height:
+                        break
+                    depth=.26+balcony_scale*.34
+                    width=min(1.05,.34*length/bays)
+                    box_part(mesh,at,middle-width,middle+width,y-.10,y+.05,depth,-.04,trim)
+                    glass=(86,110,119) if identity%2 else (99,128,134)
+                    box_part(mesh,at,middle-width,middle+width,y+.06,y+floor*.79,depth-.024,depth-.082,glass,3)
+                    for column in (middle-width,middle,middle+width):
+                        box_part(mesh,at,column-.032,column+.032,y+.055,y+floor*.80,depth,depth-.076,trim,1)
+
 
 # Storefront points follow mapped or documented businesses.
 # Facade materials, entrance placement and sign styling are approximations.
@@ -42,7 +143,7 @@ COURTYARD_SHOPS = (
     (237621527, (-920.4,-1745.9), "ЛОМБАРД-Л1", "", "pawn", (133,55,61), 6.0, False),
     (26942225, (-921.9,-1681.1), "КУБАНЬ КРЕДИТ", "БАНК", "bank", (48,76,108), 7.6, False),
 )
-SHOPS += COURTYARD_SHOPS
+SHOPS += COURTYARD_SHOPS + KUBANSKAYA_VENUES
 
 ARCHIVE_ROW, MEDIA_ROW, THEATRE_ROW = range(len(SHOPS),len(SHOPS)+3)
 ADDRESS_ROW = THEATRE_ROW+1
@@ -51,13 +152,14 @@ ADDRESSES = (
     (237621526, "130", (-984.8,-1704.9)),
     (26942225, "132", (-916.7,-1696.7)),
     (237621527, "134", (-912.0,-1739.4)),
-)
+) + tuple((identity, number, target) for identity,(number,target,*_) in KUBANSKAYA_BUILDINGS.items() if number)
 ENTRANCE_ROW = ADDRESS_ROW+len(ADDRESSES)
 FRONTAGE_SIGNS = [dict(name=name,crossStreet=sub,kind=kind) for _,_,name,sub,kind,*_ in SHOPS]+[
     dict(name="ГОСУДАРСТВЕННЫЙ АРХИВ",crossStreet="Ставропольская, 151А",kind="institution"),
     dict(name="МЕДИАПЛАЗА",crossStreet="ТОРГОВЫЙ КОМПЛЕКС",kind="mall"),
     dict(name="ПРЕМЬЕРА",crossStreet="КАССЫ  •  ВХОД",kind="theatre"),
-]+[dict(name=number,crossStreet="СЕЛЕЗНЁВА",kind="address") for _,number,_ in ADDRESSES]+[
+]+[dict(name=number,crossStreet="КУБАНСКАЯ" if identity in KUBANSKAYA_BUILDINGS else "СЕЛЕЗНЁВА",
+        kind="address") for identity,number,_ in ADDRESSES]+[
     dict(name=str(number),crossStreet="ПОДЪЕЗД",kind="entrance") for number in range(1,9)
 ]
 
@@ -89,7 +191,7 @@ COURTYARD_FACADES = {
 
 
 def frontage_style(identity, tags, area):
-    style = style_for(identity,tags,area)
+    style = kubanskaya_style(identity,tags,style_for(identity,tags,area))
     if identity in APARTMENT_PROFILES:
         material,wall,bay,balcony = APARTMENT_PROFILES[identity]
         return replace(style,material=material,wall=wall,bay=bay,balcony=balcony,
@@ -157,7 +259,7 @@ def shop_span(footprint, record, style):
 def frontage_entrances(identity, footprint, style, entrances):
     """Keep the original facade landings where a custom shop hasn't replaced them."""
     filtered = entrances.copy()
-    for record in COURTYARD_SHOPS:
+    for record in COURTYARD_SHOPS + KUBANSKAYA_VENUES:
         if record[0]!=identity:
             continue
         span = shop_span(footprint,record,style)

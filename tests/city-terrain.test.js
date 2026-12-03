@@ -2,13 +2,14 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const {gunzipSync} = require('node:zlib');
 const {test} = require('node:test');
-const {Elevation,terrainIndices,decode:decodeTile} = require('../park-city.js');
+const {World,Elevation,terrainIndices,decode:decodeTile} = require('../park-city.js');
 const ParkCityLife = require('../park-city-life.js');
 const meshFormat = require('../park-mesh-format.js');
 const {decode,pack,barkStride} = meshFormat;
 const manifest = require('../park/city/manifest.json');
 const park = require('../park/park.json');
 globalThis.ParkMeshFormat=meshFormat;
+globalThis.ParkStreaming=require('../park-streaming.js');
 
 function readTile(ix,iz) {
   const entry=manifest.tiles.find(item=>item.ix===ix&&item.iz===iz);
@@ -39,11 +40,46 @@ test('the baked ground has relief, identical shared edges, and a level connectio
     const left=3*(row*side+stepIndex),right=3*row*side;
     assert.deepEqual(first.subarray(left,left+3),second.subarray(right,right+3));
   }
-  for(let x=-480;x<450;x+=24) {
+  const [cutX,cutZ]=manifest.parkCut;
+  for(let x=cutX;x<450;x+=24) {
     assert.equal(floor.height(x,park.z0-1),0);
     assert.equal(floor.height(x,park.z0+1),0);
   }
+  for(let x=park.x0+4;x<cutX;x+=24) {
+    assert.equal(floor.height(x,cutZ-1),0);
+    assert.equal(floor.height(x,cutZ+1),0);
+  }
+  for(let z=park.z0+4;z<cutZ;z+=24) {
+    assert.equal(floor.height(cutX-1,z),0);
+    assert.equal(floor.height(cutX+1,z),0);
+  }
+  for (const delta of [-10,-1,0,1,10]) {
+    assert.equal(floor.height(cutX+20,cutZ+delta),0,'the retained park stays level across the extension of the cut');
+  }
+  assert.ok(floor.height(-480,park.z0)>4,'street has relief across the former park boundary');
   assert.ok(floor.height(18,-782)>4,'street climbs from the legacy park grade');
+});
+
+test('the Kubanskaya cut loads city collisions and older manifests keep park ownership',()=>{
+  const height=gunzipSync(fs.readFileSync(require.resolve('../park/city/'+manifest.elevation.src)));
+  const city=new World(manifest,park,height,()=>{},()=>{});
+  const legacy={...manifest};
+  delete legacy.parkCut;
+  const old=new World(legacy,park,height,()=>{},()=>{});
+  const [x,z]=manifest.starts['city-kubanskaya'];
+  assert.equal(city.isPark(x,z),false);
+  assert.equal(city.readyAt(x,z,1),false);
+  assert.equal(city.needsCheckpoint({x,z}),true);
+  assert.equal(old.isPark(x,z),true);
+  assert.equal(old.readyAt(x,z,1),true);
+  assert.equal(old.needsCheckpoint({x,z}),false);
+  const [edgeX,edgeZ]=manifest.parkCut;
+  assert.equal(city.isPark(edgeX+1,edgeZ-20),true);
+  assert.equal(city.isPark(edgeX+1,edgeZ-20,2),false);
+  assert.equal(city.readyAt(edgeX+1,edgeZ-20,2),false);
+  assert.equal(city.isPark(edgeX-20,edgeZ+1),true);
+  assert.equal(city.readyAt(edgeX-20,edgeZ+1,2),false);
+  assert.equal(city.readyAt(14,-390,2),true);
 });
 
 test('packed façades keep separate UVs when two wall bays share a vertex',()=>{
@@ -134,16 +170,17 @@ test('street appearance shares nonempty daylight shadows across tile boundaries'
   assert.ok(readTile(-3,-3).appearance.some((value,i)=>i%3===1 && value>128),'concrete footways');
 });
 
-test('both city districts have bounded moving trams, cars and pedestrians',()=>{
+test('city districts have bounded moving traffic and pedestrians on their mapped routes',()=>{
   const starts=new Map(Object.entries(manifest.starts));
   const life=ParkCityLife.create(manifest.districts,starts);
   assert.ok(life);
-  for (const {id} of manifest.streets) {
+  for (const [id,data] of Object.entries(manifest.districts)) {
     const [x,z]=starts.get(id);
     const first=life.frame(0,x,z), later=life.frame(1,x,z);
     assert.equal(first.district,id);
     assert.ok(first.actors.length<=20);
-    for (const type of ['tram','car','person']) {
+    const types=data.tracks.length ? ['tram','car','person'] : ['car','person'];
+    for (const type of types) {
       const before=first.actors.find(actor=>actor.type===type);
       assert.ok(before,`${id} includes a ${type}`);
       const after=later.actors.find(actor=>actor.id===before.id && actor.type===type);
@@ -152,6 +189,34 @@ test('both city districts have bounded moving trams, cars and pedestrians',()=>{
   }
   assert.deepEqual(life.frame(2,0,-451),{district:null,actors:[]});
   assert.equal(ParkCityLife.create(undefined,starts),null);
+});
+
+test('Kubanskaya keeps a through road and both walk starts open around the former park corner',()=>{
+  const {origin,pixels,size}=manifest,tiles=new Map();
+  function surface(x,z) {
+    const [ix,iz]=[Math.floor((x-origin[0])/size),Math.floor((z-origin[1])/size)],id=ix+','+iz;
+    if (!tiles.has(id)) tiles.set(id,readTile(ix,iz).cells);
+    const col=Math.floor((x-origin[0]-ix*size)*pixels/size), row=Math.floor((z-origin[1]-iz*size)*pixels/size);
+    return tiles.get(id)[row*pixels+col];
+  }
+  // OpenStreetMap ways 27089681 and 118473622 meet at the shore bend.
+  const road=[[-260.69,-659.53],[-275.11,-658.45],[-386.54,-631.37],[-459.01,-613.76],
+    [-484.1,-606.92],[-477.87,-575.48],[-470.99,-546.39],[-465.73,-534.31],[-453.64,-518.83],
+    [-443.72,-504.04],[-436.2,-489.82],[-434.29,-476.71],[-439.47,-470.96],[-502.27,-438.61],
+    [-775.16,-288.43],[-803.67,-273.54]];
+  for (let i=1;i<road.length;i++) {
+    const [x,z]=road[i-1],[u,v]=road[i],dx=u-x,dz=v-z,span=Math.hypot(dx,dz);
+    for(let d=0;d<span;d+=.6) {
+      for (const offset of [-.9,0,.9]) {
+        const px=x+(dx*d+dz*offset)/span,pz=z+(dz*d-dx*offset)/span;
+        assert.equal(surface(px,pz),3,`road at ${px}, ${pz}`);
+      }
+    }
+  }
+  for (const id of ['city-kubanskaya','city-kubanskaya-shore']) {
+    const [x,z]=manifest.starts[id];
+    assert.equal(surface(x,z),2);
+  }
 });
 
 test('the mapped MediaPlaza lot has distinct parking, traffic and parked-car cells',()=>{

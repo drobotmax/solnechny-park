@@ -1,4 +1,4 @@
-// City coordinates use the park's origin. The detailed park raster wins at overlaps.
+// The city shares the park's coordinate system and can replace a corner of its raster.
 (function (root) {
   'use strict';
   const WALK_MARGIN = 2;
@@ -90,6 +90,10 @@
       this.origin=origin;
       this.start=start;
       this.park={minX:park.x0,minZ:park.z0,maxX:park.x0+park.w*park.mpp,maxZ:park.z0+park.h*park.mpp};
+      const cut=manifest.parkCut;
+      if (cut !== undefined && (!Array.isArray(cut) || cut.length!==2 || !cut.every(Number.isFinite) ||
+          !inside(this.park,...cut) || cut[0]===park.x0 || cut[1]===park.z0)) throw new Error('Invalid city park cut');
+      this.parkCut=cut ? [park.x0,park.z0,...cut] : null;
       const [left,top,right,bottom]=limits;
       this.bounds={minX:origin[0]+left*size,minZ:origin[1]+top*size,
         maxX:origin[0]+right*size,maxZ:origin[1]+bottom*size};
@@ -108,7 +112,7 @@
         throw new Error('Invalid city street signs');
       }
       const placards=manifest.placards ?? [];
-      if (!Array.isArray(placards) || placards.length>40 ||
+      if (!Array.isArray(placards) || placards.length>64 ||
           placards.some(sign=>!sign || typeof sign.name!=='string' || typeof sign.crossStreet!=='string')) {
         throw new Error('Invalid city placards');
       }
@@ -145,14 +149,24 @@
       return found;
     }
 
-    isPark(x,z,radius=0) { return inside(this.park,x,z,radius); }
+    replacesPark(x,z) {
+      const cut=this.parkCut;
+      return !!cut && x>=cut[0] && z>=cut[1] && x<cut[2] && z<cut[3];
+    }
+
+    isPark(x,z,radius=0) {
+      return inside(this.park,x,z,radius) && !this.replacesPark(x-radius,z-radius);
+    }
     contains(x,z,radius=0) { return inside(this.bounds,x,z,radius); }
     startFor(id) { return this.starts.get(id); }
 
     required(x,z,radius) {
-      return this.nearby(x,z,radius).filter(tile =>
-        Math.max(x-radius,tile.x)<this.park.minX || Math.min(x+radius,tile.x+this.size)>=this.park.maxX ||
-        Math.max(z-radius,tile.z)<this.park.minZ || Math.min(z+radius,tile.z+this.size)>=this.park.maxZ);
+      return this.nearby(x,z,radius).filter(tile => {
+        const left=Math.max(x-radius,tile.x), top=Math.max(z-radius,tile.z);
+        const right=Math.min(x+radius,tile.x+this.size), bottom=Math.min(z+radius,tile.z+this.size);
+        return left<this.park.minX || right>=this.park.maxX || top<this.park.minZ || bottom>=this.park.maxZ ||
+          this.replacesPark(left,top);
+      });
     }
 
     readyAt(x,z,radius) {
@@ -275,6 +289,12 @@
       return mix(vec3(1.),vec3(.57,.64,.76),weight);
     }`;
 
+  const parkCutGLSL=`
+    uniform vec4 uParkCut;
+    bool insideRect(vec2 p,vec4 rect) {
+      return all(greaterThanEqual(p,rect.xy)) && all(lessThan(p,rect.zw));
+    }`;
+
   function groundFS(color,atmosphere) {
     return `#version 300 es
       precision highp float;
@@ -288,7 +308,7 @@
       uniform bool uHasPaving;
       uniform int uWater;
       uniform float uFogNear,uFogFar,uTime,uLight;
-      `+color+atmosphere+appearanceGLSL+`
+    `+color+atmosphere+appearanceGLSL+parkCutGLSL+`
       out vec4 o;
       vec3 landColor(int cell, vec2 p,vec4 grad) {
         if(cell==2){
@@ -360,7 +380,7 @@
       void main() {
         vec2 vXZ=vWorld.xz;
         vec4 grad=vec4(dFdx(vXZ),dFdy(vXZ));
-        if (all(greaterThanEqual(vXZ,uParkRect.xy)) && all(lessThan(vXZ,uParkRect.zw))) discard;
+        if (insideRect(vXZ,uParkRect) && !insideRect(vXZ,uParkCut)) discard;
         int cell=int(texture(uSurface,vUV).r*255.+.5);
         bool water=cell==4;
         if (water!=(uWater==1)) discard;
@@ -460,6 +480,6 @@
       return mix(wall,panel,detail*close*smoothstep(-.05,.14,uv.y));
     }`;
 
-  const api={World,Elevation,terrainIndices,decode,groundVS,groundFS,appearanceGLSL,facadeGLSL,signAtlas};
+  const api={World,Elevation,terrainIndices,decode,groundVS,groundFS,appearanceGLSL,parkCutGLSL,facadeGLSL,signAtlas};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.ParkCity=api;
 })(typeof window!=='undefined'?window:globalThis);
