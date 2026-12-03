@@ -5,6 +5,7 @@ const source=fs.readFileSync(require.resolve('../park.js'),'utf8');
 const physics=source.slice(source.indexOf('  function physics(dt)'),source.indexOf('  // --------------------------------------------------------------- bottles'));
 function setup(blockedAt=()=>false){
  const ctx={Math,game:{mode:'free'},car:{x:0,z:0,v:0,heading:0,steer:0,stamina:4,odo:0,wheelTravel:0},keys:{up:true},state:{speedMul:1},SURF:{2:[1,.5]},catAt:()=>2,blockedAt,cam:{},sfx:()=>{},ParkMeshes:{terrainHeight:()=>0},STAMINA:4,REGEN:.5,RUN:4,TURBO:7,REVERSE:1.8,PUSH:3.5,BRAKE:8,TURN_PIVOT:1.9,TURN_MAX:2.4};
+ ctx.terrainHeight=(x,z)=>ctx.ParkMeshes.terrainHeight(x,z);
  vm.createContext(ctx);vm.runInContext(physics,ctx);return ctx;
 }
 test('full obstruction stops stroller without reversing it',()=>{

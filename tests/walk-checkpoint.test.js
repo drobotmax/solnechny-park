@@ -109,6 +109,92 @@ test('a walking reload avoids invalid or blocked poses and bounds camera and obj
   assert.equal(play.outing.state.money,120);
 });
 
+test('a city checkpoint resumes next to a newly occupied parking space',()=>{
+  const saved={version:1,world:'city',mode:'walk',money:531,position:{x:-764.7,z:-1825,heading:1.04},
+    club:{version:1,owned:true,equipped:true,bearings:true}};
+  const bounds={minX:-2560,maxX:512,minZ:-2304,maxZ:768};
+  const play=open({blocked:(x,z)=>Math.abs(x+764.7)<=2.45 && Math.abs(z+1825)<=1.18});
+  assert(restore(play,saved,{bounds}));
+  const distance=Math.hypot(play.car.x-saved.position.x,play.car.z-saved.position.z);
+  assert.ok(distance>1.18 && distance<=4,'the saved walk stays in the same part of the city');
+  assert.equal(play.car.heading,saved.position.heading);
+  assert.equal(play.outing.state.money,531);
+  assert(play.outing.club.onSkates());
+  assert(!play.outing.walkBlocked(play.car.x,play.car.z));
+});
+
+test('city car and scooter checkpoints restore the same vehicle and wallet without charging',()=>{
+  const bounds={minX:-2560,maxX:512,minZ:-2304,maxZ:768};
+  const position={x:-105,z:-745,heading:.43};
+  for(const [mode,collection,money] of [['drive','roadCars',600],['scooter','scooters',565]]) {
+    const source=open({cityTransport:true});
+    const vehicle=source.outing.state[collection].find(item=>item.id==='bridge');
+    Object.assign(source.car,Outing.local(vehicle,vehicle.radius+.54,0));
+    source.outing.act();
+    assert.equal(source.outing.state.mode,mode);
+    const saved=read(source);
+    saved.position=position;
+    saved.world='city';
+    assert.deepEqual(saved.vehicle,{mode,id:'bridge'});
+    const resumed=open({cityTransport:true});
+    assert(restore(resumed,saved,{bounds}));
+    const fleet=resumed.outing.state[collection];
+    assert.equal(fleet.filter(item=>item.id==='bridge').length,1);
+    assert.equal(resumed.outing.state.vehicle,fleet.find(item=>item.id==='bridge'));
+    assert.equal(resumed.car.x,position.x);
+    assert.equal(resumed.car.z,position.z);
+    assert.equal(resumed.outing.state.money,money);
+  }
+});
+
+test('a park save made before the bridge car was parked resumes close by',()=>{
+  const world={cityTransport:true,blocked:(x,z)=>x>17 && x<20 && Math.abs(z+421)<1.5};
+  const play=open(world);
+  const vehicle=play.outing.state.roadCars.find(item=>item.id==='bridge');
+  const saved={version:1,mode:'walk',money:451,position:{x:vehicle.x,z:vehicle.z,heading:-.32}};
+  assert(play.outing.walkBlocked(vehicle.x,vehicle.z));
+  assert(restore(play,saved));
+  assert(!play.outing.walkBlocked(play.car.x,play.car.z));
+  assert(Math.hypot(play.car.x-vehicle.x,play.car.z-vehicle.z)<=4);
+  assert.equal(play.outing.state.money,451);
+  const reopened=open(world);
+  assert(restore(reopened,read(play)));
+  assert.equal(reopened.car.x,play.car.x);
+  assert.equal(reopened.car.z,play.car.z);
+});
+
+test('the Beetle resumes a drive by identity and a missing model falls back to walking',()=>{
+  const home=[-986.74,-1700.54,.4191];
+  const options={cityTransport:true,cityBeetle:home};
+  const bounds={minX:-2560,maxX:512,minZ:-2304,maxZ:768};
+  const play=open(options);
+  const beetle=play.outing.state.roadCars.find(vehicle=>vehicle.id==='beetle');
+  assert(play.outing.walkBlocked(home[0],home[1]));
+  Object.assign(play.car,Outing.local(beetle,-1.46,0));
+  assert.match(play.outing.prompt().label,/Жука/);
+  play.outing.act();
+  assert.equal(play.outing.state.vehicle,beetle);
+  assert.equal(play.outing.state.money,600);
+  const saved=read(play);
+  saved.position={x:-1035,z:-1768,heading:1.9};
+  saved.world='city';
+  assert.deepEqual(saved.vehicle,{mode:'drive',id:'beetle'});
+  const resumed=open(options);
+  assert(restore(resumed,saved,{bounds}));
+  assert.equal(resumed.outing.state.vehicle.id,'beetle');
+  assert.equal(resumed.car.x,saved.position.x);
+  assert(!resumed.outing.walkBlocked(home[0],home[1]));
+  assert(resumed.outing.walkBlocked(saved.position.x,saved.position.z));
+  resumed.outing.begin();
+  assert(resumed.outing.walkBlocked(home[0],home[1]));
+  const unavailable=open({cityTransport:true});
+  assert(restore(unavailable,saved,{bounds}));
+  assert.equal(unavailable.outing.state.mode,'walk');
+  assert.equal(unavailable.outing.state.vehicle,null);
+  assert(!unavailable.outing.walkBlocked(home[0],home[1]));
+  assert.equal(unavailable.outing.state.money,600);
+});
+
 test('paid wheeled transport restores directly, while explicit travel leaves it at home',()=>{
   const source=open(),bike=source.outing.state.bike;
   Object.assign(source.car,bike,{v:0});

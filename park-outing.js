@@ -14,6 +14,12 @@
   const HOT_DOG = 120, RIDE_TICKET = 80, TRAIN_TICKET = 60, CART_RENTAL = 100;
   const WALK_RADIUS = .29, CART_RADIUS = .59, CART_AXLE = .73;
   const WALK_SPEED = 2.4, SPRINT_SPEED = 4.9, WALK_ACCELERATION = 15, WALK_BRAKE = 28;
+  const landHandling = {
+    cart:{paved:7.4,rough:3.9,reverse:2.5,turn:1.75},
+    bike:{paved:5.8,rough:3.8,reverse:1.35,turn:2.1},
+    scooter:{paved:6.7,rough:2.8,reverse:1.28,turn:2.1},
+    car:{road:13.2,paved:5.8,rough:3.8,reverse:3.1,turn:1.21}
+  };
   const RIDE_TIME = 17, BITE_TIME = 2.2, ROUTE_REWARD = 250;
   const BOAT_CATCH_REWARD = 100, REEL_LIMIT = 15;
   const CHASE_TIME = 25, CHASE_REWARD = 80;
@@ -32,6 +38,25 @@
     { x:60.97,z:-157.35,heading:parkingHeading,model:'carYellow',color:'жёлтый' }
   ];
   const bicycle = { x:61.45,z:-154.89,heading:parkingHeading,kind:'bike',radius:.31,axle:.58,price:45 };
+  const scooterPrice = 35;
+  const transport = {
+    entrance:[12.3,-416.7,-.22],
+    scooters:[
+      {id:'park',x:62.4,z:-151.8,heading:.19,name:'Самокат у проката'},
+      {id:'bridge',x:7.8,z:-421.7,heading:-.22,name:'Самокат у моста'},
+      {id:'aivazovsky',x:-1706.1,z:-1211.7,heading:-.28,name:'Самокат у Айвазовского'},
+      {id:'selezneva',x:-893,z:-1741,heading:.38,name:'Самокат у Селезнёва'}
+    ],
+    cars:[
+      {id:'bridge',x:15.7,z:-421,heading:-.34,color:1,name:'Машина у моста'},
+      {id:'aivazovsky',x:-1744.8,z:-1200.1,heading:1.85,color:2,name:'Машина у Айвазовского'},
+      {id:'selezneva',x:-768.9,z:-1811,heading:-Math.PI/2,color:0,name:'Машина у «МедиаПлазы»'}
+    ],
+    // The park access road turns onto Tramvaynaya's south carriageway.
+    road:[[11,-423],[8.2,-434],[6.2,-442],[-11.7,-527],[-10.4,-539],[-9.8,-553],
+      [-5.6,-566],[2.4,-573.7],[8.6,-580],[13.2,-582.8],[29.5,-586.3],[47.4,-591.6],
+      [76,-602],[102,-611.5],[128,-620.7]]
+  };
   const shortPier = { landmark:[123.26,600.06], x:121.82, z:597.78, heading:2.08, length:4.65, width:1.75, rise:.18, ramp:1.35 };
   const dock = { x: 221.5, z: -241.0, heading: 1.23, length: 26.7, width: 2.4 };
   const sailing = {
@@ -63,7 +88,7 @@
   const fishingGround = { ...local(dock,0,-42), range:6, radius:.33 };
   const photoCourse = Photo.course(dock,fishingGround,local);
   const tours = Object.freeze({
-    rentals:[61.15,-168.15,3.33], boats:[dockTour.x,dockTour.z,dock.heading],
+    rentals:[61.15,-168.15,3.33], transport:transport.entrance, boats:[dockTour.x,dockTour.z,dock.heading],
     shore:[shore.x,shore.z,dock.heading], chase:[38.2,-331.83,6.03],
     safari:[39.8,-192.2,1.48], mushrooms:[114.25,189.4,-1.09], race:[66.4,-150.65,2.75],
     photo:[photoCourse.entrance.x,photoCourse.entrance.z,dock.heading],
@@ -146,7 +171,15 @@
       price:CART_RENTAL,travel:0,steer:0}));
     const cart = carts[0];
     const bike = {...bicycle,travel:0,steer:0};
-    const landVehicles = [...carts,bike];
+    const scooterHomes = world.parkScooters===false ? [] : transport.scooters.filter(home=>world.cityTransport || home.id==='park');
+    const carHomes = world.cityTransport ? [...transport.cars] : [];
+    if (world.cityTransport && world.cityBeetle) {
+      const [x,z,heading]=world.cityBeetle;
+      carHomes.push({id:'beetle',x,z,heading,model:'beetle',name:'«Жук»',radius:.81,axle:1.24});
+    }
+    const scooters = scooterHomes.map(home=>({...home,kind:'scooter',radius:.29,axle:.46,price:scooterPrice,travel:0,steer:0}));
+    const roadCars = carHomes.map(home=>({radius:.91,axle:1.24,...home,kind:'car',price:0,travel:0,steer:0}));
+    const landVehicles = [...carts,bike,...scooters,...roadCars];
     const vessels = [...berths,...entranceBerths].map(home => ({...home,home,travel:0,roll:0}));
     const guard = {...guardStart,travel:0,speed:0};
     const chase = {active:false,lead:0,remaining:0,wins:0};
@@ -164,7 +197,7 @@
     const state = { mode: 'walk', money: 600, caught: 0, hotDogs: 0, angle: 0, rideTime: 0, requestStop: false,
       fishTime: 0, biteAt: 0, snackTime: 0, snack:null, message: '', messageTime: 0,
       gaitPhase:0, sprinting:false, exhausted:false, skating:false, skateLean:0, skatePaved:false,
-      cart, carts, bike, vessels, vehicle:null, guard, chase, delivery, angling, hunt, race, raceCart, photo, visit };
+      cart, carts, bike, scooters, roadCars, vessels, vehicle:null, guard, chase, delivery, angling, hunt, race, raceCart, photo, visit };
     let walkVX = 0, walkVZ = 0;
     const club = Skating.create(actor,state,world,say,canStartChallenge);
     const rideGate = { x: ride.x, z: ride.z - 4.05 };
@@ -368,6 +401,8 @@
       angling.landed = false;
       carts.forEach((vehicle,i) => Object.assign(vehicle, parking[i], {travel:0,steer:0}));
       Object.assign(bike,bicycle,{travel:0,steer:0});
+      scooters.forEach((vehicle,i) => Object.assign(vehicle,scooterHomes[i],{travel:0,steer:0}));
+      roadCars.forEach((vehicle,i) => Object.assign(vehicle,carHomes[i],{travel:0,steer:0}));
       vessels.forEach(vessel => Object.assign(vessel,vessel.home,{travel:0,roll:0}));
       Object.assign(guard,guardStart,{travel:0,speed:0});
       Object.assign(chase,{active:false,lead:0,remaining:0,wins:0});
@@ -397,7 +432,8 @@
     }
 
     function walkBlocked(x, z, fromX, fromZ) {
-      return walkObstacle(x,z) || !!world.pedestrianBlocked?.(x,z,WALK_RADIUS,fromX,fromZ);
+      return walkObstacle(x,z) || !!world.pathBlocked?.(x,z,WALK_RADIUS,fromX,fromZ) ||
+        !!world.pedestrianBlocked?.(x,z,WALK_RADIUS,fromX,fromZ);
     }
 
     function landBlocked(vehicle, x, z, heading) {
@@ -477,18 +513,19 @@
     }
 
     function drive(dt, keys, speedMul) {
-      const vehicle = state.vehicle, biking = vehicle.kind === 'bike';
+      const vehicle = state.vehicle, handling=landHandling[vehicle.kind];
       const pedal = Number(keys.up || 0) - Number(keys.down || 0);
       const steering = Number(keys.right || 0) - Number(keys.left || 0);
       actor.steer = approach(actor.steer, steering, 6 * dt);
       const surface = world.surface(actor.x, actor.z);
       const paved = [2, 3, 9, 11].includes(surface);
-      const top = biking ? (paved ? 5.8 : 3.8) : (paved ? 7.4 : 3.9);
-      const target = pedal * (pedal < 0 ? (biking ? 1.35 : 2.5) : top * speedMul);
+      const road = surface===3 || surface===9;
+      const top = road && handling.road || (paved ? handling.paved : handling.rough);
+      const target = pedal * (pedal < 0 ? handling.reverse : top * speedMul);
       const slowing = actor.v * pedal < 0 || keys.down && keys.up;
       const rate = slowing ? 11 : pedal ? 4.5 : 4;
       actor.v = approach(actor.v, target, rate * dt);
-      const yaw = actor.heading + actor.steer * (biking ? 2.1 : 1.75) *
+      const yaw = actor.heading + actor.steer * handling.turn *
         Math.min(1, Math.abs(actor.v) / 1.4) * Math.sign(actor.v) * dt;
       if (yaw !== actor.heading && !landBlocked(vehicle,actor.x,actor.z,yaw)) actor.heading = yaw;
       const vx = Math.sin(actor.heading) * actor.v, vz = -Math.cos(actor.heading) * actor.v;
@@ -604,7 +641,7 @@
         }
       }
       if (state.vehicle === raceCart) driveRace(dt,keys);
-      else if (state.mode === 'drive' || state.mode === 'bike') drive(dt, keys, speedMul);
+      else if (state.mode === 'drive' || state.mode === 'bike' || state.mode === 'scooter') drive(dt, keys, speedMul);
       if (state.mode === 'sail') sail(dt,keys,speedMul);
     }
 
@@ -651,8 +688,11 @@
       const vehicle = state.vehicle;
       if (state.mode === 'attraction') return Venues.ridePose(visit.site,visit.time);
       if (state.mode === 'cafe') return visit.site.seat || null;
-      if (state.mode === 'drive') return {...local(vehicle,-.27,.21),heading:vehicle.heading,y:world.height(vehicle.x,vehicle.z) + .63};
+      if (state.mode === 'drive') return {...local(vehicle,-.27,.21),heading:vehicle.heading,
+        y:world.height(vehicle.x,vehicle.z) + (vehicle.kind==='car' ? .74 : .63)};
       if (state.mode === 'bike') return {...local(vehicle,0,.10),heading:vehicle.heading,y:world.height(vehicle.x,vehicle.z) + .92};
+      if (state.mode === 'scooter') return {...local(vehicle,0,.14),heading:vehicle.heading,
+        y:world.height(vehicle.x,vehicle.z)+1.04,standing:true};
       if (state.mode === 'sail') {
         const roll = vehicle.roll;
         return { ...local(vehicle, -Math.sin(roll) * vehicle.seat, .33),
@@ -912,6 +952,8 @@
       return [
         { id: 'drive', name: 'Прокат электромобилей', color: '#67d9e2', x: parking[0].x, z: parking[0].z },
         { id: 'bike', name: 'Велосипед', color: '#7ed691', x:bike.x, z:bike.z },
+        ...scooters.map(vehicle=>({id:'scooter-'+vehicle.id,name:vehicle.name,color:'#73d5b9',x:vehicle.x,z:vehicle.z,transport:true})),
+        ...roadCars.map(vehicle=>({id:'car-'+vehicle.id,name:vehicle.name,color:'#8ec2e2',x:vehicle.x,z:vehicle.z,transport:true})),
         ...vessels.map(vessel => ({id:vessel.kind,name:vessel.name,color:'#78cbff',...vessel.board})),
         { id: 'chase', name: 'Догонялки с охранником', color: '#ffad75', x:guard.x, z:guard.z },
         { id: 'mushrooms', name: 'Лесная корзинка', color: '#e2a769', ...Challenges.basket },
@@ -938,6 +980,8 @@
       const onTrain = trainStations[train.stopIndex] || [];
       const targets = [
         ...carts.map(vehicle => ({id:'drive',point:vehicle,range:2.45,vehicle})),
+        ...roadCars.map(vehicle=>({id:'drive',point:vehicle,range:3.05,vehicle})),
+        ...scooters.map(vehicle=>({id:'scooter',point:vehicle,range:1.8,vehicle})),
         { id:'bike',point:bike,range:1.65,vehicle:bike },
         ...vessels.map(vehicle => ({id:vehicle.kind,point:vehicle.board,range:1.46,vehicle})),
         { id: 'carousel', point: rideGate, range: 2.35 },
@@ -974,9 +1018,14 @@
         case 'drive': {
           const moving = Math.abs(actor.v) >= .35;
           if (state.vehicle === raceCart && moving) return null;
-          return {label:moving ? 'Останови машинку, чтобы выйти' : 'Выйти из машинки',disabled:moving};
+          const car = state.vehicle.kind==='car';
+          const label=state.vehicle.model==='beetle' ? 'Выйти из «Жука»' : car ? 'Выйти из машины' : 'Выйти из машинки';
+          const stopping=car ? 'Останови машину, чтобы выйти' : 'Останови машинку, чтобы выйти';
+          return {label:moving ? stopping : label,disabled:moving};
         }
         case 'bike': return { label: Math.abs(actor.v) < .35 ? 'Сойти с велосипеда' : 'Остановись, чтобы сойти', disabled: Math.abs(actor.v) >= .35 };
+        case 'scooter': return {label:Math.abs(actor.v)<.35 ? 'Завершить аренду самоката' : 'Остановись, чтобы сойти',
+          disabled:Math.abs(actor.v)>=.35};
         case 'sail':
           if (angling.phase === 'reeling') return {id:'stow-line', label:'Смотать леску'};
           if (angling.phase === 'waiting') return linePrompt();
@@ -1003,8 +1052,11 @@
         case 'skating-club':
         case 'skating-check':
         case 'skating-return': return {id,label:target.label};
-        case 'drive': return {id,vehicle,label:'Сесть в электромобиль · ' + vehicle.color + ' · ' + vehicle.price + ' ₽'};
+        case 'drive': return {id,vehicle,label:vehicle.model==='beetle' ? 'Сесть за руль «Жука»' :
+          vehicle.kind==='car' ? 'Сесть за руль машины' :
+          'Сесть в электромобиль · ' + vehicle.color + ' · ' + vehicle.price + ' ₽'};
         case 'bike': return {id,vehicle,label:'Взять велосипед · ' + vehicle.price + ' ₽'};
+        case 'scooter': return {id,vehicle,label:'Арендовать самокат · ' + vehicle.price + ' ₽'};
         case 'boat': return {id,vehicle,label:'Сесть в лодку · ' + vehicle.price + ' ₽'};
         case 'catamaran': return {id,vehicle,label:'Сесть на катамаран · ' + vehicle.price + ' ₽'};
         case 'chase': return {id,label:'Начать догонялки · ' + CHASE_TIME + ' с'};
@@ -1049,9 +1101,10 @@
           exitVenue();
           return;
         case 'drive':
-        case 'bike': {
+        case 'bike':
+        case 'scooter': {
           const vehicle = state.vehicle;
-          const exits = [1,-1].flatMap(sign => [0,-.7,.72].map(back => local(vehicle,sign * (vehicle.radius + .54),back)));
+          const exits = vehicleExits(vehicle);
           if (exitAt(exits,vehicle.heading) && vehicle === raceCart) cancelRace();
           return;
         }
@@ -1082,13 +1135,14 @@
         case 'skating-check':
         case 'skating-return': club.check(action.id); break;
         case 'drive':
-        case 'bike': {
+        case 'bike':
+        case 'scooter': {
           const vehicle = action.vehicle;
           if (landBlocked(vehicle,vehicle.x,vehicle.z,vehicle.heading)) {
             say('Транспорт заблокирован');
             return;
           }
-          if (pay(vehicle.price)) {
+          if (!vehicle.price || pay(vehicle.price)) {
             change(action.id,vehicle,vehicle);
             world.playSound?.('board');
           }
@@ -1194,12 +1248,18 @@
       const vehicle=state.vehicle;
       if (state.mode==='sail') return {mode:'sail',index:vessels.indexOf(vehicle)};
       if (state.mode==='bike') return {mode:'bike',index:0};
+      if (state.mode==='scooter' || vehicle?.kind==='car') return {mode:state.mode,id:vehicle.id};
       if (state.mode==='drive' && vehicle!==raceCart) return {mode:'drive',index:carts.indexOf(vehicle)};
       return null;
     }
 
     function vehicleAtCheckpoint(saved) {
-      if (!saved || !Number.isInteger(saved.index) || saved.index<0) return null;
+      if (!saved) return null;
+      if (typeof saved.id==='string') {
+        const vehicles=saved.mode==='scooter' ? scooters : saved.mode==='drive' ? roadCars : [];
+        return vehicles.find(vehicle=>vehicle.id===saved.id);
+      }
+      if (!Number.isInteger(saved.index) || saved.index<0) return null;
       if (saved.mode==='sail') return vessels[saved.index];
       if (saved.mode==='drive') return carts[saved.index];
       return saved.mode==='bike' && saved.index===0 ? bike : null;
@@ -1221,6 +1281,10 @@
     function checkpointFallback(mode,saved) {
       const vehicle=vehicleAtCheckpoint(saved);
       if (vehicle?.board) return {...vehicle.board,heading:vehicle.heading};
+      if (vehicle?.kind==='car' || vehicle?.kind==='scooter') {
+        const nearby=vehicleExits(vehicle).find(p=>!walkBlocked(p.x,p.z));
+        return {...(nearby || local(vehicle,vehicle.radius+.54,.25)),heading:vehicle.heading};
+      }
       if (vehicle) return {...local(vehicle,.85,.25),heading:vehicle.heading};
       if (mode==='fish') return {...cast,heading:dock.heading};
       if (mode==='carousel') return {...rideGate,heading:0};
@@ -1236,6 +1300,11 @@
       if (walkBlocked(pose.x,pose.z)) return false;
       change('walk',pose);
       return true;
+    }
+
+    function vehicleExits(vehicle) {
+      const sides=vehicle.model==='beetle' ? [-1,1] : [1,-1];
+      return sides.flatMap(sign=>[0,-.7,.72].map(back=>local(vehicle,sign*(vehicle.radius+.54),back)));
     }
 
     function trainObstacles() {
@@ -1268,7 +1337,7 @@
     return Math.abs(across) < 2.05 && along > -1 && along < dock.length;
   }
 
-  const api = { create, start, local, shortPier, pierDeckHeight, dockPlantClearance, oarPose, parking, bicycle, tours, dock, berths, entranceBerths, fishingGround, photoCourse, dockHeight, clearsTree,
+  const api = { create, start, local, shortPier, pierDeckHeight, dockPlantClearance, oarPose, parking, bicycle, transport, tours, dock, berths, entranceBerths, fishingGround, photoCourse, dockHeight, clearsTree,
     cameraClearance, stops, CART_AXLE };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ParkOuting = api;

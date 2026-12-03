@@ -3,11 +3,12 @@ const assert = require('node:assert/strict');
 const Outing = require('../park-outing.js');
 const Train = require('../park-avenue-train.js');
 
-function game() {
+function game(options={}) {
   const actor = {odo:0,stamina:4}, rules = {denyExit:false};
   const outing = Outing.create(actor,Train.make(),{cx:36,cz:-375},{
     blocked:() => rules.denyExit, height:() => 0, surface:() => 3, changed:() => {},
-    water:(x,z,radius) => x - radius > 236 && x + radius < 286 && z - radius > -290 && z + radius < -230
+    water:(x,z,radius) => x - radius > 236 && x + radius < 286 && z - radius > -290 && z + radius < -230,
+    ...options
   });
   outing.begin();
   return {actor,outing,rules};
@@ -57,6 +58,52 @@ test('the parked fleet stays clear of the full train route', () => {
       }
     }
   }
+});
+
+test('a scooter charges once, parks where it stops and respects a blocked pickup',()=>{
+  const {actor,outing,rules}=game({cityTransport:true});
+  const scooter=outing.state.scooters.find(vehicle=>vehicle.id==='bridge');
+  Object.assign(actor,Outing.local(scooter,1,0));
+  assert.equal(outing.prompt().id,'scooter');
+  rules.denyExit=true;
+  outing.act();
+  assert.equal(outing.state.mode,'walk');
+  assert.equal(outing.state.money,600);
+  rules.denyExit=false;
+  outing.act();
+  assert.equal(outing.state.mode,'scooter');
+  assert.equal(outing.state.vehicle,scooter);
+  assert.equal(outing.state.money,565);
+  const before=pose(scooter);
+  for(let i=0;i<240;i++) outing.motion(1/120,{up:true},0,1,4);
+  assert(actor.v>6 && Math.hypot(scooter.x-before.x,scooter.z-before.z)>6);
+  outing.act();
+  assert.equal(outing.state.vehicle,scooter);
+  actor.v=0;
+  const stop=pose(scooter);
+  outing.act();
+  assert.equal(outing.state.mode,'walk');
+  assert.deepEqual(pose(scooter),stop);
+  assert(!outing.walkBlocked(actor.x,actor.z));
+  assert.equal(outing.state.money,565);
+});
+
+test('a full-size city car drives and can be reboarded for free',()=>{
+  const {actor,outing}=game({cityTransport:true});
+  const car=outing.state.roadCars.find(vehicle=>vehicle.id==='selezneva');
+  Object.assign(actor,Outing.local(car,1.64,0));
+  assert.equal(outing.prompt().vehicle,car);
+  outing.act();
+  assert.equal(outing.state.mode,'drive');
+  assert.equal(outing.state.vehicle,car);
+  for(let i=0;i<380;i++) outing.motion(1/120,{up:true},0,1,4);
+  assert(actor.v>12);
+  actor.v=0;
+  outing.act();
+  assert.equal(outing.state.mode,'walk');
+  outing.act();
+  assert.equal(outing.state.vehicle,car);
+  assert.equal(outing.state.money,600);
 });
 
 test('both boats stay in water and a blocked dock return keeps the complete ride state', () => {

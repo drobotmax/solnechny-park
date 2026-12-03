@@ -79,6 +79,7 @@
   #outingReel progress { width: 100%; height: 10px; accent-color: #87bd8b; }
   #outingTension.high { accent-color: #ef795e; }
   #outingArrow { display: inline-block; margin-right: 4px; color: #f4d082; }
+  #outingArrow[hidden] { display: none; }
   #outingPrompt { position: fixed; left: 50%; transform: translateX(-50%); bottom: 61px; z-index: 6;
     display: grid; justify-items: center; gap: 7px; width: max-content; max-width: calc(100vw - 32px); pointer-events: none; }
   #outingPrompt[hidden] { display: none; }
@@ -115,7 +116,7 @@
   body.calibration #status, body.calibration #grain,
   body.calibration #visitDetails { display: none; }
 </style>
-<link rel="stylesheet" href="park-menu.css?v=20261202-skate-menu">
+<link rel="stylesheet" href="park-menu.css?v=20261202-city-districts">
 <link rel="stylesheet" href="park-photo.css?v=20261201-living-park">
 <link rel="stylesheet" href="park-world.css?v=20261130-controls">
 </head>
@@ -295,6 +296,7 @@
       <button type="button" data-menu-view="controls" aria-controls="menuControls" aria-pressed="false">Управление</button>
     </nav>
     <div id="status" role="status">Загрузка…</div>
+    <button id="cancelCityLoad" type="button" hidden>Отменить загрузку</button>
     <section id="menuHome">
       <h1 id="title">Солнечный остров</h1>
       <p id="padMenuHint" hidden>Крестовина — выбор · A / × — подтвердить · B / ○ — назад</p>
@@ -336,10 +338,17 @@
           </div>
           <div class="menu-destinations">
             <button type="button" data-start-tour="skating" data-route-tags="activity places" data-route-terms="роллер-клуб ролики прокат слалом подшипники конусы" data-game-start disabled><strong>Роллер-клуб</strong><span>Ролики и слалом</span></button>
+            <button type="button" id="cityTour" data-city-tour data-start-tour="city" data-route-tags="places" data-route-terms="город трамвайная ставропольская селезнёва выезд кварталы" data-game-start disabled hidden><strong>Из парка в город</strong><span>К Трамвайной улице от моста</span></button>
+            <button type="button" data-city-tour data-start-tour="transport" data-route-tags="activity places" data-route-terms="самокат машина авто транспорт прокат мост въезд город" data-game-start disabled hidden><strong>Транспорт у моста</strong><span>Самокат и машина для поездки в город</span></button>
+            <button type="button" data-city-tour data-start-tour="city-aivazovsky" data-route-tags="places" data-route-terms="город айвазовского ставропольская квартал ролики" data-game-start disabled hidden><strong>Айвазовского</strong><span>Старт у Ставропольской</span></button>
+            <button type="button" data-city-tour data-start-tour="city-selezneva" data-route-tags="places" data-route-terms="город селезнёва селезнева стасова квартал ролики" data-game-start disabled hidden><strong>Селезнёва</strong><span>Старт у перехода возле Стасова</span></button>
+            <button type="button" data-city-tour data-start-tour="city-selezneva-beetle" data-route-tags="places" data-route-terms="селезнёва селезнева 130 двор фольксваген жук beetle" data-game-start disabled hidden><strong>Селезнёва, 130</strong><span>Двор с красным «Жуком»</span></button>
+            <button type="button" data-city-tour data-start-tour="city-kubanskaya" data-route-tags="places" data-route-terms="город кубанская черёмушки черемушки ставропольская 45 арена" data-game-start disabled hidden><strong>Кубанская</strong><span>У высоток возле Ставропольской</span></button>
+            <button type="button" data-city-tour data-start-tour="city-kubanskaya-shore" data-route-tags="places" data-route-terms="кубанская старая кубань берег частный сектор" data-game-start disabled hidden><strong>Кубанская у Старой Кубани</strong><span>Частные дома у озера</span></button>
             <button type="button" data-start-tour="safari" data-route-tags="nature places" data-route-terms="сафари зоопарк звери доставка" data-game-start disabled><strong>Сафари</strong><span>Доставка у зоопарка</span></button>
             <button type="button" data-start-tour="feeding" data-route-tags="nature activity" data-route-terms="слоны кормление фото фотография зоопарк" data-game-start disabled><strong>Кормление слона</strong><span>Снимок у вольера</span></button>
             <button type="button" data-start-tour="evening" data-route-tags="water places" data-route-terms="река закат хуторок прогулка" data-game-start disabled><strong>Вечер у воды</strong><span>От «Хуторка» к причалу</span></button>
-            <button type="button" data-start-tour="rentals" data-route-tags="activity places" data-route-terms="прокат машина велосипед машинки" data-game-start disabled><strong>Прокат</strong><span>Машинки и велосипед</span></button>
+            <button type="button" data-start-tour="rentals" data-route-tags="activity places" data-route-terms="прокат машина велосипед машинки самокат" data-game-start disabled><strong>Прокат</strong><span>Машинки, велосипед и самокат</span></button>
             <button type="button" data-start-tour="boats" data-route-tags="water activity" data-route-terms="рыбалка лодка весла катамаран" data-game-start disabled><strong>Причал</strong><span>Лодка и катамаран</span></button>
             <button type="button" data-start-tour="catamarans" data-route-tags="water activity" data-route-terms="мост дом вверх дном катамараны" data-game-start disabled><strong>Катамараны у моста</strong><span>Стоянка у Дома вверх дном</span></button>
             <button type="button" data-start-tour="chase" data-route-tags="activity" data-route-terms="догонялки охранник бег" data-game-start disabled><strong>Догонялки</strong><span>Охранник · 25 секунд</span></button>
@@ -351,6 +360,10 @@
             <button type="button" data-start-tour="gallery" data-route-tags="activity places" data-route-terms="стрельба тир мишени" data-game-start disabled><strong>Тир</strong><span>Сбивай светящиеся мишени</span></button>
           </div>
           <p id="routeEmpty" role="status" hidden>Маршруты не найдены. Попробуй другой запрос.</p>
+          <p id="cityCredit" hidden>
+            <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>
+            · <a href="https://doi.org/10.5069/G9BV7DT1" target="_blank" rel="noopener">Рельеф GEDTM30</a>
+          </p>
           <button id="newWalk" type="button" data-game-start disabled hidden>Прогулка от входа</button>
         </div>
         <h2>С коляской</h2>
@@ -462,10 +475,10 @@
 <script src="park-venues.js?v=20261201-living-park"></script>
 <script src="park-survival.js?v=20261130-controls"></script>
 <script src="park-skating.js?v=20261202-slalom-retry"></script>
-<script src="park-outing.js?v=20261202-slalom-retry"></script>
+<script src="park-outing.js?v=20261203-beetle-drive"></script>
 <script src="park-opposite-bank.js?v=20261129-shore3"></script>
 <script src="park-visitor-model.js?v=20261201-park-polish"></script>
-<script src="park-outing-meshes.js?v=20261201-path-cleanup"></script>
+<script src="park-outing-meshes.js?v=20261203-city-transport"></script>
 <script src="park-island.js?v=20261202-shore-polish"></script>
 <script src="park-shore-roof.js?v=20261128-surfaces"></script>
 <script src="park-administration.js?v=20261128-surfaces"></script>
@@ -473,15 +486,17 @@
 <script src="park-planetarium.js?v=20261128-surfaces"></script>
 <script src="park-ferris.js?v=20261129-surfaces"></script>
 <script src="park-east-courts.js?v=20261128-layout4"></script>
-<script src="park-facades.js?v=20261129-surfaces"></script>
+<script src="park-facades.js?v=20261202-city-level"></script>
 <script src="park-polyfork-models.js?v=20261202-polyfork"></script>
 <script src="park-polyfork.js?v=20261202-polyfork"></script>
 <script src="park-meshes.js?v=20261202-polyfork"></script>
-<script src="park-mesh-format.js?v=20261201-packed-shore"></script>
+<script src="park-mesh-format.js?v=20261202-city-relief"></script>
 <script src="park-stroller.js?v=20261023-stroller1"></script>
 <script src="park-atmosphere.js?v=20261201-joined-shores"></script>
 <script src="park-performance.js?v=20261201-progression"></script>
-<script src="park-streaming.js?v=20261201-packed-shore"></script>
+<script src="park-streaming.js?v=20261202-city"></script>
+<script src="park-city.js?v=20261203-kubanskaya-courts"></script>
+<script src="park-city-life.js?v=20261203-district-details"></script>
 <script src="small-wildlife.js?v=20261201-park-polish"></script>
 <script src="park-audio.js?v=20261201-living-park"></script>
 <script src="park-gaussians.js?v=20261201-packed-shore"></script>
@@ -494,9 +509,9 @@
 <script src="park-surface-details.js?v=20261201-living-park"></script>
 <script src="park-skate-art.js?v=20261202-playability"></script>
 <script src="park-profile.js?v=20261201-progression"></script>
-<script src="park-walk-checkpoint.js?v=20261201-progression"></script>
+<script src="park-walk-checkpoint.js?v=20261203-city-transport"></script>
 <script src="park-journal.js?v=20261202-playability"></script>
 <script src="park-gamepad.js?v=20261201-gamepad"></script>
-<script src="park.js?v=20261202-slalom-retry-polyfork"></script>
+<script src="park.js?v=20261203-city-shore-polyfork"></script>
 </body>
 </html>

@@ -235,6 +235,33 @@
     for (const x of [-.15,.15]) g.box(x,.335,.09,.08,.035,.13,C.dark,7);
   }
 
+  function scooterDeck(g) {
+    const paint=[.21,.66,.57];
+    g.box(0,.154,.052,.245,.097,.795,paint,2);
+    g.box(0,.208,.060,.219,.026,.625,C.dark,7);
+    g.beam([0,.187,-.30],[0,.128,-.46],.046,paint,2);
+    g.beam([0,.157,.41],[0,.121,.46],.067,C.dark,2);
+    g.box(0,.253,.464,.11,.056,.195,C.dark,7);
+    g.box(0,.232,.560,.079,.023,.016,C.red,10);
+  }
+
+  function scooterSteering(g) {
+    const paint=[.21,.66,.57], metal=[.67,.73,.68];
+    for (const x of [-.057,.057]) g.beam([x,.101,0],[x,.275,0],.024,metal,2,6);
+    g.beam([0,.239,.01],[0,1.083,.177],.034,paint,2,8);
+    g.beam([-.235,1.070,.183],[.235,1.070,.183],.018,metal,2,6);
+    g.box(0,1.087,.178,.10,.043,.115,C.dark,7);
+    g.box(0,1.038,.111,.077,.046,.039,C.white,10);
+    for (const x of [-.210,.210]) g.box(x,1.071,.184,.146,.039,.037,C.dark,7);
+  }
+
+  function scooterWheel(g) {
+    const rubber=[.102,.115,.111], hub=[.54,.59,.56];
+    g.beam([-.039,0,0],[.039,0,0],.127,rubber,1,12);
+    g.beam([-.048,0,0],[.048,0,0],.058,hub,2,12);
+    for (const x of [-.042,.042]) g.box(x,0,0,.012,.17,.020,hub,2);
+  }
+
   function cyclingLeg(g) {
     g.beam([0,0,0],[0,-.31,-.24],.071,C.jeans,7,6);
     g.beam([0,-.31,-.24],[0,-.57,-.045],.058,C.jeans,7,6);
@@ -724,7 +751,8 @@
   }
 
   function models(Geometry, wheel) {
-    const shapes = {body,arm,leg,thigh,shin,walkingShoe,seatedLegs,bicycle,cyclingLeg,rowboat,rowOarLeft:g=>rowOar(g,-1),rowOarRight:g=>rowOar(g,1),catamaran,
+    const shapes = {body,arm,leg,thigh,shin,walkingShoe,seatedLegs,bicycle,cyclingLeg,scooterDeck,scooterSteering,scooterWheel,
+      rowboat,rowOarLeft:g=>rowOar(g,-1),rowOarRight:g=>rowOar(g,1),catamaran,
       catamaranBlue:g=>rentalCatamaran(g,true),catamaranWhite:g=>rentalCatamaran(g,false),fishingBuoy,hotDog,orderBox,rod,line,float,ripple,
       mushroomPatch,mushroomBasket,raceSign,raceGate,raceFinish:g=>raceGate(g,true),photoStation,
       ridePod,cafeCup,cafeBun,cafeMeal,infectedDog,infectedBird,infectedWing,

@@ -13,8 +13,9 @@
       size: new Float32Array(bytes.buffer, bytes.byteOffset + 16 + n * 16, n),
       length: v.getFloat32(8, true), width: v.getFloat32(12, true)};
   }
-  function Stream(entries, load, release, concurrency) {
+  function Stream(entries, load, release, concurrency, candidates) {
     this.entries = entries; this.load = load; this.release = release;
+    this.candidates = candidates;
     this.limit = concurrency || 2; this.resident = new Map(); this.pending = new Map();
     this.loaded=0; this.evicted=0; this.points=0; this.failed = new Map(); this.x = 0; this.z = 0; this.radius = 0;
   }
@@ -28,7 +29,8 @@
     this.pending.forEach(function (item) {
       if (self.distance(item.entry)>radius+96) item.controller.abort();
     });
-    var wanted=this.entries.filter(function (e) {
+    var nearby=this.candidates ? this.candidates(x,z,radius) : this.entries;
+    var wanted=nearby.filter(function (e) {
       return self.distance(e)<=radius && !self.resident.has(e.id) && !self.pending.has(e.id) && (self.failed.get(e.id)||0)<Date.now();
     }).sort(function (a,b) {return self.distance(a)-self.distance(b);});
     while(this.pending.size<this.limit && wanted.length) this.request(wanted.shift());

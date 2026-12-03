@@ -50,6 +50,7 @@
 
   function entries(park, finishes, detailedIds, separateRoof) {
     const excluded=new Set(detailedIds), sectors=new Map();
+    const east=park.x0+park.w*park.mpp,south=park.z0+park.h*park.mpp;
     park.buildings.forEach((building,index)=>{
       if (excluded.has(index) || building.pts.length<3) return;
       const center=building.pts.reduce(([x,z],p)=>[x+p[0]/building.pts.length,z+p[1]/building.pts.length],[0,0]);
@@ -58,7 +59,8 @@
       const sector=sectors.get(id);
       for (const [x,z] of building.pts) sector.loadRadius=Math.max(sector.loadRadius,Math.hypot(x-sector.cx,z-sector.cz));
       const [wall,roof]=finishes?.[index] || [DEFAULT_WALL,DEFAULT_ROOF];
-      sector.buildings.push({index,pts:building.pts,h:building.h,wall:wall.map(c=>c/255),roof:roof.map(c=>c/255),noRoof:index===separateRoof});
+      const street=building.h>=9 && building.pts.some(([x,z])=>x<park.x0||x>east||z<park.z0||z>south);
+      sector.buildings.push({index,pts:building.pts,h:building.h,wall:wall.map(c=>c/255),roof:roof.map(c=>c/255),street,noRoof:index===separateRoof});
     });
     const list=[...sectors.values()];
     if (park.approach?.alley?.length>=3) {
@@ -69,7 +71,7 @@
   }
 
   function shell(g,building) {
-    const p=boundary(building.pts), {h,wall,roof,noRoof}=building, sign=area(p)>0 ? 1 : -1;
+    const p=boundary(building.pts), {h,wall,roof,noRoof,street}=building, sign=area(p)>0 ? 1 : -1;
     const skirt=Math.min(.78,h), eave=Math.max(skirt,h-.15);
     const base=wall.map(c=>c*.68), trim=wall.map(c=>Math.min(1,c*1.12)), glass=wall.map(c=>c*.43);
     for (let i=0;i<p.length;i++) {
@@ -88,8 +90,21 @@
       face(0,len,eave,h,trim);
       for (let y=1.63;y<eave-.37;y+=3.2) {
         const top=Math.min(eave-.11,y+1.51);
+        if (street) face(0,len,y-.43,y-.35,base,1,.022);
         for (let offset=.28;offset+.52<len-.18;offset+=2.4) {
-          face(offset,Math.min(len-.18,offset+1.0),y,top,glass,3,.019);
+          const end=Math.min(len-.18,offset+1.0);
+          if (!street) {
+            face(offset,end,y,top,glass,3,.019);
+            continue;
+          }
+          const middle=(offset+end)*.5;
+          const window=Math.floor(offset/2.4)+Math.floor(y/3.2)+building.index;
+          const tint=window%5===0 ? [.33,.41,.42] : [.19,.30,.34];
+          face(offset-.085,end+.085,y-.08,top+.07,base,1,.025);
+          face(offset,end,y,top,trim,1,.04);
+          face(offset+.075,end-.075,y+.075,top-.08,tint,3,.055);
+          face(middle-.032,middle+.032,y,top,trim,1,.067);
+          face(offset-.10,end+.10,y-.10,y-.025,trim,1,.097);
         }
       }
     }

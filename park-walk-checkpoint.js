@@ -6,8 +6,10 @@
   const Venues = typeof module !== 'undefined' && module.exports ? require('./park-venues.js') : root.ParkVenues;
 
   const bounds={minX:-541.554,maxX:481.246,minZ:-607.097,maxZ:752.503};
-  const terminalModes=new Set(['walk','drive','bike','sail','train','carousel','attraction','cafe','gallery','fish']);
+  const terminalModes=new Set(['walk','drive','bike','scooter','sail','train','carousel','attraction','cafe','gallery','fish']);
   const deck=[[-.4,0],[.4,0],[0,-.4],[0,.4],[-.8,0],[.8,0],[0,-.8],[0,.8]];
+  const groundOffsets=[...deck,...[1.2,1.8,2.4,3.2,4].flatMap(radius=>
+    Array.from({length:8},(_,i)=>[radius*Math.cos(i*Math.PI/4),radius*Math.sin(i*Math.PI/4)]))];
   const number=(value, fallback=0, max=Number.MAX_SAFE_INTEGER)=>
     Number.isFinite(value) ? Math.max(0,Math.min(max,value)) : fallback;
   const count=(value,max)=>Math.floor(number(value,0,max));
@@ -78,10 +80,10 @@
     if (typeof data.top==='boolean') cam.top=data.top;
   }
 
-  function walkNear(outing,point,limits) {
+  function walkNear(outing,point,limits,offsets) {
     if (!point) return false;
     if (outing.restoreCheckpointWalk(point)) return true;
-    return deck.some(([x,z])=>{
+    return offsets.some(([x,z])=>{
       const pose=safePose({...point,x:point.x+x,z:point.z+z},limits);
       return pose && outing.restoreCheckpointWalk(pose);
     });
@@ -100,10 +102,12 @@
     if (restorePosition) {
       const pose=safePose(data.position,limits), fallback=safePose(data.fallback,limits);
       const mode=terminalModes.has(data.mode) ? data.mode : 'walk';
+      const nearCar=pose && s.roadCars?.some(vehicle=>Math.hypot(pose.x-vehicle.x,pose.z-vehicle.z)<3);
+      const offsets=data.world==='city' || nearCar ? groundOffsets : deck;
       const resumed=pose && data.vehicle?.mode===mode && outing.restoreCheckpointVehicle(data.vehicle,pose);
       if (!resumed) {
-        if (mode==='walk') walkNear(outing,pose,limits);
-        else if (!walkNear(outing,fallback,limits)) walkNear(outing,pose,limits);
+        if (mode==='walk') walkNear(outing,pose,limits,offsets);
+        else if (!walkNear(outing,fallback,limits,offsets)) walkNear(outing,pose,limits,offsets);
       }
       restoreCamera(cam,data.camera);
       environment.setNavigation?.(name(data.destination),Number.isInteger(data.eveningTurn) ?

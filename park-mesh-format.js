@@ -25,15 +25,18 @@
   function pack(source) {
     smooth(source);
     const lookup=new Map(),indices=new Uint32Array(source.n),vertices=[];
+    const uv=source.uv;
+    if(uv && uv.length!==source.n*2) throw new Error('Invalid mesh UV count');
     for(let i=0;i<source.n;i++) {
       const at=i*10,v=Array.from(source.data.subarray(at,at+10));
+      if(uv) v.push(uv[i*2],uv[i*2+1]);
       const key=v.join(',');let index=lookup.get(key);
       if(index===undefined) {index=vertices.length;lookup.set(key,index);vertices.push(v);}
       indices[i]=index;
     }
-    const hasBark=vertices.some(v=>v[9]===24),stride=hasBark?BARK_STRIDE:STRIDE;
+    const extended=!!uv||vertices.some(v=>v[9]===24),stride=extended?BARK_STRIDE:STRIDE;
     const bytes=new Uint8Array(HEADER+vertices.length*stride+indices.byteLength),view=new DataView(bytes.buffer);
-    view.setUint32(0,hasBark?BARK_MAGIC:MAGIC,true);view.setUint32(4,vertices.length,true);view.setUint32(8,indices.length,true);
+    view.setUint32(0,extended?BARK_MAGIC:MAGIC,true);view.setUint32(4,vertices.length,true);view.setUint32(8,indices.length,true);
     view.setUint32(12,source.forestLod?source.forestLod.trunkVertices:0,true);
     view.setFloat32(16,source.forestLod?source.forestLod.branchWidth:0,true);
     const center=source.center||[0,0,0];
@@ -45,7 +48,8 @@
       for(let axis=0;axis<3;axis++)view.setInt8(at+12+axis,Math.max(-127,Math.min(127,Math.round(v[3+axis]*127))));
       for(let axis=0;axis<3;axis++)view.setUint8(at+15+axis,Math.max(0,Math.min(255,Math.round(v[6+axis]*255))));
       view.setUint8(at+18,v[9]||0);
-      if(v[9]===24){view.setFloat32(at+20,v[6],true);view.setFloat32(at+24,v[7],true);}
+      if(uv){view.setFloat32(at+20,v[10],true);view.setFloat32(at+24,v[11],true);}
+      else if(v[9]===24){view.setFloat32(at+20,v[6],true);view.setFloat32(at+24,v[7],true);}
       const height=Math.max(0,Math.min(1,(v[1]-minY)/1.2));
       view.setUint8(at+19,Math.round(255*(.76+.24*height*height*(3-2*height))));
     });
