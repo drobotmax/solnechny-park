@@ -113,6 +113,11 @@
         throw new Error('Invalid city placards');
       }
       this.placards=[...this.streets,...placards];
+      const beetle=manifest.beetle;
+      this.beetle=beetle && Array.isArray(beetle.home) && beetle.home.length===3 &&
+        beetle.home.every(Number.isFinite) && this.contains(...beetle.home.slice(0,2),3) &&
+        /^beetle-body-[a-f0-9]{12}\.bin\.gz$/.test(beetle.body?.src || '') &&
+        /^beetle-wheel-[a-f0-9]{12}\.bin\.gz$/.test(beetle.wheel?.src || '') ? beetle : null;
       this.elevation=new Elevation(manifest.elevation,this.bounds,heightBytes);
       this.terrainSide=size/this.elevation.step+1;
       this.index=new Map();
@@ -207,7 +212,7 @@
     const rowHeight=Math.min(120,Math.floor(2048/Math.max(1,streets.length)));
     const colors={stop:'#275067',square:'#364a3c',facade:'#cecdbc',theatre:'#233342',
       cafe:'#424b3d',bakery:'#8e5662',pharmacy:'#286b4d',food:'#874731',shop:'#33465c',
-      institution:'#9c8b65',mall:'#2a617a',address:'#28506b',clinic:'#346d77',pawn:'#8e3039',bank:'#304d76'};
+      institution:'#9c8b65',mall:'#2a617a',address:'#28506b',entrance:'#25485a',clinic:'#346d77',pawn:'#8e3039',bank:'#304d76'};
     canvas.width=512;
     canvas.height=rowHeight*streets.length;
     ctx.textAlign='center';
@@ -226,7 +231,7 @@
       }
       ctx.fillStyle=kind==='facade'?'#514c3e':'#f8f6e8';
       ctx.translate(256,0);
-      const aspect=kind==='facade'?.14:kind==='theatre'?.26:kind==='address'?1.45:1;
+      const aspect=kind==='facade'?.14:kind==='theatre'?.26:kind==='address'?1.45:kind==='entrance'?1.9:1;
       ctx.scale(aspect,1);
       ctx.font=kind==='address'?'800 62px system-ui, sans-serif':kind==='facade'?
         '700 65px system-ui, sans-serif':'700 53px system-ui, sans-serif';
@@ -278,6 +283,7 @@
       in vec3 vWorld;
       in float vDepth;
       uniform vec4 uParkRect;
+      uniform vec4 uBeetleShadow;
       uniform sampler2D uSurface,uGrain,uPaving,uEarth,uCityAppearance;
       uniform bool uHasPaving;
       uniform int uWater;
@@ -368,6 +374,12 @@
           vec3 n=normalize(vec3(-vSlope.x,1.,-vSlope.y));
           c*=(.86+.15*max(0.,dot(n,uSunDirection)))*(.91+.14*skyNoise(vXZ*.21));
           c*=streetShade(appearance.b);
+          vec2 offset=vXZ-uBeetleShadow.xy;
+          if(uBeetleShadow.w>0. && dot(offset,offset)<6.){
+            vec2 side=vec2(cos(uBeetleShadow.z),sin(uBeetleShadow.z));
+            vec2 under=vec2(dot(offset,side)/.76,dot(offset,vec2(-side.y,side.x))/1.88);
+            c*=1.-.35*(1.-smoothstep(.56,1.13,dot(under,under)));
+          }
           if(textureSize(uCityAppearance,0).x==1 && cell!=5 && vDepth<48.){
             float contact=0.;
             for(int i=0;i<4;i++){

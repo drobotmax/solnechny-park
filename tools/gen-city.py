@@ -18,9 +18,10 @@ from shapely.geometry.polygon import orient
 from shapely.ops import polygonize, unary_union
 from shapely.strtree import STRtree
 from city_access import paved_links
+from city_beetle import bake_body, bake_wheel
 from city_facades import Mesh, bake_building, entrance_sites, number, parts, style_for
 from city_frontages import FRONTAGE_SIGNS, bake_frontage, frontage_entrances, frontage_style
-from city_public_realm import BEETLE_START, PublicRealm, mapped_parking, street_tree
+from city_public_realm import BEETLE_SITE, BEETLE_START, PublicRealm, mapped_parking, street_tree
 from city_scenes import CityScenes, PLACARDS, landmark_face
 from city_selezneva import SeleznevaCourts
 from city_shade import DaylightShade
@@ -368,7 +369,7 @@ def make_tiles(source, park_path, dem, out):
                         doors = frontage_entrances(identity,geometry,style,sites[index])
                         bake_building(mesh, geometry, clipped, area, terrain, tags, identity, doors, entrances_blocked_by, style)
                         landmark_face(mesh,identity,tags,geometry,area,len(STREET_NAMES),sign_rows,terrain)
-                        bake_frontage(mesh,identity,geometry,area,terrain,style,frontage_row_base,sign_rows)
+                        bake_frontage(mesh,identity,geometry,area,terrain,style,doors,frontage_row_base,sign_rows)
                 for index in sorted(marked_index.query(area,predicate="intersects")):
                     terrain_marking(mesh,marked[index].intersection(area),terrain)
                 for index in sorted(lane_index.query(area,predicate="intersects")):
@@ -404,11 +405,19 @@ def make_tiles(source, park_path, dem, out):
                                  mask=str(mask_source), mesh=str(mesh_source), uv=str(uv_source)))
         match_tile_edges(jobs,"paving",PIXELS,2)
         match_tile_edges(jobs,"appearance",SIZE,3)
+        beetle_jobs = []
+        for key,bake,radius in (("body",bake_body,2.42),("wheel",bake_wheel,.34)):
+            mesh = Mesh()
+            bake(mesh)
+            source_mesh = scratch/f"beetle-{key}"
+            if sys.byteorder != "little":
+                mesh.data.byteswap()
+            source_mesh.write_bytes(mesh.data.tobytes())
+            beetle_jobs.append(dict(id=key,mesh=str(source_mesh),radius=radius))
         job_file = scratch/"jobs.json"
-        job_file.write_text(json.dumps(jobs))
+        job_file.write_text(json.dumps(dict(tiles=jobs,beetle=beetle_jobs)))
         packer = Path(__file__).with_name("pack-city-tile.cjs")
-        packed = subprocess.check_output(["node", str(packer), str(job_file), str(out)], text=True)
-        tiles = json.loads(packed)
+        packed = json.loads(subprocess.check_output(["node", str(packer), str(job_file), str(out)], text=True))
     elevation = dict(step=STEP, cols=terrain.grid.shape[1], rows=terrain.grid.shape[0],
                      src=elevation_name, bytes=len(elevation_bytes), datum=round(terrain.datum,3))
     streets = [dict(id=key,name=name,crossStreet=cross_street) for key,(name,cross_street) in STREET_NAMES.items()]
@@ -418,8 +427,10 @@ def make_tiles(source, park_path, dem, out):
     manifest = dict(version=2, size=SIZE, pixels=PIXELS, origin=GRID, limits=LIMITS,
                     start=[4.5,-451,-0.22], starts=starts, streets=streets,
                     placards=placards, districts=districts,
-                    timestamp=timestamps["roads"], elevation=elevation, tiles=tiles)
+                    timestamp=timestamps["roads"], elevation=elevation, tiles=packed["tiles"],
+                    beetle=dict(home=BEETLE_SITE, **packed["beetle"]))
     (out/"manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False)+"\n")
+    tiles=packed["tiles"]
     print(f"{len(tiles)} tiles, {sum(t['bytes'] for t in tiles):,} bytes, "
           f"{len(inherited)} legacy buildings retained, {len(links)} entrance walkways")
     print(f"{len(marked)} marked crossings, {len(lane_dashes)} lane dashes, "

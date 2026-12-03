@@ -107,22 +107,11 @@ def bumper(mesh, at, end):
         panel(mesh, rings[index], at(0, .36, end*1.76), CHROME, 2)
 
 
-def bake_beetle(mesh, x, z, heading, terrain):
-    horizontal = frame(x, 0, z, heading)
-
-    def at(u, h, v):
-        px, _, pz = horizontal(u, 0, v)
-        return (px, terrain.height(px, pz)+h, pz)
-
+def bake_body(mesh):
+    at = frame(0, 0, 0, 0)
     body(mesh, at)
     for side in (-1, 1):
         for axle in (-1.20, 1.20):
-            def wheel(d, h, v):
-                return at(side*(.776+d), .292+h, axle+v)
-
-            round_part(mesh, wheel, .290, .176, RUBBER)
-            round_part(mesh, lambda d,h,v: wheel(d+.006,h,v), .174, .014, (157, 167, 170), 2)
-            round_part(mesh, lambda d,h,v: wheel(d+.027,h,v), .108, .025, CHROME, 2)
             fender(mesh, at, side, axle)
         edge = sorted((side*.55, side*.735))
         box_part(mesh, at, *edge, .227, .271, .79, -.79, RUBBER)
@@ -141,3 +130,13 @@ def bake_beetle(mesh, x, z, heading, terrain):
             round_part(mesh, lambda d,h,u: lamp(d+.025,h,u), radius*.83, .020, lens, 2)
     for end in (-1, 1):
         bumper(mesh, at, end)
+
+
+def bake_wheel(mesh):
+    # The origin sits on the axle, halfway through the tire.
+    def at(d,h,v):
+        return (.088+d,h,-v)
+
+    round_part(mesh, at, .290, .176, RUBBER)
+    round_part(mesh, lambda d,h,v: at(d+.006,h,v), .174, .014, (157, 167, 170), 2)
+    round_part(mesh, lambda d,h,v: at(d+.027,h,v), .108, .025, CHROME, 2)

@@ -172,9 +172,13 @@
     const cart = carts[0];
     const bike = {...bicycle,travel:0,steer:0};
     const scooterHomes = world.parkScooters===false ? [] : transport.scooters.filter(home=>world.cityTransport || home.id==='park');
-    const carHomes = world.cityTransport ? transport.cars : [];
+    const carHomes = world.cityTransport ? [...transport.cars] : [];
+    if (world.cityTransport && world.cityBeetle) {
+      const [x,z,heading]=world.cityBeetle;
+      carHomes.push({id:'beetle',x,z,heading,model:'beetle',name:'«Жук»',radius:.81,axle:1.24});
+    }
     const scooters = scooterHomes.map(home=>({...home,kind:'scooter',radius:.29,axle:.46,price:scooterPrice,travel:0,steer:0}));
-    const roadCars = carHomes.map(home=>({...home,kind:'car',radius:.91,axle:1.24,price:0,travel:0,steer:0}));
+    const roadCars = carHomes.map(home=>({radius:.91,axle:1.24,...home,kind:'car',price:0,travel:0,steer:0}));
     const landVehicles = [...carts,bike,...scooters,...roadCars];
     const vessels = [...berths,...entranceBerths].map(home => ({...home,home,travel:0,roll:0}));
     const guard = {...guardStart,travel:0,speed:0};
@@ -1015,7 +1019,7 @@
           const moving = Math.abs(actor.v) >= .35;
           if (state.vehicle === raceCart && moving) return null;
           const car = state.vehicle.kind==='car';
-          const label=car ? 'Выйти из машины' : 'Выйти из машинки';
+          const label=state.vehicle.model==='beetle' ? 'Выйти из «Жука»' : car ? 'Выйти из машины' : 'Выйти из машинки';
           const stopping=car ? 'Останови машину, чтобы выйти' : 'Останови машинку, чтобы выйти';
           return {label:moving ? stopping : label,disabled:moving};
         }
@@ -1048,7 +1052,8 @@
         case 'skating-club':
         case 'skating-check':
         case 'skating-return': return {id,label:target.label};
-        case 'drive': return {id,vehicle,label:vehicle.kind==='car' ? 'Сесть за руль машины' :
+        case 'drive': return {id,vehicle,label:vehicle.model==='beetle' ? 'Сесть за руль «Жука»' :
+          vehicle.kind==='car' ? 'Сесть за руль машины' :
           'Сесть в электромобиль · ' + vehicle.color + ' · ' + vehicle.price + ' ₽'};
         case 'bike': return {id,vehicle,label:'Взять велосипед · ' + vehicle.price + ' ₽'};
         case 'scooter': return {id,vehicle,label:'Арендовать самокат · ' + vehicle.price + ' ₽'};
@@ -1298,7 +1303,8 @@
     }
 
     function vehicleExits(vehicle) {
-      return [1,-1].flatMap(sign=>[0,-.7,.72].map(back=>local(vehicle,sign*(vehicle.radius+.54),back)));
+      const sides=vehicle.model==='beetle' ? [-1,1] : [1,-1];
+      return sides.flatMap(sign=>[0,-.7,.72].map(back=>local(vehicle,sign*(vehicle.radius+.54),back)));
     }
 
     function trainObstacles() {

@@ -168,7 +168,7 @@ test('the mapped MediaPlaza lot has distinct parking, traffic and parked-car cel
   assert.equal(cell(-778.8,-1825),3,'original road keeps its surface');
 });
 
-test('the Beetle at Selezneva 130 leaves its courtyard drive clear',()=>{
+test('the Beetle model fits a driveable parking space at Selezneva 130',()=>{
   const {size,pixels,origin}=manifest;
   const ix=-2,iz=-3;
   const tile=readTile(ix,iz);
@@ -179,13 +179,27 @@ test('the Beetle at Selezneva 130 leaves its courtyard drive clear',()=>{
     return tile.cells[row*pixels+col];
   }
   const [x,z,heading]=manifest.starts['city-selezneva-beetle'];
+  const [bx,bz]=manifest.beetle.home;
   assert.equal(cell(x,z),3);
-  assert.equal(cell(-986.74,-1700.54),13);
+  assert.equal(cell(bx,bz),9,'the parked body is a vehicle, not permanent solid ground');
   assert.equal(cell(-988.99,-1701.54),9);
   assert.equal(cell(-984.74,-1699.31),5);
   assert.notEqual(cell(-983.1,-1707.91),13,'north entrance remains open');
   assert.notEqual(cell(-989.63,-1693.24),13,'south entrance remains open');
-  assert.ok(Math.abs(heading-Math.atan2(-986.74-x,z+1700.54))<.26);
+  assert.ok(Math.abs(heading-Math.atan2(bx-x,z-bz))<.26);
+  for(const name of ['body','wheel']) {
+    const {src,bytes}=manifest.beetle[name];
+    const file=fs.readFileSync(require.resolve('../park/city/'+src));
+    assert.equal(file.byteLength,bytes);
+    const mesh=decode(gunzipSync(file));
+    assert.ok(mesh.vertexCount>60 && mesh.n>0);
+    assert.deepEqual([mesh.center[0],mesh.center[2]],[0,0]);
+    const vertices=new DataView(mesh.data.buffer,mesh.data.byteOffset,mesh.data.byteLength);
+    for(let i=0;i<mesh.vertexCount;i++) {
+      const offset=i*mesh.vertexStride;
+      assert.ok(Math.hypot(...[0,4,8].map(axis=>vertices.getFloat32(offset+axis,true)))<=mesh.radius);
+    }
+  }
 });
 
 test('Selezneva courtyard sidewalks cross tile seams and leave the drive and parking open',()=>{
@@ -216,6 +230,5 @@ test('Selezneva courtyard sidewalks cross tile seams and leave the drive and par
   }
   assert.equal(surface(-950,-1758.2),2,'shops have a paved frontage');
   assert.equal(surface(-990,-1705.27),3,'player starts on an open driveway');
-  assert.equal(surface(-986.74,-1700.54),13,'Beetle collision remains solid');
   assert.equal(surface(-988.99,-1701.54),9,'parking approach remains open');
 });

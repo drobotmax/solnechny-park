@@ -163,6 +163,38 @@ test('a park save made before the bridge car was parked resumes close by',()=>{
   assert.equal(reopened.car.z,play.car.z);
 });
 
+test('the Beetle resumes a drive by identity and a missing model falls back to walking',()=>{
+  const home=[-986.74,-1700.54,.4191];
+  const options={cityTransport:true,cityBeetle:home};
+  const bounds={minX:-2560,maxX:512,minZ:-2304,maxZ:768};
+  const play=open(options);
+  const beetle=play.outing.state.roadCars.find(vehicle=>vehicle.id==='beetle');
+  assert(play.outing.walkBlocked(home[0],home[1]));
+  Object.assign(play.car,Outing.local(beetle,-1.46,0));
+  assert.match(play.outing.prompt().label,/Жука/);
+  play.outing.act();
+  assert.equal(play.outing.state.vehicle,beetle);
+  assert.equal(play.outing.state.money,600);
+  const saved=read(play);
+  saved.position={x:-1035,z:-1768,heading:1.9};
+  saved.world='city';
+  assert.deepEqual(saved.vehicle,{mode:'drive',id:'beetle'});
+  const resumed=open(options);
+  assert(restore(resumed,saved,{bounds}));
+  assert.equal(resumed.outing.state.vehicle.id,'beetle');
+  assert.equal(resumed.car.x,saved.position.x);
+  assert(!resumed.outing.walkBlocked(home[0],home[1]));
+  assert(resumed.outing.walkBlocked(saved.position.x,saved.position.z));
+  resumed.outing.begin();
+  assert(resumed.outing.walkBlocked(home[0],home[1]));
+  const unavailable=open({cityTransport:true});
+  assert(restore(unavailable,saved,{bounds}));
+  assert.equal(unavailable.outing.state.mode,'walk');
+  assert.equal(unavailable.outing.state.vehicle,null);
+  assert(!unavailable.outing.walkBlocked(home[0],home[1]));
+  assert.equal(unavailable.outing.state.money,600);
+});
+
 test('paid wheeled transport restores directly, while explicit travel leaves it at home',()=>{
   const source=open(),bike=source.outing.state.bike;
   Object.assign(source.car,bike,{v:0});

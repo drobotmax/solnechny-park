@@ -196,6 +196,46 @@
       "name": "134",
       "crossStreet": "СЕЛЕЗНЁВА",
       "kind": "address"
+    },
+    {
+      "name": "1",
+      "crossStreet": "ПОДЪЕЗД",
+      "kind": "entrance"
+    },
+    {
+      "name": "2",
+      "crossStreet": "ПОДЪЕЗД",
+      "kind": "entrance"
+    },
+    {
+      "name": "3",
+      "crossStreet": "ПОДЪЕЗД",
+      "kind": "entrance"
+    },
+    {
+      "name": "4",
+      "crossStreet": "ПОДЪЕЗД",
+      "kind": "entrance"
+    },
+    {
+      "name": "5",
+      "crossStreet": "ПОДЪЕЗД",
+      "kind": "entrance"
+    },
+    {
+      "name": "6",
+      "crossStreet": "ПОДЪЕЗД",
+      "kind": "entrance"
+    },
+    {
+      "name": "7",
+      "crossStreet": "ПОДЪЕЗД",
+      "kind": "entrance"
+    },
+    {
+      "name": "8",
+      "crossStreet": "ПОДЪЕЗД",
+      "kind": "entrance"
     }
   ],
   "districts": {
@@ -557,8 +597,8 @@
     {
       "ix": -2,
       "iz": -4,
-      "src": "tile--2_-4-263b03d38621.bin.gz",
-      "bytes": 660876
+      "src": "tile--2_-4-3c6f93eadb88.bin.gz",
+      "bytes": 660874
     },
     {
       "ix": -1,
@@ -581,20 +621,20 @@
     {
       "ix": -4,
       "iz": -3,
-      "src": "tile--4_-3-f3f5e1812ef6.bin.gz",
-      "bytes": 591882
+      "src": "tile--4_-3-2008041b2390.bin.gz",
+      "bytes": 591883
     },
     {
       "ix": -3,
       "iz": -3,
-      "src": "tile--3_-3-44b552e050eb.bin.gz",
-      "bytes": 817144
+      "src": "tile--3_-3-b93be659c02e.bin.gz",
+      "bytes": 848665
     },
     {
       "ix": -2,
       "iz": -3,
-      "src": "tile--2_-3-df095e50fa59.bin.gz",
-      "bytes": 1129316
+      "src": "tile--2_-3-4e32901dec67.bin.gz",
+      "bytes": 1254257
     },
     {
       "ix": -1,
@@ -617,8 +657,8 @@
     {
       "ix": -4,
       "iz": -2,
-      "src": "tile--4_-2-06290c4aa58d.bin.gz",
-      "bytes": 942381
+      "src": "tile--4_-2-18123ced105e.bin.gz",
+      "bytes": 942397
     },
     {
       "ix": -3,
@@ -746,5 +786,20 @@
       "src": "tile-0_1-a63799849176.bin.gz",
       "bytes": 12433
     }
-  ]
+  ],
+  "beetle": {
+    "home": [
+      -986.74,
+      -1700.54,
+      0.4191
+    ],
+    "body": {
+      "src": "beetle-body-518e7ebf533b.bin.gz",
+      "bytes": 25356
+    },
+    "wheel": {
+      "src": "beetle-wheel-2336e0484282.bin.gz",
+      "bytes": 2120
+    }
+  }
 }

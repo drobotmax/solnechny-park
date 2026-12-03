@@ -5,7 +5,7 @@ import math
 
 from shapely.geometry import LineString, Point
 
-from city_facades import BRICK, PANEL, PLASTER_HOUSE, style_for, wall_frame
+from city_facades import BRICK, PANEL, PLASTER_HOUSE, CourtyardFacade, style_for, wall_frame
 from city_scenes import box_part, frame
 from city_streets import joined_rings, ring, sign_panel
 
@@ -52,11 +52,14 @@ ADDRESSES = (
     (26942225, "132", (-916.7,-1696.7)),
     (237621527, "134", (-912.0,-1739.4)),
 )
+ENTRANCE_ROW = ADDRESS_ROW+len(ADDRESSES)
 FRONTAGE_SIGNS = [dict(name=name,crossStreet=sub,kind=kind) for _,_,name,sub,kind,*_ in SHOPS]+[
     dict(name="ГОСУДАРСТВЕННЫЙ АРХИВ",crossStreet="Ставропольская, 151А",kind="institution"),
     dict(name="МЕДИАПЛАЗА",crossStreet="ТОРГОВЫЙ КОМПЛЕКС",kind="mall"),
     dict(name="ПРЕМЬЕРА",crossStreet="КАССЫ  •  ВХОД",kind="theatre"),
-]+[dict(name=number,crossStreet="СЕЛЕЗНЁВА",kind="address") for _,number,_ in ADDRESSES]
+]+[dict(name=number,crossStreet="СЕЛЕЗНЁВА",kind="address") for _,number,_ in ADDRESSES]+[
+    dict(name=str(number),crossStreet="ПОДЪЕЗД",kind="entrance") for number in range(1,9)
+]
 
 # Different base finishes and balcony forms follow the selected blocks, not all houses on a street.
 APARTMENT_PROFILES = {
@@ -71,10 +74,17 @@ APARTMENT_PROFILES = {
     237621527: (PANEL,(199,186,165),3.39,"enclosed"),  # Selezneva 134
     237621524: (PANEL,(181,168,158),3.23,"open"),      # Selezneva 126
     30809700: (BRICK,(173,139,112),3.14,"enclosed"),   # Selezneva 136
-    237621526: (BRICK,(196,172,140),2.97,"open"),      # Selezneva 130
+    237621525: (BRICK,(187,156,126),3.12,"mixed"),     # Selezneva 128
+    237621526: (BRICK,(196,172,140),2.97,"mixed"),     # Selezneva 130
     26942225: (PANEL,(190,197,182),3.12,"enclosed"),   # Selezneva 132
     244932318: (BRICK,(169,143,128),2.94,"open"),      # Selezneva 142
     1554213891: (PANEL,(157,165,171),3.54,"enclosed"),  # Stasova 174/3
+}
+COURTYARD_FACADES = {
+    237621525: CourtyardFacade((85,62,54),(114,86,71),(140,114,94),.73),
+    237621526: CourtyardFacade((42,67,75),(66,101,110),(116,139,145),.82),
+    26942225: CourtyardFacade((48,74,60),(88,110,93),(155,164,143),.99),
+    237621527: CourtyardFacade((63,65,66),(168,156,135),(150,135,118),1.04),
 }
 
 
@@ -82,7 +92,8 @@ def frontage_style(identity, tags, area):
     style = style_for(identity,tags,area)
     if identity in APARTMENT_PROFILES:
         material,wall,bay,balcony = APARTMENT_PROFILES[identity]
-        return replace(style,material=material,wall=wall,bay=bay,balcony=balcony)
+        return replace(style,material=material,wall=wall,bay=bay,balcony=balcony,
+                       courtyard=COURTYARD_FACADES.get(identity))
     if identity==ARCHIVE:
         return replace(style,material=PLASTER_HOUSE,wall=(180,165,125),roof=(90,85,69),pitched=False,bay=3.0)
     if identity==CHURCH:
@@ -376,13 +387,21 @@ def mall(mesh, footprint, area, terrain, style, row, rows):
                        round(length/2.85),(93,129,141),trim)
 
 
-def bake_frontage(mesh, identity, footprint, area, terrain, style, row_base, rows):
+def bake_frontage(mesh, identity, footprint, area, terrain, style, doors, row_base, rows):
     for i,record in enumerate(SHOPS):
         if identity==record[0]:
             store(mesh,footprint,record,area,terrain,style,row_base+i,rows)
     for i,(house,_,target) in enumerate(ADDRESSES):
         if identity==house:
             address_plate(mesh,footprint,target,area,terrain,style,row_base+ADDRESS_ROW+i,rows)
+    if style.courtyard:
+        ordered = sorted(doors.items(), key=lambda entry: (entry[0][0][1],entry[0][0][0]))
+        for i,(edge,middle) in enumerate(ordered):
+            _,normal,at = wall_frame(*edge)
+            x,_,z = at(middle+.80,0,.147)
+            if area.covers(Point(x,z)):
+                y=terrain.height(x,z)+1.91
+                sign_panel(mesh,(x,y,z),normal[::2],.32,.23,row_base+ENTRANCE_ROW+i,rows,depth=.022)
     if identity==ARCHIVE:
         archive(mesh,footprint,area,terrain,row_base+ARCHIVE_ROW,rows)
     elif identity==CHURCH:

@@ -58,6 +58,14 @@ def color(tag, fallback):
 
 
 @dataclass(frozen=True)
+class CourtyardFacade:
+    door: tuple
+    trim: tuple
+    canopy: tuple
+    projection: float
+
+
+@dataclass(frozen=True)
 class Style:
     material: int
     wall: tuple
@@ -68,6 +76,7 @@ class Style:
     bay: float
     balcony: str = "standard"
     bare: bool = False
+    courtyard: CourtyardFacade | None = None
 
 
 def style_for(identity, tags, area):
@@ -169,7 +178,12 @@ def balconies(mesh, at, left, right, base, style, bays, normal, identity, length
     rail_color=(173,176,168) if style.material==PANEL else (184,168,143)
     tangent=(-normal[2],0,normal[0])
     spacing=max(3,math.ceil(bays/4))
-    width=.86 if style.material==PANEL else .71
+    detail=style.courtyard
+    width=detail.projection if detail else .86 if style.material==PANEL else .71
+    variant_seed=identity
+    if detail:
+        rail_color=detail.trim
+        variant_seed+=round(at(0,0)[0])
     for i in range(bays):
         if (i+identity)%spacing!=0:
             continue
@@ -185,12 +199,21 @@ def balconies(mesh, at, left, right, base, style, bays, normal, identity, length
             for h,n in ((y,(0,-1,0)),(y+.19,(0,1,0))):
                 rim=[at(x0,h,0),at(x1,h,0),at(x1,h,width),at(x0,h,width)]
                 mesh.quad(rim if n[1]>0 else rim[::-1],n,slab_color)
-            closed = style.balcony=="enclosed" and (i+2*j+identity)%5!=1
+            variant=(i+2*j+variant_seed)%(7 if detail else 5)
+            closed = (style.balcony=="enclosed" and variant!=1) or (style.balcony=="mixed" and variant in (0,3))
             balcony_tone = glass if style.balcony=="standard" else (
                 (97,133,141),(174,184,179),(124,157,151),(155,148,128))[((i*3+j+identity)%4)]
             depth=width-.04
-            guard=[at(x1,y+.19,depth),at(x0,y+.19,depth),at(x0,y+.98,depth),at(x1,y+.98,depth)]
-            mesh.quad(guard,normal,balcony_tone,3 if style.balcony=="standard" else 1)
+            open_rail=detail and not closed
+            if open_rail:
+                # Painted steel railings keep the balcony openings readable at street level.
+                for step in range(10):
+                    center=x0+(x1-x0)*step/9
+                    mesh.quad([at(center+.016,y+.20,depth),at(center-.016,y+.20,depth),
+                               at(center-.016,y+1.02,depth),at(center+.016,y+1.02,depth)],normal,rail_color)
+            else:
+                guard=[at(x1,y+.19,depth),at(x0,y+.19,depth),at(x0,y+.98,depth),at(x1,y+.98,depth)]
+                mesh.quad(guard,normal,balcony_tone,3 if style.balcony=="standard" else 1)
             rail=[at(x1,y+.95,width),at(x0,y+.95,width),at(x0,y+1.04,width),at(x1,y+1.04,width)]
             mesh.quad(rail,normal,rail_color)
             for s,side in ((x0,-1),(x1,1)):
@@ -200,6 +223,8 @@ def balconies(mesh, at, left, right, base, style, bays, normal, identity, length
                     (.19,.95,width-.04,balcony_tone,3 if style.balcony=="standard" else 1),
                     (.95,1.04,width,rail_color,0),
                 ):
+                    if open_rail and low==.19:
+                        continue
                     face=[at(s,y+low,0),at(s,y+low,depth),at(s,y+high,depth),at(s,y+high,0)]
                     mesh.quad(face if side>0 else face[::-1],outward,color,material)
             if closed:
@@ -259,14 +284,23 @@ def entrance(mesh, at, middle, normal, terrain, style):
             mesh.quad([lower[j],lower[i],upper[i],upper[j]],n,nosing,1)
 
     surround=tuple(round(c*.67+20) for c in style.wall)
+    detail=style.courtyard
+    door=detail.door if detail else (55,70,69) if style.material==PANEL else (75,70,59)
     face(.96,-.24,2.53,.10,surround,1)
-    face(.72,0,2.22,.13,(136,130,113))
-    face(.64,.012,2.14,.146,(55,70,69) if style.material==PANEL else (75,70,59))
+    face(.72,0,2.22,.13,detail.trim if detail else (136,130,113))
+    face(.64,.012,2.14,.146,door)
     face(.49,1.37,1.96,.158,(91,127,137),3)
     face(.49,.15,.82,.158,(68,79,73),1)
     finish=(178,173,155)
     canopy=min(2.47,style.height-.12)
-    slab(1.09,.92,threshold+canopy,lambda s,d:threshold+canopy-.19,finish)
+    slab(1.09,1.19 if detail else .92,threshold+canopy,lambda s,d:threshold+canopy-.19,
+         detail.canopy if detail else finish)
+    if detail:
+        face(.61,.86,.90,.162,detail.trim,2)
+        handle=middle+.43
+        mesh.quad([at(handle+.026,threshold+.99,.18),at(handle-.026,threshold+.99,.18),
+                   at(handle-.026,threshold+1.28,.18),at(handle+.026,threshold+1.28,.18)],normal,(153,165,162),2)
+        face(.095,2.29,2.39,.154,(226,210,165),2)
     footing=lambda s,d:grade(s,d)-.10
     if threshold-grade(middle,1.32)>.25:
         slab(1.05,1.32,threshold-.15,footing,finish)
@@ -387,8 +421,9 @@ def bake_building(mesh, footprint, clipped, area, terrain, tags, identity, sites
                     mesh.quad(cap,normal,trim)
                 if length>=2.8:
                     plinth(mesh,at,left,right,base+min(.66,.21*style.height/style.floors),normal,style.wall,terrain)
+                min_balcony_wall=8 if style.courtyard else max(6,longest*.38)
                 if (style.material in APARTMENTS and identity not in LANDMARK_WALLS
-                        and edges is exterior and length>=max(6,longest*.38)):
+                        and edges is exterior and length>=min_balcony_wall):
                     balconies(mesh,at,left,right,base,style,bays,normal,identity,length,blockers)
                 if middle is not None and left<=middle<right:
                     entrance(mesh,at,middle,normal,terrain,style)

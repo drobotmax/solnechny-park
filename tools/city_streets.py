@@ -137,7 +137,7 @@ def bake_sign(mesh, sign, rows, terrain):
     sign_panel(mesh,(x,base+3.04,z),(nx,nz),2.8,.66,row,rows)
 
 
-def sign_panel(mesh, at, facing, width, height, row, rows, finish=(26,60,81)):
+def sign_panel(mesh, at, facing, width, height, row, rows, finish=(26,60,81), depth=.094):
     x,y,z = at
     nx,nz = facing
 
@@ -145,7 +145,7 @@ def sign_panel(mesh, at, facing, width, height, row, rows, finish=(26,60,81)):
         return [(x+nx*depth+s*nz,y+h,z+nz*depth-s*nx)
                 for s,h in ((-width/2,-height/2),(width/2,-height/2),(width/2,height/2),(-width/2,height/2))]
 
-    front,back = corners(.094),corners(-.094)
+    front,back = corners(depth),corners(-depth)
     lo,hi = (row+.02)/rows,(row+.98)/rows
     uv = [(.01,hi),(.99,hi),(.99,lo),(.01,lo)]
     mesh.quad(front,(nx,0,nz),finish,78,uv)
