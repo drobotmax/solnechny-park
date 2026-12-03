@@ -56,6 +56,12 @@ def footprint(x,z,heading,half_width,half_depth):
                                                (half_width,half_depth),(-half_width,half_depth))])
 
 
+def beetle_parking():
+    x,z,heading=BEETLE_SITE
+    x,_,z=frame(x,0,z,heading)(-1.10,0,0)
+    return footprint(x,z,heading,2.45,2.67).buffer(-.28).buffer(.28)
+
+
 def mapped_parking():
     data=json.loads(Path(__file__).with_name("data").joinpath("krasnodar-parking.json").read_text())
     return [Polygon(item["outline"]) for item in data]
@@ -274,10 +280,7 @@ class PublicRealm:
         if (not city.covers(self.beetle_bounds) or
                 len(avoid.query(self.beetle_bounds.buffer(.25),predicate="intersects"))):
             raise ValueError("The Beetle parking spot at Selezneva 130 is obstructed")
-        x,z,heading=BEETLE_SITE
-        x,_,z=frame(x,0,z,heading)(-1.10,0,0)
-        bay=footprint(x,z,heading,2.45,2.67)
-        self.beetle_bay=bay.buffer(-.28).buffer(.28)
+        self.beetle_bay=beetle_parking()
         curb_lines=list(curb_sections(road_areas,[*paths,self.beetle_bay],crossings,self.district))
         self.curbs=STRtree(curb_lines)
         self.roads=STRtree(road_areas)

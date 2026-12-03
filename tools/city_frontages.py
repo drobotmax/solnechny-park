@@ -18,8 +18,8 @@ CHAPEL = 115371836
 PARISH_HALL = 294171548
 MEDIA_PLAZA = 37767199
 
-# Storefront points come from the corresponding OSM amenities at the entrances.
-# Sign styling and shop interiors are approximations.
+# Storefront points follow mapped or documented businesses.
+# Facade materials, entrance placement and sign styling are approximations.
 SHOPS = (
     (26940774, (-1776.4,-1223.4), "NEWS & COFFEE", "КОФЕ", "cafe", (74,99,76), 6.3, True),
     (26940774, (-1734.3,-1208.1), "ДЕЛСТИ", "ОДЕЖДА", "shop", (75,83,100), 7.8, False),
@@ -36,13 +36,27 @@ SHOPS = (
     (237621528, (-807.2,-1694.1), "DIM COFFEE", "", "cafe", (103,69,55), 5.7, True),
     (37767199, (-751.0,-1874.6), "СВЯЗЬ", "ТЕХНИКА", "shop", (59,66,79), 5.8, False),
 )
+COURTYARD_SHOPS = (
+    (237621527, (-978.3,-1770.0), "ЭСКУЛАП", "СТОМАТОЛОГИЯ", "clinic", (57,106,119), 7.1, False),
+    (237621527, (-951.3,-1758.7), "ТОРТОМАСТЕР", "ДЛЯ КОНДИТЕРОВ", "bakery", (153,83,100), 8.6, True),
+    (237621527, (-920.4,-1745.9), "ЛОМБАРД-Л1", "", "pawn", (133,55,61), 6.0, False),
+    (26942225, (-921.9,-1681.1), "КУБАНЬ КРЕДИТ", "БАНК", "bank", (48,76,108), 7.6, False),
+)
+SHOPS += COURTYARD_SHOPS
 
 ARCHIVE_ROW, MEDIA_ROW, THEATRE_ROW = range(len(SHOPS),len(SHOPS)+3)
+ADDRESS_ROW = THEATRE_ROW+1
+ADDRESSES = (
+    (237621525, "128", (-1025.5,-1738.3)),
+    (237621526, "130", (-984.8,-1704.9)),
+    (26942225, "132", (-916.7,-1696.7)),
+    (237621527, "134", (-912.0,-1739.4)),
+)
 FRONTAGE_SIGNS = [dict(name=name,crossStreet=sub,kind=kind) for _,_,name,sub,kind,*_ in SHOPS]+[
     dict(name="ГОСУДАРСТВЕННЫЙ АРХИВ",crossStreet="Ставропольская, 151А",kind="institution"),
     dict(name="МЕДИАПЛАЗА",crossStreet="ТОРГОВЫЙ КОМПЛЕКС",kind="mall"),
     dict(name="ПРЕМЬЕРА",crossStreet="КАССЫ  •  ВХОД",kind="theatre"),
-]
+]+[dict(name=number,crossStreet="СЕЛЕЗНЁВА",kind="address") for _,number,_ in ADDRESSES]
 
 # Different base finishes and balcony forms follow the selected blocks, not all houses on a street.
 APARTMENT_PROFILES = {
@@ -107,21 +121,57 @@ def tiled_span(mesh, at, left, right, low, high, depth, normal, bays, glass, fra
     face(mesh,at,left,right,high-.09,high,depth+.025,normal,frame_color)
 
 
-def store(mesh, footprint, record, area, terrain, row, rows):
-    _,target,_,_,_,trim,width,awning = record
+def shop_span(footprint, record, style):
+    _,target,_,_,_,_,width,_ = record
     frame_data = frontage_frame(footprint,target,3.8)
     if frame_data is None:
-        return
+        return None
     length,normal,at = frame_data
     a,b = at(0,0),at(length,0)
     edge = LineString((a[::2],b[::2]))
-    width = min(width,length-.20)
-    middle = max(width/2+.1,min(length-width/2-.1,edge.project(Point(target))))
+    desired = edge.project(Point(target))
+    if record in COURTYARD_SHOPS:
+        bays = max(1,round(length/style.bay))
+        pitch = length/bays
+        count = min(bays,max(1,round(width/pitch)))
+        start = max(0,min(bays-count,round(desired/pitch-count/2)))
+        left,right = start*pitch+.065,(start+count)*pitch-.065
+    else:
+        width = min(width,length-.20)
+        middle = max(width/2+.1,min(length-width/2-.1,desired))
+        left,right = middle-width/2,middle+width/2
+    return edge,normal,at,left,right
+
+
+def frontage_entrances(identity, footprint, style, entrances):
+    """Keep the original facade landings where a custom shop hasn't replaced them."""
+    filtered = entrances.copy()
+    for record in COURTYARD_SHOPS:
+        if record[0]!=identity:
+            continue
+        span = shop_span(footprint,record,style)
+        if span is None:
+            continue
+        edge,_,_,left,right = span
+        for wall,middle in entrances.items():
+            at = wall_frame(*wall)[2]
+            door = Point(at(middle,0)[::2])
+            if edge.distance(door)<.05 and left-1.09<=edge.project(door)<=right+1.09:
+                filtered.pop(wall,None)
+    return filtered
+
+
+def store(mesh, footprint, record, area, terrain, style, row, rows):
+    span = shop_span(footprint,record,style)
+    if span is None:
+        return
+    _,normal,at,left,right = span
+    _,_,_,_,_,trim,_,awning = record
+    middle,width = (left+right)/2,right-left
     x,_,z = at(middle,0,.12)
     if not area.covers(Point(x,z)):
         return
     ground = terrain.height(x,z)
-    left,right = middle-width/2,middle+width/2
     tile = (65,64,59) if awning else (89,98,93)
     window=(48,76,83) if awning else (72,110,118)
     face(mesh,at,left,right,ground+.04,ground+3.03,.095,normal,tile,1)
@@ -131,6 +181,10 @@ def store(mesh, footprint, record, area, terrain, row, rows):
     door=middle+width*.16
     face(mesh,at,door-.44,door+.48,ground+.15,ground+2.24,.166,normal,(38,60,65),3)
     face(mesh,at,door+.29,door+.34,ground+1.01,ground+1.29,.19,normal,(199,186,165))
+    if record in COURTYARD_SHOPS:
+        x,_,z = at(door,0,.58)
+        grade = terrain.height(x,z)
+        box_part(mesh,at,door-.61,door+.64,min(grade,ground)-.10,ground+.14,.77,.13,(152,148,136),14)
     box_part(mesh,at,left,right,ground+2.47,ground+3.00,.20,.04,trim)
     p = at(middle,ground+2.73,.19)
     sign_panel(mesh,p,normal[::2],width*.92,.47,row,rows,trim)
@@ -138,6 +192,21 @@ def store(mesh, footprint, record, area, terrain, row, rows):
         a,b = ground+2.45,ground+2.34
         mesh.quad([at(right,a,.06),at(left,a,.06),at(left,b,.83),at(right,b,.83)],(0,1,0),trim)
         face(mesh,at,left,right,b-.105,b,.83,normal,trim)
+
+
+def address_plate(mesh, footprint, target, area, terrain, style, row, rows):
+    wall = frontage_frame(footprint,target,2)
+    if wall is None:
+        return
+    length,normal,at = wall
+    edge = LineString((at(0,0)[::2],at(length,0)[::2]))
+    middle = max(.56,min(length-.56,edge.project(Point(target))))
+    x,_,z = at(middle,0,.052)
+    if area.covers(Point(x,z)):
+        # Follow the same floor datum as the facade shader so the plaque sits between windows.
+        center = footprint.representative_point()
+        height = terrain.height(center.x,center.y)+1.06*style.height/style.floors
+        sign_panel(mesh,(x,height,z),normal[::2],1.03,.44,row,rows,(43,77,97))
 
 
 def arch(mesh, at, center, width, lo, spring, depth, normal, color):
@@ -310,7 +379,10 @@ def mall(mesh, footprint, area, terrain, style, row, rows):
 def bake_frontage(mesh, identity, footprint, area, terrain, style, row_base, rows):
     for i,record in enumerate(SHOPS):
         if identity==record[0]:
-            store(mesh,footprint,record,area,terrain,row_base+i,rows)
+            store(mesh,footprint,record,area,terrain,style,row_base+i,rows)
+    for i,(house,_,target) in enumerate(ADDRESSES):
+        if identity==house:
+            address_plate(mesh,footprint,target,area,terrain,style,row_base+ADDRESS_ROW+i,rows)
     if identity==ARCHIVE:
         archive(mesh,footprint,area,terrain,row_base+ARCHIVE_ROW,rows)
     elif identity==CHURCH:

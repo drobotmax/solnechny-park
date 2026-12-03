@@ -143,6 +143,26 @@
       "kind": "shop"
     },
     {
+      "name": "ЭСКУЛАП",
+      "crossStreet": "СТОМАТОЛОГИЯ",
+      "kind": "clinic"
+    },
+    {
+      "name": "ТОРТОМАСТЕР",
+      "crossStreet": "ДЛЯ КОНДИТЕРОВ",
+      "kind": "bakery"
+    },
+    {
+      "name": "ЛОМБАРД-Л1",
+      "crossStreet": "",
+      "kind": "pawn"
+    },
+    {
+      "name": "КУБАНЬ КРЕДИТ",
+      "crossStreet": "БАНК",
+      "kind": "bank"
+    },
+    {
       "name": "ГОСУДАРСТВЕННЫЙ АРХИВ",
       "crossStreet": "Ставропольская, 151А",
       "kind": "institution"
@@ -156,6 +176,26 @@
       "name": "ПРЕМЬЕРА",
       "crossStreet": "КАССЫ  •  ВХОД",
       "kind": "theatre"
+    },
+    {
+      "name": "128",
+      "crossStreet": "СЕЛЕЗНЁВА",
+      "kind": "address"
+    },
+    {
+      "name": "130",
+      "crossStreet": "СЕЛЕЗНЁВА",
+      "kind": "address"
+    },
+    {
+      "name": "132",
+      "crossStreet": "СЕЛЕЗНЁВА",
+      "kind": "address"
+    },
+    {
+      "name": "134",
+      "crossStreet": "СЕЛЕЗНЁВА",
+      "kind": "address"
     }
   ],
   "districts": {
@@ -517,7 +557,7 @@
     {
       "ix": -2,
       "iz": -4,
-      "src": "tile--2_-4-da5491482f19.bin.gz",
+      "src": "tile--2_-4-263b03d38621.bin.gz",
       "bytes": 660876
     },
     {
@@ -541,20 +581,20 @@
     {
       "ix": -4,
       "iz": -3,
-      "src": "tile--4_-3-fb3a1285f305.bin.gz",
-      "bytes": 591884
+      "src": "tile--4_-3-f3f5e1812ef6.bin.gz",
+      "bytes": 591882
     },
     {
       "ix": -3,
       "iz": -3,
-      "src": "tile--3_-3-5a18483e617d.bin.gz",
-      "bytes": 802806
+      "src": "tile--3_-3-44b552e050eb.bin.gz",
+      "bytes": 817144
     },
     {
       "ix": -2,
       "iz": -3,
-      "src": "tile--2_-3-8a2b7ead1d48.bin.gz",
-      "bytes": 990442
+      "src": "tile--2_-3-df095e50fa59.bin.gz",
+      "bytes": 1129316
     },
     {
       "ix": -1,
@@ -577,8 +617,8 @@
     {
       "ix": -4,
       "iz": -2,
-      "src": "tile--4_-2-8aab4e28c166.bin.gz",
-      "bytes": 942400
+      "src": "tile--4_-2-06290c4aa58d.bin.gz",
+      "bytes": 942381
     },
     {
       "ix": -3,

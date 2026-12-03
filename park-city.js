@@ -108,7 +108,7 @@
         throw new Error('Invalid city street signs');
       }
       const placards=manifest.placards ?? [];
-      if (!Array.isArray(placards) || placards.length>24 ||
+      if (!Array.isArray(placards) || placards.length>40 ||
           placards.some(sign=>!sign || typeof sign.name!=='string' || typeof sign.crossStreet!=='string')) {
         throw new Error('Invalid city placards');
       }
@@ -207,7 +207,7 @@
     const rowHeight=Math.min(120,Math.floor(2048/Math.max(1,streets.length)));
     const colors={stop:'#275067',square:'#364a3c',facade:'#cecdbc',theatre:'#233342',
       cafe:'#424b3d',bakery:'#8e5662',pharmacy:'#286b4d',food:'#874731',shop:'#33465c',
-      institution:'#9c8b65',mall:'#2a617a'};
+      institution:'#9c8b65',mall:'#2a617a',address:'#28506b',clinic:'#346d77',pawn:'#8e3039',bank:'#304d76'};
     canvas.width=512;
     canvas.height=rowHeight*streets.length;
     ctx.textAlign='center';
@@ -226,9 +226,10 @@
       }
       ctx.fillStyle=kind==='facade'?'#514c3e':'#f8f6e8';
       ctx.translate(256,0);
-      const aspect=kind==='facade'?.14:kind==='theatre'?.26:1;
+      const aspect=kind==='facade'?.14:kind==='theatre'?.26:kind==='address'?1.45:1;
       ctx.scale(aspect,1);
-      ctx.font=kind==='facade'?'700 65px system-ui, sans-serif':'700 53px system-ui, sans-serif';
+      ctx.font=kind==='address'?'800 62px system-ui, sans-serif':kind==='facade'?
+        '700 65px system-ui, sans-serif':'700 53px system-ui, sans-serif';
       ctx.fillText(name,0,crossStreet?43:61,474/aspect);
       ctx.font='600 25px system-ui, sans-serif';
       ctx.fillText(crossStreet,0,88,474/aspect);

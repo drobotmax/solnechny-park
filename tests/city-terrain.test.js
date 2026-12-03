@@ -187,3 +187,35 @@ test('the Beetle at Selezneva 130 leaves its courtyard drive clear',()=>{
   assert.notEqual(cell(-989.63,-1693.24),13,'south entrance remains open');
   assert.ok(Math.abs(heading-Math.atan2(-986.74-x,z+1700.54))<.26);
 });
+
+test('Selezneva courtyard sidewalks cross tile seams and leave the drive and parking open',()=>{
+  const {pixels,size,origin}=manifest;
+  const tiles=new Map();
+  function surface(x,z) {
+    const ix=Math.floor((x-origin[0])/size),iz=Math.floor((z-origin[1])/size);
+    const key=`${ix},${iz}`;
+    if(!tiles.has(key))tiles.set(key,readTile(ix,iz).cells);
+    const col=Math.floor((x-origin[0]-ix*size)*pixels/size);
+    const row=Math.floor((z-origin[1]-iz*size)*pixels/size);
+    return tiles.get(key)[row*pixels+col];
+  }
+  const sidewalks=[
+    [[-981.31,-1732.95],[-1029.39,-1625.20],[-1032.38,-1620.14]],
+    [[-934.58,-1711.35],[-980.47,-1611.40],[-984.42,-1602.14]],
+  ];
+  for(const path of sidewalks) {
+    for(let i=1;i<path.length;i++){
+      const [[x,z],[tx,tz]]=path.slice(i-1,i+1);
+      const steps=Math.ceil(Math.hypot(tx-x,tz-z)*3);
+      for(let j=0;j<=steps;j++) {
+        const t=j/steps;
+        const px=x+(tx-x)*t,pz=z+(tz-z)*t;
+        for(const offset of [-.38,0,.38])assert.equal(surface(px+offset,pz),2,`sidewalk at ${px}, ${pz}`);
+      }
+    }
+  }
+  assert.equal(surface(-950,-1758.2),2,'shops have a paved frontage');
+  assert.equal(surface(-990,-1705.27),3,'player starts on an open driveway');
+  assert.equal(surface(-986.74,-1700.54),13,'Beetle collision remains solid');
+  assert.equal(surface(-988.99,-1701.54),9,'parking approach remains open');
+});

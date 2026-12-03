@@ -19,9 +19,10 @@ from shapely.ops import polygonize, unary_union
 from shapely.strtree import STRtree
 from city_access import paved_links
 from city_facades import Mesh, bake_building, entrance_sites, number, parts, style_for
-from city_frontages import FRONTAGE_SIGNS, bake_frontage, frontage_style
+from city_frontages import FRONTAGE_SIGNS, bake_frontage, frontage_entrances, frontage_style
 from city_public_realm import BEETLE_START, PublicRealm, mapped_parking, street_tree
 from city_scenes import CityScenes, PLACARDS, landmark_face
+from city_selezneva import SeleznevaCourts
 from city_shade import DaylightShade
 from city_streets import (bake_lamp, bake_sign, bake_tree, crossing_markings, lamp_sites,
                           lane_markings, sign_sites, terrain_marking, tree_sites)
@@ -282,6 +283,10 @@ def make_tiles(source, park_path, dem, out):
     sites,links = plan_entrances(ground, buildings, inherited, entrances_blocked_by, park_buildings, city, terrain)
     # Existing mapped surfaces and footprints keep draw priority over the new approaches.
     ground.extend((2.5,PATH,shape) for shape,_ in links)
+    courts = SeleznevaCourts(ground,buildings,sites)
+    for walk in courts.walks:
+        ground.append((2.5,PATH,walk))
+        finishes[id(walk)] = CONCRETE_PATH
     road_areas = [geometry for _,category,geometry in ground if category==ROAD]
     marked = crossing_markings(crossings,road_areas)
     scenes = CityScenes(park["origin"],road_areas)
@@ -297,7 +302,6 @@ def make_tiles(source, park_path, dem, out):
     square = next((projection.area(item) for item in context if item["id"]==scenes.square_id),None)
     tram_bounds = [track.buffer(2.4) for track in scenes.tracks]
     scenes.vegetation(square,STRtree([*obstructions,*tram_bounds]),trees,city)
-    shade = DaylightShade(buildings,trees,terrain)
     tree_trunks = [Point(site[:2]).buffer(.31) for site in trees]
     lamps = lamp_sites(city,road_lights,STRtree([*obstructions,*tree_trunks]))
     signs = list(sign_sites({key:STARTS[key] for key in STREET_NAMES},lamps,city,
@@ -306,9 +310,14 @@ def make_tiles(source, park_path, dem, out):
     sign_rows = len(STREET_NAMES)+len(placards)
     frontage_row_base = len(STREET_NAMES)+len(PLACARDS)
     parking = mapped_parking()
-    occupied = [*tree_trunks,*(Point(site[:2]).buffer(.28) for site in lamps),
+    street_fixtures = [*(Point(site[:2]).buffer(.28) for site in lamps),
                 *(Point(sign[:2]).buffer(.27) for sign in signs),*tram_bounds,
                 *(Point(stop["at"]).buffer(2.35) for district in scenes.districts.values() for stop in district["stops"])]
+    courtyard_trees = list(courts.trees(trees,STRtree([*obstructions,*street_fixtures,*parking])))
+    trees.extend(courtyard_trees)
+    tree_trunks.extend(Point(site[:2]).buffer(.31) for site in courtyard_trees)
+    shade = DaylightShade(buildings,trees,terrain)
+    occupied = [*tree_trunks,*street_fixtures]
     realm = PublicRealm(STARTS,ground,obstructions,crossings,occupied,city,parking)
     ground.extend((2.4,PARKING,shape) for shape in parking)
     ground.append((2.4,PARKING,realm.beetle_bay))
@@ -356,7 +365,8 @@ def make_tiles(source, park_path, dem, out):
                         paint(image, polygon, BUILDING, mask_pixels)
                     if index not in inherited:
                         style = frontage_style(identity,tags,geometry.area)
-                        bake_building(mesh, geometry, clipped, area, terrain, tags, identity, sites[index], entrances_blocked_by, style)
+                        doors = frontage_entrances(identity,geometry,style,sites[index])
+                        bake_building(mesh, geometry, clipped, area, terrain, tags, identity, doors, entrances_blocked_by, style)
                         landmark_face(mesh,identity,tags,geometry,area,len(STREET_NAMES),sign_rows,terrain)
                         bake_frontage(mesh,identity,geometry,area,terrain,style,frontage_row_base,sign_rows)
                 for index in sorted(marked_index.query(area,predicate="intersects")):
@@ -372,6 +382,7 @@ def make_tiles(source, park_path, dem, out):
                     bake_sign(mesh,signs[index],sign_rows,terrain)
                 scenes.tile(mesh,area,terrain,len(STREET_NAMES),sign_rows)
                 realm.bake(mesh,area,terrain)
+                courts.bake(mesh,area,terrain)
                 coverage,appearance = surface_layers(tile_ground,(buildings[i][2] for i in tile_buildings),
                                                      park_bounds,finishes,shade,x0-texel,z0-texel)
                 coverage_path = scratch/f"paving-{ix}-{iz}" if coverage is not None else None
@@ -414,6 +425,7 @@ def make_tiles(source, park_path, dem, out):
     print(f"{len(marked)} marked crossings, {len(lane_dashes)} lane dashes, "
           f"{len(trees)} trees, {len(lamps)} lamps, {len(signs)} street signs")
     print(f"{len(realm.details)} furniture sites, {len(realm.parking)} parking bays, {len(realm.cars)} parked cars")
+    print(f"{len(courtyard_trees)} courtyard trees, {sum(walk.area for walk in courts.walks):.0f} m² of courtyard paving")
 
 
 if __name__ == "__main__":
