@@ -1,13 +1,97 @@
-// Ambient city actors follow short, mapped paths. They do not enter the player simulation.
+// City traffic and its collision footprints share the same route poses.
 (function (root) {
   'use strict';
   const mod=(a,b)=>((a%b)+b)%b;
+  const bodies={car:[.99,2.18],tram:[1.30,6.73],person:[.32,.32]};
+  const bodyReach={car:Math.hypot(...bodies.car),tram:Math.hypot(...bodies.tram),person:bodies.person[0]};
+
+  function clearance(actor, probes) {
+    const [width,length]=bodies[actor.type];
+    const c=Math.cos(actor.heading), s=Math.sin(actor.heading);
+    let nearest=Infinity;
+    for (const {x,z,radius} of probes) {
+      const dx=x-actor.x, dz=z-actor.z;
+      if (actor.type==='person') {
+        nearest=Math.min(nearest,Math.hypot(dx,dz)-width-radius);
+      } else {
+        const u=Math.abs(dx*c+dz*s)-width, v=Math.abs(dz*c-dx*s)-length;
+        const distance=Math.hypot(Math.max(0,u),Math.max(0,v))+Math.min(0,Math.max(u,v));
+        nearest=Math.min(nearest,distance-radius);
+      }
+    }
+    return nearest;
+  }
+
+  function relative(actor, probe) {
+    const dx=probe.x-actor.x, dz=probe.z-actor.z;
+    const cos=Math.cos(actor.heading), sin=Math.sin(actor.heading);
+    return {x:dx*cos+dz*sin,z:dz*cos-dx*sin};
+  }
+
+  function crossesCircle(a,b,x,z,radius) {
+    const dx=b.x-a.x,dz=b.z-a.z, span=dx*dx+dz*dz;
+    const fraction=span ? Math.max(0,Math.min(1,((x-a.x)*dx+(z-a.z)*dz)/span)) : 0;
+    return (a.x+dx*fraction-x)**2+(a.z+dz*fraction-z)**2 < (radius-1e-6)**2;
+  }
+
+  function crossesBox(a,b,width,length) {
+    let first=0,last=1;
+    for (const [start,end,half] of [[a.x,b.x,width],[a.z,b.z,length]]) {
+      const step=end-start;
+      if (step===0) {
+        if (Math.abs(start)>=half) return false;
+        continue;
+      }
+      const low=(-half-start)/step,high=(half-start)/step;
+      first=Math.max(first,Math.min(low,high));
+      last=Math.min(last,Math.max(low,high));
+      if (first>=last) return false;
+    }
+    return true;
+  }
+
+  function sweptProbe(actor, previousActor,probe,from) {
+    const a=relative(previousActor,from), b=relative(actor,probe), r=probe.radius;
+    const [width,length]=bodies[actor.type];
+    if (actor.type==='person') return crossesCircle(a,b,0,0,width+r);
+    if (Math.min(a.x,b.x)>=width+r || Math.max(a.x,b.x)<=-width-r ||
+        Math.min(a.z,b.z)>=length+r || Math.max(a.z,b.z)<=-length-r) return false;
+    // A disk swept against a box sees the side strips and four rounded corners.
+    if (crossesBox(a,b,width+r,length) || crossesBox(a,b,width,length+r)) return true;
+    return [-width,width].some(x=>[-length,length].some(z=>crossesCircle(a,b,x,z,r)));
+  }
+
+  function blocksMotion(actor,probes,previous,previousActor=actor) {
+    const after=clearance(actor,probes);
+    if (after<0) return after<Math.min(0,clearance(previousActor,previous))-1e-6;
+    return probes.some((probe,i)=>sweptProbe(actor,previousActor,probe,previous[i])) &&
+      clearance(previousActor,previous)>=0;
+  }
+
+  function blocked(actors, probes, previous) {
+    let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;
+    for (const samples of [probes,previous]) {
+      for (const {x,z,radius} of samples) {
+        left=Math.min(left,x-radius);
+        right=Math.max(right,x+radius);
+        top=Math.min(top,z-radius);
+        bottom=Math.max(bottom,z+radius);
+      }
+    }
+    return actors.some(actor=>{
+      const {x,z}=actor, reach=bodyReach[actor.type];
+      return x>=left-reach && x<=right+reach && z>=top-reach && z<=bottom+reach &&
+        blocksMotion(actor,probes,previous);
+    });
+  }
 
   function route(points) {
     if (!Array.isArray(points) || points.length<2 ||
         points.some(point=>!Array.isArray(point) || point.length!==2 || !point.every(Number.isFinite))) return null;
     const legs=[];
     let length=0;
+    const xs=points.map(point=>point[0]), zs=points.map(point=>point[1]);
+    const left=Math.min(...xs), right=Math.max(...xs), top=Math.min(...zs), bottom=Math.max(...zs);
     for (let i=1;i<points.length;i++) {
       const [x,z]=points[i-1],[endX,endZ]=points[i];
       const dx=endX-x,dz=endZ-z,span=Math.hypot(dx,dz);
@@ -18,7 +102,13 @@
     if(length<15)return null;
     function at(distance) {
       const goal=Math.max(0,Math.min(length,distance));
-      const part=legs.find(leg=>goal<=leg.from+leg.span)||legs.at(-1), u=(goal-part.from)/part.span;
+      let first=0,last=legs.length-1;
+      while (first<last) {
+        const middle=(first+last)>>1, leg=legs[middle];
+        if (goal<=leg.from+leg.span) last=middle;
+        else first=middle+1;
+      }
+      const part=legs[first], u=(goal-part.from)/part.span;
       return {x:part.x+part.dx*u,z:part.z+part.dz*u,heading:part.heading};
     }
     function closest(x,z) {
@@ -30,10 +120,28 @@
       }
       return nearest;
     }
-    return {length,at,closest};
+    function near(x,z,reach) {
+      return x>=left-reach && x<=right+reach && z>=top-reach && z<=bottom+reach;
+    }
+    return {length,at,closest,near};
   }
 
-  function create(districts, starts) {
+  function poseAt(actor, elapsed) {
+    const {path,type,id,variant,speed,offset}=actor;
+    const walk=type==='person', travel=(elapsed-actor.wait)*speed;
+    const distance=mod(offset+travel,actor.period ?? path.length*(walk?2:1));
+    const reverse=walk && distance>path.length;
+    const pose=path.at(reverse?path.length*2-distance:distance);
+    const opacity=walk?1:Math.max(0,Math.min(1,(Math.min(distance,path.length-distance)-6)/14));
+    if (type==='tram') {
+      const back=path.at(distance-4.25), front=path.at(distance+4.25);
+      pose.heading=Math.atan2(front.x-back.x,back.z-front.z);
+    }
+    return {...pose,type,id,variant,color:id%3,heading:pose.heading+(reverse?Math.PI:0),
+      opacity,travel:travel+id*.43,strideWeight:.62,lookYaw:.11*Math.sin(travel*.3+id)};
+  }
+
+  function create(districts, starts, tramRoutes) {
     const scenes=[];
     for (const [id,data] of Object.entries(districts||{})) {
       const start=starts.get(id);
@@ -47,36 +155,59 @@
           for(let index=0;index<perPath;index++){
             const id=actors.length+lane*11;
             actors.push({path,type,id,variant:type==='tram'?(lane+scenes.length)%2:0,speed:speed*(1+.045*(id%3-1)),
-              offset:seed+spacing*index+(type==='tram'&&lane ? 72 : 0)});
+              offset:seed+spacing*index+(type==='tram'&&lane ? 72 : 0),wait:0});
           }
         });
       }
-      populate(data.tracks,'tram',1,0,7.2,38);
+      if (!tramRoutes) populate(data.tracks,'tram',1,0,7.2,38);
       populate(data.roads,'car',3,-45,10.4,28);
       populate(data.walks,'person',3,-17,1.35,17);
       scenes.push({id,x,z,actors});
     }
-    if(!scenes.length)return null;
-    let active=null,startTime=0;
+    const lines=[];
+    let tramId=1000;
+    for (const {points,seed,spacing} of Array.isArray(tramRoutes)?tramRoutes:[]) {
+      const path=route(points);
+      if (!path || !Number.isFinite(seed) || !Number.isFinite(spacing) || spacing<30) continue;
+      const count=Math.ceil(path.length/spacing), period=count*spacing, trams=[];
+      for (let i=0;i<count;i++) {
+        const id=tramId++;
+        trams.push({path,type:'tram',id,variant:id%2,speed:8.5,offset:seed+i*spacing,period,wait:0});
+      }
+      lines.push({path,trams});
+    }
+    if(!scenes.length && !lines.length)return null;
+    let startTime,previousTime;
     return {
-      frame(time,x,z) {
-        const scene=scenes.find(scene=>Math.hypot(x-scene.x,z-scene.z)<250);
-        if(scene!==active){active=scene;startTime=time;}
-        if(!active)return {district:null,actors:[]};
-        const people=[];
-        for(const actor of active.actors) {
-          const {path,type,id,variant,speed}=actor;
-          const travel=(time-startTime)*speed, walk=type==='person';
-          const distance=mod(actor.offset+travel,path.length*(walk?2:1));
-          const reverse=distance>path.length;
-          const pose=path.at(reverse?path.length*2-distance:distance);
-          if(Math.hypot(pose.x-x,pose.z-z)>(walk?95:178))continue;
-          const opacity=walk?1:Math.max(0,Math.min(1,(Math.min(distance,path.length-distance)-6)/14));
-          if(!opacity)continue;
-          people.push({...pose,type,id,variant,color:id%3,heading:pose.heading+(reverse?Math.PI:0),
-            opacity,travel:travel+id*.43,strideWeight:.62,lookYaw:.11*Math.sin(travel*.3+id)});
+      frame(time,x,z,probes=[],ready) {
+        const nearby=scenes.filter(scene=>Math.hypot(x-scene.x,z-scene.z)<250);
+        const district=nearby[0]?.id ?? null, actors=[];
+        startTime ??= time;
+        const dt=Math.max(0,time-(previousTime??time));
+        previousTime=time;
+        function sample(actor, elapsed) {
+          let pose=poseAt(actor,elapsed);
+          const reach=Math.hypot(pose.x-x,pose.z-z);
+          const viewRadius=actor.type==='person'?95:185;
+          if (!pose.opacity || reach>viewRadius || ready && !ready(pose.x,pose.z,pose.type)) return;
+          if (dt && reach<bodies[pose.type][1]+3 && probes.length) {
+            const before=poseAt(actor,elapsed-dt);
+            if (before.opacity && blocksMotion(pose,probes,probes,before) &&
+                (!ready || ready(before.x,before.z,before.type))) {
+              actor.wait+=dt;
+              pose=before;
+            }
+          }
+          actors.push(pose);
         }
-        return {district:active.id,actors:people};
+        for (const scene of nearby) {
+          scene.startTime ??= time;
+          for (const actor of scene.actors) sample(actor,time-scene.startTime);
+        }
+        for (const {path,trams} of lines) {
+          if (path.near(x,z,185)) for (const tram of trams) sample(tram,time-startTime);
+        }
+        return {district,actors};
       }
     };
   }
@@ -180,7 +311,7 @@
     return {trams:[pack(tram),pack(modern)],cars};
   }
 
-  const api={route,create,build};
+  const api={route,create,build,blocked};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   else root.ParkCityLife=api;
 })(typeof window!=='undefined'?window:globalThis);

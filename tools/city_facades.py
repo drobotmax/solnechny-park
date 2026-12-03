@@ -157,7 +157,7 @@ class Roof:
         return [polygon] if self.ridge is None else parts(split(polygon,self.ridge),"Polygon")
 
 
-def roof_faces(mesh, polygon, roof, rgb):
+def roof_faces(mesh, polygon, roof, rgb, underside=None):
     for plane in roof.faces(polygon):
         for face in parts(constrained_delaunay_triangles(plane), "Polygon"):
             coords=list(orient(face,sign=-1).exterior.coords)[:3]
@@ -167,7 +167,10 @@ def roof_faces(mesh, polygon, roof, rgb):
             n=(u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0])
             length=math.hypot(*n)
             if length>.0001:
-                mesh.tri(pts,tuple(component/length for component in n),rgb,4 if roof.ridge else 0)
+                normal=tuple(component/length for component in n)
+                mesh.tri(pts,normal,rgb,4 if roof.ridge else 0)
+                if underside:
+                    mesh.tri(pts[::-1],tuple(-v for v in normal),underside,4)
 
 
 def clear_front(at, left, right, depth, blockers):

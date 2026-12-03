@@ -3,6 +3,7 @@
 import json
 import math
 from pathlib import Path
+from random import Random
 
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union
@@ -146,9 +147,18 @@ def bench(mesh, at, variant):
 
 
 def hedge(mesh, at, variant):
-    for i in range(5):
-        x,y,z=at((i-2)*.49,.34+.06*(i%2),.055*math.sin(1.9*i))
-        bake_crown(mesh,x,y,z,.30,.34,variant*.41+i*.52,(92,124+i*3,70),6)
+    rng=Random(16913+variant)
+    for i in range(6):
+        u=(i-2.5)*.37+rng.uniform(-.10,.10)
+        v=rng.uniform(-.12,.13)
+        radius=rng.uniform(.29,.47)
+        h=rng.uniform(.25,.55)
+        x,y,z=at(u,h,v)
+        tone=rng.uniform(.83,1.15)
+        leaf=tuple(round(c*tone) for c in (84,119,63))
+        bake_crown(mesh,x,y,z,radius,h*.92,rng.uniform(0,math.tau),leaf,7)
+        x,y,z=at(u+rng.uniform(-.18,.18),h*.67,v+.15)
+        bake_crown(mesh,x,y,z,radius*.76,h*.65,rng.uniform(0,math.tau),leaf,6)
 
 
 def bike_rack(mesh, at):

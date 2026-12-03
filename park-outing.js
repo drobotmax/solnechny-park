@@ -71,6 +71,10 @@
     return { x: pose.x + c * right - s * back, z: pose.z + s * right + c * back };
   }
 
+  function landProbes(vehicle, pose) {
+    return [-vehicle.axle,0,vehicle.axle].map(back=>({...local(pose,0,back),radius:vehicle.radius}));
+  }
+
   function headingTo(a, b) {
     return Math.atan2(b.x - a.x, a.z - b.z);
   }
@@ -433,7 +437,9 @@
 
     function walkBlocked(x, z, fromX, fromZ) {
       return walkObstacle(x,z) || !!world.pathBlocked?.(x,z,WALK_RADIUS,fromX,fromZ) ||
-        !!world.pedestrianBlocked?.(x,z,WALK_RADIUS,fromX,fromZ);
+        !!world.pedestrianBlocked?.(x,z,WALK_RADIUS,fromX,fromZ) ||
+        (Number.isFinite(fromX) && !!world.trafficBlocked?.([{x,z,radius:WALK_RADIUS}],
+          [{x:fromX,z:fromZ,radius:WALK_RADIUS}]));
     }
 
     function landBlocked(vehicle, x, z, heading) {
@@ -446,6 +452,18 @@
 
     function cartBlocked(x, z, heading) {
       return landBlocked(state.mode === 'drive' ? state.vehicle : cart,x,z,heading);
+    }
+
+    function drivingBlocked(vehicle,x,z,heading) {
+      const pose={x,z,heading};
+      return landBlocked(vehicle,x,z,heading) ||
+        !!world.trafficBlocked?.(landProbes(vehicle,pose),landProbes(vehicle,actor));
+    }
+
+    function trafficFootprint() {
+      if (state.mode==='walk') return [{x:actor.x,z:actor.z,radius:WALK_RADIUS}];
+      if (landHandling[state.vehicle?.kind]) return landProbes(state.vehicle,actor);
+      return [];
     }
 
     function waterBlocked(vessel, x, z, heading) {
@@ -527,10 +545,12 @@
       actor.v = approach(actor.v, target, rate * dt);
       const yaw = actor.heading + actor.steer * handling.turn *
         Math.min(1, Math.abs(actor.v) / 1.4) * Math.sign(actor.v) * dt;
-      if (yaw !== actor.heading && !landBlocked(vehicle,actor.x,actor.z,yaw)) actor.heading = yaw;
+      if (yaw !== actor.heading && !drivingBlocked(vehicle,actor.x,actor.z,yaw)) actor.heading = yaw;
       const vx = Math.sin(actor.heading) * actor.v, vz = -Math.cos(actor.heading) * actor.v;
-      const distance = actor.v ? move(vx * dt,vz * dt,(x,z) => landBlocked(vehicle,x,z,actor.heading)) : 0;
+      const speed = Math.abs(actor.v);
+      const distance = actor.v ? move(vx * dt,vz * dt,(x,z) => drivingBlocked(vehicle,x,z,actor.heading)) : 0;
       actor.v = Math.sign(actor.v) * distance / dt;
+      if (speed-Math.abs(actor.v)>1.5) world.playSound?.('bump');
       vehicle.travel += actor.v * dt;
       Object.assign(vehicle,{x:actor.x,z:actor.z,heading:actor.heading,steer:actor.steer});
     }
@@ -1320,7 +1340,7 @@
     }
 
     return { state, club, begin, leaveActivity, motion, tick, act, prompt, seat, destinations, trainObstacles,
-      walkBlocked, cartBlocked, waterBlocked, trainStations, ride, rideGate, cast, bobber,
+      walkBlocked, cartBlocked, waterBlocked, trafficFootprint, trainStations, ride, rideGate, cast, bobber,
       route, routeStep, startRoute, routeLength:routeSteps.length,
       trackDelivery, cancelDelivery, deliveryStep, challengeStep, challengeControl, challengeAction, sailingGoal, stopWalking,
       photoTask, openPhotoCamera, recordPhoto, orderDish, galleryTarget, hitGallery, exitVenue,

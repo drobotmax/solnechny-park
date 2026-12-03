@@ -2,6 +2,7 @@ const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const Outing = require('../park-outing.js');
 const Train = require('../park-avenue-train.js');
+const CityLife = require('../park-city-life.js');
 
 function game(options={}) {
   const actor = {odo:0,stamina:4}, rules = {denyExit:false};
@@ -15,6 +16,27 @@ function game(options={}) {
 }
 
 const pose = ({x,z,heading}) => ({x,z,heading});
+
+test('a city car stops against traffic and people, then reverses away',()=>{
+  for (const [type,halfLength] of [['car',2.18],['person',.32],['tram',6.73]]) {
+    const body={type,x:-2000,z:0,heading:0}, sounds=[];
+    const {actor,outing}=game({cityTransport:true,cityBeetle:[body.x,14,0],
+      trafficBlocked:(next,before)=>CityLife.blocked([body],next,before),
+      playSound:name=>sounds.push(name)});
+    const beetle=outing.state.roadCars.find(vehicle=>vehicle.id==='beetle');
+    Object.assign(actor,Outing.local(beetle,-1.46,0));
+    assert.equal(outing.prompt().vehicle,beetle);
+    outing.act();
+    assert.equal(outing.state.mode,'drive');
+    for (let i=0;i<420;i++) outing.motion(1/120,{up:true},0,1,4);
+    const contact=halfLength+beetle.axle+beetle.radius;
+    assert.ok(actor.z>=contact-1e-5 && actor.z<contact+.10,`${type} stopped the car at ${actor.z}`);
+    assert.equal(actor.v,0);
+    assert.ok(sounds.includes('bump'));
+    for (let i=0;i<120;i++) outing.motion(1/120,{down:true},0,1,4);
+    assert.ok(actor.z>contact+1.6,`${type} still allows reverse`);
+  }
+});
 
 test('the five painted rentals and bicycle keep separate positions and charge the chosen vehicle', () => {
   const {actor,outing} = game();

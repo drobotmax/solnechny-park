@@ -1519,6 +1519,7 @@
   const NO_PARK_CUT=[0,0,0,0];
   const NO_PARK_FACADE_CUTS=[...NO_PARK_CUT,...NO_PARK_CUT];
   var cityLife = null, cityVehicles = null, bridgeRoute = null;
+  var cityTraffic = null, cityLifeTime = 0;
   var curbFieldTex = null;
   var asphaltDetailTex = null, earthDetailTex = null, pavementDistanceTex = null, forestContactTex = null, shoreMaskTex = null;
   var ferris = null, jets = null, bottleGPU = null;
@@ -1986,9 +1987,19 @@
 
   // Strollers and electric cars use footprints that account for their length.
   var RAD = 0.3;
-  function blockedAt(x, z, h) {
+  function strollerFootprint(x, z, h) {
     var off = stroller.length / 2 - RAD, sx = Math.sin(h) * off, sz = -Math.cos(h) * off;
-    return blockedCircle(x - sx, z - sz, RAD) || blockedCircle(x + sx, z + sz, RAD);
+    return [{x:x-sx,z:z-sz,radius:RAD},{x:x+sx,z:z+sz,radius:RAD}];
+  }
+
+  function cityTrafficBlocked(probes,previous) {
+    return !!cityTraffic?.actors.length && ParkCityLife.blocked(cityTraffic.actors,probes,previous);
+  }
+
+  function blockedAt(x, z, h, moving) {
+    const probes=strollerFootprint(x,z,h);
+    return probes.some(p=>blockedCircle(p.x,p.z,p.radius)) ||
+      (moving && cityTrafficBlocked(probes,strollerFootprint(car.x,car.z,car.heading)));
   }
 
   function outingChanged(mode,preserveCamera) {
@@ -2062,16 +2073,16 @@
     var rate = TURN_PIVOT + (TURN_MAX - TURN_PIVOT) * Math.min(1, sp / 1.5);
     rate /= 1 + Math.max(0, sp - 3) * 0.18;
     var dh = car.steer * rate * dt * (car.v < -0.05 ? -1 : 1);
-    if (!blockedAt(car.x, car.z, car.heading + dh)) car.heading += dh;
+    if (!blockedAt(car.x, car.z, car.heading + dh, true)) car.heading += dh;
 
     var sx = Math.sin(car.heading), sz = -Math.cos(car.heading);
     var mx = sx * car.v * dt, mz = sz * car.v * dt;
     if (!mx && !mz) return;
-    if (!blockedAt(car.x + mx, car.z + mz, car.heading)) {
+    if (!blockedAt(car.x + mx, car.z + mz, car.heading, true)) {
       car.x += mx; car.z += mz; car.odo += sp * dt; car.wheelTravel += car.v * dt; return;
     }
     // Slide along whatever we hit, losing the speed that went into it.
-    var canX = !blockedAt(car.x + mx, car.z, car.heading), canZ = !blockedAt(car.x, car.z + mz, car.heading);
+    var canX = !blockedAt(car.x + mx, car.z, car.heading, true), canZ = !blockedAt(car.x, car.z + mz, car.heading, true);
     var impact = sp;
     if (canX && (!canZ || Math.abs(mx) >= Math.abs(mz))) { car.x += mx; car.odo += Math.abs(mx); car.wheelTravel += Math.sign(car.v) * Math.abs(mx); car.v *= Math.abs(sx) * 0.9 + 0.05; impact = sp * Math.abs(sz); }
     else if (canZ) { car.z += mz; car.odo += Math.abs(mz); car.wheelTravel += Math.sign(car.v) * Math.abs(mz); car.v *= Math.abs(sz) * 0.9 + 0.05; impact = sp * Math.abs(sx); }
@@ -3142,8 +3153,8 @@
         gl.bindTexture(gl.TEXTURE_2D,ticketAtlasTex);
       }
     }
-    if (cityLife && !infectedWorld) {
-      const traffic=drawCityLife(time,view,fov,aspect);
+    if (cityTraffic && !infectedWorld) {
+      const traffic=drawCityLife(view,fov,aspect);
       window.__stats.cityLife=traffic;
       calls+=traffic.calls;
       meshTriangles+=traffic.triangles;
@@ -3771,8 +3782,8 @@
     gl.uniform1i(program.uVisitorRig,0);
   }
 
-  function drawCityLife(time,view,fov,aspect) {
-    const {district,actors}=cityLife.frame(time,car.x,car.z);
+  function drawCityLife(view,fov,aspect) {
+    const {district,actors}=cityTraffic;
     const stats={district,tram:0,car:0,person:0,calls:0,triangles:0};
     if(!actors.length)return stats;
     function part(mesh,pose,count=mesh.n) {
@@ -3786,9 +3797,8 @@
     for (const actor of actors) {
       const {x,z,type,heading}=actor;
       const walker=type==='person', radius=walker?1.05:type==='tram'?7.2:2.4;
-      const coverage=walker ? Math.min(1,(Math.hypot(x-car.x,z-car.z)-.76)/.72) : actor.opacity;
+      const coverage=actor.opacity;
       if (coverage<=0) continue;
-      if (!city.readyAt(x,z,1.0)) continue;
       const y=city.elevation.height(x,z);
       if (!ParkPerformance.visible(view,x,y+(walker?.83:1.55),z,radius,fov,aspect,walker?90:185)) continue;
       gl.uniform1f(M.uMeshCoverage,coverage);
@@ -4103,6 +4113,20 @@
     debugEl = document.createElement('pre'); debugEl.style.cssText = 'position:fixed;top:70px;left:16px;background:#000c;color:white;padding:10px;font:12px monospace;pointer-events:none;z-index:20';
     document.body.appendChild(debugEl);
   }
+  function cityActorReady(x,z,type) {
+    const radius=type==='tram'?6.8:type==='car'?2.2:1;
+    if (!city.contains(x,z,radius)) return false;
+    const tiles=city.nearby(x,z,radius);
+    return tiles.length>0 && tiles.every(tile=>city.stream.resident.has(tile.id));
+  }
+
+  function advanceCityLife(step,walking) {
+    if (!cityLife || outbreakScene()) { cityTraffic=null; return; }
+    cityLifeTime+=step;
+    const probes=step ? (walking ? outing.trafficFootprint() : strollerFootprint(car.x,car.z,car.heading)) : [];
+    cityTraffic=cityLife.frame(cityLifeTime,car.x,car.z,probes,cityActorReady);
+  }
+
   function frame(now) {
     requestAnimationFrame(frame);
     if (document.hidden) { last = 0; return; }
@@ -4116,7 +4140,9 @@
     var walking=playerMode(), surviving=game.mode==='survival';
     if (inPark()) {
       acc += dt;
+      if (acc < STEP) advanceCityLife(0,walking);
       while (acc >= STEP) {
+        advanceCityLife(STEP,walking);
         if (walking) {
           if (surviving && !survival.state.over && (keys.lookLeft || keys.lookRight)) {
             turnCombat(((keys.lookRight?1:0)-(keys.lookLeft?1:0))*STEP*340,0);
@@ -4152,8 +4178,9 @@
         acc -= STEP;
       }
       gameTick(dt);
-    } else if (game.mode === 'menu' && !pausedMode) {
-      cam.orbit += dt * 0.15;                     // menu: slow turn around the stroller
+    } else {
+      advanceCityLife(0,walking);
+      if (game.mode === 'menu' && !pausedMode) cam.orbit += dt * 0.15;
     }
     if (!avenueTrain.paused && !pausedMode) {
       ParkAvenueTrain.update(avenueTrain, dt, walking ? outing.trainObstacles() : car, walking ? ParkOuting.stops : undefined);
@@ -5258,7 +5285,7 @@
       loadImage('park/recorded-asphalt.webp').catch(function () { return null; }),
       loadImage('park/bark-relief.webp').catch(function () { return null; }),
       loadImage('park/woodland-floor.webp').catch(function () { return null; }),
-      fetch('park/city/manifest.json?v=18').then(r=>r.ok ? r.json() : null).catch(()=>null),
+      fetch('park/city/manifest.json?v=19').then(r=>r.ok ? r.json() : null).catch(()=>null),
     ]);
     if (res[4].version !== 2) throw new Error('Unsupported park stream manifest version');
     park = res[0];
@@ -5267,7 +5294,7 @@
       catch (error) { console.warn('City preview unavailable',error); }
     }
     if (city) {
-      cityLife=ParkCityLife.create(res[8].districts,city.starts);
+      cityLife=ParkCityLife.create(res[8].districts,city.starts,res[8].tramRoutes);
       const models=ParkCityLife.build(ParkMeshes.Geometry);
       cityVehicles={trams:models.trams.map(uploadMeshData),cars:models.cars.map(uploadMeshData)};
       if (city.beetle) {
@@ -5711,6 +5738,7 @@
     }
     const outingWorld = {
       blocked: blockedCircle, height: terrainHeight, surface: catAt, water:openWater, changed: outingChanged,
+      trafficBlocked:cityTrafficBlocked,
       pathBlocked:function (x,z,radius,fromX,fromZ) {
         if (!city || outbreakScene() || !Number.isFinite(fromX) || !Number.isFinite(fromZ)) return false;
         const reach=radius+Math.max(Math.abs(x-fromX),Math.abs(z-fromZ))/2;

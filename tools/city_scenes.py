@@ -19,7 +19,13 @@ PLACARDS = [
     dict(name="СКВЕР ГАТОВА",crossStreet="ул. Стасова",kind="square"),
     dict(name="КУБАНСКИЙ ГОСУДАРСТВЕННЫЙ УНИВЕРСИТЕТ",crossStreet="",kind="facade"),
     dict(name="ПРЕМЬЕРА",crossStreet="ДВОРЕЦ ИСКУССТВ",kind="theatre"),
+    dict(name="ВОСТОЧНЫЙ РЫНОК",crossStreet="ТРАМВАЙ",kind="stop"),
+    dict(name="УЛИЦА СТАВРОПОЛЬСКАЯ",crossStreet="ТРАМВАЙ",kind="stop"),
+    dict(name="КИНОТЕАТР «БОЛГАРИЯ»",crossStreet="ТРАМВАЙ",kind="stop"),
+    dict(name="СТАРОКУБАНСКАЯ УЛИЦА",crossStreet="ТРАМВАЙ",kind="stop"),
+    dict(name="СУПЕРМАРКЕТ",crossStreet="ТРАМВАЙ",kind="stop"),
 ]
+STOP_ROWS = {"market-stop":5,"stavropolskaya-stop":6,"bulgaria-stop":7,"starokubanskaya-stop":8,"supermarket-stop":9}
 
 # The listed points identify the publicly visible front edges of the mapped buildings.
 FRONTS = {44677834:((-1833,-1354),3),30809764:((-889,-1964),4)}
@@ -139,26 +145,51 @@ def landmark_face(mesh, identity, tags, footprint, area, row_base, rows, terrain
 
 class CityScenes:
     def __init__(self, origin, road_areas):
-        data = json.loads(Path(__file__).with_name("data").joinpath("krasnodar-city-scenes.json").read_text())
-        if data["origin"]!=origin:
+        directory = Path(__file__).with_name("data")
+        data = json.loads(directory.joinpath("krasnodar-city-scenes.json").read_text())
+        network = json.loads(directory.joinpath("krasnodar-trams.json").read_text())
+        if data["origin"]!=origin or network["origin"]!=origin:
             raise ValueError("City scene positions use the park origin")
         self.districts = data["districts"]
         self.square_id = data["square"]
-        self.tracks = [LineString(points) for district in self.districts.values() for points in district["tracks"]]
+        axes = network["axes"]
+        self.tracks = [LineString(points) for points in axes.values()]
+        self.routes = []
+        for route in network["routes"]:
+            points = []
+            for name in route["axis"]:
+                axis = axes[name]
+                if points and points[-1]!=axis[0]:
+                    raise ValueError(f"Disconnected tram route {route['id']} at {name}")
+                points.extend(axis[1:] if points else axis)
+            seed = LineString(points).project(Point(route["seedAt"]))
+            self.routes.append(dict(id=route["id"],points=points,spacing=route["spacing"],seed=round(seed,2)))
+        self.stops = [(stop,i) for i,district in enumerate(self.districts.values()) for stop in district["stops"]]
+        self.stops.extend((stop,STOP_ROWS[stop["sign"]]) for stop in network["stops"])
         road_index = STRtree(road_areas)
         rails = []
+        sleepers = []
         for track in self.tracks:
             bed = track.buffer(1.02,cap_style="flat")
             pavement = unary_union([road_areas[i] for i in road_index.query(bed,predicate="intersects")])
             rails.append((bed.difference(pavement),(116,107,88),.016))
+            for step in range(2,math.floor(track.length),2):
+                point = track.interpolate(step)
+                if len(road_index.query(point,predicate="dwithin",distance=.94)):
+                    continue
+                a,b = track.interpolate(step-.5),track.interpolate(step+.5)
+                sleepers.append((point,math.atan2(b.x-a.x,a.y-b.y)))
             for offset in (-.72,.72):
                 rail = track.offset_curve(offset)
                 rails.append((rail.buffer(.10,cap_style="flat"),(75,78,78),.046))
                 rails.append((rail.buffer(.043,cap_style="flat"),(168,170,165),.065))
         self.rails = rails
         self.rail_index = STRtree([rail[0] for rail in rails])
+        self.sleepers = sleepers
+        self.sleeper_index = STRtree([point for point,_ in sleepers])
         self.masts = []
-        for near,far in zip(self.tracks[::2],self.tracks[1::2]):
+        for pair in network["pairs"]:
+            near,far = (LineString(axes[name]) for name in pair)
             for step in range(25,math.floor(near.length)-15,47):
                 p = near.interpolate(step)
                 q = far.interpolate(far.project(p))
@@ -197,10 +228,14 @@ class CityScenes:
                         place(center.x+math.sin(angle)*gap,center.y-math.cos(angle)*gap,
                               rng.uniform(7.5,12.4),rng.randrange(4))
 
-    def tile(self, mesh, area, terrain, row_base, rows):
+    def rail_tile(self, mesh, area, terrain):
         for i in sorted(self.rail_index.query(area,predicate="intersects")):
             shape,color,lift = self.rails[i]
             terrain_marking(mesh,shape.intersection(area),terrain,color,lift)
+        for i in sorted(self.sleeper_index.query(area,predicate="covers")):
+            point,heading = self.sleepers[i]
+            at = frame(point.x,terrain.height(point.x,point.y),point.y,heading)
+            box_part(mesh,at,-.96,.96,.01,.033,-.11,.11,(124,118,101),1)
         for track in self.tracks:
             for section in parts(track.intersection(area),"LineString"):
                 for (ax,az),(bx,bz) in zip(section.coords,section.coords[1:]):
@@ -213,8 +248,9 @@ class CityScenes:
                 at = frame(point.x,terrain.height(point.x,point.y),point.y,heading)
                 box_part(mesh,at,-.10,.10,-.1,5.75,-.10,.10,(115,121,118),1)
                 box_part(mesh,at,-reach,.17,5.49,5.59,-.036,.036,(99,108,103),1)
-        for i,district in enumerate(self.districts.values()):
-            for stop in district["stops"]:
-                if area.covers(Point(stop["at"])):
-                    shelter(mesh,stop,row_base+i,rows,terrain,i)
+
+    def tile(self, mesh, area, terrain, row_base, rows):
+        for stop,i in self.stops:
+            if area.covers(Point(stop["at"])):
+                shelter(mesh,stop,row_base+i,rows,terrain,i%2)
         square_details(mesh,terrain,area,row_base+2,rows)

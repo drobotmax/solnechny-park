@@ -36,7 +36,8 @@ class DaylightShade:
         for x,z,height,variety in trees:
             reach = height*.70
             center = Point(x+SUN_X*reach,z+SUN_Z*reach)
-            radius = height*(.29+variety*.015)
+            spread = (.14,.33)[variety-6] if variety>=6 else .29+variety*.015
+            radius = height*spread
             shadows.append((146,center.buffer(radius*.77,quad_segs=5)))
             shadows.append((117,LineString(((x,z),center.coords[0])).buffer(.18)))
         self.shadows = sorted(shadows,key=lambda shape:shape[0])

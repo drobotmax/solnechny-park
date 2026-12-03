@@ -209,14 +209,13 @@ test('street appearance shares nonempty daylight shadows across tile boundaries'
 
 test('city districts have bounded moving traffic and pedestrians on their mapped routes',()=>{
   const starts=new Map(Object.entries(manifest.starts));
-  const life=ParkCityLife.create(manifest.districts,starts);
-  assert.ok(life);
   for (const [id,data] of Object.entries(manifest.districts)) {
+    const life=ParkCityLife.create(manifest.districts,starts,manifest.tramRoutes);
     const [x,z]=starts.get(id);
     const first=life.frame(0,x,z), later=life.frame(1,x,z);
     assert.equal(first.district,id);
     assert.ok(first.actors.length<=20);
-    const types=data.tracks.length ? ['tram','car','person'] : ['car','person'];
+    const types=data.roads.length ? ['car','person'] : ['person'];
     for (const type of types) {
       const before=first.actors.find(actor=>actor.type===type);
       assert.ok(before,`${id} includes a ${type}`);
@@ -224,8 +223,100 @@ test('city districts have bounded moving traffic and pedestrians on their mapped
       assert.ok(after&&Math.hypot(after.x-before.x,after.z-before.z)>.4,`${id} ${type} advances`);
     }
   }
-  assert.deepEqual(life.frame(2,0,-451),{district:null,actors:[]});
+  const life=ParkCityLife.create(manifest.districts,starts,manifest.tramRoutes);
+  assert.deepEqual(life.frame(2,0,0),{district:null,actors:[]});
   assert.equal(ParkCityLife.create(undefined,starts),null);
+});
+
+test('a tram stays on its route past East Market and onto Stavropolskaya',()=>{
+  const starts=new Map(Object.entries(manifest.starts));
+  const life=ParkCityLife.create(manifest.districts,starts,manifest.tramRoutes);
+  const service=manifest.tramRoutes.find(route=>route.id==='stasova-to-stavropolskaya');
+  const path=ParkCityLife.route(service.points);
+  const initial=path.at(service.seed);
+  assert.ok(Math.hypot(initial.x+919,initial.z+1376)<2);
+  const tram=life.frame(0,initial.x,initial.z).actors.find(actor=>actor.type==='tram' &&
+    Math.hypot(actor.x-initial.x,actor.z-initial.z)<.1);
+  assert.ok(tram);
+  for (const time of [14,35,47,63,90]) {
+    const next=path.at(service.seed+time*8.5);
+    const sample=life.frame(time,next.x,next.z).actors.find(actor=>actor.id===tram.id);
+    assert.ok(sample && Math.hypot(sample.x-next.x,sample.z-next.z)<.01,`tram at ${time}s`);
+  }
+  assert.ok(path.at(service.seed+90*8.5).x>-690);
+  const west=manifest.tramRoutes.find(route=>route.id==='stavropolskaya-west');
+  assert.ok(west.points[0][0]>500 && west.points.at(-1)[0]<-2500);
+});
+
+test('rails keep their mesh along Tramvaynaya through the retained park tile',()=>{
+  const {mesh}=readTile(-1,-1);
+  const vertices=new DataView(mesh.data.buffer,mesh.data.byteOffset,mesh.data.byteLength);
+  let railVertices=0;
+  for (let offset=0;offset<mesh.data.byteLength;offset+=mesh.vertexStride) {
+    if (vertices.getUint8(offset+18)!==79 || vertices.getUint8(offset+15)!==168) continue;
+    const x=vertices.getFloat32(offset,true), z=vertices.getFloat32(offset+8,true);
+    if (x>-100 && x<-2 && z>park.z0 && z<-583) railVertices++;
+  }
+  assert.ok(railVertices>30);
+});
+
+test('an approaching tram waits for a stopped player and resumes from contact',()=>{
+  const life=ParkCityLife.create(undefined,new Map(),[{points:[[0,36],[0,-80]],spacing:150,seed:24}]);
+  const player=[{x:0,z:0,radius:.9}];
+  assert.deepEqual(life.frame(0,0,0,player,()=>false).actors,[]);
+  assert.equal(life.frame(0,0,0,player,()=>true).actors[0].z,12);
+  let train;
+  for (let step=1;step<=360;step++) train=life.frame(step/120,0,0,player).actors[0];
+  assert.ok(train.z>=7.63 && train.z<7.71);
+  assert.equal(life.frame(3,0,0,player).actors[0].z,train.z);
+  const released=life.frame(361/120,3,0,[{x:3,z:0,radius:.9}]).actors[0];
+  assert.ok(train.z-released.z>.06 && train.z-released.z<.08);
+  assert.ok(!ParkCityLife.blocked([train],[{x:0,z:.7,radius:.9}],[{x:0,z:1,radius:.9}]));
+  assert.ok(ParkCityLife.blocked([train],[{x:0,z:1,radius:.9}],[{x:0,z:.7,radius:.9}]));
+});
+
+test('one frame cannot skip a grazing contact between its endpoints',()=>{
+  const carRadius=.81, diagonal=Math.SQRT1_2;
+  for (const [type,x,z,ux,uz] of [['person',0,0,0,1],['car',.99,2.18,diagonal,diagonal]]) {
+    const body={x:0,z:0,heading:0,type};
+    const radius=carRadius+(type==='person'?.32:0);
+    const center={x:x+ux*(radius-.0009),z:z+uz*(radius-.0009),radius:carRadius};
+    const before={...center,x:center.x-.052*uz,z:center.z+.052*ux};
+    const after={...center,x:center.x+.052*uz,z:center.z-.052*ux};
+    assert.ok(Math.hypot(before.x-x,before.z-z)>radius);
+    assert.ok(Math.hypot(after.x-x,after.z-z)>radius);
+    assert.ok(Math.hypot(center.x-x,center.z-z)<radius);
+    assert.ok(ParkCityLife.blocked([body],[after],[before]),type);
+  }
+});
+
+test('a moving pedestrian also holds on grazing a stopped player',()=>{
+  const step=1/120, half=1.35*.955*step/2;
+  const player={x:0,z:1-half**2/4,radius:.68};
+  const life=ParkCityLife.create({market:{walks:[[[-25,0],[25,0]]]}},new Map([['market',[-half,player.z,0]]]));
+  const walker=time=>life.frame(time,player.x,player.z,[player]).actors.find(actor=>actor.id===0);
+  const before=walker(0);
+  assert.ok(Math.hypot(before.x,player.z)>1 && player.z<1);
+  assert.equal(walker(step).x,before.x);
+  const released=life.frame(2*step,player.x,player.z).actors.find(actor=>actor.id===0);
+  assert.ok(Math.abs((released.x-before.x)-2*half)<1e-6,'released movement has no catch-up');
+});
+
+test('the market has a walkable start, open aisles and solid produce stalls',()=>{
+  const {cells,appearance}=readTile(-2,-3);
+  const surface=(x,z)=>cells[Math.floor((z+1792)*2)*manifest.pixels+Math.floor((x+1024)*2)];
+  assert.equal(surface(...manifest.starts['city-market']),2);
+  for (const points of manifest.districts['city-market'].walks) {
+    const aisle=ParkCityLife.route(points);
+    for (let distance=0;distance<aisle.length;distance+=.5) {
+      const {x,z}=aisle.at(distance);
+      assert.equal(surface(x,z),2,'the full aisle is paved and clear');
+      const offset=(Math.floor(z+1792+1)*(manifest.size+2)+Math.floor(x+1024+1))*3;
+      assert.equal(appearance[offset+1],255,'the visible floor is also concrete');
+    }
+  }
+  assert.equal(surface(-980.3,-1356.6),13,'a table within the pavilion has a collision mask');
+  assert.equal(surface(-976,-1310),5,'the adjacent market building remains solid');
 });
 
 test('Kubanskaya keeps a through road and both walk starts open around the former park corner',()=>{
