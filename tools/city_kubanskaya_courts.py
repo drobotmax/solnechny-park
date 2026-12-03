@@ -85,7 +85,12 @@ FENCE_STYLES = {
     "teal": ((62,111,102),(169,144,99),1.68,.22),
     "yard": ((92,108,96),(169,158,132),1.44,.15),
     "play": ((79,126,104),(169,159,136),.99,.23),
+    "brown-sheet": ((112,79,64),(151,111,87),1.79,.24),
+    "blue-sheet": ((58,117,127),(147,134,106),1.66,.25),
+    "gray-sheet": ((102,105,98),(162,144,114),1.84,.23),
+    "masonry": ((149,123,100),(165,137,111),1.56,.31),
 }
+SOLID_FENCES = {"brown-sheet","blue-sheet","gray-sheet","masonry"}
 
 
 class KubanskayaCourts:
@@ -225,16 +230,32 @@ def bake_fence(mesh, line, terrain, style):
         px,_,pz = at(s,0,depth)
         return px,terrain.height(px,pz)+y,pz
 
-    if style == "teal":
-        levels = terrain.profile((x,z),(u,v))
+    levels = terrain.profile((x,z),(u,v))
+    if style in SOLID_FENCES:
+        for (start,_),(end,_) in zip(levels,levels[1:]):
+            a,b = start*length,end*length
+            material = 14 if style == "masonry" else 2
+            box_part(mesh,graded,a,b,.06,height,.073,-.073,color,material)
+            box_part(mesh,graded,a,b,-.075,.19,.124,-.124,base_color,14)
+            box_part(mesh,graded,a,b,height-.033,height+.036,.082,-.082,base_color,1)
+        if style != "masonry":
+            seam = tuple(round(c*.83) for c in color)
+            for i in range(math.ceil(length/spacing)):
+                s = min(length-.025,.045+i*spacing)
+                for side in (-1,1):
+                    box_part(mesh,graded,s-.012,s+.012,.21,height-.04,side*.084,side*.071,seam,2)
+    elif style == "teal":
         for (start,_),(end,_) in zip(levels,levels[1:]):
             box_part(mesh,graded,start*length,end*length,-.08,.24,.14,-.14,base_color,1)
-    for level in (.34,height-.16):
-        box_part(mesh,graded,0,length,level,level+.039,.032,-.032,color,2)
-    for i in range(math.ceil(length/spacing)):
-        s = min(length-.025,.045+i*spacing)
-        box_part(mesh,graded,s-.016,s+.016,.24,height,.022,-.022,color,2)
+    if style not in SOLID_FENCES:
+        for level in (.34,height-.16):
+            box_part(mesh,graded,0,length,level,level+.039,.032,-.032,color,2)
+        for i in range(math.ceil(length/spacing)):
+            s = min(length-.025,.045+i*spacing)
+            box_part(mesh,graded,s-.016,s+.016,.24,height,.022,-.022,color,2)
     posts = max(1,math.ceil(length/2.5))
     for i in range(posts+1):
         s = i*length/posts
-        box_part(mesh,graded,s-.053,s+.053,-.085,height+.054,.062,-.062,color,2)
+        width,depth = (.13,.13) if style in SOLID_FENCES else (.053,.062)
+        post = base_color if style in SOLID_FENCES else color
+        box_part(mesh,graded,s-width,s+width,-.085,height+.054,depth,-depth,post,2)

@@ -458,6 +458,12 @@ CPU-bound кадрах. Мобильное эмулированное разре
 и [карточкой «Агрокомплекса»](https://yandex.com/maps/org/agrokompleks/1699535712/).
 Контуры дворов, парковок и площадок привязаны к [спутниковому снимку](https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9).
 Расстановка машин и игровое оборудование площадок воспроизведены приблизительно.
+В частном секторе по спутниковому снимку добавлены хозяйственные постройки и навес.
+Материалы оград и домов сверены с панорамами [№ 8](https://yandex.com/maps/35/krasnodar/house/kubanskaya_ulitsa_8/Z0AYdgNlTEwAQFpvfXxwcXxkYg==/panorama/),
+[№ 19](https://yandex.com/maps/35/krasnodar/house/kubanskaya_ulitsa_19/Z0AYdgNmQUQHQFpvfXxwcXVjYA==/panorama/)
+и [№ 29](https://yandex.com/maps/35/krasnodar/house/kubanskaya_ulitsa_29/Z0AYdgNnT0wHQFpvfXxwcH5nbQ==/panorama/).
+Зелёные контейнеры рядом с № 32/5 сделаны по [панораме въезда](https://yandex.com/maps/35/krasnodar/house/kubanskaya_ulitsa_32_5/Z0AYdgNpSkIOQFpvfXxwcHhhZQ==/panorama/).
+Остальные контейнеры и посадки расставлены приблизительно по дворам и краям участка.
 У домов № 52 и 54 фасады, лоджии и входы прорисованы отдельно по
 [фотографиям № 52](https://yandex.com/maps/35/krasnodar/house/kubanskaya_ulitsa_52/Z0AYdgNpTkwFQFpvfXxwc3pibQ==/gallery/)
 и [панораме у № 54](https://yandex.com/maps/35/krasnodar/house/kubanskaya_ulitsa_54/Z0AYdgJgQU0PQFpvfXxwc3VgYw==/panorama/).

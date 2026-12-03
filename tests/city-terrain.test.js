@@ -270,6 +270,15 @@ test('Kubanskaya keeps a through road and both walk starts open around the forme
     [[-321.9,-572],6,'playground at 54'],
     [[-327,-569],13,'playground fence at 54'],
     [[-325,-592],9,'parking between 52 and 54'],
+    [[-704.8,-344.3],5,'outbuilding alongside house 5'],
+    [[-503.9,-474.2],5,'outbuilding behind house 35'],
+    [[-561.3,-443.7],5,'outbuilding behind house 29'],
+    [[-790.5,-257.6],5,'lakeside outbuilding beside 2A'],
+    [[-404.4,-506.4],2,'space beneath the workshop canopy remains walkable'],
+    [[-426.2,-474],13,'waste containers at 32/5 are solid'],
+    [[-431.4,-476.6],2,'sidewalk past the containers is open'],
+    [[-775.6,-279.4],13,'lakeside collection spot is solid'],
+    [[-343.3,-557.9],13,'courtyard collection spot is solid'],
   ]) assert.equal(surface(...point),category,detail);
 });
 

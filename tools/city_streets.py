@@ -193,6 +193,33 @@ def bake_tree(mesh, site, terrain):
         bake_crown(mesh,cx,base+height*(.54+i*.056),cz,radius*scale,height*.21,angle,color,6)
 
 
+def bake_birch(mesh, site, terrain):
+    x,z,height,_ = site
+    y = terrain.height(x,z)
+    phase = x*.173+z*.121
+    stem = height*.0175
+
+    def trunk(fraction):
+        return ring(x+fraction*.29,y+height*fraction,z-fraction*.18,
+                    stem*(1-fraction*.78),phase,6)
+
+    levels = (-.018,.14,.155,.31,.327,.44,.459,.62,.635,.83)
+    for i,(lo,hi) in enumerate(zip(levels,levels[1:])):
+        bark = (194,187,165) if i%2==0 else (87,84,71)
+        joined_rings(mesh,trunk(lo),trunk(hi),phase,bark,14)
+    for i in range(5):
+        angle = phase+i*math.tau/5
+        radius = height*(.14+i%2*.018)
+        px,pz = x+math.cos(angle)*radius,z+math.sin(angle)*radius
+        high = y+height*(.64+.054*i)
+        root = ring(x+.14,y+height*(.37+.039*i),z-.09,stem*.38,angle,6)
+        tip = ring(px,high,pz,stem*.13,angle,6)
+        joined_rings(mesh,root,tip,angle,(154,142,116),14)
+        tint = ((128,153,77),(103,138,63),(143,156,79))[i%3]
+        bake_crown(mesh,px,high,pz,radius*.92,height*.19,angle,tint,7)
+    bake_crown(mesh,x+.28,y+height*.86,z-.18,height*.135,height*.14,phase,(136,154,74),8)
+
+
 def bake_crown(mesh, x, y, z, radius, height, phase, leaf, sides):
     lower = ring(x,y-height*.69,z,radius*.43,phase,sides)
     middle = ring(x,y,z,radius,phase,sides)

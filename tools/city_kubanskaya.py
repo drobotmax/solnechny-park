@@ -49,7 +49,6 @@ class Kubanskaya:
         self.cars=[]
         self.driveways=[]
         self.beds=[]
-        self.fences=[]
         self.play=[]
         self.pads=[]
         self.play_walks=[]
@@ -89,7 +88,7 @@ class Kubanskaya:
                     trees.append((x,z,rng.uniform(5.5,8.5),rng.choice((0,1,3))))
                     break
 
-    def furnish(self, blocked, buildings, fixtures, walks):
+    def furnish(self, blocked, fixtures, walks):
         keep=STRtree([g for g in blocked if g.intersects(self.focus)])
         barriers=STRtree([self.solid,*fixtures])
         walk_index=STRtree([g for g in walks if g.intersects(self.focus)])
@@ -117,28 +116,6 @@ class Kubanskaya:
                 fixed.append(drive)
                 self.cars.append((x,z,h,len(self.cars)%4,bay))
                 break
-
-        for identity,tags,shape in buildings:
-            if (tags.get("addr:street")!="Кубанская улица" or tags["building"]=="apartments" or
-                    shape.area>280 or shape.distance(self.axis)>24):
-                continue
-            center=shape.representative_point()
-            d=self.axis.project(center)
-            if not 398<d<757:
-                continue
-            road=self.axis.interpolate(d)
-            x,z,h=station(self.axis,d)
-            dx,dz=center.x-x,center.y-z
-            side=1 if dx*math.cos(h)+dz*math.sin(h)>0 else -1
-            offset=shape.distance(road)-1.12
-            if not 5.7<offset<18:
-                continue
-            x,z,h=station(self.axis,d,side*offset)
-            for shift in (-2.52,2.52):
-                fx,fz=x+math.sin(h)*shift,z-math.cos(h)*shift
-                bounds=footprint(fx,fz,h,.15,1.43)
-                if place(bounds):
-                    self.fences.append((fx,fz,h,identity%3,bounds))
 
         for d in (36,80,129,174,245,283,371,446,526,626,703,742):
             for side in (-1,1):
@@ -191,7 +168,7 @@ class Kubanskaya:
 
     def obstacles(self):
         return [*(footprint(x,z,h,.92,2.25) for x,z,h,_,_ in self.cars),
-                *(item[-1] for group in (self.beds,self.fences,self.play,self.benches) for item in group),
+                *(item[-1] for group in (self.beds,self.play,self.benches) for item in group),
                 *([self.lookout[-1]] if self.lookout else [])]
 
     def traffic(self):
@@ -222,20 +199,6 @@ class Kubanskaya:
             if area.covers(Point(x,z)):
                 terrain_marking(mesh,bounds.buffer(.12),terrain,(92,77,52),.021)
                 planting(mesh,ground_frame(x,z,h,terrain),variant)
-        for x,z,h,variant,_ in self.fences:
-            if not area.covers(Point(x,z)):
-                continue
-            at=ground_frame(x,z,h,terrain)
-            panel=((102,113,103),(134,99,75),(119,121,112))[variant]
-            for v in (-1.36,1.36):
-                box_part(mesh,at,-.13,.13,-.09,1.51,v+.12,v-.12,(161,130,105),1)
-                box_part(mesh,at,-.15,.15,1.49,1.58,v+.145,v-.145,(193,164,128))
-            for level in (.38,1.22):
-                box_part(mesh,at,-.052,.052,level-.031,level+.031,1.31,-1.31,panel,1)
-            for i in range(15):
-                v=(i-7)*.18
-                width,base=(.063,.17) if variant else (.025,.34)
-                box_part(mesh,at,-.038,.038,base,1.33,v+width,v-width,panel,1)
         for bake,x,z,h,_ in self.play:
             if area.covers(Point(x,z)):
                 bake(mesh,ground_frame(x,z,h,terrain),0)

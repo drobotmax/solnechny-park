@@ -52,6 +52,22 @@ KUBANSKAYA_HOUSES = (
     ((171,187,172),(85,99,86)),
     ((210,201,181),(116,86,71)),
 )
+KUBANSKAYA_HOUSE_FINISHES = {
+    92038396: ((196,164,115),(153,86,67),HOUSE),   # 2A, lakeside brick house
+    376681234: ((152,137,112),(99,89,80),HOUSE),  # 8, garage frontage
+    376680921: ((186,113,77),(112,79,71),HOUSE),  # 19, red brick behind the trees
+    376680938: ((187,111,72),(138,78,59),HOUSE),  # 29, warm metal roof
+    728796522: ((170,122,91),(114,86,77),HOUSE),  # 43, gray entrance screen
+    376681093: ((202,169,123),(145,87,68),HOUSE), # 2B, red roof above the access lane
+    376680896: ((187,185,173),(79,105,141),PLASTER_HOUSE), # 1/18, blue roof
+}
+KUBANSKAYA_GARAGE_FRONTS = {
+    376681234: (-715.3,-322.7),
+    -47101: (-699.4,-332.0),
+    -47102: (-496.0,-456.2),
+    -47103: (-555.6,-427.6),
+    -47104: (-789.4,-264.7),
+}
 
 
 def kubanskaya_style(identity, tags, style):
@@ -66,6 +82,9 @@ def kubanskaya_style(identity, tags, style):
     if identity==KUBANSKAYA_46:
         return replace(style, material=PLASTER_HOUSE, wall=(170,178,177), roof=(118,126,126),
                        pitched=False, height=10.6, floors=3, bay=1.65, bare=True)
+    if identity in KUBANSKAYA_HOUSE_FINISHES:
+        wall,roof,material = KUBANSKAYA_HOUSE_FINISHES[identity]
+        return replace(style,material=material,wall=wall,roof=roof,bare=identity in KUBANSKAYA_GARAGE_FRONTS)
     if tags.get("addr:street")=="Кубанская улица" and style.material in (HOUSE,PLASTER_HOUSE):
         wall,roof=KUBANSKAYA_HOUSES[identity%len(KUBANSKAYA_HOUSES)]
         return replace(style, wall=wall, roof=roof, bay=2.2+(identity%3)*.26)
@@ -599,6 +618,56 @@ def kubanskaya_podium(mesh, footprint, area, terrain):
                 half = min(.86,(right-left)/count*.35)
                 tiled_span(mesh,at,u-half,u+half,base+3.89,base+5.15,.131,normal,
                            2,(88,126,133),(210,217,206))
+
+
+def kubanskaya_house_details(mesh, identity, tags, footprint, area, terrain, style, doors):
+    garage = KUBANSKAYA_GARAGE_FRONTS.get(identity)
+    if not garage and (tags.get("addr:street")!="Кубанская улица" or style.material not in (HOUSE,PLASTER_HOUSE)
+                       or identity==KUBANSKAYA_46 or style.floors>2 or footprint.area>440):
+        return
+    center = footprint.representative_point()
+    base = terrain.height(center.x,center.y)
+    if doors:
+        (a,b),middle = next(iter(doors.items()))
+        x,_,z = wall_frame(a,b)[2](middle,0,.09)
+        base = max(base,terrain.height(x,z))
+    height = base+style.height
+    trim = tuple(round(c*.83) for c in style.roof)
+    corners = list(footprint.exterior.coords)
+    for i,(a,b) in enumerate(zip(corners,corners[1:])):
+        length,normal,at = wall_frame(a,b)
+        if length<1.6:
+            continue
+        edge = LineString((a,b))
+        for line in parts(edge.intersection(area),"LineString"):
+            lo,hi = sorted(edge.project(Point(p)) for p in (line.coords[0],line.coords[-1]))
+            if hi-lo<.25:
+                continue
+            box_part(mesh,at,lo,hi,height-.17,height-.055,.27,.005,trim,1)
+            if (i+identity)%3==0:
+                u = lo+min(.24,(hi-lo)/2)
+                x,_,z = at(u,0,.108)
+                base = terrain.height(x,z)
+                box_part(mesh,at,u-.037,u+.037,base+.15,height-.07,.122,.040,(92,98,90),2)
+                box_part(mesh,at,u-.060,u+.060,base+.13,base+.23,.285,.062,(111,115,105),2)
+    if garage:
+        wall = frontage_frame(footprint,garage,2.1)
+        if wall is None:
+            return
+        length,normal,at = wall
+        u = length/2
+        x,_,z = at(u,0,.16)
+        if not area.covers(Point(x,z)):
+            return
+        base = terrain.height(x,z)
+        wide = min(2.07,length*.42)
+        door = (93,86,76) if identity==376681234 else (113,114,106)
+        box_part(mesh,at,u-wide-.093,u+wide+.093,base-.035,base+2.35,.124,.011,trim,1)
+        face(mesh,at,u-wide,u+wide,base+.04,base+2.28,.157,normal,door,2)
+        for row in range(10):
+            y = base+.13+row*.207
+            face(mesh,at,u-wide+.025,u+wide-.025,y,y+.028,.172,normal,trim,1)
+        face(mesh,at,u-.14,u+.14,base+.83,base+.93,.201,normal,(164,157,137),2)
 
 
 def bake_frontage(mesh, identity, footprint, area, terrain, style, doors, row_base, rows):
