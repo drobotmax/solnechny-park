@@ -451,6 +451,9 @@ CPU-bound кадрах. Мобильное эмулированное разре
 и [фото с берега](https://krasnodar.pronovostroy.ru/zhk-solnechnyy-ostrov-n428768663/).
 Вывеска [«Арены»](https://sportclub-arena.ru/) стоит у № 46. Ограды,
 посадки и дворовые площадки расставлены для игровой сцены.
+У домов № 52 и 54 фасады, лоджии и входы прорисованы отдельно по
+[фотографиям № 52](https://yandex.com/maps/35/krasnodar/house/kubanskaya_ulitsa_52/Z0AYdgNpTkwFQFpvfXxwc3pibQ==/gallery/)
+и [панораме у № 54](https://yandex.com/maps/35/krasnodar/house/kubanskaya_ulitsa_54/Z0AYdgJgQU0PQFpvfXxwc3VgYw==/panorama/).
 
 Рельеф основан на [GEDTM30](https://doi.org/10.5069/G9BV7DT1), Y.-F. Ho и
 T. Hengl, версия v20250619, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

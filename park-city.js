@@ -94,6 +94,13 @@
       if (cut !== undefined && (!Array.isArray(cut) || cut.length!==2 || !cut.every(Number.isFinite) ||
           !inside(this.park,...cut) || cut[0]===park.x0 || cut[1]===park.z0)) throw new Error('Invalid city park cut');
       this.parkCut=cut ? [park.x0,park.z0,...cut] : null;
+      const facadeCut=manifest.parkFacadeCut;
+      if (facadeCut !== undefined && (!this.parkCut || !Array.isArray(facadeCut) || facadeCut.length!==4 ||
+          !facadeCut.every(Number.isFinite) || facadeCut[0]<this.park.minX || facadeCut[2]>cut[0] ||
+          facadeCut[0]>=facadeCut[2] || facadeCut[3]!==this.park.minZ || facadeCut[1]>=facadeCut[3])) {
+        throw new Error('Invalid city park facade cut');
+      }
+      this.parkFacadeCut=facadeCut ?? null;
       const [left,top,right,bottom]=limits;
       this.bounds={minX:origin[0]+left*size,minZ:origin[1]+top*size,
         maxX:origin[0]+right*size,maxZ:origin[1]+bottom*size};
@@ -231,7 +238,7 @@
     canvas.height=rowHeight*streets.length;
     ctx.textAlign='center';
     ctx.textBaseline='middle';
-    streets.forEach(({name,crossStreet,kind},i)=>{
+    streets.forEach(({name,crossStreet,kind,ink},i)=>{
       const top=rowHeight*i;
       ctx.save();
       ctx.translate(0,top);
@@ -243,7 +250,7 @@
         ctx.lineWidth=3;
         ctx.strokeRect(7,7,498,106);
       }
-      ctx.fillStyle=kind==='facade'?'#514c3e':'#f8f6e8';
+      ctx.fillStyle=ink || (kind==='facade'?'#514c3e':'#f8f6e8');
       ctx.translate(256,0);
       const aspect=kind==='facade'?.14:kind==='theatre'?.26:kind==='address'?1.45:kind==='entrance'?1.9:1;
       ctx.scale(aspect,1);

@@ -65,6 +65,7 @@ test('the Kubanskaya cut loads city collisions and older manifests keep park own
   const city=new World(manifest,park,height,()=>{},()=>{});
   const legacy={...manifest};
   delete legacy.parkCut;
+  delete legacy.parkFacadeCut;
   const old=new World(legacy,park,height,()=>{},()=>{});
   const [x,z]=manifest.starts['city-kubanskaya'];
   assert.equal(city.isPark(x,z),false);
@@ -80,6 +81,23 @@ test('the Kubanskaya cut loads city collisions and older manifests keep park own
   assert.equal(city.isPark(edgeX-20,edgeZ+1),true);
   assert.equal(city.readyAt(edgeX-20,edgeZ+1,2),false);
   assert.equal(city.readyAt(14,-390,2),true);
+});
+
+test('the Kubanskaya facade clip reaches beyond the old park without changing terrain ownership',()=>{
+  const height=gunzipSync(fs.readFileSync(require.resolve('../park/city/'+manifest.elevation.src)));
+  const city=new World(manifest,park,height,()=>{},()=>{});
+  const legacy={...manifest};
+  delete legacy.parkFacadeCut;
+  const old=new World(legacy,park,height,()=>{},()=>{});
+  const [west,north,east,south]=city.parkFacadeCut;
+  assert.equal(south,park.z0);
+  for (const [x,z] of [[-365,-613],[-275,-630]]) {
+    assert.ok(x>west && x<east && z>north && z<south);
+    assert.equal(city.isPark(x,z),old.isPark(x,z));
+    assert.equal(city.readyAt(x,z,1),old.readyAt(x,z,1));
+  }
+  assert.throws(()=>new World({...manifest,parkFacadeCut:[west,north,east,south+1]},park,height,()=>{},()=>{}),
+    /Invalid city park facade cut/);
 });
 
 test('packed façades keep separate UVs when two wall bays share a vertex',()=>{
@@ -216,6 +234,12 @@ test('Kubanskaya keeps a through road and both walk starts open around the forme
   for (const id of ['city-kubanskaya','city-kubanskaya-shore']) {
     const [x,z]=manifest.starts[id];
     assert.equal(surface(x,z),2);
+  }
+  for (const [x,z] of [[-363.5,-615.98],[-342,-620.8],[-297,-632.1],[-258,-634.6],[-253.7,-630.5]]) {
+    assert.equal(surface(x,z),2,'the shop frontage and corner stay paved');
+  }
+  for (const [x,z] of [[-361,-588],[-284,-623]]) {
+    assert.equal(surface(x,z),5,'residential footprints stay solid');
   }
 });
 

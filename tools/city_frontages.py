@@ -5,7 +5,8 @@ import math
 
 from shapely.geometry import LineString, Point
 
-from city_facades import BRICK, HOUSE, PANEL, PLASTER_HOUSE, CourtyardFacade, parts, style_for, wall_frame
+from city_facades import BRICK, HOUSE, PANEL, PLASTER_HOUSE, CourtyardFacade, face, parts, style_for, wall_frame
+from city_kubanskaya_towers import BRICK_COLORS as PAIR_COLORS, PAIR_SIGNS, bake_pair, style_pair
 from city_scenes import box_part, frame
 from city_streets import joined_rings, ring, sign_panel
 
@@ -44,6 +45,8 @@ KUBANSKAYA_HOUSES = (
 
 
 def kubanskaya_style(identity, tags, style):
+    if identity in PAIR_COLORS:
+        return style_pair(style,identity)
     profile = KUBANSKAYA_BUILDINGS.get(identity)
     if profile:
         _, _, wall, band, bay, _ = profile
@@ -61,7 +64,7 @@ def kubanskaya_style(identity, tags, style):
 
 def tower_bands(mesh, identity, footprint, area, terrain, style):
     profile=KUBANSKAYA_BUILDINGS.get(identity)
-    if profile is None:
+    if profile is None or identity in PAIR_COLORS:
         return
     _,_,_,trim,_,balcony_scale=profile
     origin=footprint.representative_point()
@@ -154,6 +157,7 @@ ADDRESSES = (
     (237621527, "134", (-912.0,-1739.4)),
 ) + tuple((identity, number, target) for identity,(number,target,*_) in KUBANSKAYA_BUILDINGS.items() if number)
 ENTRANCE_ROW = ADDRESS_ROW+len(ADDRESSES)
+PAIR_ROW = ENTRANCE_ROW+8
 FRONTAGE_SIGNS = [dict(name=name,crossStreet=sub,kind=kind) for _,_,name,sub,kind,*_ in SHOPS]+[
     dict(name="ГОСУДАРСТВЕННЫЙ АРХИВ",crossStreet="Ставропольская, 151А",kind="institution"),
     dict(name="МЕДИАПЛАЗА",crossStreet="ТОРГОВЫЙ КОМПЛЕКС",kind="mall"),
@@ -161,7 +165,7 @@ FRONTAGE_SIGNS = [dict(name=name,crossStreet=sub,kind=kind) for _,_,name,sub,kin
 ]+[dict(name=number,crossStreet="КУБАНСКАЯ" if identity in KUBANSKAYA_BUILDINGS else "СЕЛЕЗНЁВА",
         kind="address") for identity,number,_ in ADDRESSES]+[
     dict(name=str(number),crossStreet="ПОДЪЕЗД",kind="entrance") for number in range(1,9)
-]
+]+list(PAIR_SIGNS)
 
 # Different base finishes and balcony forms follow the selected blocks, not all houses on a street.
 APARTMENT_PROFILES = {
@@ -214,11 +218,6 @@ def frontage_frame(footprint, target, min_length):
     point = Point(target)
     edges = [(a,b) for a,b in zip(points,points[1:]) if math.dist(a,b)>=min_length]
     return wall_frame(*min(edges,key=lambda edge:LineString(edge).distance(point))) if edges else None
-
-
-def face(mesh, at, left, right, low, high, depth, normal, color, material=0):
-    mesh.quad([at(right,low,depth),at(left,low,depth),at(left,high,depth),at(right,high,depth)],
-              normal,color,material)
 
 
 def tiled_span(mesh, at, left, right, low, high, depth, normal, bays, glass, frame_color):
@@ -490,6 +489,8 @@ def mall(mesh, footprint, area, terrain, style, row, rows):
 
 
 def bake_frontage(mesh, identity, footprint, area, terrain, style, doors, row_base, rows):
+    if identity in PAIR_COLORS:
+        bake_pair(mesh,identity,footprint,area,terrain,style,row_base+PAIR_ROW,rows)
     for i,record in enumerate(SHOPS):
         if identity==record[0]:
             store(mesh,footprint,record,area,terrain,style,row_base+i,rows)

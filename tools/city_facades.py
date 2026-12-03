@@ -122,6 +122,11 @@ class Mesh:
             self.tri([vertices[i] for i in indices],normal,rgb,material,[uv[i] for i in indices])
 
 
+def face(mesh, at, left, right, low, high, depth, normal, color, material=0, uv=((0,0),)*4):
+    mesh.quad([at(right,low,depth),at(left,low,depth),at(left,high,depth),at(right,high,depth)],
+              normal,color,material,uv)
+
+
 class Roof:
     def __init__(self, footprint, pitched, top):
         self.top=top
@@ -422,7 +427,7 @@ def bake_building(mesh, footprint, clipped, area, terrain, tags, identity, sites
                 if length>=2.8:
                     plinth(mesh,at,left,right,base+min(.66,.21*style.height/style.floors),normal,style.wall,terrain)
                 min_balcony_wall=8 if style.courtyard else max(6,longest*.38)
-                if (style.material in APARTMENTS and identity not in LANDMARK_WALLS
+                if (not style.bare and style.material in APARTMENTS and identity not in LANDMARK_WALLS
                         and edges is exterior and length>=min_balcony_wall):
                     balconies(mesh,at,left,right,base,style,bays,normal,identity,length,blockers)
                 if middle is not None and left<=middle<right:
