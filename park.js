@@ -5236,7 +5236,7 @@
       loadImage('park/bark-relief.webp').catch(function () { return null; }),
       loadImage('park/woodland-floor.webp').catch(function () { return null; }),
       fetch('park/city/manifest.json?v=18').then(r=>r.ok ? r.json() : null).catch(()=>null),
-      fetch('park/street-furniture.json?v=20261204-street-furniture').then(function (r) { return r.ok ? r.json() : {items:[]}; }).catch(function () { return {items:[]}; }),
+      fetch('park/street-furniture.json?v=20261204-osm-dressing').then(function (r) { return r.ok ? r.json() : {items:[]}; }).catch(function () { return {items:[]}; }),
     ]);
     if (res[4].version !== 2) throw new Error('Unsupported park stream manifest version');
     park = res[0];

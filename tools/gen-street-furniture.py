@@ -11,15 +11,15 @@ Regenerate::
     python3 tools/gen-street-furniture.py
 
 The query is committed as ``tools/osm-furniture.ql``; the census response is an
-extract and stays out of Git.  Two local city extracts improve the result when
-present (they are produced by ``tools/gen-city.py``):
+extract and stays out of Git. Local city data improves the result when present:
 
 * ``tools/local/city-osm/local-osm-roads.json``  - highway geometry, used to face
-  benches and lamps toward the nearest path or road;
+  furniture and infrastructure toward the nearest path or road;
 * ``tools/local/city-osm/local-osm-buildings.json`` - building footprints, used
-  to drop a mapped kiosk that sits inside an existing building.
+  to drop indoor points that should not become separate street models;
+* ``tools/data/krasnodar-city-scenes.json`` - stops already present in the city bake.
 
-Without them furniture still projects, but every bench and lamp faces due south.
+Without the road extract furniture still projects, but turned objects face due south.
 """
 import gzip
 import json
@@ -32,7 +32,97 @@ ROOT = Path(__file__).resolve().parent.parent
 LAT0, LON0 = 45.0073079, 39.0543808
 KX = 111320 * math.cos(math.radians(LAT0))
 KZ = 110540
-RENDERED = ("bench", "waste_basket", "street_lamp", "kiosk")
+RENDERED = ("bench", "waste_basket", "street_lamp", "kiosk", "playground",
+            "fitness_station", "fountain", "memorial", "artwork",
+            "bicycle_parking", "board", "information", "transit_stop",
+            "traffic_signals", "gate", "lift_gate", "bollard", "toilets",
+            "drinking_water", "shelter", "picnic_table", "bicycle_rental",
+            "charging_station", "post_box", "parcel_locker", "recycling",
+            "waste_disposal", "vending_machine", "clock", "bbq",
+            "street_cabinet", "water_tap", "surveillance", "flagpole",
+            "water_well", "fire_hydrant", "defibrillator")
+TURNED = ("bench", "street_lamp", "playground", "fitness_station", "memorial",
+          "artwork", "bicycle_parking", "board", "information", "transit_stop",
+          "traffic_signals", "gate", "lift_gate", "toilets", "shelter",
+          "picnic_table", "charging_station", "post_box", "parcel_locker",
+          "recycling", "waste_disposal", "vending_machine", "clock",
+          "street_cabinet", "surveillance", "flagpole", "defibrillator")
+# A single OSM playground or stop is often split into several elements; merge
+# pieces that describe one place so the add-on does not draw repeated models.
+CLUSTERED = {"playground": 32.0, "fitness_station": 32.0, "transit_stop": 14.0}
+# These are already modelled by the park/city bake or its labelled landmarks.
+ALREADY_MODELLED = {"1867079892", "2957031915", "11625046666", "6152369991",
+                    "4420611692", "1332507601"}
+BUILDING_INTERIOR = {"kiosk", "information", "toilets", "post_box",
+                     "parcel_locker", "vending_machine", "defibrillator"}
+
+
+def classify(tags):
+    """Map the census tags to the add-on's object kinds."""
+    if tags.get("highway") == "street_lamp":
+        return "street_lamp"
+    if tags.get("highway") == "traffic_signals":
+        return "traffic_signals"
+    if tags.get("highway") == "bus_stop" or tags.get("public_transport") == "platform":
+        return "transit_stop"
+    if tags.get("amenity") == "bench":
+        return "bench"
+    if tags.get("amenity") == "waste_basket":
+        return "waste_basket"
+    if tags.get("shop") == "kiosk":
+        return "kiosk"
+    if tags.get("amenity") == "fountain":
+        return "fountain"
+    if tags.get("historic"):
+        return "memorial"
+    if tags.get("tourism") == "artwork" or tags.get("artwork_type"):
+        return "artwork"
+    if tags.get("amenity") == "bicycle_parking":
+        return "bicycle_parking"
+    if tags.get("leisure") == "fitness_station":
+        return "fitness_station"
+    if tags.get("leisure") == "playground":
+        return "playground"
+    if tags.get("advertising"):
+        return "board"
+    if tags.get("tourism") == "information":
+        return "information"
+    if tags.get("barrier") in {"gate", "lift_gate", "bollard"}:
+        return tags["barrier"]
+    if tags.get("emergency") in {"fire_hydrant", "defibrillator"}:
+        return tags["emergency"]
+    if tags.get("man_made") in {"street_cabinet", "water_tap", "surveillance",
+                                "flagpole", "water_well", "clock"}:
+        return tags["man_made"]
+    if tags.get("amenity") in {"toilets", "drinking_water", "shelter", "bicycle_rental",
+                               "charging_station", "post_box", "parcel_locker", "recycling",
+                               "waste_disposal", "vending_machine", "clock", "bbq"}:
+        return tags["amenity"]
+    if tags.get("leisure") == "picnic_table":
+        return "picnic_table"
+    return None
+
+
+def merge_close(kind, group, eps):
+    """Greedy centroid merge for pieces of one mapped playground or stop."""
+    clusters = []
+    for item in group:
+        for cluster in clusters:
+            if math.hypot(item["x"] - cluster["x"], item["z"] - cluster["z"]) <= eps:
+                cluster["members"].append(item)
+                size = len(cluster["members"])
+                cluster["x"] = sum(member["x"] for member in cluster["members"]) / size
+                cluster["z"] = sum(member["z"] for member in cluster["members"]) / size
+                if item.get("sub") and not cluster["sub"]:
+                    cluster["sub"] = item["sub"]
+                break
+        else:
+            clusters.append({"id": item["id"], "kind": kind, "x": item["x"],
+                             "z": item["z"], "sub": item.get("sub", ""),
+                             "members": [item]})
+    return [{"id": cluster["id"], "kind": kind, "x": cluster["x"],
+             "z": cluster["z"], "sub": cluster["sub"],
+             "n": len(cluster["members"])} for cluster in clusters]
 
 
 def loc(lat, lon):
@@ -157,33 +247,69 @@ def main():
     ]
     x0, z0, x1, z1 = playable_bounds()
     height = elevation_height()
+    scenes = load(ROOT / "tools/data/krasnodar-city-scenes.json") or {}
+    baked_stops = [stop["at"] for district in scenes.get("districts", {}).values()
+                   for stop in district.get("stops", [])]
 
-    items, seen, skipped = [], set(), {}
+    candidates, seen, skipped = [], set(), {}
+    source_count = 0
     for element in census.get("elements", []):
         tags = element.get("tags", {})
+        kind = classify(tags)
+        if kind not in RENDERED:
+            continue
         lat, lon = element.get("lat"), element.get("lon")
         if lat is None or lon is None:
-            continue
-        kind = ("street_lamp" if tags.get("highway") == "street_lamp" else
-                "bench" if tags.get("amenity") == "bench" else
-                "waste_basket" if tags.get("amenity") == "waste_basket" else
-                "kiosk" if tags.get("shop") == "kiosk" else None)
-        if kind not in RENDERED:
+            center = element.get("center") or {}
+            lat, lon = center.get("lat"), center.get("lon")
+        if lat is None or lon is None:
             continue
         x, z = projector(lat, lon)
         if not (x0 <= x <= x1 and z0 <= z <= z1):
             continue
+        if str(element["id"]) in ALREADY_MODELLED:
+            skipped["already_in_bake"] = skipped.get("already_in_bake", 0) + 1
+            continue
+        if kind == "fire_hydrant" and tags.get("fire_hydrant:type") not in {"pillar", "aboveground"}:
+            skipped["hydrant_not_aboveground"] = skipped.get("hydrant_not_aboveground", 0) + 1
+            continue
+        if kind == "transit_stop" and any(math.hypot(x - sx, z - sz) < 10 for sx, sz in baked_stops):
+            skipped["already_in_city"] = skipped.get("already_in_city", 0) + 1
+            continue
+        if kind in BUILDING_INTERIOR and inside_building(x, z, footprints):
+            skipped["inside_building"] = skipped.get("inside_building", 0) + 1
+            continue
         key = (kind, round(x, 1), round(z, 1))
         if key in seen:
             continue
-        if kind == "kiosk" and inside_building(x, z, footprints):
-            skipped["kiosk_inside_building"] = skipped.get("kiosk_inside_building", 0) + 1
-            continue
         seen.add(key)
-        item = {"id": element["id"], "kind": kind, "x": round(x, 2), "z": round(z, 2),
-                "y": round(height(x, z), 2)}
-        if kind in ("bench", "street_lamp"):
-            item["a"] = round(facing(x, z, lines), 3)
+        sub = (tags.get("memorial") or tags.get("artwork_type") or
+               tags.get("advertising") or tags.get("information") or "")
+        if kind == "transit_stop" and tags.get("shelter") == "yes":
+            sub = "shelter"
+        candidates.append({"id": element["id"], "kind": kind, "x": x, "z": z,
+                           "sub": sub})
+        source_count += 1
+
+    grouped = {}
+    for candidate in candidates:
+        grouped.setdefault(candidate["kind"], []).append(candidate)
+    merged = []
+    for kind, group in grouped.items():
+        eps = CLUSTERED.get(kind)
+        merged.extend(merge_close(kind, group, eps) if eps else group)
+
+    items = []
+    for candidate in merged:
+        item = {"id": candidate["id"], "kind": candidate["kind"],
+                "x": round(candidate["x"], 2), "z": round(candidate["z"], 2),
+                "y": round(height(candidate["x"], candidate["z"]), 2)}
+        if candidate["kind"] in TURNED:
+            item["a"] = round(facing(candidate["x"], candidate["z"], lines), 3)
+        if candidate.get("sub"):
+            item["sub"] = candidate["sub"]
+        if candidate.get("n", 1) > 1:
+            item["n"] = candidate["n"]
         items.append(item)
 
     items.sort(key=lambda item: (item["kind"], item["x"], item["z"]))
@@ -193,6 +319,7 @@ def main():
         "query": "tools/osm-furniture.ql",
         "timestamp": census.get("osm3s", {}).get("timestamp_osm_base"),
         "counts": {kind: sum(item["kind"] == kind for item in items) for kind in RENDERED},
+        "sources": source_count,
         "skipped": skipped,
         "items": items,
     }

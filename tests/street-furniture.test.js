@@ -12,15 +12,22 @@ test('street furniture is projected OSM data inside the playable frame',()=>{
   assert.equal(data.license,'ODbL 1.0');
   assert.equal(data.query,'tools/osm-furniture.ql');
   assert(fs.existsSync(data.query),'the census query stays reproducible');
+  const kinds=Object.keys(data.counts);
+  const unturned=new Set(['waste_basket','kiosk','fountain','bollard','drinking_water',
+    'bicycle_rental','bbq','water_tap','water_well','fire_hydrant']);
   assert(Array.isArray(data.items)&&data.items.length>0);
   for(const item of data.items){
-    assert(['bench','waste_basket','street_lamp','kiosk'].includes(item.kind),item.kind);
+    assert(kinds.includes(item.kind),item.kind);
     assert(Number.isFinite(item.x)&&Number.isFinite(item.z)&&Number.isFinite(item.y),JSON.stringify(item));
     assert(item.x>=x0&&item.x<=x1&&item.z>=z0&&item.z<=z1,'outside the playable window');
-    if(item.kind==='bench'||item.kind==='street_lamp')assert(Number.isFinite(item.a),'mapped furniture faces a path');
+    if(!unturned.has(item.kind))assert(Number.isFinite(item.a),'mapped object faces a path');
   }
   assert.equal(new Set(data.items.map(item=>item.id)).size,data.items.length,'each OSM element appears once');
-  assert.equal(data.counts.bench+data.counts.waste_basket+data.counts.street_lamp+data.counts.kiosk,data.items.length);
+  assert.equal(kinds.reduce((sum,kind)=>sum+data.counts[kind],0),data.items.length);
+  assert(data.sources>=data.items.length,'clustered objects retain their source count');
+  for(const kind of ['playground','fitness_station','fountain','memorial','artwork','bicycle_parking',
+    'transit_stop','traffic_signals','gate','lift_gate','waste_disposal','toilets','flagpole'])
+    assert(data.counts[kind]>0,`${kind} survives the projection`);
 });
 
 test('furniture entries stay bounded and build solid geometry',()=>{
@@ -31,7 +38,12 @@ test('furniture entries stay bounded and build solid geometry',()=>{
   assert.equal(entries.flatMap(entry=>entry.items).length,
     data.items.filter(item=>item.kind!=='street_lamp').length,'lamps are baked into the point cloud instead');
   const g=new M.Geometry();
-  for(const entry of entries)F.build(g,entry);
+  for(const item of data.items){
+    if(item.kind==='street_lamp')continue;
+    const before=g.data.length;
+    F.build(g,{items:[item]});
+    assert(g.data.length>before,`${item.kind} builds geometry`);
+  }
   assert(g.data.length>0&&g.data.length%10===0,'furniture uses the shared vertex layout');
 });
 
