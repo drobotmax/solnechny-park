@@ -66,6 +66,7 @@ test('the Kubanskaya cut loads city collisions and older manifests keep park own
   const legacy={...manifest};
   delete legacy.parkCut;
   delete legacy.parkFacadeCut;
+  delete legacy.parkFacadeCuts;
   const old=new World(legacy,park,height,()=>{},()=>{});
   const [x,z]=manifest.starts['city-kubanskaya'];
   assert.equal(city.isPark(x,z),false);
@@ -88,6 +89,7 @@ test('the Kubanskaya facade clip reaches beyond the old park without changing te
   const city=new World(manifest,park,height,()=>{},()=>{});
   const legacy={...manifest};
   delete legacy.parkFacadeCut;
+  delete legacy.parkFacadeCuts;
   const old=new World(legacy,park,height,()=>{},()=>{});
   const [west,north,east,south]=city.parkFacadeCut;
   assert.equal(south,park.z0);
@@ -98,6 +100,23 @@ test('the Kubanskaya facade clip reaches beyond the old park without changing te
   }
   assert.throws(()=>new World({...manifest,parkFacadeCut:[west,north,east,south+1]},park,height,()=>{},()=>{}),
     /Invalid city park facade cut/);
+});
+
+test('Kubanskaya 47 and the east tower facades wait for their own city tiles',()=>{
+  const height=gunzipSync(fs.readFileSync(require.resolve('../park/city/'+manifest.elevation.src)));
+  const city=new World(manifest,park,height,()=>{},()=>{});
+  const [east,west]=city.parkFacadeCuts;
+  assert.deepEqual(east,manifest.parkFacadeCut);
+  assert.ok(west[0]<park.x0 && west[2]<east[0]);
+  assert.ok(west[0]<-570 && west[2]>-570 && west[1]<-670 && west[3]>-670);
+  for (const [eastReady,westReady] of [[false,false],[false,true],[true,false],[true,true]]) {
+    city.readyAt=x=>x<(west[2]+east[0])/2?westReady:eastReady;
+    assert.deepEqual(city.readyFacadeCuts(),[eastReady?east:null,westReady?west:null]);
+  }
+  const legacy=new World({...manifest,parkFacadeCuts:undefined},park,height,()=>{},()=>{});
+  assert.deepEqual(legacy.parkFacadeCuts,[east]);
+  legacy.readyAt=()=>true;
+  assert.deepEqual(legacy.readyFacadeCuts(),[east]);
 });
 
 test('packed façades keep separate UVs when two wall bays share a vertex',()=>{
@@ -241,6 +260,17 @@ test('Kubanskaya keeps a through road and both walk starts open around the forme
   for (const [x,z] of [[-361,-588],[-284,-623]]) {
     assert.equal(surface(x,z),5,'residential footprints stay solid');
   }
+  for (const [point,category,detail] of [
+    [[-473.5,-586.5],2,'pickup point approach'],
+    [[-466.9,-603],2,'gym entrance approach'],
+    [[-465,-606.5],9,'north parking area'],
+    [[-568,-570],2,'courtyard walk to the playground at 47'],
+    [[-568.4,-575.5],6,'playground at 47'],
+    [[-320.9,-567.3],2,'courtyard walk to the playground at 54'],
+    [[-321.9,-572],6,'playground at 54'],
+    [[-327,-569],13,'playground fence at 54'],
+    [[-325,-592],9,'parking between 52 and 54'],
+  ]) assert.equal(surface(...point),category,detail);
 });
 
 test('the mapped MediaPlaza lot has distinct parking, traffic and parked-car cells',()=>{

@@ -18,6 +18,8 @@ CHURCH = 294171544
 CHAPEL = 115371836
 PARISH_HALL = 294171548
 MEDIA_PLAZA = 37767199
+KUBANSKAYA_46 = 158312882
+KUBANSKAYA_47 = 158312856
 
 # The 45 complex has three matching beige towers, light slab edges and dark
 # window strips. Keep the two separate brick buildings at the lake distinct.
@@ -25,14 +27,22 @@ KUBANSKAYA_BUILDINGS = {
     171905772: ("45/3", (-610,-459), (163,139,112), (220,217,201), 3.08, .95),
     172879226: ("45/2", (-550,-501), (163,139,112), (220,217,201), 3.08, .95),
     172879227: ("45/1", (-498,-540), (163,139,112), (220,217,201), 3.08, .95),
-    158312856: ("47", (-482,-581), (188,157,127), (228,218,191), 3.12, .55),
+    KUBANSKAYA_47: ("47", (-482,-581), (186,96,60), (224,218,193), 3.12, .55),
     292163344: ("52", (-369,-598), (192,156,120), (220,207,181), 2.98, .62),
     1483263320: ("54", (-285,-625), (194,162,136), (227,216,185), 2.98, .61),
     292163345: ("58", (-256,-511), (180,130,91), (223,211,182), 2.91, .86),
     446077645: (None, None, (165,110,82), (221,208,186), 2.91, .86),
 }
 KUBANSKAYA_VENUES = (
-    (158312882, (-473,-591), "АРЕНА", "СПОРТКЛУБ", "institution", (130,76,56), 7.6, True),
+    # The pickup point opens west onto Kubanskaya. The gym uses the north lobby.
+    (KUBANSKAYA_46, (-474,-585), "WILDBERRIES", "", "wildberries", (115,45,115), 7.5, False),
+    (KUBANSKAYA_46, (-465.7,-601.7), "АРЕНА", "ВХОД В СПОРТКЛУБ", "arena", (60,67,73), 3.25, False),
+    (KUBANSKAYA_46, (-471.5,-601), "МЕЛЬНИЦА", "ПЕКАРНЯ", "bakery", (155,82,57), 4.1, False),
+    (KUBANSKAYA_47, (-491.5,-618), "АГРОКОМПЛЕКС", "ВЫСЕЛКОВСКИЙ", "agrokompleks", (77,122,56), 7.2, True),
+    (KUBANSKAYA_47, (-485.4,-594), "ЧЕРЁМУШКИ", "УНИВЕРСАМ", "grocery", (62,101,95), 7.5, True),
+    (KUBANSKAYA_47, (-485.7,-584), "СОЛНЫШКО МОЁ", "ЦЕНТР СЕМЬИ И ДЕТСТВА", "childcare", (38,112,123), 4.4, True),
+    (KUBANSKAYA_47, (-502,-640.6), "OZON", "", "pickup", (40,93,164), 4.4, False),
+    (KUBANSKAYA_47, (-540.6,-679.5), "NICOLE", "КОСМЕТОЛОГИЯ", "clinic", (59,124,122), 4.3, False),
 )
 
 KUBANSKAYA_HOUSES = (
@@ -53,9 +63,9 @@ def kubanskaya_style(identity, tags, style):
         roof = (102,94,83) if bay==3.08 else tuple(round(c*.68) for c in wall)
         return replace(style, material=BRICK, wall=wall, roof=roof, bay=bay, pitched=False,
                        balcony="enclosed")
-    if identity==158312882:
-        return replace(style, material=PLASTER_HOUSE, wall=(209,187,153), roof=(114,113,100),
-                       pitched=False, height=max(style.height,4.35), bay=3.0)
+    if identity==KUBANSKAYA_46:
+        return replace(style, material=PLASTER_HOUSE, wall=(170,178,177), roof=(118,126,126),
+                       pitched=False, height=10.6, floors=3, bay=1.65, bare=True)
     if tags.get("addr:street")=="Кубанская улица" and style.material in (HOUSE,PLASTER_HOUSE):
         wall,roof=KUBANSKAYA_HOUSES[identity%len(KUBANSKAYA_HOUSES)]
         return replace(style, wall=wall, roof=roof, bay=2.2+(identity%3)*.26)
@@ -94,13 +104,15 @@ def tower_bands(mesh, identity, footprint, area, terrain, style):
             if hi-lo<.08:
                 continue
             for level in range(1,math.ceil(style.floors)):
+                if identity == KUBANSKAYA_47 and level == 1:
+                    continue
                 y=base+floor*level
                 y2=y+(.15 if level>1 else .27)
                 mesh.quad([at(hi,y,.064),at(lo,y,.064),at(lo,y2,.064),at(hi,y2,.064)],normal,trim)
             y=base+style.height
             # The raised coping reads above the individual balcony stacks from the street.
             box_part(mesh,at,lo,hi,y-.08,y+.43,.13,-.25,trim)
-            if length<7.6:
+            if length<7.6 or identity == KUBANSKAYA_47:
                 continue
             bays=max(2,round(length/style.bay))
             for i in range(1,bays-1):
@@ -258,6 +270,8 @@ def shop_span(footprint, record, style):
 def frontage_entrances(identity, footprint, style, entrances):
     """Keep the original facade landings where a custom shop hasn't replaced them."""
     filtered = entrances.copy()
+    if identity == KUBANSKAYA_46:
+        return {}
     for record in COURTYARD_SHOPS + KUBANSKAYA_VENUES:
         if record[0]!=identity:
             continue
@@ -278,19 +292,38 @@ def store(mesh, footprint, record, area, terrain, style, row, rows):
     if span is None:
         return
     _,normal,at,left,right = span
-    _,_,_,_,_,trim,_,awning = record
+    identity,_,_,_,_,trim,_,awning = record
     middle,width = (left+right)/2,right-left
     x,_,z = at(middle,0,.12)
     if not area.covers(Point(x,z)):
         return
     ground = terrain.height(x,z)
-    tile = (65,64,59) if awning else (89,98,93)
+    raised = identity == KUBANSKAYA_47
+    if raised:
+        wall_at = at
+        def at(u,y,depth=0):
+            return wall_at(u,y,depth+.065)
+        base = ground
+        landing = .85
+        ground += landing
+        box_part(mesh,at,left,right,base-.12,ground+.035,1.24,.006,(84,102,97),1)
+        # A railed landing and a short stair face the street at each business entrance.
+        for i in range(5):
+            box_part(mesh,at,middle-.76,middle+.76,base-.06,base+(i+1)*landing/5,
+                     2.44-i*.24,1.20,(145,153,148),1)
+        for start,end in ((left+.08,middle-.85),(middle+.85,right-.08)):
+            box_part(mesh,at,start,end,ground+.80,ground+.86,1.23,1.17,(220,225,211),1)
+            posts = max(1,math.ceil((end-start)/.24))
+            for i in range(posts+1):
+                u = start+(end-start)*i/posts
+                box_part(mesh,at,u-.017,u+.017,ground,ground+.81,1.22,1.18,(220,225,211),1)
+    tile = (62,113,104) if raised else ((65,64,59) if awning else (89,98,93))
     window=(48,76,83) if awning else (72,110,118)
     face(mesh,at,left,right,ground+.04,ground+3.03,.095,normal,tile,1)
     tiled_span(mesh,at,left+.12,right-.12,ground+.27,ground+2.42,.127,normal,max(2,round(width/1.35)),window,(192,194,179))
     for u in (left+width*.19,left+width*.75):
         face(mesh,at,u-.32,u+.32,ground+.38,ground+.81,.155,normal,(148,135,105))
-    door=middle+width*.16
+    door=middle if raised else middle+width*.16
     face(mesh,at,door-.44,door+.48,ground+.15,ground+2.24,.166,normal,(38,60,65),3)
     face(mesh,at,door+.29,door+.34,ground+1.01,ground+1.29,.19,normal,(199,186,165))
     if record in COURTYARD_SHOPS:
@@ -488,12 +521,97 @@ def mall(mesh, footprint, area, terrain, style, row, rows):
                        round(length/2.85),(93,129,141),trim)
 
 
+def kubanskaya_glass_block(mesh, footprint, area, terrain, style, row_base, rows):
+    center = footprint.representative_point()
+    base = terrain.height(center.x,center.y)
+    stone, trim, mullion = (67,71,72), (187,193,192), (67,88,96)
+    ring = list(footprint.exterior.coords)
+    for a,b in zip(ring,ring[1:]):
+        length,normal,at = wall_frame(a,b)
+        if not area.covers(Point(at(length/2,0)[::2])):
+            continue
+        shopfront = normal[0]<-.5 or normal[2]<-.5
+        if shopfront:
+            tiled_span(mesh,at,.22,length-.20,base+.24,base+2.86,.057,normal,
+                       round(length/1.94),(62,85,91),stone)
+        else:
+            face(mesh,at,0,length,base-.5,base+3.03,.026,normal,stone,1)
+        for bottom,top in ((3.05,3.83),(6.37,6.52),(8.87,10.60)):
+            box_part(mesh,at,0,length,base+bottom,base+top,.15,.0,trim,1)
+        for bottom,top in ((3.83,6.37),(6.52,8.87)):
+            tiled_span(mesh,at,.06,length-.06,base+bottom,base+top,.068,normal,
+                       round(length/1.64),(77,129,151),mullion)
+            for fraction in (.32,.65):
+                y = base+bottom+(top-bottom)*fraction
+                face(mesh,at,0,length,y-.022,y+.022,.101,normal,mullion)
+
+    if area.covers(center):
+        roof = frame(center.x,base+style.height,center.y,.247)
+        box_part(mesh,roof,-3.0,2.52,-.10,.55,5.5,-4.9,(130,139,138),1)
+        box_part(mesh,roof,-1.7,2.65,.50,2.36,5.32,1.44,(175,181,179),1)
+        box_part(mesh,roof,-1.83,2.78,2.33,2.53,5.46,1.30,trim,1)
+        for u,v in ((-2.1,-3.4),(.42,-3.6),(1.72,-2.8)):
+            box_part(mesh,roof,u-.36,u+.36,.53,1.14,v+.36,v-.36,(109,122,126),2)
+
+    for i,record in enumerate(SHOPS):
+        if record[0] != KUBANSKAYA_46:
+            continue
+        span = shop_span(footprint,record,style)
+        _,normal,at,left,right = span
+        middle = (left+right)*.5
+        x,_,z = at(middle,0,.15)
+        if not area.covers(Point(x,z)):
+            continue
+        kind = record[4]
+        sign_y = base+3.46 if kind == "wildberries" else base+2.69
+        sign_color = record[5]
+        sign_panel(mesh,at(middle,sign_y,.165),normal[::2],right-left,
+                   .62 if kind == "wildberries" else .42,row_base+i,rows,sign_color)
+        door = middle
+        if kind == "wildberries":
+            door -= .94
+        tiled_span(mesh,at,door-.77,door+.77,base+.10,base+2.39,.135,normal,2,(38,66,79),stone)
+        for u in (door-.08,door+.05):
+            face(mesh,at,u,u+.024,base+.91,base+1.23,.172,normal,(213,208,182),1)
+        box_part(mesh,at,door-.95,door+.95,min(base-.10,terrain.height(x,z)-.06),
+                 base+.075,.86,.018,(126,134,133),1)
+
+
+def kubanskaya_podium(mesh, footprint, area, terrain):
+    ring = list(footprint.exterior.coords)
+    for a,b in zip(ring,ring[1:]):
+        length,normal,at = wall_frame(a,b)
+        if length < 2.4:
+            continue
+        edge = LineString((a,b))
+        for segment in parts(edge.intersection(area),"LineString"):
+            left,right = sorted(edge.project(Point(p)) for p in (segment.coords[0],segment.coords[-1]))
+            if right-left < .24:
+                continue
+            x,_,z = at((left+right)*.5,0)
+            base = terrain.height(x,z)
+            face(mesh,at,left,right,base-1.10,base+1.25,.098,normal,(79,109,99),1)
+            face(mesh,at,left,right,base+1.25,base+5.88,.101,normal,(63,133,117),1)
+            face(mesh,at,left,right,base+5.82,base+6.01,.175,normal,(221,218,191),1)
+            count = max(1,round((right-left)/3.18))
+            for i in range(count):
+                u = left+(i+.50)*(right-left)/count
+                half = min(.86,(right-left)/count*.35)
+                tiled_span(mesh,at,u-half,u+half,base+3.89,base+5.15,.131,normal,
+                           2,(88,126,133),(210,217,206))
+
+
 def bake_frontage(mesh, identity, footprint, area, terrain, style, doors, row_base, rows):
     if identity in PAIR_COLORS:
         bake_pair(mesh,identity,footprint,area,terrain,style,row_base+PAIR_ROW,rows)
-    for i,record in enumerate(SHOPS):
-        if identity==record[0]:
-            store(mesh,footprint,record,area,terrain,style,row_base+i,rows)
+    if identity == KUBANSKAYA_46:
+        kubanskaya_glass_block(mesh,footprint,area,terrain,style,row_base,rows)
+    else:
+        if identity == KUBANSKAYA_47:
+            kubanskaya_podium(mesh,footprint,area,terrain)
+        for i,record in enumerate(SHOPS):
+            if identity==record[0]:
+                store(mesh,footprint,record,area,terrain,style,row_base+i,rows)
     for i,(house,_,target) in enumerate(ADDRESSES):
         if identity==house:
             address_plate(mesh,footprint,target,area,terrain,style,row_base+ADDRESS_ROW+i,rows)

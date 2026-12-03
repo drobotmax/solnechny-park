@@ -449,8 +449,15 @@ CPU-bound кадрах. Мобильное эмулированное разре
 На Кубанской дорога и дома следуют [контурам OpenStreetMap](https://www.openstreetmap.org/way/27089681).
 Три башни № 45 и корпуса у озера сделаны по [фото башен](https://expert-russia.ru/advert/krasnodar_novostroyki_i_zhilye_kompleksy/ekspert_v_g_krasnodar_predlagaet_zhiloy_kompleks_eed4/)
 и [фото с берега](https://krasnodar.pronovostroy.ru/zhk-solnechnyy-ostrov-n428768663/).
-Вывеска [«Арены»](https://sportclub-arena.ru/) стоит у № 46. Ограды,
-посадки и дворовые площадки расставлены для игровой сцены.
+У № 46 стеклянный корпус восстановлен по [виду со стороны улицы](https://yandex.com/maps/org/wildberries_ru/32961653851/gallery/)
+и [входу со стороны парковки](https://yandex.com/maps/org/arena/15819696032/panorama/).
+Вход Wildberries обращён к улице, вход «Арены» к северной парковке. Рядом пекарня
+[«Мельница»](https://yandex.com/maps/org/melnitsa/153642323080/gallery/).
+У № 47 бирюзовый цоколь, лестницы, ограждения и вывески сверены с
+[панорамой дома](https://yandex.com/maps/35/krasnodar/house/kubanskaya_ulitsa_47/Z0AYdgNnS0IAQFpvfXxwcnhnZQ==/panorama/)
+и [карточкой «Агрокомплекса»](https://yandex.com/maps/org/agrokompleks/1699535712/).
+Контуры дворов, парковок и площадок привязаны к [спутниковому снимку](https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9).
+Расстановка машин и игровое оборудование площадок воспроизведены приблизительно.
 У домов № 52 и 54 фасады, лоджии и входы прорисованы отдельно по
 [фотографиям № 52](https://yandex.com/maps/35/krasnodar/house/kubanskaya_ulitsa_52/Z0AYdgNpTkwFQFpvfXxwc3pibQ==/gallery/)
 и [панораме у № 54](https://yandex.com/maps/35/krasnodar/house/kubanskaya_ulitsa_54/Z0AYdgJgQU0PQFpvfXxwc3VgYw==/panorama/).

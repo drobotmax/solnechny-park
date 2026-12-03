@@ -71,6 +71,20 @@
     -219.6505229284151,
     -607.097
   ],
+  "parkFacadeCuts": [
+    [
+      -377.6262598801873,
+      -637.9642402223309,
+      -219.6505229284151,
+      -607.097
+    ],
+    [
+      -638.1642219647932,
+      -718.7247121253042,
+      -484.93354667540206,
+      -607.097
+    ]
+  ],
   "placards": [
     {
       "name": "УЛИЦА АЙВАЗОВСКОГО",
@@ -188,9 +202,44 @@
       "kind": "bank"
     },
     {
+      "name": "WILDBERRIES",
+      "crossStreet": "",
+      "kind": "wildberries"
+    },
+    {
       "name": "АРЕНА",
-      "crossStreet": "СПОРТКЛУБ",
-      "kind": "institution"
+      "crossStreet": "ВХОД В СПОРТКЛУБ",
+      "kind": "arena"
+    },
+    {
+      "name": "МЕЛЬНИЦА",
+      "crossStreet": "ПЕКАРНЯ",
+      "kind": "bakery"
+    },
+    {
+      "name": "АГРОКОМПЛЕКС",
+      "crossStreet": "ВЫСЕЛКОВСКИЙ",
+      "kind": "agrokompleks"
+    },
+    {
+      "name": "ЧЕРЁМУШКИ",
+      "crossStreet": "УНИВЕРСАМ",
+      "kind": "grocery"
+    },
+    {
+      "name": "СОЛНЫШКО МОЁ",
+      "crossStreet": "ЦЕНТР СЕМЬИ И ДЕТСТВА",
+      "kind": "childcare"
+    },
+    {
+      "name": "OZON",
+      "crossStreet": "",
+      "kind": "pickup"
+    },
+    {
+      "name": "NICOLE",
+      "crossStreet": "КОСМЕТОЛОГИЯ",
+      "kind": "clinic"
     },
     {
       "name": "ГОСУДАРСТВЕННЫЙ АРХИВ",
@@ -1414,8 +1463,8 @@
     {
       "ix": -2,
       "iz": -4,
-      "src": "tile--2_-4-4f421ff543c7.bin.gz",
-      "bytes": 659937
+      "src": "tile--2_-4-8c36606f0e95.bin.gz",
+      "bytes": 659930
     },
     {
       "ix": -1,
@@ -1438,19 +1487,19 @@
     {
       "ix": -4,
       "iz": -3,
-      "src": "tile--4_-3-5b599b776936.bin.gz",
-      "bytes": 591872
+      "src": "tile--4_-3-7a1dd48c1b1d.bin.gz",
+      "bytes": 591871
     },
     {
       "ix": -3,
       "iz": -3,
-      "src": "tile--3_-3-144308f3c56d.bin.gz",
-      "bytes": 891492
+      "src": "tile--3_-3-e407af0ebb73.bin.gz",
+      "bytes": 891491
     },
     {
       "ix": -2,
       "iz": -3,
-      "src": "tile--2_-3-81c313cc432f.bin.gz",
+      "src": "tile--2_-3-c560fcbfdb27.bin.gz",
       "bytes": 1412725
     },
     {
@@ -1474,8 +1523,8 @@
     {
       "ix": -4,
       "iz": -2,
-      "src": "tile--4_-2-4f486f3fb0ae.bin.gz",
-      "bytes": 942383
+      "src": "tile--4_-2-111470caa096.bin.gz",
+      "bytes": 942386
     },
     {
       "ix": -3,
@@ -1522,14 +1571,14 @@
     {
       "ix": -2,
       "iz": -1,
-      "src": "tile--2_-1-8c4f6bebffce.bin.gz",
-      "bytes": 1598279
+      "src": "tile--2_-1-cc33308c70b8.bin.gz",
+      "bytes": 1874299
     },
     {
       "ix": -1,
       "iz": -1,
-      "src": "tile--1_-1-98b99c0639fa.bin.gz",
-      "bytes": 2671354
+      "src": "tile--1_-1-5672af441361.bin.gz",
+      "bytes": 2976234
     },
     {
       "ix": 0,
@@ -1558,8 +1607,8 @@
     {
       "ix": -2,
       "iz": 0,
-      "src": "tile--2_0-4164afe96105.bin.gz",
-      "bytes": 188560
+      "src": "tile--2_0-24730ea7922d.bin.gz",
+      "bytes": 188528
     },
     {
       "ix": 0,

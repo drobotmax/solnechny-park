@@ -663,7 +663,7 @@
     uniform sampler2D uTicketAtlas,uRideAtlas,uShoreAtlas,uVerandaAtlas,uPlanetariumAtlas,uCanopyShade,uBarkRelief;
     uniform sampler2D uCityAppearance;
     uniform vec3 uCityTile;
-    uniform vec4 uShadeFrame,uParkFacadeCut;
+    uniform vec4 uShadeFrame,uParkFacadeCuts[2];
     uniform float uFogNear,uFogFar,uLight,uTime,uMeshCoverage;
   ` + COLOR + ParkAtmosphere.glsl + ParkCity.appearanceGLSL + ParkCity.facadeGLSL + ParkCity.parkCutGLSL + `
     out vec4 o;
@@ -677,7 +677,8 @@
       return .68;
     }
     void main(){
-      if (insideRect(vPos.xz,uParkCut) || insideRect(vPos.xz,uParkFacadeCut)) discard;
+      if (insideRect(vPos.xz,uParkCut) || insideRect(vPos.xz,uParkFacadeCuts[0]) ||
+          insideRect(vPos.xz,uParkFacadeCuts[1])) discard;
       vec3 n=normalize(vNormal);if(!gl_FrontFacing)n=-n;
       vec3 light=uSunDirection;
       float shade=.58+.42*max(0.,dot(n,light));
@@ -889,7 +890,7 @@
   var P = program(PTS_VS, PTS_FS, ['uModel', 'uFocal', 'uMaxPt', 'uAnim', 'uInstanced', 'uDensity', 'uPointSun', 'uRound', 'uFoliage', 'uParkCut']);
   var G = program(GROUND_VS, GROUND_FS, ['uGround', 'uAlbedo', 'uShadow', 'uAsphaltDetail', 'uEarthDetail', 'uPavementDistance', 'uCurbField', 'uPavementFrame', 'uForestContacts', 'uForestContactFrame', 'uEye', 'uStroller', 'uVisitorContacts[0]', 'uVisitorContactCount', 'uFrame', 'uTrainContact', 'uRampFrame', 'uRampShape', 'uRampPass', 'uWaterPass', 'uShoreMask', 'uEveningShade', 'uShoreLamps[0]', 'uForestJoin', 'uForestLegs', 'uWestLeg', 'uWaterMirror', 'uWoodlandFloor', 'uScenePixel', 'uMirrorStrength', 'uWakeRegion', 'uWakeSamples', 'uElephantTrough', 'uGiraffeFeeder']);
   G.uParkCut=gl.getUniformLocation(G.prog,'uParkCut');
-  var meshUniforms=['uEye', 'uModel', 'uTicketAtlas', 'uRideAtlas', 'uShoreAtlas', 'uVerandaAtlas', 'uPlanetariumAtlas', 'uCanopyShade', 'uShadeFrame', 'uMeshCoverage', 'uBarkRelief', 'uCityAppearance', 'uCityTile', 'uParkCut', 'uParkFacadeCut'];
+  var meshUniforms=['uEye', 'uModel', 'uTicketAtlas', 'uRideAtlas', 'uShoreAtlas', 'uVerandaAtlas', 'uPlanetariumAtlas', 'uCanopyShade', 'uShadeFrame', 'uMeshCoverage', 'uBarkRelief', 'uCityAppearance', 'uCityTile', 'uParkCut', 'uParkFacadeCuts'];
   var M = program(MESH_VS, MESH_FS, meshUniforms.concat(['uVisitorRig','uVisitorBones[0]']));
   var I = program(INSTANCE_VS,MESH_FS,meshUniforms);
   gl.useProgram(M.prog);
@@ -1516,6 +1517,7 @@
   var park = null, cats = null, groundTex = null, albedoTex = null, shadowTex = null, foliageTex = null, ticketAtlasTex = null, rideAtlasTex = null, shoreAtlasTex = null, verandaAtlasTex = null, planetariumAtlasTex = null, groundVAO = null, waterVAO = null, waterVertexCount = 0, rampVAO = null, rampVertexCount = 0, rampBankVertexCount = 0, world = null, stroller = null;
   var city = null, cityGround = null, cityArrival = null, citySignsTex = null, cityAppearanceFallback = null;
   const NO_PARK_CUT=[0,0,0,0];
+  const NO_PARK_FACADE_CUTS=[...NO_PARK_CUT,...NO_PARK_CUT];
   var cityLife = null, cityVehicles = null, bridgeRoute = null;
   var curbFieldTex = null;
   var asphaltDetailTex = null, earthDetailTex = null, pavementDistanceTex = null, forestContactTex = null, shoreMaskTex = null;
@@ -3147,9 +3149,8 @@
       meshTriangles+=traffic.triangles;
       gl.uniformMatrix4fv(M.uModel,false,IDENT);
     } else window.__stats.cityLife=null;
-    const facadeCut=!infectedWorld && city?.parkFacadeCut;
-    const hideLegacyFacades=facadeCut && city.readyAt((facadeCut[0]+facadeCut[2])/2,(facadeCut[1]+facadeCut[3])/2,
-      Math.max(facadeCut[2]-facadeCut[0],facadeCut[3]-facadeCut[1])/2);
+    const [eastFacadeCut,westFacadeCut]=(!infectedWorld && city ? city.readyFacadeCuts() : []);
+    const facadeCuts=eastFacadeCut || westFacadeCut ? [...(eastFacadeCut || NO_PARK_CUT),...(westFacadeCut || NO_PARK_CUT)] : null;
     gl.uniform4fv(M.uParkCut,parkCut);
     meshes.resident.forEach(function(item){
       var m=item.value;meshBytes+=m.bytes;
@@ -3164,11 +3165,11 @@
           savedTreeTriangles+=(m.n-count)/3;
         }
       }
-      if (hideLegacyFacades) gl.uniform4fv(M.uParkFacadeCut,item.entry.kind==='facadeSector' ? facadeCut : NO_PARK_CUT);
+      if (facadeCuts) gl.uniform4fv(M.uParkFacadeCuts,item.entry.kind==='facadeSector' ? facadeCuts : NO_PARK_FACADE_CUTS);
       gl.bindVertexArray(m.vao);drawMesh(m,count);meshTriangles+=count/3;calls++;
       if (item.entry.kind==='facadeSector' || item.entry.kind==='approachWall') facadeTriangles+=count/3;
     });
-    if (hideLegacyFacades) gl.uniform4fv(M.uParkFacadeCut,NO_PARK_CUT);
+    if (facadeCuts) gl.uniform4fv(M.uParkFacadeCuts,NO_PARK_FACADE_CUTS);
     curbFixtures.forEach(function(m){
       if(!ParkPerformance.visible(view,m.center[0],m.center[1],m.center[2],m.radius,fov,aspect,Math.min(fogFar,110)))return;
       meshBytes+=m.bytes;gl.bindVertexArray(m.vao);drawMesh(m);meshTriangles+=m.n/3;calls++;
@@ -5257,7 +5258,7 @@
       loadImage('park/recorded-asphalt.webp').catch(function () { return null; }),
       loadImage('park/bark-relief.webp').catch(function () { return null; }),
       loadImage('park/woodland-floor.webp').catch(function () { return null; }),
-      fetch('park/city/manifest.json?v=16').then(r=>r.ok ? r.json() : null).catch(()=>null),
+      fetch('park/city/manifest.json?v=17').then(r=>r.ok ? r.json() : null).catch(()=>null),
     ]);
     if (res[4].version !== 2) throw new Error('Unsupported park stream manifest version');
     park = res[0];

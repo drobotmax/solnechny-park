@@ -94,16 +94,18 @@
       if (cut !== undefined && (!Array.isArray(cut) || cut.length!==2 || !cut.every(Number.isFinite) ||
           !inside(this.park,...cut) || cut[0]===park.x0 || cut[1]===park.z0)) throw new Error('Invalid city park cut');
       this.parkCut=cut ? [park.x0,park.z0,...cut] : null;
-      const facadeCut=manifest.parkFacadeCut;
-      if (facadeCut !== undefined && (!this.parkCut || !Array.isArray(facadeCut) || facadeCut.length!==4 ||
-          !facadeCut.every(Number.isFinite) || facadeCut[0]<this.park.minX || facadeCut[2]>cut[0] ||
-          facadeCut[0]>=facadeCut[2] || facadeCut[3]!==this.park.minZ || facadeCut[1]>=facadeCut[3])) {
-        throw new Error('Invalid city park facade cut');
-      }
-      this.parkFacadeCut=facadeCut ?? null;
       const [left,top,right,bottom]=limits;
       this.bounds={minX:origin[0]+left*size,minZ:origin[1]+top*size,
         maxX:origin[0]+right*size,maxZ:origin[1]+bottom*size};
+      const facadeCut=manifest.parkFacadeCut;
+      const facadeCuts=manifest.parkFacadeCuts ?? (facadeCut === undefined ? [] : [facadeCut]);
+      const validFacadeCut=rect=>this.parkCut && Array.isArray(rect) && rect.length===4 && rect.every(Number.isFinite) &&
+        rect[0]>=this.bounds.minX && rect[1]>=this.bounds.minZ && rect[2]<=cut[0] && rect[0]<rect[2] &&
+        rect[3]===this.park.minZ && rect[1]<rect[3];
+      if (!Array.isArray(facadeCuts) || facadeCuts.length>2 || !facadeCuts.every(validFacadeCut) ||
+          facadeCut!==undefined && !validFacadeCut(facadeCut)) throw new Error('Invalid city park facade cut');
+      this.parkFacadeCut=facadeCut ?? null;
+      this.parkFacadeCuts=facadeCuts;
       this.starts=new Map([['city',start]]);
       for (const [id,at] of Object.entries(manifest.starts||{})) {
         if (!/^city-[a-z-]+$/.test(id) || !Array.isArray(at) || at.length!==3 ||
@@ -181,6 +183,14 @@
         this.required(x,z,radius).every(tile=>this.stream.resident.has(tile.id));
     }
 
+    readyFacadeCuts() {
+      return this.parkFacadeCuts.map(rect=>{
+        const [left,top,right,bottom]=rect;
+        const radius=Math.max(right-left,bottom-top)/2;
+        return this.readyAt((left+right)/2,(top+bottom)/2,radius) ? rect : null;
+      });
+    }
+
     needsCheckpoint(pose) {
       return pose && [pose.x,pose.z].every(Number.isFinite) && this.contains(pose.x,pose.z) &&
         !this.isPark(pose.x,pose.z,CHECKPOINT_MARGIN) &&
@@ -233,9 +243,14 @@
     const rowHeight=Math.min(120,Math.floor(2048/Math.max(1,streets.length)));
     const colors={stop:'#275067',square:'#364a3c',facade:'#cecdbc',theatre:'#233342',
       cafe:'#424b3d',bakery:'#8e5662',pharmacy:'#286b4d',food:'#874731',shop:'#33465c',
-      institution:'#9c8b65',mall:'#2a617a',address:'#28506b',entrance:'#25485a',clinic:'#346d77',pawn:'#8e3039',bank:'#304d76'};
+      institution:'#9c8b65',mall:'#2a617a',address:'#28506b',entrance:'#25485a',clinic:'#346d77',pawn:'#8e3039',bank:'#304d76',
+      arena:'#c4ccd0',agrokompleks:'#497736',grocery:'#336458',childcare:'#2d768a',pickup:'#225aab'};
+    const inks={facade:'#514c3e',arena:'#234a74',grocery:'#f2ce49',childcare:'#f6d63d'};
     canvas.width=512;
     canvas.height=rowHeight*streets.length;
+    const wildberries=ctx.createLinearGradient(0,0,512,0);
+    wildberries.addColorStop(0,'#a03487');
+    wildberries.addColorStop(1,'#624ca0');
     ctx.textAlign='center';
     ctx.textBaseline='middle';
     streets.forEach(({name,crossStreet,kind,ink},i)=>{
@@ -243,14 +258,14 @@
       ctx.save();
       ctx.translate(0,top);
       ctx.scale(1,rowHeight/120);
-      ctx.fillStyle=colors[kind]||'#174363';
+      ctx.fillStyle=kind==='wildberries'?wildberries:(colors[kind]||'#174363');
       ctx.fillRect(0,0,canvas.width,120);
-      if(kind!=='facade'){
+      if(kind!=='facade' && kind!=='wildberries'){
         ctx.strokeStyle='#e2e8de';
         ctx.lineWidth=3;
         ctx.strokeRect(7,7,498,106);
       }
-      ctx.fillStyle=ink || (kind==='facade'?'#514c3e':'#f8f6e8');
+      ctx.fillStyle=ink || inks[kind] || '#f8f6e8';
       ctx.translate(256,0);
       const aspect=kind==='facade'?.14:kind==='theatre'?.26:kind==='address'?1.45:kind==='entrance'?1.9:1;
       ctx.scale(aspect,1);

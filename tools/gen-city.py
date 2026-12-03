@@ -21,8 +21,9 @@ from city_access import paved_links
 from city_beetle import bake_body, bake_wheel
 from city_courtyard import CourtyardDressing
 from city_facades import Mesh, bake_building, entrance_sites, number, parts, style_for
-from city_frontages import FRONTAGE_SIGNS, bake_frontage, frontage_entrances, frontage_style, tower_bands
+from city_frontages import FRONTAGE_SIGNS, KUBANSKAYA_47, bake_frontage, frontage_entrances, frontage_style, tower_bands
 from city_kubanskaya import PARK_CUT, SHORE_START, START as KUBANSKAYA_START, Kubanskaya
+from city_kubanskaya_courts import KubanskayaCourts
 from city_kubanskaya_towers import CITY_FRONTAGE as KUBANSKAYA_FRONTAGE, street_paving as kubanskaya_tower_paving
 from city_public_realm import BEETLE_SITE, BEETLE_START, PublicRealm, mapped_parking, street_tree
 from city_scenes import CityScenes, PLACARDS, landmark_face
@@ -258,18 +259,21 @@ def plan_entrances(ground, buildings, inherited, blockers, park_buildings, city,
     return sites,list(paved_links(sites.values(),footways,barriers,city,terrain))
 
 
-def legacy_facade_cut(park_rect, park_bounds, park_buildings, buildings, building_index, inherited):
-    frontage = unary_union([shape for identity,_,shape in buildings if identity in KUBANSKAYA_FRONTAGE])
-    left,north,right,_ = frontage.buffer(1).bounds
-    clip = box(left,north,right,park_rect.bounds[1])
-    for shape in park_buildings:
-        if not clip.intersects(shape):
-            continue
-        if shape.intersection(park_bounds).area>.03 or not any(
-                j not in inherited and shape.intersection(buildings[j][2]).area>=.88*shape.area
-                for j in building_index.query(shape)):
-            raise ValueError("The Kubanskaya facade clip would hide a building without a city replacement")
-    return clip.bounds
+def legacy_facade_cuts(park_rect, park_bounds, park_buildings, buildings, building_index, inherited):
+    cuts = []
+    for frontage_ids in (KUBANSKAYA_FRONTAGE,(KUBANSKAYA_47,)):
+        frontage = unary_union([shape for identity,_,shape in buildings if identity in frontage_ids])
+        left,north,right,_ = frontage.buffer(1).bounds
+        clip = box(left,north,right,park_rect.bounds[1])
+        for shape in park_buildings:
+            if not clip.intersects(shape):
+                continue
+            if shape.intersection(park_bounds).area>.03 or not any(
+                    j not in inherited and shape.intersection(buildings[j][2]).area>=.88*shape.area
+                    for j in building_index.query(shape)):
+                raise ValueError("The Kubanskaya facade clip would hide a building without a city replacement")
+        cuts.append(clip.bounds)
+    return cuts
 
 
 def make_tiles(source, park_path, dem, out):
@@ -302,13 +306,21 @@ def make_tiles(source, park_path, dem, out):
                for j in legacy_index.query(footprint)):
             inherited.add(i)
     city = world.difference(park_bounds)
-    facade_cut = legacy_facade_cut(park_rect,park_bounds,park_buildings,buildings,buildings_index,inherited)
+    facade_cuts = legacy_facade_cuts(park_rect,park_bounds,park_buildings,buildings,buildings_index,inherited)
     _,raw_roads = get_elements(source,"roads")
     kuban = Kubanskaya(raw_roads,projection,[*entrances_blocked_by.geometries,*legacy],city,water)
     ground.append((6.1,ROAD,kuban.road))
     for walk in kuban.walks:
         ground.append((2.5,PATH,walk))
         finishes[id(walk)] = CONCRETE_PATH
+    court_roads = unary_union([shape.intersection(kuban.focus) for _,category,shape in ground
+                               if category==ROAD and shape.intersects(kuban.focus)])
+    kuban_courts = KubanskayaCourts(city,kuban.solid,court_roads)
+    for walk in kuban_courts.walks:
+        ground.append((2.6,PATH,walk))
+        finishes[id(walk)] = CONCRETE_PATH
+    ground.extend((2.4,PARKING,shape) for shape in kuban_courts.parking)
+    ground.extend((2.3,SAND,shape) for shape,_ in kuban_courts.pads)
     sites,links = plan_entrances(ground, buildings, inherited, entrances_blocked_by, legacy, city, terrain)
     # Existing mapped surfaces and footprints keep draw priority over the new approaches.
     ground.extend((2.5,PATH,shape) for shape,_ in links)
@@ -324,7 +336,7 @@ def make_tiles(source, park_path, dem, out):
     lane_dashes = list(lane_markings(road_axes,painted_axes,marked))
     lane_index = STRtree(lane_dashes)
     obstructions = [*entrances_blocked_by.geometries, *legacy,
-                    *(geometry for _,category,geometry in ground if category in (PATH,ROAD,SAND))]
+                    *(geometry for _,category,geometry in ground if category in (PATH,ROAD,SAND,PARKING))]
     greens = [geometry for _,category,geometry in ground if category in (WOOD,LAWN)]
     barriers = STRtree(obstructions)
     trees = list(tree_sites(city,greens,barriers))
@@ -333,6 +345,7 @@ def make_tiles(source, park_path, dem, out):
     tram_bounds = [track.buffer(2.4) for track in scenes.tracks]
     scenes.vegetation(square,STRtree([*obstructions,*tram_bounds]),trees,city)
     kuban.vegetation(trees,obstructions)
+    kuban_courts.vegetation(trees,obstructions)
     tree_trunks = [Point(site[:2]).buffer(.31) for site in trees]
     lamps = lamp_sites(city,[*road_lights,*kuban.street_lights()],STRtree([*obstructions,*tree_trunks]))
     signs = list(sign_sites({key:STARTS[key] for key in STREET_NAMES},lamps,city,
@@ -351,9 +364,11 @@ def make_tiles(source, park_path, dem, out):
     occupied = [*tree_trunks,*street_fixtures]
     realm = PublicRealm({**STARTS,"city-kubanskaya-shore":SHORE_START},ground,obstructions,crossings,occupied,city,parking)
     dressing = CourtyardDressing(courts,obstructions,occupied,realm)
-    kuban.furnish([*obstructions,*occupied,*realm.obstacles(),*parking],buildings,occupied,
-                  [shape for _,category,shape in ground if category==PATH])
-    driveway_gaps = unary_union([*dressing.parking,*kuban.driveways]).buffer(.24)
+    paths = [shape for _,category,shape in ground if category==PATH]
+    kuban_courts.furnish([*occupied,*realm.obstacles(),*dressing.obstacles()],paths)
+    kuban.furnish([*obstructions,*occupied,*realm.obstacles(),*parking,kuban_courts.reserved],
+                  buildings,occupied,paths)
+    driveway_gaps = unary_union([*dressing.parking,*kuban.driveways,*kuban_courts.parking]).buffer(.24)
     ground.extend((2.4,PARKING,shape) for shape in [*parking,*dressing.parking])
     ground.extend((2.4,PARKING,drive) for drive in kuban.driveways)
     ground.append((2.4,PARKING,realm.beetle_bay))
@@ -362,7 +377,8 @@ def make_tiles(source, park_path, dem, out):
     for link in [*dressing.links,*kuban.play_walks]:
         ground.append((2.5,PATH,link))
         finishes[id(link)] = CONCRETE_PATH
-    ground.extend((3.6,FENCE,shape) for shape in [*realm.obstacles(),*dressing.obstacles(),*kuban.obstacles()])
+    ground.extend((3.6,FENCE,shape) for shape in
+                  [*realm.obstacles(),*dressing.obstacles(),*kuban.obstacles(),*kuban_courts.obstacles()])
     ground.extend((3.5,FENCE,footprint) for footprint in tree_trunks)
     ground.extend((3.5,FENCE,Point(site[:2]).buffer(.22)) for site in lamps)
     ground.extend((3.5,FENCE,Point(sign[:2]).buffer(.19)) for sign in signs if sign[-1])
@@ -427,6 +443,7 @@ def make_tiles(source, park_path, dem, out):
                 courts.bake(mesh,area,terrain)
                 dressing.bake(mesh,area,terrain)
                 kuban.bake(mesh,area,terrain,sign_rows-1,sign_rows)
+                kuban_courts.bake(mesh,area,terrain)
                 coverage,appearance = surface_layers(tile_ground,(buildings[i][2] for i in tile_buildings),
                                                      park_bounds,finishes,shade,x0-texel,z0-texel)
                 coverage_path = scratch/f"paving-{ix}-{iz}" if coverage is not None else None
@@ -469,7 +486,8 @@ def make_tiles(source, park_path, dem, out):
     districts.update(kuban.traffic())
     starts = {**STARTS, "city-selezneva-beetle": BEETLE_START, "city-kubanskaya-shore": SHORE_START}
     manifest = dict(version=2, size=SIZE, pixels=PIXELS, origin=GRID, limits=LIMITS,
-                    start=[4.5,-451,-0.22], starts=starts, streets=streets, parkCut=PARK_CUT, parkFacadeCut=facade_cut,
+                    start=[4.5,-451,-0.22], starts=starts, streets=streets, parkCut=PARK_CUT,
+                    parkFacadeCut=facade_cuts[0], parkFacadeCuts=facade_cuts,
                     placards=placards, districts=districts,
                     timestamp=timestamps["roads"], elevation=elevation, tiles=packed["tiles"],
                     beetle=dict(home=BEETLE_SITE, **packed["beetle"]))
@@ -485,6 +503,9 @@ def make_tiles(source, park_path, dem, out):
           f"{len(dressing.plants)} planted patches")
     print(f"Kubanskaya: {len(kuban.fences)} fence sections, {len(kuban.cars)} parking bays, "
           f"{len(kuban.pads)} play areas, {len(kuban.beds)} flower beds, {len(kuban.benches)} benches")
+    print(f"Kubanskaya courtyards: {len(kuban_courts.bays)} marked bays, {len(kuban_courts.cars)} cars, "
+          f"{len(kuban_courts.pads)} playgrounds, {len(kuban_courts.play)} play fixtures, "
+          f"{len(kuban_courts.fences)} fence sections")
 
 
 if __name__ == "__main__":
