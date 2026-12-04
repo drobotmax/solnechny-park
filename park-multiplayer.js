@@ -5,10 +5,11 @@
   const BUFFER_MS=125, STALE_MS=7000;
   const CLOSED=3, OPEN=1;
 
-  function endpoint(address, configured='') {
+  function endpoint(address, configured='', configuredOrigin='') {
     try {
       const location=new URL(address);
       if (!['http:','https:'].includes(location.protocol)) return null;
+      if (configuredOrigin && location.origin!==configuredOrigin) configured='';
       if (!configured && location.hostname.endsWith('.github.io')) return null;
       const url=new URL(configured || '/rooms',location);
       if (url.protocol==='http:') url.protocol='ws:';

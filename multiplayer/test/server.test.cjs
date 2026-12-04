@@ -132,6 +132,9 @@ test('the browser uses secure endpoints and interpolates headings across a full 
   assert.equal(client.endpoint('http://127.0.0.1:8878/park.html'),'ws://127.0.0.1:8878/rooms');
   assert.equal(client.endpoint('https://park.example/park.html','wss://rooms.example/rooms'),'wss://rooms.example/rooms');
   assert.equal(client.endpoint('https://park.example/park.html','ws://rooms.example/rooms'),null);
+  const pages='https://drobotmax.github.io', endpoint='wss://rooms.example/rooms';
+  assert.equal(client.endpoint(pages+'/solnechny-park/park.html',endpoint,pages),endpoint);
+  assert.equal(client.endpoint('http://127.0.0.1:8878/park.html',endpoint,pages),'ws://127.0.0.1:8878/rooms');
   const id='a'.repeat(16);
   assert.equal(client.inviteAt(client.invitation('https://park.example/park.html?tour=walk',id)),id);
   const a={x:0,z:0,heading:Math.PI-.1,speed:1,mode:'walk',travel:0,at:0};

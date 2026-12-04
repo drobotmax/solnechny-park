@@ -2599,8 +2599,8 @@
 
   function setupRooms(stream, manifest, createOuting) {
     const version=ParkRoomProtocol.worldVersion(stream,manifest);
-    const configured=document.querySelector('meta[name=park-room-server]').content.trim();
-    const address=ParkMultiplayer.endpoint(location.href,configured);
+    const config=document.querySelector('meta[name=park-room-server]');
+    const address=ParkMultiplayer.endpoint(location.href,config.content.trim(),config.dataset.origin);
     if (!city?.startFor(ParkRoomProtocol.START) || !version || !address) return;
     createRoomOuting=createOuting;
     roomClient=ParkMultiplayer.create({address,world:version,bounds:city.bounds,changed:updateRoom,entered:enterRoom,
@@ -5524,7 +5524,7 @@
       loadImage('park/ground.png?v=20261020-approach2'),
       loadImage('park/albedo.jpg'),
       fetch('park/scans.json').then(function (r) { if (!r.ok) throw new Error('scans.json ' + r.status); return r.json(); }),
-      fetch('park/stream-manifest.json?v=20261204-rooms').then(function(r) {if(!r.ok) throw new Error('stream manifest '+r.status);return r.json();}),
+      fetch('park/stream-manifest.json?v=20261204-rooms-release').then(function(r) {if(!r.ok) throw new Error('stream manifest '+r.status);return r.json();}),
       loadImage('park/recorded-asphalt.webp').catch(function () { return null; }),
       loadImage('park/bark-relief.webp').catch(function () { return null; }),
       loadImage('park/woodland-floor.webp').catch(function () { return null; }),
