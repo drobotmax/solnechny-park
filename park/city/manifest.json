@@ -62,6 +62,11 @@
       -275.67,
       -651.47,
       -2.61
+    ],
+    "city-kubanskaya-lexica": [
+      -309.43,
+      -640.66,
+      -2.49
     ]
   },
   "streets": [
@@ -500,6 +505,16 @@
       "name": "54",
       "crossStreet": "КУБАНСКАЯ",
       "kind": "address"
+    },
+    {
+      "name": "Lexica",
+      "crossStreet": "ЯЗЫКОВАЯ ШКОЛА",
+      "kind": "lexica"
+    },
+    {
+      "name": "КУБАНСКАЯ",
+      "crossStreet": "ВОДИЦА",
+      "kind": "water-kiosk"
     },
     {
       "name": "СТАРАЯ КУБАНЬ",
@@ -2509,7 +2524,7 @@
     {
       "ix": -2,
       "iz": -4,
-      "src": "tile--2_-4-a79cbbb30a4d.bin.gz",
+      "src": "tile--2_-4-b69b6d664c27.bin.gz",
       "bytes": 1020038
     },
     {
@@ -2533,19 +2548,19 @@
     {
       "ix": -4,
       "iz": -3,
-      "src": "tile--4_-3-f2f53c59813d.bin.gz",
+      "src": "tile--4_-3-ccd5b6722477.bin.gz",
       "bytes": 954255
     },
     {
       "ix": -3,
       "iz": -3,
-      "src": "tile--3_-3-e4b3691465e1.bin.gz",
-      "bytes": 953607
+      "src": "tile--3_-3-e7bd6b611b68.bin.gz",
+      "bytes": 953605
     },
     {
       "ix": -2,
       "iz": -3,
-      "src": "tile--2_-3-259d1aa6e869.bin.gz",
+      "src": "tile--2_-3-29c151af257b.bin.gz",
       "bytes": 2225653
     },
     {
@@ -2569,19 +2584,19 @@
     {
       "ix": -4,
       "iz": -2,
-      "src": "tile--4_-2-89f30b31177d.bin.gz",
-      "bytes": 1325250
+      "src": "tile--4_-2-6c2a53a8eb16.bin.gz",
+      "bytes": 1325253
     },
     {
       "ix": -3,
       "iz": -2,
-      "src": "tile--3_-2-f9f5a5326c9c.bin.gz",
+      "src": "tile--3_-2-2391817d709e.bin.gz",
       "bytes": 1591926
     },
     {
       "ix": -2,
       "iz": -2,
-      "src": "tile--2_-2-b62435d7cf33.bin.gz",
+      "src": "tile--2_-2-bb81cd53977f.bin.gz",
       "bytes": 1938676
     },
     {
@@ -2617,14 +2632,14 @@
     {
       "ix": -2,
       "iz": -1,
-      "src": "tile--2_-1-d295fba3487a.bin.gz",
-      "bytes": 3077919
+      "src": "tile--2_-1-87f9e178e3fa.bin.gz",
+      "bytes": 3082875
     },
     {
       "ix": -1,
       "iz": -1,
-      "src": "tile--1_-1-43c3e727f801.bin.gz",
-      "bytes": 4697918
+      "src": "tile--1_-1-3214097c2baf.bin.gz",
+      "bytes": 4857198
     },
     {
       "ix": 0,

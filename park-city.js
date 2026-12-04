@@ -121,7 +121,7 @@
         throw new Error('Invalid city street signs');
       }
       const placards=manifest.placards ?? [];
-      if (!Array.isArray(placards) || placards.length>80 ||
+      if (!Array.isArray(placards) || placards.length>88 ||
           placards.some(sign=>!sign || typeof sign.name!=='string' || typeof sign.crossStreet!=='string')) {
         throw new Error('Invalid city placards');
       }
@@ -247,11 +247,11 @@
       arena:'#c4ccd0',agrokompleks:'#497736',grocery:'#336458',childcare:'#2d768a',pickup:'#225aab',
       liquor:'#282322','club-window':'#182c49',aquamarine:'#e5e3d8',flowers:'#e5ded2',beauty:'#e9dadf',
       cosmetics:'#a91e4f',culinary:'#242c3a',dental:'#414a52','pharmacy-front':'#2c3d49',
-      'clinic-front':'#454e56',magnit:'#a52b63','corner-grocery':'#3e4b31'};
+      'clinic-front':'#454e56',magnit:'#a52b63','corner-grocery':'#3e4b31',lexica:'#28313c','water-kiosk':'#296894'};
     const inks={facade:'#514c3e',arena:'#234a74',grocery:'#f2ce49',childcare:'#f6d63d',
       aquamarine:'#176b83',flowers:'#913849',beauty:'#96264e',culinary:'#efc646','corner-grocery':'#efc646'};
     const plain=new Set(['facade','wildberries','liquor','club-window','aquamarine','flowers','beauty',
-      'cosmetics','culinary','dental','pharmacy-front','clinic-front','magnit','corner-grocery']);
+      'cosmetics','culinary','dental','pharmacy-front','clinic-front','magnit','corner-grocery','lexica','water-kiosk']);
     canvas.width=512;
     canvas.height=rowHeight*streets.length;
     const wildberries=ctx.createLinearGradient(0,0,512,0);
@@ -283,7 +283,8 @@
       if(kind==='flowers' || kind==='beauty') ctx.font='800 70px system-ui, sans-serif';
       if(kind==='cosmetics') ctx.font='italic 700 79px Georgia, serif';
       if(kind==='culinary' || kind==='dental') ctx.font='750 66px system-ui, sans-serif';
-      const stacked=kind==='magnit' || kind==='clinic-front';
+      if(kind==='lexica') ctx.font='800 79px system-ui, sans-serif';
+      const stacked=kind==='magnit' || kind==='clinic-front' || kind==='water-kiosk';
       if(stacked) ctx.font='800 52px system-ui, sans-serif';
       if(badge) ctx.font='800 82px system-ui, sans-serif';
       ctx.fillText(name,0,crossStreet?43:61,(kind==='pharmacy-front'?406:474)/aspect);

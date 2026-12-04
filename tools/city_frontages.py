@@ -237,7 +237,7 @@ def frontage_style(identity, tags, area):
         return replace(style,material=PLASTER_HOUSE,wall=(162,115,119),roof=(92,97,96),
                        height=3.22,floors=1,pitched=True)
     if identity==376681185:
-        return replace(style,wall=(86,101,108),roof=(138,144,142),height=4.52,pitched=False)
+        return replace(style,wall=(70,78,87),roof=(143,148,147),height=6.01,floors=2,pitched=False,bare=True)
     if identity in APARTMENT_PROFILES:
         material,wall,bay,balcony = APARTMENT_PROFILES[identity]
         return replace(style,material=material,wall=wall,bay=bay,balcony=balcony,

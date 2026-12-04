@@ -372,6 +372,21 @@ test('the Kubanskaya corner joins the sidewalks beside the marked crossing and p
   }
 });
 
+test('the Lexica driveway and north parking leave the Kubanskaya walk and road clear',()=>{
+  const {cells}=readTile(-1,-1);
+  const surface=(x,z)=>cells[Math.floor((z+768)*2)*manifest.pixels+Math.floor((x+512)*2)];
+  for (const [x,z] of [[-304.50,-640.57],[-309.43,-640.66],[-318.0,-638.57],[-321.70,-628.1]]) {
+    assert.equal(surface(x,z),2,'the sidewalk and garage apron are paved');
+  }
+  for (const [x,z] of [[-307.65,-637.75],[-305.32,-639.21],[-306.65,-658.91],[-315.34,-660.42]]) {
+    assert.equal(surface(x,z),13,'the gate, tow sign, parked car and fence are solid');
+  }
+  assert.equal(surface(-312.47,-657.48),9,'the vacant bay remains accessible');
+  assert.equal(surface(-315.1,-649),3,'parking stops short of the through road');
+  assert.equal(surface(...manifest.starts['city-kubanskaya-lexica']),2);
+  assert.ok(manifest.placards.some(({name,kind})=>name==='Lexica'&&kind==='lexica'));
+});
+
 test('Kubanskaya keeps a through road and both walk starts open around the former park corner',()=>{
   const {origin,pixels,size}=manifest,tiles=new Map();
   function surface(x,z) {

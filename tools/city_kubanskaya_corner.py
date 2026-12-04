@@ -10,7 +10,7 @@ from shapely.strtree import STRtree
 from city_courtyard import ground_frame, resident_car
 from city_facades import face, parts, wall_frame
 from city_kubanskaya import station
-from city_kubanskaya_podium import FRAME, RAIL, STONE, pedestrian_sign, shop_window
+from city_kubanskaya_podium import FRAME, RAIL, STONE, pedestrian_sign, rail, shop_window
 from city_kubanskaya_towers import brick_panel, pane
 from city_public_realm import footprint
 from city_scenes import box_part
@@ -28,6 +28,36 @@ SIGNS = (
     dict(name="54",crossStreet="КУБАНСКАЯ",kind="address"),
 )
 ORANGE = (187,83,43)
+
+
+def orange_rail(mesh, edge, terrain):
+    length,_,wall = wall_frame(*edge.coords)
+
+    def at(u,y,v):
+        x,_,z = wall(u,0,v)
+        return x,terrain.height(x,z)+y,z
+
+    for y in (.31,.61):
+        box_part(mesh,at,0,length,y-.022,y+.025,.031,-.031,ORANGE,2)
+    count = math.ceil(length/1.82)
+    for i in range(count+1):
+        u = length*i/count
+        box_part(mesh,at,u-.038,u+.038,-.18,.655,.038,-.038,ORANGE,2)
+        box_part(mesh,at,u-.04,u+.04,.651,.68,.04,-.04,RAIL,2)
+
+
+def striped_gate(mesh, edge, terrain):
+    length,_,wall = wall_frame(*edge.coords)
+    grade = terrain.height(*edge.coords[0])
+
+    def at(u,y,v):
+        return wall(u,grade+y,v)
+
+    box_part(mesh,at,-.13,.13,-.09,.83,.145,-.143,ORANGE,23)
+    box_part(mesh,at,.04,length,.703,.807,.036,-.036,(215,212,197),2)
+    for i in range(7):
+        start = .12+i*(length-.20)/7
+        box_part(mesh,at,start,start+.24,.70,.81,.039,-.039,(162,44,47),2)
 
 
 def step_entry(mesh, at, terrain, u, width, sill):
@@ -106,6 +136,8 @@ class KubanskayaCorner:
         colors = ((171,176,178),(224,221,214),(75,80,85),(118,128,134),(45,64,78))
         for station_index,d in enumerate((26.9,32.4,38.2,44.0,50.4,57.2,63.3,69.4,76.4,83.5,89.7,96.1)):
             for side in (-1,1):
+                if (side==1 and d>=44) or (side==-1 and d==50.4):
+                    continue
                 x,z,h = station(roads.axis,d,side*6.37)
                 h += math.pi*(side<0)
                 bay = footprint(x,z,h,1.24,2.47)
@@ -137,6 +169,7 @@ class KubanskayaCorner:
         self.gate = LineString(((-276.20,-646.68),(-271.98,-647.69)))
         self.stops = [Point(at(u,0,3.41)[::2]) for u in (31.7,40.5,47.02)]
         self.solids = [*(apron(u-half,u+half,.11,2.68) for u,half in self.entries),
+                       apron(5.5,10.51,.068,1.56),
                        *(point.buffer(.29) for point in self.stops),
                        *(bay[-1] for bay in self.cars),
                        *(rail.buffer(.125,cap_style="flat") for rail in self.rail_segments),
@@ -175,7 +208,16 @@ class KubanskayaCorner:
             shop_window(mesh,at,n,left+.26,right-.24,sill,top-.40,door)
             for u in (left+.17,right-.17):
                 box_part(mesh,at,u-.17,u+.17,grade-.13,top-.28,.39,.066,STONE,23)
-            if sign:
+            if door==11.50:
+                box_part(mesh,at,left,right,top-.24,top+.035,.89,.059,(215,214,199),1)
+                sign_panel(mesh,at(12.05,top-.37,.874),n[::2],4.63,.43,sign,rows,FRAME,.035)
+                box_part(mesh,at,5.50,10.51,grade-.29,sill,1.56,.068,STONE,1)
+                for u in (6.28,7.36,8.48):
+                    face(mesh,at,u-.34,u+.34,sill+.28,sill+.57,.194,n,(171,131,55),2)
+                    face(mesh,at,u-.32,u+.31,sill+.32,sill+.37,.197,n,(232,190,69),77)
+                length,_,rail_at = wall_frame(at(left+.1,0,1.52)[::2],at(door-.99,0,1.52)[::2])
+                rail(mesh,lambda u,y,v:rail_at(u,sill+y,v),0,length,bottom=.07,height=.90)
+            elif sign:
                 sign_panel(mesh,at((left+right)/2,top-.13,1.254),n[::2],
                            right-left-.06,.72,sign,rows,FRAME,.043)
             if door is not None:
@@ -209,25 +251,8 @@ class KubanskayaCorner:
         for x,z,h,model,color,_ in self.cars:
             resident_car(mesh,ground_frame(x,z,h,terrain),model,paint=color)
         for edge in self.rail_segments:
-            length,_,wall = wall_frame(*edge.coords)
-            def rail_at(u,h,v):
-                x,_,z = wall(u,0,v)
-                return x,terrain.height(x,z)+h,z
-            for y in (.31,.61):
-                box_part(mesh,rail_at,0,length,y-.022,y+.025,.031,-.031,ORANGE,2)
-            for i in range(math.ceil(length/1.82)+1):
-                u = length*i/math.ceil(length/1.82)
-                box_part(mesh,rail_at,u-.038,u+.038,-.18,.655,.038,-.038,ORANGE,2)
-                box_part(mesh,rail_at,u-.04,u+.04,.651,.68,.04,-.04,RAIL,2)
-        length,_,wall = wall_frame(*self.gate.coords)
-        def barrier(u,h,v):
-            x,_,z = wall(u,0,v)
-            return x,terrain.height(*self.gate.coords[0])+h,z
-        box_part(mesh,barrier,-.13,.13,-.09,.83,.145,-.143,ORANGE,23)
-        box_part(mesh,barrier,.04,length,.703,.807,.036,-.036,(215,212,197),2)
-        for i in range(7):
-            start = .12+i*(length-.20)/7
-            box_part(mesh,barrier,start,start+.24,.70,.81,.039,-.039,(162,44,47),2)
+            orange_rail(mesh,edge,terrain)
+        striped_gate(mesh,self.gate,terrain)
         for p in self.stops:
             at_stop = ground_frame(p.x,p.y,self.heading,terrain)
             box_part(mesh,at_stop,-.25,.25,-.085,.19,.245,-.245,(173,147,78),1)
