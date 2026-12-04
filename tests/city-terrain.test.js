@@ -359,6 +359,19 @@ test('Kubanskaya 54 keeps the raised parking apron connected to the lower walk a
   assert.ok(city.elevation.height(...parking)-city.elevation.height(...start)>.4);
 });
 
+test('the Kubanskaya corner joins the sidewalks beside the marked crossing and parking',()=>{
+  const {cells}=readTile(-1,-1);
+  const surface=(x,z)=>cells[Math.floor((z+768)*2)*manifest.pixels+Math.floor((x+512)*2)];
+  assert.equal(surface(...manifest.starts['city-kubanskaya-corner']),2);
+  for (const [x,z] of [[-271.786,-654.539],[-278.35,-649.59],[-285.08,-646.56],[-290.82,-645.27]]) {
+    assert.equal(surface(x,z),2,'the sidewalk remains continuous around the corner');
+  }
+  assert.equal(surface(-274.15,-658.35),3,'the zebra leaves the street driveable');
+  for (const [x,z] of [[-273.05,-654.58],[-274.10,-647.18],[-285.68,-649.32],[-285.38,-648.05]]) {
+    assert.equal(surface(x,z),13,'the signpost, barrier, parked car and rail are solid');
+  }
+});
+
 test('Kubanskaya keeps a through road and both walk starts open around the former park corner',()=>{
   const {origin,pixels,size}=manifest,tiles=new Map();
   function surface(x,z) {

@@ -233,10 +233,16 @@ def frontage_style(identity, tags, area):
         # The pink low house visible past the Kubanskaya 54 storefronts.
         return replace(style,material=PLASTER_HOUSE,wall=(180,133,126),roof=(102,106,100),
                        height=3.28,floors=1,pitched=True)
+    if identity==227619374:
+        return replace(style,material=PLASTER_HOUSE,wall=(162,115,119),roof=(92,97,96),
+                       height=3.22,floors=1,pitched=True)
+    if identity==376681185:
+        return replace(style,wall=(86,101,108),roof=(138,144,142),height=4.52,pitched=False)
     if identity in APARTMENT_PROFILES:
         material,wall,bay,balcony = APARTMENT_PROFILES[identity]
         return replace(style,material=material,wall=wall,bay=bay,balcony=balcony,
-                       courtyard=COURTYARD_FACADES.get(identity))
+                       courtyard=COURTYARD_FACADES.get(identity),
+                       blind_west_end=identity in (26940851,169406712))
     if identity==ARCHIVE:
         return replace(style,material=PLASTER_HOUSE,wall=(180,165,125),roof=(90,85,69),pitched=False,bay=3.0)
     if identity==CHURCH:
@@ -678,7 +684,7 @@ def kubanskaya_house_details(mesh, identity, tags, footprint, area, terrain, sty
 
 def bake_frontage(mesh, identity, footprint, area, terrain, style, doors, row_base, rows):
     if identity in PAIR_COLORS:
-        bake_pair(mesh,identity,footprint,area,terrain,style,row_base+PAIR_ROW,rows)
+        bake_pair(mesh,identity,footprint,area,terrain,style)
     if identity == KUBANSKAYA_46:
         kubanskaya_glass_block(mesh,footprint,area,terrain,style,row_base,rows)
     else:

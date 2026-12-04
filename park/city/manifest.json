@@ -57,6 +57,11 @@
       -252.2,
       -643.3,
       -2.62
+    ],
+    "city-kubanskaya-corner": [
+      -275.67,
+      -651.47,
+      -2.61
     ]
   },
   "streets": [
@@ -465,6 +470,36 @@
       "name": "ДЕТСКАЯ СТОМАТОЛОГИЯ",
       "crossStreet": "",
       "kind": "dental"
+    },
+    {
+      "name": "СЕМЕЙНЫЕ ТРАДИЦИИ",
+      "crossStreet": "",
+      "kind": "dental"
+    },
+    {
+      "name": "ДЕТСКАЯ АПТЕКА",
+      "crossStreet": "",
+      "kind": "pharmacy-front"
+    },
+    {
+      "name": "ДЕТСКАЯ",
+      "crossStreet": "ПОЛИКЛИНИКА",
+      "kind": "clinic-front"
+    },
+    {
+      "name": "МАГНИТ",
+      "crossStreet": "КОСМЕТИК",
+      "kind": "magnit"
+    },
+    {
+      "name": "СОЛНЕЧНЫЙ",
+      "crossStreet": "24 ЧАСА",
+      "kind": "corner-grocery"
+    },
+    {
+      "name": "54",
+      "crossStreet": "КУБАНСКАЯ",
+      "kind": "address"
     },
     {
       "name": "СТАРАЯ КУБАНЬ",
@@ -2474,7 +2509,7 @@
     {
       "ix": -2,
       "iz": -4,
-      "src": "tile--2_-4-25e9a6c2a642.bin.gz",
+      "src": "tile--2_-4-a79cbbb30a4d.bin.gz",
       "bytes": 1020038
     },
     {
@@ -2498,20 +2533,20 @@
     {
       "ix": -4,
       "iz": -3,
-      "src": "tile--4_-3-bf23354a04fb.bin.gz",
+      "src": "tile--4_-3-f2f53c59813d.bin.gz",
       "bytes": 954255
     },
     {
       "ix": -3,
       "iz": -3,
-      "src": "tile--3_-3-c72a7017bbbd.bin.gz",
-      "bytes": 953606
+      "src": "tile--3_-3-e4b3691465e1.bin.gz",
+      "bytes": 953607
     },
     {
       "ix": -2,
       "iz": -3,
-      "src": "tile--2_-3-81424f50aef2.bin.gz",
-      "bytes": 2225654
+      "src": "tile--2_-3-259d1aa6e869.bin.gz",
+      "bytes": 2225653
     },
     {
       "ix": -1,
@@ -2534,19 +2569,19 @@
     {
       "ix": -4,
       "iz": -2,
-      "src": "tile--4_-2-abeb98e277a2.bin.gz",
-      "bytes": 1325254
+      "src": "tile--4_-2-89f30b31177d.bin.gz",
+      "bytes": 1325250
     },
     {
       "ix": -3,
       "iz": -2,
-      "src": "tile--3_-2-d7e0f5ffd4ec.bin.gz",
-      "bytes": 1591925
+      "src": "tile--3_-2-f9f5a5326c9c.bin.gz",
+      "bytes": 1591926
     },
     {
       "ix": -2,
       "iz": -2,
-      "src": "tile--2_-2-338cd0826347.bin.gz",
+      "src": "tile--2_-2-b62435d7cf33.bin.gz",
       "bytes": 1938676
     },
     {
@@ -2582,14 +2617,14 @@
     {
       "ix": -2,
       "iz": -1,
-      "src": "tile--2_-1-4d0ea8688718.bin.gz",
-      "bytes": 3076623
+      "src": "tile--2_-1-d295fba3487a.bin.gz",
+      "bytes": 3077919
     },
     {
       "ix": -1,
       "iz": -1,
-      "src": "tile--1_-1-c27a8e7924e1.bin.gz",
-      "bytes": 4468369
+      "src": "tile--1_-1-43c3e727f801.bin.gz",
+      "bytes": 4697918
     },
     {
       "ix": 0,

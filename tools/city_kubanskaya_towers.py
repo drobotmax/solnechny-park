@@ -229,7 +229,7 @@ def storefront(mesh, at, normal, terrain, left, right, center, high, brick, rail
                    (44,54,67))
 
 
-def street_base(mesh, identity, edge, at, normal, length, terrain, base, row, rows):
+def street_base(mesh, identity, edge, at, normal, length, terrain, base):
     if identity==HOUSE_52:
         if edge==0:
             for a,b in ((.09,.21),(.31,.44),(.59,.68),(.78,.93)):
@@ -241,8 +241,8 @@ def street_base(mesh, identity, edge, at, normal, length, terrain, base, row, ro
             storefront(mesh,at,normal,terrain,mid-1.46,mid+1.46,mid,base+2.85,BRICK_COLORS[identity],
                        (194,192,185),(122,109,98),stepped=True)
         return
-    # The photographed angle at edge 1 has one dedicated commercial facade.
-    if edge in (0,2):
+    # The two street-facing edges use the surveyed shop fronts.
+    if edge==2:
         fascia_low,fascia_high=base+3.90,base+7.13
         face(mesh,at,0,length,fascia_low-.32,fascia_high+.46,.17,normal,(117,124,122))
         pane(mesh,at,.085,length-.085,fascia_low,fascia_high,.21,normal,(105,129,141),MULLION,
@@ -252,24 +252,17 @@ def street_base(mesh, identity, edge, at, normal, length, terrain, base, row, ro
             box_part(mesh,at,0,length,y-.036,y+.036,.31,.16,(59,60,61),2)
         y=base+3.56
         dark_tile=(109,70,62)
-        if edge==0:
-            for a,b in ((.02,.15),(.20,.36),(.43,.58),(.64,.79),(.83,.98)):
-                lo,hi=a*length,b*length
-                storefront(mesh,at,normal,terrain,lo,hi,lo+(hi-lo)*.49,y,BRICK_COLORS[identity],
-                           MULLION,dark_tile,row if a==.43 else None,rows)
-        else:
-            for a,b in ((.05,.46),(.51,.94)):
-                lo,hi=a*length,b*length
-                center=lo+(hi-lo)*.31
-                storefront(mesh,at,normal,terrain,lo,hi,center,y,dark_tile,MULLION,dark_tile,
-                           rows=rows)
+        for a,b in ((.05,.46),(.51,.94)):
+            lo,hi=a*length,b*length
+            center=lo+(hi-lo)*.31
+            storefront(mesh,at,normal,terrain,lo,hi,center,y,dark_tile,MULLION,dark_tile)
     elif edge in (5,6,7):
         mid=length*.56
         storefront(mesh,at,normal,terrain,mid-1.48,mid+1.48,mid,base+2.94,BRICK_COLORS[identity],
                    MULLION,(126,111,98),stepped=True)
 
 
-def bake_pair(mesh, identity, footprint, area, terrain, style, row, rows):
+def bake_pair(mesh, identity, footprint, area, terrain, style):
     center=footprint.representative_point()
     # Both footprints and their short projections are contained in one city tile.
     if not area.covers(center):
@@ -282,7 +275,7 @@ def bake_pair(mesh, identity, footprint, area, terrain, style, row, rows):
         if length<1.6:
             continue
         upper_wall(mesh,identity,edge,at,normal,length,base,style.height)
-        street_base(mesh,identity,edge,at,normal,length,terrain,base,row,rows)
+        street_base(mesh,identity,edge,at,normal,length,terrain,base)
         box_part(mesh,at,0,length,top-.12,top+.58,.18,-.16,(190,186,170))
     for a,b in ((ring[0],ring[1]),(ring[5],ring[6])):
         length,_,at=wall_frame(a,b)
