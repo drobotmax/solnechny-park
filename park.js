@@ -1778,7 +1778,10 @@
   var game = { mode: 'menu', milk: MILK_START, found: 0, time: 0, bottles: [], starveT: 0, lastTick: 0 };
   var skateArt = null;
   var outing = null, outingGPU = null, carouselGPU = null, horizonGPU = null, pausedMode = null;
-  var parkSession, nightSession;
+  var parkSession, nightSession, roomSession=null, roomClient=null, createRoomOuting;
+  var roomPreparing=false, roomPhase='idle', roomListKey='', roomFriends=[];
+  var roomColors=['#8ce9c7','#f7be78','#93c7ff','#f2a4c7','#dad27e','#c7adff'];
+  var roomNames=[];
   var walkProfile=ParkProfile.open(function () {return window.indexedDB;});
   var savedWalk=null, walkPreset='walk', walkPlace='Центральная аллея', applyingWalk=false;
   var saveStatus='', saveSequence=0, saveProbeAt=0, lastCheckpointAt=0, lastMilestone='', lastSnapshot='';
@@ -1792,7 +1795,9 @@
     lockRequest:null,lockDenied:false,fire:new Set(),queued:null,precision:false,rightAim:false,wheelAt:0,wheelDelta:0};
   var photoInput = Object.freeze({});
   var photoUI = ParkPhotoUI.create(canvas,{
-    outing:function () { return outing; }, enabled:function () { return !calibrationMode && !doomMode && (game.mode==='walk' || game.mode==='free'); },
+    outing:function () { return outing; }, enabled:function () {
+      return !isRoomSession() && !calibrationMode && !doomMode && (game.mode==='walk' || game.mode==='free');
+    },
     mode:function () { return game.mode==='walk' ? outing.state.mode : game.mode; },
     still:function () { return Math.abs(car.v)<.25; },
     nearRail:function () { return (game.mode==='free' || game.mode==='walk' && outing.state.mode==='walk') && ParkPhoto.atFeedingRail(car,ParkZooFeeding.start); },
@@ -2089,6 +2094,10 @@
     return !!parkSession && outing===parkSession.outing && (game.mode==='walk' || game.mode==='menu' && pausedMode==='walk');
   }
 
+  function isRoomSession() {
+    return !!roomSession && outing===roomSession.outing;
+  }
+
   function checkpointLocation() {
     const s=outing.state;
     if (s.mode==='sail') return 'На воде · '+s.vehicle.name;
@@ -2227,7 +2236,7 @@
   }
 
   function checkWalkProgress(now) {
-    if (game.mode!=='walk' || applyingWalk || now<saveProbeAt) return;
+    if (!isWalkingSession() || game.mode!=='walk' || applyingWalk || now<saveProbeAt) return;
     saveProbeAt=now+250;
     if (!savedWalk || milestone()!==lastMilestone) {saveWalk(); return;}
     if (now-lastCheckpointAt<1600) return;
@@ -2265,15 +2274,24 @@
     renderJournal();
   }
 
-  // The park and the night share rendering, but each keeps its own live outing and train.
+  // The park, night and rooms share rendering and keep separate live outings.
   function selectSession(next) {
-    const current=outing===nightSession.outing ? nightSession : parkSession;
+    const current=isRoomSession() ? roomSession : outing===nightSession.outing ? nightSession : parkSession;
     if (current===next) return;
     const mode=pausedMode || game.mode;
     const running=['walk','free','play'].includes(mode) || (mode==='survival' && !survival.state.over);
     current.paused=running ? {game:{...game,mode},actor:{...car},camera:{...cam},pitch:combat.pitch,doom:doomMode} : null;
     outing=next.outing;
     avenueTrain=next.train;
+    if (current===roomSession) {
+      roomSession=null;
+      roomClient.leave();
+      roomFriends=[];
+      $('roomHud').hidden=true;
+      roomNames.forEach(label=>{label.hidden=true;});
+      document.body.classList.remove('room-active');
+      window.__stats.room=null;
+    }
   }
 
   function restoreSession(session) {
@@ -2351,7 +2369,7 @@
     startGame('walk',true);
   }
 
-  function startGame(mode,restorePosition) {
+  function startGame(mode,restorePosition,session=mode==='survival' ? nightSession : parkSession) {
     if (!stroller || !outing) return;
     if (mode==='walk' && restorePosition && !city && savedWalk?.world==='city') {
       statusEl.textContent='Городская карта не загрузилась. Обнови страницу, чтобы продолжить.';
@@ -2365,7 +2383,6 @@
     cancelCityArrival();
     statusEl.style.display='none';
     if (isWalkingSession()) saveWalk();
-    const session=mode==='survival' ? nightSession : parkSession;
     selectSession(session);
     session.paused=null;
     applyingWalk=true;
@@ -2391,7 +2408,7 @@
       if (mode==='walk') $('outingPlaces').value = '';
       outing.begin();
       cam.yaw = car.heading;
-      if (mode==='walk') {
+      if (mode==='walk' && !isRoomSession()) {
         walkPreset=restorePosition && savedWalk?.preset || 'walk';
         walkPlace=restorePosition && savedWalk?.place || 'Центральная аллея';
         if (savedWalk) ParkWalkCheckpoint.restore(outing,car,cam,savedWalk,checkpointEnvironment(),!!restorePosition);
@@ -2467,6 +2484,138 @@
     }
     startGame('walk');
     positionWalkTour(stop,id);
+  }
+
+  const roomErrors={
+    unavailable:'Сервер комнаты недоступен. Попробуй ещё раз.',
+    name:'Введи ник до 24 символов.',
+    world:'Версия карты отличается от сервера. Обнови страницу.',
+    missing:'Комната уже закрыта или ссылка устарела.',
+    full:'В комнате уже шестеро.',
+    busy:'Сервер занят. Попробуй через минуту.',
+    expired:'Время на переподключение истекло. Войди снова по приглашению.',
+    replaced:'Эта сессия открыта в другой вкладке.',
+    protocol:'Версии мультиплеера различаются. Обнови страницу.',
+    pose:'Сервер прервал соединение. Войди снова.',
+  };
+
+  function updateRoom(state) {
+    const inRoom=state.phase==='ready' || state.phase==='reconnecting';
+    const players=state.players;
+    const count=players.filter(player=>player.online).length;
+    $('roomForm').hidden=inRoom;
+    $('roomDetails').hidden=!inRoom;
+    $('roomJoin').disabled=roomPreparing || state.phase==='joining';
+    $('roomName').disabled=$('roomJoin').disabled;
+    $('roomCopy').disabled=!state.room;
+    setText($('roomPresence'),state.phase==='reconnecting' ? 'Переподключение…' : 'В комнате '+count+' из '+ParkRoomProtocol.LIMIT);
+    if (inRoom && roomPhase!==state.phase) {
+      setText($('roomNotice'),state.phase==='reconnecting' ? 'Переподключение…' : '');
+    }
+    if (state.phase==='ready' && roomPhase==='reconnecting') {
+      // Requests rejected during the interruption can be retried immediately.
+      for (const stream of [world,meshes,scanStream,detailedScanStream,city?.stream]) stream?.failed.clear();
+    }
+    roomPhase=state.phase;
+    if (!inRoom) $('roomLink').hidden=true;
+    const key=JSON.stringify(players.map(({id,name,online})=>[id,name,online]));
+    if (key===roomListKey) return;
+    roomListKey=key;
+    $('roomPlayers').replaceChildren(...players.map(player=>{
+      const item=document.createElement('li');
+      item.style.setProperty('--friend-color',roomColors[player.slot]);
+      item.textContent=player.name+(player.id===state.id ? ' (ты)' : player.online ? '' : ' · переподключается');
+      return item;
+    }));
+  }
+
+  function showRoomMenu() {
+    if (!roomClient) return;
+    setMenuView('room');
+    const joining=!!ParkMultiplayer.inviteAt(location.href);
+    setText($('roomTitle'),isRoomSession() ? 'Комната друзей' : joining ? 'Приглашение в комнату' : 'Играть с друзьями');
+    setText($('roomJoin'),joining ? 'Войти в комнату' : 'Создать комнату');
+    updateRoom(roomClient.state);
+    (isRoomSession() ? $('roomContinue') : $('roomName')).focus({preventScroll:true});
+  }
+
+  function enterRoom(slot) {
+    if (game.mode!=='menu' || menuView!=='room') {roomClient.leave();return;}
+    const start=city.startFor(ParkRoomProtocol.START);
+    // The six slots are spaced along the sidewalk at the same entrance.
+    const spread=(slot-2.5)*.84;
+    const pose=[start[0]-.972*spread,start[1]+.236*spread,start[2]];
+    const train=ParkAvenueTrain.make();
+    roomSession={outing:createRoomOuting(train),train,paused:null,previous:outing===nightSession.outing ? nightSession : parkSession,
+    evening:eveningClock.time(),turn:eveningTurn,destination:$('outingPlaces').value};
+    startGame('walk',false,roomSession);
+    const spawn=[pose,start].find(([x,z])=>!outing.walkBlocked(x,z));
+    if (!spawn) {leaveRoom('Тротуар у Lexica не загрузился. Войди ещё раз.');return;}
+    positionWalkTour(spawn,'');
+    outing.club.restore({version:1,owned:true});
+    $('roomHud').hidden=false;
+    document.body.classList.add('room-active');
+    roomClient.publish(car.x,car.z,car.heading,0,'walk');
+  }
+
+  function leaveRoom(message) {
+    if (isRoomSession()) {
+      const {previous,evening,turn,destination}=roomSession;
+      selectSession(previous);
+      pausedMode=restoreSession(previous);
+      eveningClock.restore(evening);
+      eveningTurn=turn;
+      $('outingPlaces').value=destination;
+      game.mode='menu';
+      showMenu();
+    }
+    if (message) {
+      showRoomMenu();
+      setText($('roomNotice'),message);
+    }
+  }
+
+  async function submitRoom(event) {
+    event.preventDefault();
+    if (!roomClient || roomPreparing || roomClient.state.phase!=='idle') return;
+    const room=ParkMultiplayer.inviteAt(location.href);
+    const name=ParkRoomProtocol.nickname($('roomName').value);
+    if (!name) {setText($('roomNotice'),roomErrors.name);return;}
+    const [x,z]=city.startFor(ParkRoomProtocol.START);
+    roomPreparing=true;
+    updateRoom(roomClient.state);
+    setText($('roomNotice'),'Загрузка квартала…');
+    const ready=!city.needsCheckpoint({x,z}) || await prepareCityArea('friends',{x,z},
+      'Загрузка квартала…','Квартал не загрузился. Попробуй ещё раз.',()=>menuView==='room');
+    roomPreparing=false;
+    updateRoom(roomClient.state);
+    if (!ready || menuView!=='room') {
+      setText($('roomNotice'),ready ? '' : 'Квартал не загрузился. Попробуй ещё раз.');
+      return;
+    }
+    setText($('roomNotice'),'Подключение…');
+    roomClient.join(room,name);
+  }
+
+  function setupRooms(stream, manifest, createOuting) {
+    const version=ParkRoomProtocol.worldVersion(stream,manifest);
+    const configured=document.querySelector('meta[name=park-room-server]').content.trim();
+    const address=ParkMultiplayer.endpoint(location.href,configured);
+    if (!city?.startFor(ParkRoomProtocol.START) || !version || !address) return;
+    createRoomOuting=createOuting;
+    roomClient=ParkMultiplayer.create({address,world:version,bounds:city.bounds,changed:updateRoom,entered:enterRoom,
+      ended:code=>leaveRoom(roomErrors[code] || roomErrors.unavailable)});
+    $('roomEntry').hidden=false;
+    $('roomJoin').disabled=false;
+    window.addEventListener('online',()=>roomClient.recover());
+    roomNames=roomColors.map(color=>{
+      const label=document.createElement('span');
+      label.className='room-name';
+      label.hidden=true;
+      label.style.setProperty('--friend-color',color);
+      $('roomNames').append(label);
+      return label;
+    });
   }
 
   var eveningTurns=[[139,-250.5],[138.5,-251],[139.5,-252],[157,-252],[170.5,-252.5],[188,-252.5],[205.5,-252]], eveningTurn=-1;
@@ -3581,6 +3730,11 @@
       var drawn = drawOuting(time, groundY, seated, view, fov, fogFar, playerCoverage,infectedWorld);
       calls += drawn.calls;
       window.__stats.mesh.triangles += drawn.triangles;
+      if (isRoomSession()) {
+        const friends=drawRoomFriends(view,proj,fov,aspect);
+        calls+=friends.calls;
+        window.__stats.mesh.triangles+=friends.triangles;
+      }
     }
     if (!calibrationMode && !takingPhoto && !walkingMode && stroller.solid) {
       gl.useProgram(M.prog);
@@ -3757,6 +3911,54 @@
       drawVisitor(program,pose,visitor.id,visitor.color,y,part);
     }
     gl.uniform1i(program.uVisitorRig,0);
+  }
+
+  function drawRoomFriends(view, proj, fov, aspect) {
+    let calls=0, triangles=0;
+    const drawn=[], vp=mat4mul(proj,view);
+    for (const label of roomNames) label.hidden=true;
+    function part(mesh, transform, count=mesh.n) {
+      gl.uniformMatrix4fv(M.uModel,false,transform);
+      gl.bindVertexArray(mesh.vao);
+      drawMesh(mesh,count);
+      calls++;
+      triangles+=count/3;
+    }
+    for (const friend of roomFriends) {
+      const {x,z,heading,speed,mode,travel,slot}=friend;
+      if (!city.readyAt(x,z,1.1)) continue;
+      const y=terrainHeight(x,z);
+      if (!ParkPerformance.visible(view,x,y+.9,z,1.1,fov,aspect,86)) continue;
+      if (mode==='skates') {
+        const glide=Math.min(1,speed/4.4), phase=travel*2.75, waist=.935-.035*glide;
+        const pose=yawMat(heading,x,y+waist,z);
+        part(outingGPU.body,mat4mul(pose,rollMat(Math.sin(phase)*glide*.11)));
+        for (const side of [-1,1]) {
+          const skate=ParkSkateArt.step(side,phase,glide,waist);
+          part(outingGPU.skatePants,mat4mul(pose,ParkSkateArt.legTransform(skate,side)));
+          part(outingGPU.skateBoot,mat4mul(pose,yawMat(skate.heading,skate.x,skate.y,skate.z)));
+          part(outingGPU.arm,mat4mul(pose,pitchAt(-.12-.19*side*Math.sin(phase)*glide,side*.235,.47,0)));
+        }
+      } else {
+        const pose={x,z,heading,travel,strideWeight:Math.min(1,speed/2.55),lookYaw:0};
+        gl.uniform1i(M.uVisitorRig,1);
+        drawVisitor(M,pose,slot,slot%ParkVisitorModel.variantCount,y,part);
+        gl.uniform1i(M.uVisitorRig,0);
+      }
+      drawn.push({id:friend.id,x,z,mode});
+      const head=y+2.01, w=vp[3]*x+vp[7]*head+vp[11]*z+vp[15];
+      if (w<=0 || w>42) continue;
+      const sx=(vp[0]*x+vp[4]*head+vp[8]*z+vp[12])/w;
+      const sy=(vp[1]*x+vp[5]*head+vp[9]*z+vp[13])/w;
+      if (Math.abs(sx)>.94 || Math.abs(sy)>.94) continue;
+      const label=roomNames[slot];
+      setText(label,friend.name);
+      label.style.transform=`translate(${(sx+1)*innerWidth/2}px,${(1-sy)*innerHeight/2}px) translate(-50%,-100%)`;
+      label.hidden=false;
+    }
+    window.__stats.room={state:roomClient.state.phase,id:roomClient.state.id,
+      players:roomClient.state.players.map(({id,name,online,pose})=>({id,name,online,pose})),drawn};
+    return {calls,triangles};
   }
 
   function drawCityLife(view,fov,aspect) {
@@ -4163,6 +4365,10 @@
       ParkAvenueTrain.update(avenueTrain, dt, walking ? outing.trainObstacles() : car, walking ? ParkOuting.stops : undefined);
     }
     if (game.mode==='walk') {outing.tick(dt, STAMINA);checkWalkProgress(now);}
+    if (isRoomSession()) {
+      roomClient.publish(car.x,car.z,car.heading,car.v,outing.club.onSkates() ? 'skates' : 'walk',now);
+      roomFriends=roomClient.friends(now);
+    }
     if (photoUI.camera.open) photoUI.step(dt,manualKeys);
     // The walking camera keeps its own bearing. Vehicles get a chase camera.
     var mode = walking ? outing.state.mode : '';
@@ -4274,6 +4480,13 @@
       setText($('outingTitle'),outingLabels[movement]);
       setText($('outingHelp'),outingControls[movement]);
     }
+    if (isRoomSession()) {
+      const button=$('roomSkates');
+      setText(button,skating ? 'Снять ролики' : 'Надеть ролики');
+      button.setAttribute('aria-pressed',String(skating));
+      button.disabled=!outing.club.canToggle();
+      setText($('outingHelp'),skating ? 'WASD / стрелки · движение' : 'WASD / стрелки · Shift — бег');
+    }
     var button = $('outingAction'), notice = $('outingMessage');
     $('outingPrompt').hidden = !prompt && !activeMessage;
     button.hidden = !prompt;
@@ -4311,7 +4524,7 @@
       var current = ParkChallenges.timeLabel(race.elapsed,race.phase === 'running' ? 1 : 2);
       setText(clock,current + (race.best === null ? '' : ' · Рекорд ' + ParkChallenges.timeLabel(race.best)));
     }
-    $('outingPlaces').hidden = !!delivery || !!challenge || atSea;
+    $('outingPlaces').hidden = isRoomSession() || !!delivery || !!challenge || atSea;
     $('outingHelp').hidden = angling.phase !== 'idle';
     $('outingReel').hidden = !reeling;
     if (reeling) {
@@ -4497,6 +4710,14 @@
         miniCtx.fillStyle='#2c2114';miniCtx.fillRect(tx-3,tz-3,7,7);
         miniCtx.strokeStyle='#ffdc86';miniCtx.strokeRect(tx-2.5,tz-2.5,5,5);
       }
+    }
+    for (const friend of roomFriends) {
+      const x=mx+(friend.x-car.x)/park.mpp*k, z=my+(friend.z-car.z)/park.mpp*k;
+      if (x<3 || x>mini.width-3 || z<3 || z>mini.height-3) continue;
+      miniCtx.fillStyle='#14251c';
+      miniCtx.fillRect(Math.round(x)-3,Math.round(z)-3,7,7);
+      miniCtx.fillStyle=roomColors[friend.slot];
+      miniCtx.fillRect(Math.round(x)-2,Math.round(z)-2,5,5);
     }
     miniCtx.fillStyle = '#e4342a';
     miniCtx.fillRect(Math.round(mx) - 1, Math.round(my) - 1, 3, 3);
@@ -4936,6 +5157,45 @@
     if (pausedMode) resumeGame(event);
     else startGame('walk',true);
   });
+  $('roomEntry').addEventListener('click',()=>{
+    setText($('roomNotice'),'');
+    showRoomMenu();
+  });
+  $('roomForm').addEventListener('submit',submitRoom);
+  $('roomContinue').addEventListener('click',resumeGame);
+  $('roomInvite').addEventListener('click',()=>{
+    showMenu();
+    $('roomCopy').focus();
+  });
+  $('roomSkates').addEventListener('click',()=>{
+    if (isRoomSession() && game.mode==='walk') {
+      outing.club.toggle();
+      stage.focus({preventScroll:true});
+    }
+  });
+  $('roomLeave').addEventListener('click',()=>{
+    if (ParkMultiplayer.inviteAt(location.href)) {
+      const url=new URL(location.href);
+      url.hash='';
+      history.replaceState(null,'',url);
+    }
+    leaveRoom();
+  });
+  $('roomCopy').addEventListener('click',async ()=>{
+    const room=roomClient?.state.room;
+    if (!room) return;
+    const invite=ParkMultiplayer.invitation(location.href,room);
+    try {
+      await navigator.clipboard.writeText(invite);
+      if (room!==roomClient.state.room) return;
+      setText($('roomNotice'),'Приглашение скопировано.');
+    } catch {
+      if (room!==roomClient.state.room) return;
+      $('roomLink').hidden=false;
+      $('roomUrl').value=invite;
+      $('roomUrl').select();
+    }
+  });
   $('switchMode').addEventListener('click',function (event) {
     if (!pausedMode) return;
     if (pausedMode==='survival' && parkSession.paused?.game.mode==='walk' && pendingWalkSave) {
@@ -4980,7 +5240,7 @@
   function togglePanel() { setPanelCollapsed(!$('panel').classList.contains('hidden')); }
 
   var menuView = 'home', menuRevision = 0, panelWasCollapsed = false;
-  var menuPages = {home:'menuHome',club:'menuClub',settings:'menuSettings',controls:'menuControls'};
+  var menuPages = {home:'menuHome',room:'menuRoom',club:'menuClub',settings:'menuSettings',controls:'menuControls'};
   var menuTabs = Array.from(document.querySelectorAll('#card [data-menu-view]'));
   menuTabs.forEach(function (button) {
     button.addEventListener('click',function () { setMenuView(button.dataset.menuView); });
@@ -4996,6 +5256,11 @@
   });
 
   function setMenuView(view,focusTab) {
+    if (isRoomSession() && (view==='home'||view==='club')) view='room';
+    if (view!=='room' && roomClient?.state.phase==='joining') {
+      roomClient.leave();
+      setText($('roomNotice'),'');
+    }
     menuRevision++;
     cancelCityArrival();
     var panel = $('panel'), slot = $('settingsSlot');
@@ -5011,7 +5276,7 @@
     renderJournal();
     Object.keys(menuPages).forEach(function (key) { $(menuPages[key]).hidden = key !== view; });
     menuTabs.forEach(function (tab) {
-      var current = tab.dataset.menuView === view;
+      var current = tab.dataset.menuView === (view==='room' ? 'home' : view);
       tab.setAttribute('aria-pressed',String(current));
       if (current && focusTab) tab.focus({preventScroll:true});
     });
@@ -5052,7 +5317,7 @@
     pointers.clear();
     pinch0 = 0;
     stage.classList.remove('drag');
-    var target = open ? $(game.mode === 'over' ? 'play' : 'walk') : stage;
+    var target = open ? $(isRoomSession() ? 'roomContinue' : game.mode === 'over' ? 'play' : 'walk') : stage;
     (target.disabled ? menuTabs[0] : target).focus({preventScroll:true});
   }
 
@@ -5095,6 +5360,7 @@
       pausedMode ? 'Продолжить заезд' : savedWalk ? 'Продолжить прогулку' : 'Гулять пешком';
     $('play').textContent = 'Молоко для малыша';
     setMenuOpen(true);
+    if (isRoomSession()) showRoomMenu();
   }
   syncUI();
   if (matchMedia('(max-width: 640px)').matches) setPanelCollapsed(true);
@@ -5258,7 +5524,7 @@
       loadImage('park/ground.png?v=20261020-approach2'),
       loadImage('park/albedo.jpg'),
       fetch('park/scans.json').then(function (r) { if (!r.ok) throw new Error('scans.json ' + r.status); return r.json(); }),
-      fetch('park/stream-manifest.json?v=20261204-kubanskaya-lexica').then(function(r) {if(!r.ok) throw new Error('stream manifest '+r.status);return r.json();}),
+      fetch('park/stream-manifest.json?v=20261204-rooms').then(function(r) {if(!r.ok) throw new Error('stream manifest '+r.status);return r.json();}),
       loadImage('park/recorded-asphalt.webp').catch(function () { return null; }),
       loadImage('park/bark-relief.webp').catch(function () { return null; }),
       loadImage('park/woodland-floor.webp').catch(function () { return null; }),
@@ -5760,6 +6026,10 @@
     parkSession={outing,train:avenueTrain,paused:null};
     const nightTrain=ParkAvenueTrain.make();
     nightSession={outing:ParkOuting.create(car,nightTrain,carousel,{...outingWorld,cityTransport:false,parkScooters:false}),train:nightTrain,paused:null};
+    setupRooms(res[4],res[8],train=>ParkOuting.create(car,train,carousel,{
+      ...outingWorld,friendsOnly:true,cityTransport:false,parkScooters:false,equipmentAllowed:()=>true,
+      trafficBlocked:undefined,pedestrianBlocked:undefined,clubChanged:undefined,
+    }));
     var newModels = ParkOutingMeshes.models(ParkMeshes.Geometry,trainParts.wheel);
     Object.assign(newModels,ParkSkateArt.actors(ParkMeshes.Geometry));
     skateArt=Object.values(ParkSkateArt.site(ParkMeshes.Geometry,ParkMeshes.terrainHeight,
@@ -5822,6 +6092,7 @@
     loadSavedWalk();
     document.querySelectorAll('#card [data-game-start]').forEach(function (button) { button.disabled = false; });
     showMenu();
+    if (roomClient && ParkMultiplayer.inviteAt(location.href)) showRoomMenu();
     if (tour === 'fountains') visitScans(true);
     if (islandStop) beginWalkTour(tour);
     if (tour === 'walk' || tour === 'route') startGame('walk');

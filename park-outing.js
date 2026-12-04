@@ -1031,6 +1031,7 @@
     }
 
     function prompt() {
+      if (world.friendsOnly) return null;
       switch (state.mode) {
         case 'attraction': return {label:visit.time<visit.site.duration?'Закончить поездку':'Сойти с аттракциона'};
         case 'gallery': return {label:'Выйти из тира'};

@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="park-room-server" content="">
 <title>Солнечный остров · Краснодар</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -116,7 +117,7 @@
   body.calibration #status, body.calibration #grain,
   body.calibration #visitDetails { display: none; }
 </style>
-<link rel="stylesheet" href="park-menu.css?v=20261202-city-districts">
+<link rel="stylesheet" href="park-menu.css?v=20261204-rooms">
 <link rel="stylesheet" href="park-photo.css?v=20261201-living-park">
 <link rel="stylesheet" href="park-world.css?v=20261130-controls">
 </head>
@@ -126,6 +127,11 @@
 <div id="hud" class="box">
   <div id="outingInfo" hidden>
     <div id="outingTitle">Пешком</div>
+    <div id="roomHud" hidden>
+      <p id="roomPresence" role="status"></p>
+      <button id="roomSkates" type="button" aria-pressed="false">Надеть ролики</button>
+      <button id="roomInvite" type="button" aria-haspopup="dialog">Пригласить</button>
+    </div>
     <div id="outingPurse"><span id="outingMoney"></span><span id="outingCatch"></span></div>
     <select id="outingPlaces" aria-label="Куда пойти"><option value="">Куда пойти</option></select>
     <div id="outingGoal" hidden><span id="outingArrow">↑</span><span id="outingDistance"></span></div>
@@ -156,6 +162,7 @@
 </div>
 <div id="compass" class="box"><span id="arrow">↑</span><span>бутылочка <span id="bdist">-</span> м</span></div>
 <div id="place"></div>
+<div id="roomNames" aria-hidden="true"></div>
 <div id="modeToast" aria-live="polite"></div>
 <div id="pop">+60 с</div>
 <div id="gameCorner">
@@ -310,6 +317,7 @@
         </dl>
         <p id="walkObjective" hidden></p>
         <button class="walk-start" id="walk" type="button" data-game-start disabled>Гулять пешком</button>
+        <button id="roomEntry" type="button" aria-controls="menuRoom" data-game-start disabled hidden>Играть с друзьями</button>
         <button id="switchMode" type="button" data-game-start disabled hidden>Перейти в зомби-режим · 18+</button>
         <div class="walk-save">
           <div><span class="save-kind">Автосохранение</span><span id="walkSaveStatus" role="status"></span></div>
@@ -382,6 +390,24 @@
           <h2>Отдельный режим</h2>
           <button id="survive" type="button" data-game-start disabled><strong>Ночь заражённых · 18+</strong><span>Шутер от первого лица · волны и рекорд</span></button>
         </div>
+      </div>
+    </section>
+    <section id="menuRoom" hidden aria-labelledby="roomTitle">
+      <h2 class="menu-section-title" id="roomTitle">Играть с друзьями</h2>
+      <form id="roomForm">
+        <label for="roomName">Ник</label>
+        <input id="roomName" maxlength="24" autocomplete="nickname" required>
+        <button id="roomJoin" type="submit">Создать комнату</button>
+      </form>
+      <p id="roomNotice" role="status"></p>
+      <div id="roomDetails" hidden>
+        <ul id="roomPlayers" aria-label="Игроки в комнате"></ul>
+        <div class="room-actions">
+          <button id="roomContinue" type="button">Продолжить прогулку</button>
+          <button id="roomCopy" type="button">Скопировать приглашение</button>
+          <button id="roomLeave" type="button">Выйти из комнаты</button>
+        </div>
+        <label id="roomLink" hidden>Ссылка для друзей <input id="roomUrl" readonly></label>
       </div>
     </section>
     <section id="menuClub" hidden aria-labelledby="clubTitle">
@@ -480,7 +506,7 @@
 <script src="park-venues.js?v=20261201-living-park"></script>
 <script src="park-survival.js?v=20261130-controls"></script>
 <script src="park-skating.js?v=20261202-slalom-retry"></script>
-<script src="park-outing.js?v=20261203-traffic-contact"></script>
+<script src="park-outing.js?v=20261204-rooms"></script>
 <script src="park-opposite-bank.js?v=20261129-shore3"></script>
 <script src="park-visitor-model.js?v=20261201-park-polish"></script>
 <script src="park-outing-meshes.js?v=20261203-city-transport"></script>
@@ -518,6 +544,8 @@
 <script src="park-walk-checkpoint.js?v=20261203-city-transport"></script>
 <script src="park-journal.js?v=20261202-playability"></script>
 <script src="park-gamepad.js?v=20261201-gamepad"></script>
-<script src="park.js?v=20261204-kubanskaya-lexica"></script>
+<script src="park-room-protocol.js?v=1"></script>
+<script src="park-multiplayer.js?v=1"></script>
+<script src="park.js?v=20261204-rooms"></script>
 </body>
 </html>

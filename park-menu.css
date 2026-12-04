@@ -83,6 +83,29 @@ body.menu-open #gameUI { visibility: hidden; }
 .menu-nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; padding: 5px; background: #101d16; border-radius: 13px; }
 #card .menu-nav button { border-color: transparent; padding: 4px; color: var(--menu-muted); font-size: 14px; }
 #card .menu-nav button[aria-pressed="true"] { color: var(--menu-ink); background: #30483a; }
+
+#menuRoom { margin-top: 16px; }
+#roomForm, #roomLink { display: grid; gap: 6px; margin-block: 10px; }
+#roomForm[hidden], #roomLink[hidden] { display: none; }
+#roomName, #roomUrl { width: 100%; min-height: 42px; font: inherit; color: var(--menu-ink); background: #101d16;
+  border: 1px solid #567161; border-radius: 7px; padding: 7px 10px; user-select: text; }
+#roomNotice { color: var(--menu-muted); overflow-wrap: anywhere; }
+#roomNotice:not(:empty) { margin-block: 10px; }
+#roomPlayers { padding: 0; list-style: none; margin-block: 6px 12px; }
+#roomPlayers li { color: var(--menu-ink); padding-block: 4px; overflow-wrap: anywhere; }
+#roomPlayers li::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+  margin-right: 7px; background: var(--friend-color); }
+.room-actions { display: flex; gap: 7px; flex-wrap: wrap; }
+.room-active #outingPurse, .room-active #outingRoute, .room-active #outingPhotoTools { display: none; }
+.room-active #card [data-menu-view="club"] { visibility: hidden; }
+#roomPresence { color: #b7e5cd; overflow-wrap: anywhere; margin: 4px 0; }
+#roomSkates, #roomInvite { min-height: 40px; color: #fff1d7; border-color: #9c8558; border-radius: 5px; padding: 4px 8px; }
+#roomSkates:disabled { opacity: .65; }
+#roomNames { position: fixed; inset: 0; pointer-events: none; z-index: 4; }
+.menu-open #roomNames { display: none; }
+.room-name { position: absolute; top: 0; left: 0; white-space: nowrap; padding: 3px 6px;
+  border: 1px solid var(--friend-color); border-radius: 4px; background: #14251cf2; color: #fff;
+  font: 600 12px/1.2 system-ui, sans-serif; max-width: 168px; overflow: hidden; text-overflow: ellipsis; }
 #status { margin-top: 16px; padding: 8px 11px; border: 1px solid var(--menu-line); border-radius: 8px; color: var(--menu-muted); background: #101d16; }
 #card #cancelCityLoad { margin-top: 6px; }
 
