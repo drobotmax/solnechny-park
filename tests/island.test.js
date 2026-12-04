@@ -103,6 +103,30 @@ test('authored island obstacles leave the trail, planter gaps and bridge approac
   }
 });
 
+test('dense reeds follow the north-east corner almost to the pier', () => {
+  const grid={x0:200,z0:-370,w:200,h:320,mpp:.4};
+  const cats=new Uint8Array(grid.w*grid.h).fill(65);
+  for(let row=0;row<grid.h;row++){
+    const z=grid.z0+(row+.5)*grid.mpp,shore=245-.12*(z+350);
+    for(let col=0;col<grid.w;col++)if(grid.x0+(col+.5)*grid.mpp>shore)cats[row*grid.w+col]=68;
+  }
+  const reeds=Island.entries(grid,cats).flatMap(entry=>entry.parts)
+    .filter(part=>part[0]==='reeds'&&part[5]===true&&part[1]>215&&part[1]<270&&part[2]>-365&&part[2]<-248);
+  for(let z=-350;z<-250;z+=10){
+    assert(reeds.some(part=>part[2]>=z&&part[2]<z+10),`missing reed bed around z=${z}`);
+  }
+  assert(reeds.every(part=>part[2]<-248));
+  assert(reeds.every(part=>part[4]>=63),'the whole corner keeps the established reed density');
+  const aquatic=reeds.filter(part=>{
+    const col=Math.floor((part[1]-grid.x0)/grid.mpp),row=Math.floor((part[2]-grid.z0)/grid.mpp);
+    return (cats[row*grid.w+col]&31)===4;
+  });
+  assert(aquatic.length>0,'the reed bed continues several metres into the water');
+  assert(aquatic.every(part=>part[6].aquatic));
+  const mesh=Meshes.build({kind:'islandDetail',parts:[aquatic[0]]});
+  assert(Array.from(mesh.data).filter((_,i)=>i%10===1).some(y=>y<-.4),'aquatic stems keep their roots on the bottom');
+});
+
 test('the panorama furniture and vegetation build into bounded stream sectors', () => {
   const raster = new Uint8Array(park.w*park.h).fill(72);
   const entries = Island.entries(park,raster);
@@ -131,7 +155,8 @@ test('concrete edging follows the smoothed park surface and stays out of paved j
   for(const {data} of curb.meshes)for(let i=0;i<data.length;i+=10){
     const x=data[i]-grid.x0,z=data[i+2]-grid.z0;
     assert(!(x>4.1&&x<6&&z>2.9&&z<3.6),'no edging across the crossing');
-    if(Math.abs(data[i+1]-.065)<.001&&Math.abs(data[i+4])>.99)assert(data[i+4]>0);
+    assert(data[i+1]<=.0061,'path edging is flush with the ground');
+    if(Math.abs(data[i+1]-.006)<.001&&Math.abs(data[i+4])>.99)assert(data[i+4]>0);
   }
   assert.equal(cats[5*24+3],66,'the visual cleanup leaves routing cells intact');
 });

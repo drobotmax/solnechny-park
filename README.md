@@ -31,6 +31,8 @@ python3 -m http.server 8791 --bind 127.0.0.1
 - Восточный берег: http://127.0.0.1:8791/park.html?tour=east-bank
 - Казачий ерик: http://127.0.0.1:8791/park.html?tour=erik
 - Лесная развилка: http://127.0.0.1:8791/park.html?tour=forest
+- Импортированный указатель: http://127.0.0.1:8791/park.html?preview=polyfork&asset=map&grain=0
+- Тележка с хот-догами: http://127.0.0.1:8791/park.html?preview=polyfork&asset=hotdog&grain=0
 - Южная петля: http://127.0.0.1:8791/park.html?tour=south
 - Ворота у «Куреня»: http://127.0.0.1:8791/park.html?tour=kuren
 - Кафе «Веранда»: http://127.0.0.1:8791/park.html?preview=veranda&grain=0
@@ -507,6 +509,13 @@ PARK_URL=http://127.0.0.1:8791 python3 tests/city_districts_browser.py
 PARK_URL=http://127.0.0.1:8791 python3 tests/transport_browser.py
 ```
 
+Уличная мебель, размеченная в OSM (скамьи, урны, фонари, ларьки), лежит отдельно
+в `park/street-furniture.json` и не пересобирает городские участки. Скамьи и
+урны попадают в потоковые меши, фонари — в точечные сектора мира. Исходная
+выгрузка Overpass и повторный расчёт описаны в `tools/gen-street-furniture.py`;
+после изменения файла запустите `node tools/build-stream-assets.cjs`. Мебель
+самого парка остаётся в его бейке и не заменяется этой накладкой.
+
 Дальний предпросмотр фонтанов использует облегчённые точечные сектора.
 Полные SPZ и Gaussian GPU-текстуры создаются только вблизи и освобождаются
 при уходе. Основные splat-атрибуты хранятся в `RGBA16F` с локальными
@@ -525,6 +534,20 @@ PARK_URL=http://127.0.0.1:8791 python3 tests/transport_browser.py
 node tools/build-stream-assets.cjs
 node --test tests/*.test.js
 ```
+
+После изменения GLB в `assets/polyfork/` сначала обновляется их общая геометрия:
+
+```sh
+node tools/convert-polyfork.cjs
+node tools/convert-polyfork.cjs --check
+```
+
+Конвертер работает локально и без зависимостей, сохраняет трансформации узлов,
+нормали и `COLOR_0`. Он рассчитан на неподвижные модели без текстур и скелетов;
+такие исходники отклоняются явно. `park-polyfork-models.js`, исходные GLB и их
+CC BY-атрибуция коммитятся вместе с packed sectors.
+Реальный рендер обеих моделей и мобильный preview проверяет
+`python3 tests/polyfork_browser.py` при запущенном локальном сервере.
 
 Подготовка требует Python 3 с Pillow, как и генератор карты. Новые файлы
 `park/stream/` и `park/stream-manifest.json` нужно коммитить вместе с кодом.
@@ -576,8 +599,8 @@ and surface-map borders receive a painted curb and soil transition. These border
 visual shading, not raised collision geometry. Fine detail fades at subpixel scale to
 reduce motion shimmer. No external textures are downloaded.
 The daytime view now uses a clearer blue distance haze and a one-CSS-pixel render buffer
-by default. The asphalt has softer aggregate and sparse, distance-faded cracks around
-the bridge landing and square; the Pixel slider still controls rendering cost.
+by default. The asphalt has a uniform surface with subtle, distance-faded aggregate;
+the Pixel slider still controls rendering cost.
 [Entrance view after the daylight and asphalt pass](docs/screenshots/entrance-daylight-asphalt.png).
 
 ### Ride structures

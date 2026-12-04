@@ -6,6 +6,7 @@ const ParkMeshFormat=require('../park-mesh-format.js');
 process.chdir(path.resolve(__dirname,'..'));
 const source=fs.readFileSync('park.js','utf8');
 const park=JSON.parse(fs.readFileSync('park/park.json'));
+park.streetFurniture=JSON.parse(fs.readFileSync('park/street-furniture.json')).items;
 const scans=JSON.parse(fs.readFileSync('park/scans.json')).scans;
 park.landmarks=park.landmarks.filter(l=>l.kind!=='fountain');
 park.trees=park.trees.filter(t=>!scans.some(s=>Math.hypot(t[0]-s.at[0],t[1]-s.at[1])<9));
@@ -50,6 +51,7 @@ const world=ctx.buildWorld(park);
 const chunks=world.chunks.map((c,i)=>Object.assign({id:String(i),cx:c.cx,cz:c.cz},writeCloud(c)));
 const raw=ctx.window.SPZ.parse(new Uint8Array(zlib.gunzipSync(fs.readFileSync('karasunsky.spz'))));
 const stroller=writeCloud(ctx.extractStroller(raw));
+require('../park-water.js').applyBeach(park,raster);
 const modelEntries=ctx.ParkMeshes.entries(park).concat(
  ctx.ParkMeshes.facadeEntries(park,world.buildingFinishes),ctx.ParkMeshes.forestEntries(ctx.ParkMeshes.visibleTrees(park,scans)),ctx.ParkMeshes.bridgeEntries(park),
  require('../park-zoo.js').entries(),ctx.ParkIsland.entries(park,raster));
@@ -73,7 +75,7 @@ for(const scan of scans){
  }
  scanPreviews[scan.id]=writeCloud({pos,col,size});
 }
-const inputHashes=Object.fromEntries(['park.js','park-meshes.js','park-mesh-format.js','park-facades.js','park-island.js','park-zoo.js','park-zoo-feeding.js','park-surface-details.js','park-atmosphere.js','park-audio.js','park-suspension-bridge.js','park-stroller.js','park-yesenin-shape.js','park-scanned-landmarks.js','park-ticket-office.js','park-transylvania.js','park-upside-down-house.js','park-house-surroundings.js','park-veranda.js','park-central-alley.js','park-avenue-gardens.js','park-avenue-train.js','park-challenges.js','park-photo.js','park-water.js','park-photo-ui.js','park-venues.js','park-skating.js','park-skate-art.js','park-profile.js','park-walk-checkpoint.js','park-journal.js','park-performance.js','park-visitor-model.js','park-visitor-places.js','park-survival.js','park-world-ui.js','park-outing.js','park-outing-meshes.js','park-opposite-bank.js','park-avenue-junction.js','park-safari-avenue.js','park-avenue-picnic.js','park-khutorok.js','park-yesenin-garden.js','park-garden-junction.js','park-khutorok-lane.js','park-khutorok-toilet.js','park-planetarium.js','park-shore-roof.js','park-administration.js','park-rink-site.js','park-ferris.js','park-east-courts.js','park/park.json','park/scans.json','park/ground.png','karasunsky.spz','spz.js','tools/build-stream-assets.cjs'].concat(scans.map(s=>s.src)).map(f=>[f,crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex')]));
+const inputHashes=Object.fromEntries(['park.js','park-meshes.js','park-mesh-format.js','park-facades.js','park-island.js','park-street-furniture.js','park-zoo.js','park-zoo-feeding.js','park-surface-details.js','park-atmosphere.js','park-audio.js','park-suspension-bridge.js','park-stroller.js','park-yesenin-shape.js','park-scanned-landmarks.js','park-ticket-office.js','park-transylvania.js','park-upside-down-house.js','park-house-surroundings.js','park-veranda.js','park-central-alley.js','park-avenue-gardens.js','park-avenue-train.js','park-challenges.js','park-photo.js','park-water.js','park-photo-ui.js','park-venues.js','park-skating.js','park-skate-art.js','park-profile.js','park-walk-checkpoint.js','park-journal.js','park-performance.js','park-visitor-model.js','park-visitor-places.js','park-polyfork.js','park-polyfork-models.js','park-survival.js','park-world-ui.js','park-outing.js','park-outing-meshes.js','park-opposite-bank.js','park-avenue-junction.js','park-safari-avenue.js','park-avenue-picnic.js','park-khutorok.js','park-yesenin-garden.js','park-garden-junction.js','park-khutorok-lane.js','park-khutorok-toilet.js','park-planetarium.js','park-shore-roof.js','park-administration.js','park-rink-site.js','park-ferris.js','park-east-courts.js','park/park.json','park/scans.json','park/ground.png','park/street-furniture.json','karasunsky.spz','spz.js','tools/build-stream-assets.cjs'].concat(scans.map(s=>s.src)).map(f=>[f,crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex')]));
 const manifest={inputHashes,version:2,chunkSize:64,worldPoints:world.n,chunks,stroller,meshes,scanPreviews,buildingFinishes:world.buildingFinishes};
 fs.writeFileSync('park/stream-manifest.json',JSON.stringify(manifest));
 // Remove only obsolete generated assets, never source scans.

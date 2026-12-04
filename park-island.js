@@ -398,9 +398,9 @@ function curbField(cats, park, pavement, Geometry, heightAt) {
     };
     const grain=.96+.07*noise(Math.floor((x*.73+z*.92)/.74));
     const top=[.66,.643,.592].map(v=>v*grain),face=[.50,.487,.434];
-    g.quad(at(a,-.045,.065),at(a,.075,.065),at(b,.075,.065),at(b,-.045,.065),top,1);
-    g.quad(at(a,.075,.065),at(a,.097,.008),at(b,.097,.008),at(b,.075,.065),face,1);
-    g.quad(at(b,-.045,.065),at(b,-.065,.006),at(a,-.065,.006),at(a,-.045,.065),face,1);
+    g.quad(at(a,-.045,.006),at(a,.075,.006),at(b,.075,.006),at(b,-.045,.006),top,1);
+    g.quad(at(a,.075,.006),at(a,.097,.001),at(b,.097,.001),at(b,.075,.006),face,1);
+    g.quad(at(b,-.045,.006),at(b,-.065,.001),at(a,-.065,.001),at(a,-.045,.006),face,1);
   }
   for(let z=0;z<h-1;z++)for(let x=0;x<w-1;x++){
     const i=z*w+x,indices=[i,i+1,i+w+1,i+w];
@@ -622,7 +622,7 @@ function reeds(g, x, z, seed, count, shore, bank) {
       continue;
     }
     let base=bank?bank.at(a,b):-.12;
-    if(bank&&base<Water.LEVEL+.035){
+    if(bank&&base<Water.LEVEL+.035&&!bank.aquatic){
       a-=bank.dx*.7;b-=bank.dz*.7;
       base=bank.at(a,b);
     }
@@ -826,23 +826,30 @@ function shoreReeds(park, cats, place) {
   const step = 1.65, edge = 6;
   const nearWater = Array.from({length:8}, (_, k) => [Math.cos(k*Math.PI/4), Math.sin(k*Math.PI/4)]);
   const natural = (x,z) => [1,8,10].includes(cellAt(cats,park,x,z));
+  const reedGround = (x,z) => [1,4,6,8,10].includes(cellAt(cats,park,x,z));
   const pier = Waterfront.pier,beach=Water.beachLayout(park,cats),{at}=Water.bankProfile(park,cats);
   for (let row = 0; row*step < park.h*park.mpp - 2*edge; row++) {
     for (let col = 0; col*step < park.w*park.mpp - 2*edge; col++) {
       const seed = row*1103 + col;
-      const patch = noise(Math.floor(row/6)*439 + Math.floor(col/6) + 108);
-      if (noise(seed + 83) > .16 + .76*patch*patch) continue;
       const x = park.x0 + edge + (col + noise(seed + 27))*step;
       const z = park.z0 + edge + (row + noise(seed + 39))*step;
-      if (!natural(x,z) || Math.hypot(x - pier.x,z - pier.z) < 7 || Outing.dockPlantClearance(x,z,1.05)) continue;
-      const direction=nearWater.find(([dx,dz]) => cellAt(cats,park,x + dx*2,z + dz*2) === 4 &&
-        cellAt(cats,park,x + dx*5,z + dz*5) === 4);
+      const corner = x>215&&x<270&&z>-365&&z< -248;
+      const plantable = corner?reedGround:natural;
+      const patch = noise(Math.floor(row/6)*439 + Math.floor(col/6) + 108);
+      if (!corner && noise(seed + 83) > .16 + .76*patch*patch) continue;
+      if (!plantable(x,z) || Math.hypot(x - pier.x,z - pier.z) < 7 ||
+          Math.hypot(x-Outing.dock.x,z-Outing.dock.z)<7 || Outing.dockPlantClearance(x,z,1.05)) continue;
+      const inWater=cellAt(cats,park,x,z)===4;
+      const direction=corner&&inWater?nearWater.find(([dx,dz])=>
+        cellAt(cats,park,x-dx*2,z-dz*2)!==4&&cellAt(cats,park,x-dx*5,z-dz*5)!==4):
+        nearWater.find(([dx,dz]) => cellAt(cats,park,x + dx*2,z + dz*2) === 4 &&
+          cellAt(cats,park,x + dx*5,z + dz*5) === 4);
       if(!direction)continue;
       const colAt=Math.floor((x-park.x0)/park.mpp),rowAt=Math.floor((z-park.z0)/park.mpp);
       const sand=beach.get(rowAt);
-      if(sand&&colAt>=sand[0]-1&&colAt<=sand[1])continue;
-      if (![-.6,.6].every(dx => [-.6,.6].every(dz => natural(x + dx,z + dz)))) continue;
-      place('reeds',[x,z],seed,3*(21 + Math.floor(15*noise(seed + 67))),true,{at,dx:direction[0],dz:direction[1]});
+      if(!corner&&sand&&colAt>=sand[0]-1&&colAt<=sand[1])continue;
+      if (![-.6,.6].every(dx => [-.6,.6].every(dz => plantable(x + dx,z + dz)))) continue;
+      place('reeds',[x,z],seed,3*(21 + Math.floor(15*noise(seed + 67))),true,{at,dx:direction[0],dz:direction[1],aquatic:corner});
     }
   }
 }

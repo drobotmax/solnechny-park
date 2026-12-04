@@ -229,7 +229,7 @@
     in float vRampHeight,vHeight,vBank;
     uniform int uRampPass,uWaterPass;
     uniform sampler2D uGround,uAlbedo,uShadow,uAsphaltDetail,uEarthDetail,uPavementDistance,uForestContacts;
-    uniform sampler2D uWaterMirror,uWoodlandFloor,uShoreMask,uEveningShade,uCurbField;
+    uniform sampler2D uWaterMirror,uWoodlandFloor,uShoreMask,uEveningShade,uCurbField,uBeachField;
     uniform vec2 uScenePixel;
     uniform float uMirrorStrength;
     uniform vec4 uWakeRegion,uWakeSamples[${ParkWake.capacity}];
@@ -271,38 +271,10 @@
       }
       return wake*(1.-smoothstep(.08,.29,pixel));
     }
-    float recordedAsphalt(vec2 p,float along,float across){
-      float bridge=smoothstep(uRampShape.x-9.,uRampShape.x+2.,along)*
-        (1.-smoothstep(22.,32.,along))*(1.-smoothstep(6.5,11.,across));
-      float plaza=smoothstep(-30.,-20.,p.x)*(1.-smoothstep(60.,67.,p.x))*
-        smoothstep(-441.,-428.,p.y)*(1.-smoothstep(-366.,-349.,p.y));
-      float avenueX=19.06+.22*(p.y+369.17);
-      float avenue=smoothstep(-393.,-380.,p.y)*(1.-smoothstep(-294.,-275.,p.y))*
-        (1.-smoothstep(5.5,12.,abs(p.x-avenueX)));
-      return max(bridge,max(plaza,avenue));
-    }
-    float asphaltCrack(vec2 p,float pixel){
-      vec2 tile=floor(p/6.);
-      float gate=step(.82,hash(tile+vec2(19.,7.)));
-      vec2 local=fract(p/6.);
-      float seed=hash(tile+vec2(3.,23.));
-      float center=.18+.64*seed+(local.y-.5)*(.32*(hash(tile+vec2(7.,13.))-.5))
-        +.025*sin(local.y*15.+seed*9.);
-      float distance=abs(local.x-center)*6.;
-      float lengthMask=smoothstep(.06,.19,local.y)*(1.-smoothstep(.75,.91,local.y));
-      return gate*lengthMask*(1.-smoothstep(.012,.022+pixel,distance));
-    }
     vec3 trailAsphalt(int trail,float pixel,float grain){
-      float wear=skyNoise(vXZ*.82),broad=skyNoise(vXZ*.20);
       float detail=1.-smoothstep(.07,.30,pixel);
       float aggregate=texture(uAsphaltDetail,vXZ/1.22).r-.5;
-      float repairs=smoothstep(.56,.66,wear)*smoothstep(.44,.60,broad);
-      vec3 base=trail==1?vec3(.455,.440,.411):
-        trail==2?vec3(.365,.393,.428):vec3(.438,.425,.405);
-      vec3 color=base*(.91+.17*broad)+aggregate*.16*detail+grain*.054;
-      color+=vec3(.11,.10,.086)*repairs*(trail==2?.5:1.);
-      if(trail!=2)color*=1.-asphaltCrack(vXZ,pixel)*.15*detail;
-      return color;
+      return vec3(.435,.435,.425)+aggregate*.08*detail+grain*.025;
     }
     float distanceToLeg(vec2 delta,vec2 direction){
       return length(delta-direction*max(0.,dot(delta,direction)));
@@ -409,22 +381,7 @@
         c*=1.-joint*.25*jointFade;
         c+=grain*.10;
       }else if(paintCat==3||paintCat==9){
-        float wear=hash(floor(vXZ/2.8));
-        float fine=hash(floor(vXZ/.09))-.5;
-        c=vec3(.43,.44,.45)*(.96+.07*wear)+fine*.018*(1.-smoothstep(.08,.2,pixel));
-        if(paintCat==3&&uNatural>.5){
-          float weight=recordedAsphalt(vXZ,bridgeS,bridgeL);
-          if(weight>.001){
-            float aggregate=texture(uAsphaltDetail,vXZ/1.24).r-.5;
-            vec3 photographed=vec3(.565,.555,.53)*(.965+.065*wear)+aggregate*.28;
-            c=mix(c,photographed,weight);
-          }
-        }
-        bool entrance=vXZ.x>-24.&&vXZ.x<60.&&vXZ.y>-444.&&vXZ.y< -365.;
-        if(paintCat==3&&entrance&&vDist<45.){
-          float detail=1.-smoothstep(25.,45.,vDist);
-          c*=1.-.23*asphaltCrack(vXZ,pixel)*detail;
-        }
+        c=trailAsphalt(3,pixel,grain);
       }else if(cat==4){
         float w=sin(vXZ.x*.45+uTime*.9)*sin(vXZ.y*.6-uTime*1.2);
         c=mix(vec3(.17,.32,.30),sat,.35)+(w>.82?vec3(.18):vec3(0.));
@@ -529,13 +486,24 @@
         if(side> -aa)c=mix(c,trailAsphalt(3,pixel,grain),smoothstep(-aa,aa,side));
         if(mainLane> -aa)c=mix(c,trailAsphalt(2,pixel,grain),smoothstep(-aa,aa,mainLane));
       }
-      if(cat==6&&uRampPass==0){
-        if(beach)c=vec3(.76,.65,.46)*(.92+.16*skyNoise(vXZ*1.8))+.045*grain;
-        else c=parkSurfaceDetail(c,pixel,shading.r);
+      if(cat==6&&uRampPass==0&&!beach)c=parkSurfaceDetail(c,pixel,shading.r);
+      if(beach&&uRampPass==0&&(cat==1||cat==6||cat==8||cat==10)){
+        vec2 beachUV=(vXZ-vec2(219.,-284.))/vec2(51.,97.);
+        float sandCoverage=texture(uBeachField,beachUV).r;
+        float aa=clamp(pixel*.5,.025,.10);
+        vec3 sand=vec3(.76,.65,.46)*(.92+.16*skyNoise(vXZ*1.8))+.045*grain;
+        vec3 turf=cat==6?vergeColor(1,sat,near,h,shading.r):c;
+        c=mix(turf,sand,smoothstep(.5-aa,.5+aa,sandCoverage));
       }
       if(bankPass){
+        bool sandyBank=beach&&landCat==6;
+        if(beach&&!sandyBank)for(int i=0;i<4;i++){
+          float angle=float(i)*1.570796;
+          sandyBank=category(uv+vec2(cos(angle),sin(angle))*.45/uFrame.zw)==6;
+          if(sandyBank)break;
+        }
         float tone=.92+.16*skyNoise(vXZ*1.8);
-        vec3 bank=(beach?mix(vec3(.44,.35,.23),vec3(.76,.65,.46),vBank):
+        vec3 bank=(sandyBank?mix(vec3(.44,.35,.23),vec3(.76,.65,.46),vBank):
           mix(vec3(.24,.23,.15),sat,.28))*tone;
         if(vBank<.3)c=mix(c,bank,smoothstep(.02,.29,vBank));
         else c=mix(bank,landCat==4?bank:c,smoothstep(.52,.98,vBank));
@@ -888,7 +856,7 @@
     return u;
   }
   var P = program(PTS_VS, PTS_FS, ['uModel', 'uFocal', 'uMaxPt', 'uAnim', 'uInstanced', 'uDensity', 'uPointSun', 'uRound', 'uFoliage', 'uParkCut']);
-  var G = program(GROUND_VS, GROUND_FS, ['uGround', 'uAlbedo', 'uShadow', 'uAsphaltDetail', 'uEarthDetail', 'uPavementDistance', 'uCurbField', 'uPavementFrame', 'uForestContacts', 'uForestContactFrame', 'uEye', 'uStroller', 'uVisitorContacts[0]', 'uVisitorContactCount', 'uFrame', 'uTrainContact', 'uRampFrame', 'uRampShape', 'uRampPass', 'uWaterPass', 'uShoreMask', 'uEveningShade', 'uShoreLamps[0]', 'uForestJoin', 'uForestLegs', 'uWestLeg', 'uWaterMirror', 'uWoodlandFloor', 'uScenePixel', 'uMirrorStrength', 'uWakeRegion', 'uWakeSamples', 'uElephantTrough', 'uGiraffeFeeder']);
+  var G = program(GROUND_VS, GROUND_FS, ['uGround', 'uAlbedo', 'uShadow', 'uAsphaltDetail', 'uEarthDetail', 'uPavementDistance', 'uCurbField', 'uBeachField', 'uPavementFrame', 'uForestContacts', 'uForestContactFrame', 'uEye', 'uStroller', 'uVisitorContacts[0]', 'uVisitorContactCount', 'uFrame', 'uTrainContact', 'uRampFrame', 'uRampShape', 'uRampPass', 'uWaterPass', 'uShoreMask', 'uEveningShade', 'uShoreLamps[0]', 'uForestJoin', 'uForestLegs', 'uWestLeg', 'uWaterMirror', 'uWoodlandFloor', 'uScenePixel', 'uMirrorStrength', 'uWakeRegion', 'uWakeSamples', 'uElephantTrough', 'uGiraffeFeeder']);
   G.uParkCut=gl.getUniformLocation(G.prog,'uParkCut');
   var meshUniforms=['uEye', 'uModel', 'uTicketAtlas', 'uRideAtlas', 'uShoreAtlas', 'uVerandaAtlas', 'uPlanetariumAtlas', 'uCanopyShade', 'uShadeFrame', 'uMeshCoverage', 'uBarkRelief', 'uCityAppearance', 'uCityTile', 'uParkCut', 'uParkFacadeCuts'];
   var M = program(MESH_VS, MESH_FS, meshUniforms.concat(['uVisitorRig','uVisitorBones[0]']));
@@ -1385,6 +1353,14 @@
         cl.add(x, 3.95, z, [255, 210, 130], 0.22, true);
       }
     });
+    // Lamps mapped in OSM outside the park's hand-picked alleys.
+    (park.streetFurniture || []).forEach(function (f) {
+      if (f.kind !== 'street_lamp' || inside(plazaOpenSightline,f.x,f.z) || inside(bridgeLandingSightline,f.x,f.z)) return;
+      var base = f.y || 0;
+      for (var ly = 0; ly < 4; ly += 0.12) cl.add(f.x, base + ly, f.z, [52, 52, 56], 0.07, false);
+      cl.add(f.x, base + 4.1, f.z, [255, 226, 160], 0.32, true);
+      cl.add(f.x, base + 3.95, f.z, [255, 210, 130], 0.22, true);
+    });
     park.landmarks.forEach(function (lm) {
       if (!ParkMeshes.planetarium.isBust(lm)) buildLandmark(cl, r, lm);
     });
@@ -1520,7 +1496,7 @@
   const NO_PARK_FACADE_CUTS=[...NO_PARK_CUT,...NO_PARK_CUT];
   var cityLife = null, cityVehicles = null, bridgeRoute = null;
   var cityTraffic = null, cityLifeTime = 0;
-  var curbFieldTex = null;
+  var curbFieldTex = null, beachFieldTex = null;
   var asphaltDetailTex = null, earthDetailTex = null, pavementDistanceTex = null, forestContactTex = null, shoreMaskTex = null;
   var ferris = null, jets = null, bottleGPU = null;
   var scanStream = null, detailedScanStream = null, scanRadius = 156, detailedScanRadius = 42;
@@ -1931,7 +1907,7 @@
       motorized && (ParkOuting.dockHeight(x, z) !== null || ParkMeshes.suspension.height(x, z) !== null) ||
       ParkZoo.solid(x, z, radius) || ParkOutingMeshes.staticBlocked(x, z, radius) ||
       ParkSkateArt.solid(x,z,radius,ParkSkating.station) ||
-      ParkIsland.solid(x, z, radius) ||
+      ParkIsland.solid(x, z, radius) || ParkPolyfork.solid(x, z, radius) ||
       titanOakEntry && ParkMeshes.titanSolid(titanOakEntry,x,z,radius) ||
       avenueTrain && ParkAvenueTrain.blockedAt(avenueTrain, x, z, radius) || nearTrunk(x, z, radius + .25);
   }
@@ -1959,7 +1935,7 @@
         if (surface === BUILDING || (surface === FENCE && above < 2.8 + radius)) return true;
       }
     }
-    return nearTrunk(x, z, .24 + radius) || !!(titanOakEntry && above<1+radius && ParkMeshes.titanSolid(titanOakEntry,x,z,radius));
+    return above<2.4+radius && ParkPolyfork.solid(x,z,radius) || nearTrunk(x, z, .24 + radius) || !!(titanOakEntry && above<1+radius && ParkMeshes.titanSolid(titanOakEntry,x,z,radius));
   }
 
   function combatOccluded(x,y,z) {
@@ -3095,6 +3071,7 @@
     gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, earthDetailTex); gl.uniform1i(G.uEarthDetail, 4);
     gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, pavementDistanceTex);
     gl.activeTexture(gl.TEXTURE14); gl.bindTexture(gl.TEXTURE_2D, curbFieldTex);
+    gl.activeTexture(gl.TEXTURE15); gl.bindTexture(gl.TEXTURE_2D, beachFieldTex); gl.uniform1i(G.uBeachField, 15);
     gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, forestContactTex);
     gl.uniform1f(G.uMirrorStrength, reflection ? mirrorStrength : 0);
     if (reflection) {
@@ -5281,14 +5258,16 @@
       loadImage('park/ground.png?v=20261020-approach2'),
       loadImage('park/albedo.jpg'),
       fetch('park/scans.json').then(function (r) { if (!r.ok) throw new Error('scans.json ' + r.status); return r.json(); }),
-      fetch('park/stream-manifest.json?v=20261201-gamepad').then(function(r) {if(!r.ok) throw new Error('stream manifest '+r.status);return r.json();}),
+      fetch('park/stream-manifest.json?v=20261204-market-pr21').then(function(r) {if(!r.ok) throw new Error('stream manifest '+r.status);return r.json();}),
       loadImage('park/recorded-asphalt.webp').catch(function () { return null; }),
       loadImage('park/bark-relief.webp').catch(function () { return null; }),
       loadImage('park/woodland-floor.webp').catch(function () { return null; }),
       fetch('park/city/manifest.json?v=19').then(r=>r.ok ? r.json() : null).catch(()=>null),
+      fetch('park/street-furniture.json?v=20261204-osm-dressing').then(function (r) { return r.ok ? r.json() : {items:[]}; }).catch(function () { return {items:[]}; }),
     ]);
     if (res[4].version !== 2) throw new Error('Unsupported park stream manifest version');
     park = res[0];
+    park.streetFurniture = (res[9] && res[9].items) || [];
     if (res[8]) {
       try { city=await initCity(res[8]); }
       catch (error) { console.warn('City preview unavailable',error); }
@@ -5314,7 +5293,7 @@
     $('cityCredit').hidden=!city;
     var meshEntries=ParkMeshes.entries(park);
     var meshContacts=meshEntries.filter(function(e){
-      return ['khutorokAnnex','khutorokTealHut','khutorokVineShed','gardenKiosk','gardenPavilion','khutorok','building','bikeCafe','tutCoffee','ticketOffice','upsideDownHouse','policePost','shoreTicket','veranda','verandaGazebo','transylvania','bumper','carousel','coaster','carCarousel','toyCarousel','weddingCarousel','kiddieCarousel','serviceKiosk','alleyCafe','arcade','rideBooth','administration','planetarium','shoreRoof'].includes(e.kind);
+      return ['khutorokAnnex','khutorokTealHut','khutorokVineShed','gardenKiosk','gardenPavilion','khutorok','building','bikeCafe','tutCoffee','ticketOffice','upsideDownHouse','policePost','shoreTicket','veranda','verandaGazebo','transylvania','bumper','carousel','coaster','carCarousel','toyCarousel','weddingCarousel','kiddieCarousel','serviceKiosk','alleyCafe','arcade','rideBooth','administration','planetarium','shoreRoof','polyfork'].includes(e.kind);
     }).map(function(e){
       var b=bbox(ParkMeshes.modelFootprint(e));
       return [(b[0]+b[2])/2,(b[1]+b[3])/2,Math.max(1,(b[2]-b[0])/2),Math.max(1,(b[3]-b[1])/2)];
@@ -5404,6 +5383,10 @@
     ParkEastCourts.applyGround(cats,park);
     ParkPlanetarium.applyGround(cats,park,meshEntries.find(function (e) { return e.kind==='planetarium'; }));
     ParkWater.applyBeach(park,cats);
+    var beachField=ParkWater.beachField(park,cats);
+    beachFieldTex=texture(15,gl.R8,gl.RED,beachField.w,beachField.h,beachField.data);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
     var pavement = ParkIsland.pavementMap(cats,park);
     var curbs=ParkIsland.curbField(cats,park,pavement,ParkMeshes.Geometry,ParkMeshes.terrainHeight);
     curbFixtures=curbs.meshes.map(uploadMeshData);
@@ -5833,7 +5816,11 @@
     if (tour === 'route') outing.startRoute();
     if (benchmark || streamTest) startGame('free');
     if(tour==='details') visitDetails();
-    if(preview==='khutorok-toilet'){
+    if(preview==='polyfork'){
+      var polyforkAsset=launchParams.get('asset'),polyforkView=ParkPolyfork.previews[polyforkAsset]||ParkPolyfork.previews.map;
+      startGame('free');car.x=polyforkView.x;car.z=polyforkView.z;car.heading=polyforkView.heading;car.v=0;
+      cam.yaw=car.heading;cam.orbit=-.55;cam.pitch=.08;cam.dist=canvas.width<canvas.height?5.5:polyforkView.distance;cam.top=false;
+    }else if(preview==='khutorok-toilet'){
       startGame('free');car.x=ParkKhutorokToilet.station[0];car.z=ParkKhutorokToilet.station[1];car.v=0;
       var toiletView=new URLSearchParams(location.search).get('view');car.heading=Object.hasOwn(ParkKhutorokToilet.views,toiletView)?ParkKhutorokToilet.views[toiletView]:ParkKhutorokToilet.views.east;
       if(toiletView==='entrance'){car.x=ParkKhutorokToilet.entranceStation[0];car.z=ParkKhutorokToilet.entranceStation[1];car.heading=ParkKhutorokToilet.entranceHeading;}

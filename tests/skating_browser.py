@@ -216,15 +216,21 @@ def retry_slalom(page):
 
 
 def paid_reload(page):
+    from profile_browser import wait_record
+
     landing(page, 'boats')
     assert page.evaluate('__outing.prompt()?.id') == 'catamaran'
     page.keyboard.press('e')
     boarded = club_state(page)
     assert boarded['mode'] == 'sail' and boarded['money'] == 510, boarded
     for _ in range(2):
+        # Reload a committed checkpoint rather than racing the IndexedDB write.
+        saved = wait_record(page, money=510)
+        assert saved['data']['mode'] == 'sail', saved
         page.goto(URL + '/park.html?outingtest=1&sound=0')
         wait_outing(page)
         page.click('#walk')
+        page.wait_for_function('__game.mode==="walk"')
         restored = club_state(page)
         assert restored['mode'] == 'sail' and restored['money'] == 510, restored
         assert math.hypot(restored['actor']['x']-boarded['actor']['x'],

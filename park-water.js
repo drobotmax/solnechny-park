@@ -43,7 +43,8 @@ function beachLayout(park,cats){
   const end=Math.min(park.w,Math.ceil((270-park.x0)/park.mpp));
   for(let col=start;col<end;col++){
    if((cats[row*park.w+col]&31)!==4)continue;
-   const width=Math.min(5.5,(z+284)*.65,(-187-z)*.85);
+   const naturalWidth=1.5+.32*Math.sin(z*.31)+.18*Math.sin(z*.83+1.1);
+   const width=Math.min(naturalWidth,(z+284)*.65,(-187-z)*.85);
    rows.set(row,[Math.max(start,col-Math.round(width/park.mpp)),col]);
    break;
   }
@@ -51,12 +52,37 @@ function beachLayout(park,cats){
  return rows;
 }
 function applyBeach(park,cats){
- for(const [row,[start,end]] of beachLayout(park,cats)){
-  for(let col=start;col<end;col++){
-   const i=row*park.w+col;
-   if([1,8,10].includes(cats[i]&31))cats[i]=(cats[i]&~31)|6;
+ const rows=beachLayout(park,cats),left=Math.max(0,Math.floor((219-park.x0)/park.mpp));
+ for(const [row,[start,end]] of rows){
+  const z=park.z0+(row+.5)*park.mpp;
+  let shift=Math.round((.42*Math.sin(z*.47)+.24*Math.sin(z*1.09+.6))/park.mpp);
+  if(shift<0)for(let col=end+shift;col<end;col++){
+   if(![1,6,8,10].includes(cats[row*park.w+col]&31)){shift=0;break;}
   }
+  for(let col=Math.min(end,end+shift);col<Math.max(end,end+shift);col++){
+   const i=row*park.w+col;
+   cats[i]=(cats[i]&~31)|(shift>0?6:4);
+  }
+  const width=end-start,nextEnd=end+shift;
+  rows.set(row,[Math.max(left,nextEnd-width),nextEnd]);
  }
+ for(const [row,[start,end]] of rows)for(let col=start;col<end;col++){
+  const i=row*park.w+col;
+  if([1,8,10].includes(cats[i]&31))cats[i]=(cats[i]&~31)|6;
+ }
+}
+function beachField(park,cats){
+ const rows=beachLayout(park,cats),x0=219,z0=-284,mpp=.1,w=511,h=971;
+ const data=new Uint8Array(w*h);
+ for(let row=0;row<h;row++)for(let col=0;col<w;col++){
+  const z=z0+row*mpp,x=x0+col*mpp,position=(z-park.z0)/park.mpp-.5;
+  const lower=Math.floor(position),upper=lower+1,a=rows.get(lower),b=rows.get(upper);
+  if(!a||!b)continue;
+  const t=position-lower,smooth=t*t*(3-2*t);
+  const edge=park.x0+(a[0]+(b[0]-a[0])*smooth)*park.mpp;
+  data[row*w+col]=Math.round(255*Math.max(0,Math.min(1,(x-edge)/.16+.5)));
+ }
+ return {data,w,h,x0,z0,mpp};
 }
 function build(park,cats,eastExtension=157){
  const w=park.w+1,{land}=bankProfile(park,cats);
@@ -79,6 +105,6 @@ function build(park,cats,eastExtension=157){
  }
  return {data:new Float32Array(data),n:data.length/4,mask,level:LEVEL,bankWidth:BANK_WIDTH};
 }
-const api={LEVEL,BANK_WIDTH,BANK_TOP,cell,bankProfile,beachLayout,applyBeach,build};
+const api={LEVEL,BANK_WIDTH,BANK_TOP,cell,bankProfile,beachLayout,applyBeach,beachField,build};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.ParkWater=api;
 })(typeof window!=='undefined'?window:globalThis);
