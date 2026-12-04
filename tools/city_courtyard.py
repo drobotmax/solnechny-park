@@ -156,8 +156,9 @@ CAR_PROFILES = (
 )
 
 
-def resident_car(mesh,at,model):
+def resident_car(mesh,at,model,paint=None):
     body,w,front,tail,roof,nose_roof,tail_roof = CAR_PROFILES[model]
+    body = body if paint is None else paint
     glass,tire=(55,77,85),(39,42,42)
     profiles=((-tail,.78,.53),(-tail+.18,.97,.72),(-tail+.46,1,.77),
               (front-.72,1,.78),(front-.18,.93,.68),(front,.78,.54))

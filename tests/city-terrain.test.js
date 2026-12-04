@@ -319,6 +319,29 @@ test('the market has a walkable start, open aisles and solid produce stalls',()=
   assert.equal(surface(-976,-1310),5,'the adjacent market building remains solid');
 });
 
+test('Aquamarine keeps the storefront walk and both traffic lanes open beside solid fixtures',()=>{
+  const {cells}=readTile(-1,-1);
+  const surface=(x,z)=>cells[Math.floor((z+768)*2)*manifest.pixels+Math.floor((x+512)*2)];
+  const id='city-aquamarine';
+  assert.equal(surface(...manifest.starts[id]),2);
+  const {roads,walks}=manifest.districts[id];
+  assert.equal(roads.length,2);
+  assert.equal(walks.length,1);
+  for (const [routes,category] of [[roads,3],[walks,2]]) {
+    for (const points of routes) {
+      const path=ParkCityLife.route(points);
+      for (let distance=.3;distance<path.length-.3;distance+=.4) {
+        const {x,z}=path.at(distance);
+        assert.equal(surface(x,z),category,`route at ${x}, ${z}`);
+      }
+    }
+  }
+  assert.equal(surface(-225,-619.7),13,'parked car has a collision mask');
+  assert.equal(surface(-218.4,-609),13,'pickup storefront has a collision mask');
+  assert.equal(surface(-214.2,-676.15),13,'coffee kiosk has a collision mask');
+  assert.equal(surface(-182.5,-615.4),3,'the mapped driveway remains open');
+});
+
 test('Kubanskaya keeps a through road and both walk starts open around the former park corner',()=>{
   const {origin,pixels,size}=manifest,tiles=new Map();
   function surface(x,z) {

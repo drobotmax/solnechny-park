@@ -166,7 +166,13 @@ def joined_rings(mesh, lower, upper, phase, color, material=0, incline=0):
         angle = phase+(i+.5)*math.tau/len(lower)
         horizontal = math.sqrt(1-incline*incline)
         normal = (math.cos(angle)*horizontal,incline,math.sin(angle)*horizontal)
-        mesh.quad([lower[j],lower[i],upper[i],upper[j]],normal,color,material)
+        vertices = [lower[j],lower[i],upper[i],upper[j]]
+        if material==24:
+            left,right = i/len(lower),(i+1)/len(lower)
+            base,top = lower[i][1]*.65,upper[i][1]*.65
+            mesh.quad(vertices,normal,color,material,((right,base),(left,base),(left,top),(right,top)))
+        else:
+            mesh.quad(vertices,normal,color,material)
 
 
 def bake_tree(mesh, site, terrain):

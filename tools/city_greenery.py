@@ -12,6 +12,40 @@ from shapely.strtree import STRtree
 from city_streets import bake_crown, joined_rings, ring
 
 
+PLANE_TREE = 8
+
+
+def plane_tree(mesh, site, terrain):
+    x,z,height,_ = site
+    y = terrain.height(x,z)
+    phase = x*.173+z*.121
+    radius = height*.024
+    trunk = ring(x,y-.15,z,radius,phase,8)
+    fork = ring(x+.17,y+height*.31,z-.13,radius*.81,phase,8)
+    tip = ring(x+.28,y+height*.64,z+.16,radius*.32,phase,8)
+    bark = (155,148,125)
+    joined_rings(mesh,trunk,fork,phase,bark,24)
+    joined_rings(mesh,fork,tip,phase,bark,24)
+    leaves = ((97,123,62),(76,111,59),(101,134,69),(90,124,65))
+    for i in range(5):
+        angle = phase+i*2.39
+        dx,dz = math.cos(angle),math.sin(angle)
+        spread = height*(.15+.04*(i%3))
+        end = y+height*(.67+.04*(i%3))
+        root = ring(x+.17,y+height*(.29+.09*(i%3)),z-.13,radius*(.61-.065*i),angle,7)
+        elbow = ring(x+dx*spread*.46,y+height*(.49+.035*(i%3)),z+dz*spread*.46,radius*.29,angle,7)
+        twig = ring(x+dx*spread,end,z+dz*spread,radius*.11,angle,7)
+        joined_rings(mesh,root,elbow,angle,(172,161,136),24)
+        joined_rings(mesh,elbow,twig,angle,bark,24)
+        leaf = leaves[i%len(leaves)]
+        for j in range(3):
+            shift = angle+j*2.24
+            px = x+dx*spread+math.cos(shift)*height*.069
+            pz = z+dz*spread+math.sin(shift)*height*.069
+            bake_crown(mesh,px,end+height*j*.037,pz,height*(.14-.019*j),height*.123,shift,leaf,7)
+    bake_crown(mesh,x+.28,y+height*.85,z+.16,height*.18,height*.14,phase,leaves[2],8)
+
+
 def tall_tree(mesh, site, terrain):
     x,z,height,form = site
     y = terrain.height(x,z)
