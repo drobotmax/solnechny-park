@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="park-room-server" content="wss://park-rooms.89.169.47.138.nip.io/rooms" data-origin="https://drobotmax.github.io">
 <title>Солнечный остров · Краснодар</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -116,7 +117,7 @@
   body.calibration #status, body.calibration #grain,
   body.calibration #visitDetails { display: none; }
 </style>
-<link rel="stylesheet" href="park-menu.css?v=20261202-city-districts">
+<link rel="stylesheet" href="park-menu.css?v=20261204-rooms">
 <link rel="stylesheet" href="park-photo.css?v=20261201-living-park">
 <link rel="stylesheet" href="park-world.css?v=20261130-controls">
 </head>
@@ -126,6 +127,11 @@
 <div id="hud" class="box">
   <div id="outingInfo" hidden>
     <div id="outingTitle">Пешком</div>
+    <div id="roomHud" hidden>
+      <p id="roomPresence" role="status"></p>
+      <button id="roomSkates" type="button" aria-pressed="false">Надеть ролики</button>
+      <button id="roomInvite" type="button" aria-haspopup="dialog">Пригласить</button>
+    </div>
     <div id="outingPurse"><span id="outingMoney"></span><span id="outingCatch"></span></div>
     <select id="outingPlaces" aria-label="Куда пойти"><option value="">Куда пойти</option></select>
     <div id="outingGoal" hidden><span id="outingArrow">↑</span><span id="outingDistance"></span></div>
@@ -156,6 +162,7 @@
 </div>
 <div id="compass" class="box"><span id="arrow">↑</span><span>бутылочка <span id="bdist">-</span> м</span></div>
 <div id="place"></div>
+<div id="roomNames" aria-hidden="true"></div>
 <div id="modeToast" aria-live="polite"></div>
 <div id="pop">+60 с</div>
 <div id="gameCorner">
@@ -310,6 +317,7 @@
         </dl>
         <p id="walkObjective" hidden></p>
         <button class="walk-start" id="walk" type="button" data-game-start disabled>Гулять пешком</button>
+        <button id="roomEntry" type="button" aria-controls="menuRoom" data-game-start disabled hidden>Играть с друзьями</button>
         <button id="switchMode" type="button" data-game-start disabled hidden>Перейти в зомби-режим · 18+</button>
         <div class="walk-save">
           <div><span class="save-kind">Автосохранение</span><span id="walkSaveStatus" role="status"></span></div>
@@ -345,6 +353,10 @@
             <button type="button" data-city-tour data-start-tour="city-selezneva-beetle" data-route-tags="places" data-route-terms="селезнёва селезнева 130 двор фольксваген жук beetle" data-game-start disabled hidden><strong>Селезнёва, 130</strong><span>Двор с красным «Жуком»</span></button>
             <button type="button" data-city-tour data-start-tour="city-market" data-route-tags="places" data-route-terms="восточный рынок стасова торговые ряды трамвай" data-game-start disabled hidden><strong>Восточный рынок</strong><span>Крытые ряды на Стасова</span></button>
             <button type="button" data-city-tour data-start-tour="city-kubanskaya" data-route-tags="places" data-route-terms="город кубанская черёмушки черемушки ставропольская 45 арена" data-game-start disabled hidden><strong>Кубанская</strong><span>У высоток возле Ставропольской</span></button>
+            <button type="button" data-city-tour data-start-tour="city-kubanskaya-shops" data-route-tags="places" data-route-terms="кубанская 54 ставропольская подружка патрик мари супермаркет" data-game-start disabled hidden><strong>Кубанская, 54</strong><span>Витрины у перехода через Ставропольскую</span></button>
+            <button type="button" data-city-tour data-start-tour="city-kubanskaya-corner" data-route-tags="places" data-route-terms="кубанская ставропольская перекресток аптека магнит" data-game-start disabled hidden><strong>Перекрёсток у Кубанской</strong><span>Детская аптека и «Магнит Косметик»</span></button>
+            <button type="button" data-city-tour data-start-tour="city-kubanskaya-lexica" data-route-tags="places" data-route-terms="кубанская lexica лексика пекарня точка теста парковка" data-game-start disabled hidden><strong>Кубанская у Lexica</strong><span>Пекарня и въезд между домами 52 и 54</span></button>
+            <button type="button" data-city-tour data-start-tour="city-aquamarine" data-route-tags="places" data-route-terms="кубанская ставропольская аквамарин 336/3 алкотека супермаркет" data-game-start disabled hidden><strong>Аквамарин</strong><span>Ставропольская, 336/3</span></button>
             <button type="button" data-city-tour data-start-tour="city-kubanskaya-shore" data-route-tags="places" data-route-terms="кубанская старая кубань берег частный сектор" data-game-start disabled hidden><strong>Кубанская у Старой Кубани</strong><span>Частные дома у озера</span></button>
             <button type="button" data-start-tour="safari" data-route-tags="nature places" data-route-terms="сафари зоопарк звери доставка" data-game-start disabled><strong>Сафари</strong><span>Доставка у зоопарка</span></button>
             <button type="button" data-start-tour="feeding" data-route-tags="nature activity" data-route-terms="слоны кормление фото фотография зоопарк" data-game-start disabled><strong>Кормление слона</strong><span>Снимок у вольера</span></button>
@@ -378,6 +390,24 @@
           <h2>Отдельный режим</h2>
           <button id="survive" type="button" data-game-start disabled><strong>Ночь заражённых · 18+</strong><span>Шутер от первого лица · волны и рекорд</span></button>
         </div>
+      </div>
+    </section>
+    <section id="menuRoom" hidden aria-labelledby="roomTitle">
+      <h2 class="menu-section-title" id="roomTitle">Играть с друзьями</h2>
+      <form id="roomForm">
+        <label for="roomName">Ник</label>
+        <input id="roomName" maxlength="24" autocomplete="nickname" required>
+        <button id="roomJoin" type="submit">Создать комнату</button>
+      </form>
+      <p id="roomNotice" role="status"></p>
+      <div id="roomDetails" hidden>
+        <ul id="roomPlayers" aria-label="Игроки в комнате"></ul>
+        <div class="room-actions">
+          <button id="roomContinue" type="button">Продолжить прогулку</button>
+          <button id="roomCopy" type="button">Скопировать приглашение</button>
+          <button id="roomLeave" type="button">Выйти из комнаты</button>
+        </div>
+        <label id="roomLink" hidden>Ссылка для друзей <input id="roomUrl" readonly></label>
       </div>
     </section>
     <section id="menuClub" hidden aria-labelledby="clubTitle">
@@ -476,7 +506,7 @@
 <script src="park-venues.js?v=20261201-living-park"></script>
 <script src="park-survival.js?v=20261130-controls"></script>
 <script src="park-skating.js?v=20261202-slalom-retry"></script>
-<script src="park-outing.js?v=20261203-traffic-contact"></script>
+<script src="park-outing.js?v=20261204-rooms"></script>
 <script src="park-opposite-bank.js?v=20261129-shore3"></script>
 <script src="park-visitor-model.js?v=20261201-park-polish"></script>
 <script src="park-outing-meshes.js?v=20261203-city-transport"></script>
@@ -497,7 +527,7 @@
 <script src="park-atmosphere.js?v=20261201-joined-shores"></script>
 <script src="park-performance.js?v=20261201-progression"></script>
 <script src="park-streaming.js?v=20261202-city"></script>
-<script src="park-city.js?v=20261203-kubanskaya-courts"></script>
+<script src="park-city.js?v=20261204-kubanskaya-lexica"></script>
 <script src="park-city-life.js?v=20261203-tram-network"></script>
 <script src="small-wildlife.js?v=20261201-park-polish"></script>
 <script src="park-audio.js?v=20261201-living-park"></script>
@@ -514,6 +544,8 @@
 <script src="park-walk-checkpoint.js?v=20261203-city-transport"></script>
 <script src="park-journal.js?v=20261202-playability"></script>
 <script src="park-gamepad.js?v=20261201-gamepad"></script>
-<script src="park.js?v=20261204-market-pr21"></script>
+<script src="park-room-protocol.js?v=1"></script>
+<script src="park-multiplayer.js?v=2"></script>
+<script src="park.js?v=20261204-rooms-release"></script>
 </body>
 </html>

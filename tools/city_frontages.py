@@ -200,6 +200,8 @@ FRONTAGE_SIGNS = [dict(name=name,crossStreet=sub,kind=kind) for _,_,name,sub,kin
 
 # Different base finishes and balcony forms follow the selected blocks, not all houses on a street.
 APARTMENT_PROFILES = {
+    26940851: (PANEL,(176,177,170),3.12,"mixed"),      # Stavropolskaya 215/1 by the crossing
+    169406712: (PANEL,(183,183,175),3.19,"enclosed"),  # Stavropolskaya 215/2
     26940774: (PANEL,(197,185,158),3.12,"enclosed"),   # Stavropolskaya 228
     26939872: (PANEL,(212,201,187),3.25,"enclosed"),   # Stavropolskaya 230
     26940700: (PANEL,(190,176,145),3.06,"open"),       # Stavropolskaya 226
@@ -227,10 +229,20 @@ COURTYARD_FACADES = {
 
 def frontage_style(identity, tags, area):
     style = kubanskaya_style(identity,tags,style_for(identity,tags,area))
+    if identity==227619327:
+        # The pink low house visible past the Kubanskaya 54 storefronts.
+        return replace(style,material=PLASTER_HOUSE,wall=(180,133,126),roof=(102,106,100),
+                       height=3.28,floors=1,pitched=True)
+    if identity==227619374:
+        return replace(style,material=PLASTER_HOUSE,wall=(162,115,119),roof=(92,97,96),
+                       height=3.22,floors=1,pitched=True)
+    if identity==376681185:
+        return replace(style,wall=(70,78,87),roof=(143,148,147),height=6.01,floors=2,pitched=False,bare=True)
     if identity in APARTMENT_PROFILES:
         material,wall,bay,balcony = APARTMENT_PROFILES[identity]
         return replace(style,material=material,wall=wall,bay=bay,balcony=balcony,
-                       courtyard=COURTYARD_FACADES.get(identity))
+                       courtyard=COURTYARD_FACADES.get(identity),
+                       blind_west_end=identity in (26940851,169406712))
     if identity==ARCHIVE:
         return replace(style,material=PLASTER_HOUSE,wall=(180,165,125),roof=(90,85,69),pitched=False,bay=3.0)
     if identity==CHURCH:
@@ -672,7 +684,7 @@ def kubanskaya_house_details(mesh, identity, tags, footprint, area, terrain, sty
 
 def bake_frontage(mesh, identity, footprint, area, terrain, style, doors, row_base, rows):
     if identity in PAIR_COLORS:
-        bake_pair(mesh,identity,footprint,area,terrain,style,row_base+PAIR_ROW,rows)
+        bake_pair(mesh,identity,footprint,area,terrain,style)
     if identity == KUBANSKAYA_46:
         kubanskaya_glass_block(mesh,footprint,area,terrain,style,row_base,rows)
     else:

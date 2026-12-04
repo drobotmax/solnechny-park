@@ -319,6 +319,74 @@ test('the market has a walkable start, open aisles and solid produce stalls',()=
   assert.equal(surface(-976,-1310),5,'the adjacent market building remains solid');
 });
 
+test('Aquamarine keeps the storefront walk and both traffic lanes open beside solid fixtures',()=>{
+  const {cells}=readTile(-1,-1);
+  const surface=(x,z)=>cells[Math.floor((z+768)*2)*manifest.pixels+Math.floor((x+512)*2)];
+  const id='city-aquamarine';
+  assert.equal(surface(...manifest.starts[id]),2);
+  const {roads,walks}=manifest.districts[id];
+  assert.equal(roads.length,2);
+  assert.equal(walks.length,1);
+  for (const [routes,category] of [[roads,3],[walks,2]]) {
+    for (const points of routes) {
+      const path=ParkCityLife.route(points);
+      for (let distance=.3;distance<path.length-.3;distance+=.4) {
+        const {x,z}=path.at(distance);
+        assert.equal(surface(x,z),category,`route at ${x}, ${z}`);
+      }
+    }
+  }
+  assert.equal(surface(-225,-619.7),13,'parked car has a collision mask');
+  assert.equal(surface(-218.4,-609),13,'pickup storefront has a collision mask');
+  assert.equal(surface(-214.2,-676.15),13,'coffee kiosk has a collision mask');
+  assert.equal(surface(-182.5,-615.4),3,'the mapped driveway remains open');
+});
+
+test('Kubanskaya 54 keeps the raised parking apron connected to the lower walk and crossing',()=>{
+  const {cells}=readTile(-1,-1);
+  const surface=(x,z)=>cells[Math.floor((z+768)*2)*manifest.pixels+Math.floor((x+512)*2)];
+  const start=manifest.starts['city-kubanskaya-shops'];
+  const parking=[-255.5,-635.5];
+  assert.equal(surface(...start),2);
+  assert.equal(surface(...parking),9);
+  assert.equal(surface(-252.06,-641.42),2,'the opening between the retaining rails stays paved');
+  assert.equal(surface(-256.38,-642.9),13,'the retaining rail is solid');
+  assert.equal(surface(-256.23,-648.56),13,'the roadside hedge is solid');
+  assert.equal(surface(-249.38,-645.24),2,'there is an open approach to the zebra');
+  assert.equal(surface(-245.69,-651.39),3,'the zebra meets the roadway');
+  const bytes=gunzipSync(fs.readFileSync(require.resolve('../park/city/'+manifest.elevation.src)));
+  const city=new World(manifest,park,bytes,()=>{},()=>{});
+  assert.ok(city.elevation.height(...parking)-city.elevation.height(...start)>.4);
+});
+
+test('the Kubanskaya corner joins the sidewalks beside the marked crossing and parking',()=>{
+  const {cells}=readTile(-1,-1);
+  const surface=(x,z)=>cells[Math.floor((z+768)*2)*manifest.pixels+Math.floor((x+512)*2)];
+  assert.equal(surface(...manifest.starts['city-kubanskaya-corner']),2);
+  for (const [x,z] of [[-271.786,-654.539],[-278.35,-649.59],[-285.08,-646.56],[-290.82,-645.27]]) {
+    assert.equal(surface(x,z),2,'the sidewalk remains continuous around the corner');
+  }
+  assert.equal(surface(-274.15,-658.35),3,'the zebra leaves the street driveable');
+  for (const [x,z] of [[-273.05,-654.58],[-274.10,-647.18],[-285.68,-649.32],[-285.38,-648.05]]) {
+    assert.equal(surface(x,z),13,'the signpost, barrier, parked car and rail are solid');
+  }
+});
+
+test('the Lexica driveway and north parking leave the Kubanskaya walk and road clear',()=>{
+  const {cells}=readTile(-1,-1);
+  const surface=(x,z)=>cells[Math.floor((z+768)*2)*manifest.pixels+Math.floor((x+512)*2)];
+  for (const [x,z] of [[-304.50,-640.57],[-309.43,-640.66],[-318.0,-638.57],[-321.70,-628.1]]) {
+    assert.equal(surface(x,z),2,'the sidewalk and garage apron are paved');
+  }
+  for (const [x,z] of [[-307.65,-637.75],[-305.32,-639.21],[-306.65,-658.91],[-315.34,-660.42]]) {
+    assert.equal(surface(x,z),13,'the gate, tow sign, parked car and fence are solid');
+  }
+  assert.equal(surface(-312.47,-657.48),9,'the vacant bay remains accessible');
+  assert.equal(surface(-315.1,-649),3,'parking stops short of the through road');
+  assert.equal(surface(...manifest.starts['city-kubanskaya-lexica']),2);
+  assert.ok(manifest.placards.some(({name,kind})=>name==='Lexica'&&kind==='lexica'));
+});
+
 test('Kubanskaya keeps a through road and both walk starts open around the former park corner',()=>{
   const {origin,pixels,size}=manifest,tiles=new Map();
   function surface(x,z) {

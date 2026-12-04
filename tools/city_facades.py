@@ -77,6 +77,7 @@ class Style:
     balcony: str = "standard"
     bare: bool = False
     courtyard: CourtyardFacade | None = None
+    blind_west_end: bool = False
 
 
 def style_for(identity, tags, area):
@@ -375,6 +376,9 @@ def bake_building(mesh, footprint, clipped, area, terrain, tags, identity, sites
     ground=min([base]+[y for edges in walls for a,b in edges for _,y in terrain.profile(a,b)])-.18
     roof=Roof(footprint,style.pitched,base+style.height)
     longest=max(math.dist(a,b) for a,b in exterior)
+    blind_wall = min((edge for edge in exterior if math.dist(*edge)>6),
+                     key=lambda edge:(edge[0][0]+edge[1][0])*.5,
+                     default=None) if style.blind_west_end else None
     for edges in walls:
         for a,b in edges:
             length=math.dist(a,b)
@@ -383,9 +387,10 @@ def bake_building(mesh, footprint, clipped, area, terrain, tags, identity, sites
             _,normal,at=wall_frame(a,b)
             segment=LineString((a,b))
             bays=max(1,round(length/style.bay))
-            material=(style.material+PLAIN_WALL_OFFSET*style.bare) if length>=1.55 else 0
+            bare = style.bare or (a,b)==blind_wall
+            material=(style.material+PLAIN_WALL_OFFSET*bare) if length>=1.55 else 0
             us,vs=bays/length,style.floors/style.height
-            middle=None if style.bare else sites.get((a,b))
+            middle=None if bare else sites.get((a,b))
 
             def wall(left,right,bottom,top,finish=material):
                 if right-left<=.02 or top-bottom<=.02:
@@ -430,7 +435,7 @@ def bake_building(mesh, footprint, clipped, area, terrain, tags, identity, sites
                 if length>=2.8:
                     plinth(mesh,at,left,right,base+min(.66,.21*style.height/style.floors),normal,style.wall,terrain)
                 min_balcony_wall=8 if style.courtyard else max(6,longest*.38)
-                if (not style.bare and style.material in APARTMENTS and identity not in LANDMARK_WALLS
+                if (not bare and style.material in APARTMENTS and identity not in LANDMARK_WALLS
                         and edges is exterior and length>=min_balcony_wall):
                     balconies(mesh,at,left,right,base,style,bays,normal,identity,length,blockers)
                 if middle is not None and left<=middle<right:
