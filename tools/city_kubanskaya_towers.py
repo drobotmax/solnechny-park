@@ -21,7 +21,7 @@ MULLION = (60,58,56)
 GLASS = ((94,114,122),(116,133,132),(126,140,140),(74,95,105),(139,147,146))
 PAIR_SIGNS = (
     dict(name="ТОЧКА ТЕСТА",crossStreet="",kind="shop"),
-    dict(name="ПАТРИК & МАРИ",crossStreet="КУЛИНАРИЯ",kind="shop",ink="#f2bc49"),
+    dict(name="ПАТРИК & МАРИ",crossStreet="",kind="culinary"),
 )
 
 # Edges follow the counterclockwise OSM footprints. The longest street wall
@@ -73,7 +73,7 @@ def style_pair(style, identity):
                    bay=3.12, pitched=False, bare=True)
 
 
-def pane(mesh, at, left, right, low, high, depth, normal, glass, rails=FRAME, divisions=2):
+def pane(mesh, at, left, right, low, high, depth, normal, glass, rails=FRAME, divisions=2, material=3):
     inset=.062
     face(mesh,at,left,right,low,low+inset,depth,normal,rails,1)
     face(mesh,at,left,right,high-inset,high,depth,normal,rails,1)
@@ -84,7 +84,7 @@ def pane(mesh, at, left, right, low, high, depth, normal, glass, rails=FRAME, di
         tone=tuple(round(c*shade) for c in glass)
         face(mesh,at,x,x+inset,low+inset,high-inset,depth,normal,rails,1)
         face(mesh,at,x+span-inset,x+span,low+inset,high-inset,depth,normal,rails,1)
-        face(mesh,at,x+inset,x+span-inset,low+inset,high-inset,depth-.008,normal,tone,3)
+        face(mesh,at,x+inset,x+span-inset,low+inset,high-inset,depth-.008,normal,tone,material)
 
 
 def brick_panel(mesh, at, left, right, low, high, depth, normal, color):
@@ -241,7 +241,8 @@ def street_base(mesh, identity, edge, at, normal, length, terrain, base, row, ro
             storefront(mesh,at,normal,terrain,mid-1.46,mid+1.46,mid,base+2.85,BRICK_COLORS[identity],
                        (194,192,185),(122,109,98),stepped=True)
         return
-    if edge in (0,1,2):
+    # The photographed angle at edge 1 has one dedicated commercial facade.
+    if edge in (0,2):
         fascia_low,fascia_high=base+3.90,base+7.13
         face(mesh,at,0,length,fascia_low-.32,fascia_high+.46,.17,normal,(117,124,122))
         pane(mesh,at,.085,length-.085,fascia_low,fascia_high,.21,normal,(105,129,141),MULLION,
@@ -260,9 +261,8 @@ def street_base(mesh, identity, edge, at, normal, length, terrain, base, row, ro
             for a,b in ((.05,.46),(.51,.94)):
                 lo,hi=a*length,b*length
                 center=lo+(hi-lo)*.31
-                branded=edge==1 and a==.51
                 storefront(mesh,at,normal,terrain,lo,hi,center,y,dark_tile,MULLION,dark_tile,
-                           row+1 if branded else None,rows,ramp=branded)
+                           rows=rows)
     elif edge in (5,6,7):
         mid=length*.56
         storefront(mesh,at,normal,terrain,mid-1.48,mid+1.48,mid,base+2.94,BRICK_COLORS[identity],

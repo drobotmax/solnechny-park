@@ -342,6 +342,23 @@ test('Aquamarine keeps the storefront walk and both traffic lanes open beside so
   assert.equal(surface(-182.5,-615.4),3,'the mapped driveway remains open');
 });
 
+test('Kubanskaya 54 keeps the raised parking apron connected to the lower walk and crossing',()=>{
+  const {cells}=readTile(-1,-1);
+  const surface=(x,z)=>cells[Math.floor((z+768)*2)*manifest.pixels+Math.floor((x+512)*2)];
+  const start=manifest.starts['city-kubanskaya-shops'];
+  const parking=[-255.5,-635.5];
+  assert.equal(surface(...start),2);
+  assert.equal(surface(...parking),9);
+  assert.equal(surface(-252.06,-641.42),2,'the opening between the retaining rails stays paved');
+  assert.equal(surface(-256.38,-642.9),13,'the retaining rail is solid');
+  assert.equal(surface(-256.23,-648.56),13,'the roadside hedge is solid');
+  assert.equal(surface(-249.38,-645.24),2,'there is an open approach to the zebra');
+  assert.equal(surface(-245.69,-651.39),3,'the zebra meets the roadway');
+  const bytes=gunzipSync(fs.readFileSync(require.resolve('../park/city/'+manifest.elevation.src)));
+  const city=new World(manifest,park,bytes,()=>{},()=>{});
+  assert.ok(city.elevation.height(...parking)-city.elevation.height(...start)>.4);
+});
+
 test('Kubanskaya keeps a through road and both walk starts open around the former park corner',()=>{
   const {origin,pixels,size}=manifest,tiles=new Map();
   function surface(x,z) {

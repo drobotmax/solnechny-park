@@ -24,12 +24,13 @@ from city_aquamarine import (BUILDING as AQUAMARINE_BUILDING, SIGNS as AQUAMARIN
 from city_beetle import bake_body, bake_wheel
 from city_courtyard import CourtyardDressing
 from city_facades import Mesh, bake_building, entrance_sites, number, parts, style_for
-from city_frontages import (FRONTAGE_SIGNS, KUBANSKAYA_47, bake_frontage, frontage_entrances,
+from city_frontages import (FRONTAGE_SIGNS, KUBANSKAYA_47, PAIR_ROW, bake_frontage, frontage_entrances,
                             frontage_style, kubanskaya_house_details, tower_bands)
 from city_greenery import PLANE_TREE, CorridorGreenery, plane_tree, tall_tree
 from city_kubanskaya import PARK_CUT, SHORE_START, START as KUBANSKAYA_START, Kubanskaya
 from city_kubanskaya_courts import KubanskayaCourts
 from city_kubanskaya_details import KubanskayaDetails, street_outbuildings
+from city_kubanskaya_podium import SIGNS as PODIUM_SIGNS, START as PODIUM_START, KubanskayaPodium
 from city_kubanskaya_towers import CITY_FRONTAGE as KUBANSKAYA_FRONTAGE, street_paving as kubanskaya_tower_paving
 from city_market import HALL as MARKET_HALL, MARKET_SIGN, START as MARKET_START, EastMarket, market_front, market_style
 from city_public_realm import BEETLE_SITE, BEETLE_START, PublicRealm, mapped_parking, street_tree
@@ -213,7 +214,7 @@ def surface_layers(ground, buildings, park_bounds, finishes, shade, x0, z0):
         if value not in (PATH, ROAD, PARKING, SAND):
             continue
         # Rasterize the same ring in both tiles to keep scanlines aligned.
-        finish = 0 if value==SAND else ROAD if value==PARKING else finishes.get(id(geometry),value)
+        finish = 0 if value==SAND else finishes.get(id(geometry),ROAD if value==PARKING else value)
         for polygon in parts(geometry, "Polygon"):
             paint(field, polygon, finish, pixels)
     paint(field, park_bounds, 0, pixels)
@@ -346,9 +347,15 @@ def make_tiles(source, park_path, dem, out):
     tram_bounds = [track.buffer(2.4) for track in scenes.tracks]
     stop_bounds = [Point(stop["at"]).buffer(2.35) for stop,_ in scenes.stops]
     market = EastMarket(buildings,city,road_areas,tram_bounds)
+    podium = KubanskayaPodium(buildings,city,road_areas,marked)
+    podium.grade(terrain)
     frontage_axes = {item["id"]: LineString(projection.points(item["geometry"])) for item in raw_roads
                      if item["id"] in STAVROPOLSKAYA_LANES}
-    aquamarine = Aquamarine(buildings,city,road_areas,tram_bounds,stop_bounds,marked,frontage_axes)
+    aquamarine = Aquamarine(buildings,city,road_areas,tram_bounds,stop_bounds,marked,
+                           frontage_axes,podium.sidewalk)
+    ground.extend((2.59,PATH,shape) for shape in (podium.walk,podium.apron))
+    ground.append((2.61,PARKING,podium.parking))
+    finishes[id(podium.parking)] = CONCRETE_PATH
     ground.append((2.58,PATH,aquamarine.paving))
     ground.append((2.46,PARKING,aquamarine.parking))
     for walk in market.walks:
@@ -365,11 +372,12 @@ def make_tiles(source, park_path, dem, out):
     for apron in kuban_details.aprons:
         ground.append((2.46,PATH,apron))
         finishes[id(apron)] = CONCRETE_PATH
-    obstructions.extend([*kuban_details.fixed,*aquamarine.obstacles()])
+    obstructions.extend([*kuban_details.fixed,*aquamarine.obstacles(),*podium.solids])
     greens = [geometry for _,category,geometry in ground if category in (WOOD,LAWN)]
     barriers = STRtree(obstructions)
     trees = list(tree_sites(city,greens,barriers))
     aquamarine.vegetation(trees)
+    podium.vegetation(trees)
     _,context = get_elements(source,"context")
     square = next((projection.area(item) for item in context if item["id"]==scenes.square_id),None)
     scenes.vegetation(square,STRtree([*obstructions,*tram_bounds,*stop_bounds]),trees,city)
@@ -385,12 +393,13 @@ def make_tiles(source, park_path, dem, out):
     lamps = lamp_sites(city,[*road_lights,*kuban.street_lights()],STRtree([*obstructions,*tree_trunks]))
     signs = list(sign_sites({key:STARTS[key] for key in STREET_NAMES},lamps,city,
                             STRtree([*obstructions,*tree_trunks])))
-    placards = [*PLACARDS,MARKET_SIGN,*FRONTAGE_SIGNS,*AQUAMARINE_SIGNS,
+    placards = [*PLACARDS,MARKET_SIGN,*FRONTAGE_SIGNS,*AQUAMARINE_SIGNS,*PODIUM_SIGNS,
                 dict(name="СТАРАЯ КУБАНЬ",crossStreet="",kind="square")]
     sign_rows = len(STREET_NAMES)+len(placards)
     market_row = len(STREET_NAMES)+len(PLACARDS)
     frontage_row_base = market_row+1
     aquamarine_row = frontage_row_base+len(FRONTAGE_SIGNS)
+    podium_row = aquamarine_row+len(AQUAMARINE_SIGNS)
     street_fixtures = [*(Point(site[:2]).buffer(.28) for site in lamps),
                 *(Point(sign[:2]).buffer(.27) for sign in signs),*tram_bounds,
                 *stop_bounds,*market.obstacles()]
@@ -418,6 +427,7 @@ def make_tiles(source, park_path, dem, out):
                    *kuban_details.obstacles(),*market.obstacles(),*greenery.obstacles()])
     ground.extend((3.5,FENCE,footprint) for footprint in tree_trunks)
     ground.extend((6.2,FENCE,shape) for shape in aquamarine.obstacles() if not shape.is_empty)
+    ground.extend((6.2,FENCE,shape) for shape in podium.solids)
     ground.extend((3.5,FENCE,Point(site[:2]).buffer(.22)) for site in lamps)
     ground.extend((3.5,FENCE,Point(sign[:2]).buffer(.19)) for sign in signs if sign[-1])
     tree_index = STRtree([Point(site[:2]) for site in trees])
@@ -464,7 +474,11 @@ def make_tiles(source, park_path, dem, out):
                         style = aquamarine_style(identity,market_style(identity,frontage_style(identity,tags,geometry.area)))
                         doors = ({} if identity==AQUAMARINE_BUILDING else
                                  frontage_entrances(identity,geometry,style,sites[index]))
-                        bake_building(mesh, geometry, clipped, area, terrain, tags, identity, doors, entrances_blocked_by, style)
+                        if identity==AQUAMARINE_BUILDING:
+                            bake_building(mesh,aquamarine.outline,aquamarine.outline.intersection(area),
+                                          area,terrain,tags,identity,doors,entrances_blocked_by,style)
+                        else:
+                            bake_building(mesh,geometry,clipped,area,terrain,tags,identity,doors,entrances_blocked_by,style)
                         landmark_face(mesh,identity,tags,geometry,area,len(STREET_NAMES),sign_rows,terrain)
                         market_front(mesh,identity,geometry,area,terrain,market_row,sign_rows)
                         bake_frontage(mesh,identity,geometry,area,terrain,style,doors,frontage_row_base,sign_rows)
@@ -496,6 +510,7 @@ def make_tiles(source, park_path, dem, out):
                 aquamarine.bake_front(mesh,area,terrain,aquamarine_row,sign_rows)
                 aquamarine.bake_shops(mesh,area,terrain,aquamarine_row,sign_rows)
                 aquamarine.bake_street(mesh,area,terrain,aquamarine_row,sign_rows)
+                podium.bake(mesh,area,terrain,podium_row,frontage_row_base+PAIR_ROW+1,sign_rows)
                 greenery.bake(mesh,area,terrain)
                 realm.bake(mesh,area,terrain,driveway_gaps)
                 courts.bake(mesh,area,terrain)
@@ -547,7 +562,7 @@ def make_tiles(source, park_path, dem, out):
     districts["city-market"] = market.traffic()
     districts["city-aquamarine"] = aquamarine.traffic()
     starts = {**STARTS, "city-selezneva-beetle": BEETLE_START, "city-kubanskaya-shore": SHORE_START,
-              "city-aquamarine": AQUAMARINE_START}
+              "city-aquamarine": AQUAMARINE_START, "city-kubanskaya-shops": PODIUM_START}
     manifest = dict(version=2, size=SIZE, pixels=PIXELS, origin=GRID, limits=LIMITS,
                     start=[4.5,-451,-0.22], starts=starts, streets=streets, parkCut=PARK_CUT,
                     parkFacadeCut=facade_cuts[0], parkFacadeCuts=facade_cuts,

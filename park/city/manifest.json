@@ -52,6 +52,11 @@
       -225.8,
       -626.45,
       -2.74
+    ],
+    "city-kubanskaya-shops": [
+      -252.2,
+      -643.3,
+      -2.62
     ]
   },
   "streets": [
@@ -403,9 +408,8 @@
     },
     {
       "name": "ПАТРИК & МАРИ",
-      "crossStreet": "КУЛИНАРИЯ",
-      "kind": "shop",
-      "ink": "#f2bc49"
+      "crossStreet": "",
+      "kind": "culinary"
     },
     {
       "name": "АКВАМАРИН",
@@ -421,11 +425,6 @@
       "name": "ЦВЕТЫ",
       "crossStreet": "",
       "kind": "flowers"
-    },
-    {
-      "name": "Подружка",
-      "crossStreet": "",
-      "kind": "beauty"
     },
     {
       "name": "WB",
@@ -451,6 +450,21 @@
       "name": "336/3",
       "crossStreet": "",
       "kind": "address"
+    },
+    {
+      "name": "Подружка",
+      "crossStreet": "",
+      "kind": "cosmetics"
+    },
+    {
+      "name": "КУЛИНАРИЯ",
+      "crossStreet": "",
+      "kind": "culinary"
+    },
+    {
+      "name": "ДЕТСКАЯ СТОМАТОЛОГИЯ",
+      "crossStreet": "",
+      "kind": "dental"
     },
     {
       "name": "СТАРАЯ КУБАНЬ",
@@ -1500,16 +1514,36 @@
       "walks": [
         [
           [
-            -259.047,
-            -643.369
+            -271.786,
+            -654.539
           ],
           [
-            -249.089,
-            -637.238
+            -265.197,
+            -650.825
           ],
           [
-            -242.376,
-            -632.583
+            -259.227,
+            -647.136
+          ],
+          [
+            -251.272,
+            -643.142
+          ],
+          [
+            -243.502,
+            -638.794
+          ],
+          [
+            -240.502,
+            -636.547
+          ],
+          [
+            -238.8,
+            -634.2
+          ],
+          [
+            -237.922,
+            -630.793
           ],
           [
             -219.74,
@@ -2414,8 +2448,8 @@
     "step": 8,
     "cols": 385,
     "rows": 385,
-    "src": "elevation-e298a4af6c14.bin.gz",
-    "bytes": 155706,
+    "src": "elevation-759c853534c9.bin.gz",
+    "bytes": 155707,
     "datum": 20.534
   },
   "tiles": [
@@ -2440,7 +2474,7 @@
     {
       "ix": -2,
       "iz": -4,
-      "src": "tile--2_-4-5102129b141c.bin.gz",
+      "src": "tile--2_-4-25e9a6c2a642.bin.gz",
       "bytes": 1020038
     },
     {
@@ -2464,20 +2498,20 @@
     {
       "ix": -4,
       "iz": -3,
-      "src": "tile--4_-3-619de401d54f.bin.gz",
+      "src": "tile--4_-3-bf23354a04fb.bin.gz",
       "bytes": 954255
     },
     {
       "ix": -3,
       "iz": -3,
-      "src": "tile--3_-3-606a26c948a1.bin.gz",
-      "bytes": 953605
+      "src": "tile--3_-3-c72a7017bbbd.bin.gz",
+      "bytes": 953606
     },
     {
       "ix": -2,
       "iz": -3,
-      "src": "tile--2_-3-1c0a50bc60a0.bin.gz",
-      "bytes": 2225650
+      "src": "tile--2_-3-81424f50aef2.bin.gz",
+      "bytes": 2225654
     },
     {
       "ix": -1,
@@ -2500,19 +2534,19 @@
     {
       "ix": -4,
       "iz": -2,
-      "src": "tile--4_-2-db0fc0834d75.bin.gz",
-      "bytes": 1325253
+      "src": "tile--4_-2-abeb98e277a2.bin.gz",
+      "bytes": 1325254
     },
     {
       "ix": -3,
       "iz": -2,
-      "src": "tile--3_-2-63435ca5e164.bin.gz",
-      "bytes": 1591926
+      "src": "tile--3_-2-d7e0f5ffd4ec.bin.gz",
+      "bytes": 1591925
     },
     {
       "ix": -2,
       "iz": -2,
-      "src": "tile--2_-2-63722eb35dc6.bin.gz",
+      "src": "tile--2_-2-338cd0826347.bin.gz",
       "bytes": 1938676
     },
     {
@@ -2548,14 +2582,14 @@
     {
       "ix": -2,
       "iz": -1,
-      "src": "tile--2_-1-31a44140703a.bin.gz",
-      "bytes": 3076624
+      "src": "tile--2_-1-4d0ea8688718.bin.gz",
+      "bytes": 3076623
     },
     {
       "ix": -1,
       "iz": -1,
-      "src": "tile--1_-1-4047ad6bf3f7.bin.gz",
-      "bytes": 4273197
+      "src": "tile--1_-1-c27a8e7924e1.bin.gz",
+      "bytes": 4468369
     },
     {
       "ix": 0,

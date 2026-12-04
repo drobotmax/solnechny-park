@@ -5258,11 +5258,11 @@
       loadImage('park/ground.png?v=20261020-approach2'),
       loadImage('park/albedo.jpg'),
       fetch('park/scans.json').then(function (r) { if (!r.ok) throw new Error('scans.json ' + r.status); return r.json(); }),
-      fetch('park/stream-manifest.json?v=20261204-aquamarine').then(function(r) {if(!r.ok) throw new Error('stream manifest '+r.status);return r.json();}),
+      fetch('park/stream-manifest.json?v=20261204-kubanskaya-54').then(function(r) {if(!r.ok) throw new Error('stream manifest '+r.status);return r.json();}),
       loadImage('park/recorded-asphalt.webp').catch(function () { return null; }),
       loadImage('park/bark-relief.webp').catch(function () { return null; }),
       loadImage('park/woodland-floor.webp').catch(function () { return null; }),
-      fetch('park/city/manifest.json?v=20').then(r=>r.ok ? r.json() : null).catch(()=>null),
+      fetch('park/city/manifest.json?v=21').then(r=>r.ok ? r.json() : null).catch(()=>null),
       fetch('park/street-furniture.json?v=20261204-osm-dressing').then(function (r) { return r.ok ? r.json() : {items:[]}; }).catch(function () { return {items:[]}; }),
     ]);
     if (res[4].version !== 2) throw new Error('Unsupported park stream manifest version');
@@ -5713,6 +5713,9 @@
       }
       if (city.startFor('city-aquamarine')) {
         cityPlaces.push({id:'city-aquamarine',name:'Аквамарин'});
+      }
+      if (city.startFor('city-kubanskaya-shops')) {
+        cityPlaces.push({id:'city-kubanskaya-shops',name:'Кубанская, 54'});
       }
       cityPlaces.forEach(({id,name})=>{
         const [x,z]=city.startFor(id);

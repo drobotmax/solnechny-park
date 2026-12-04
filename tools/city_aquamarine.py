@@ -21,11 +21,11 @@ BUILDING = 65337057
 HOUSE_336_4 = 292163342
 STAVROPOLSKAYA_LANES = {186585958: (-1.575,1.575), 227476083: (-3.15,0,3.15)}
 START = [-225.8,-626.45,-2.74]
+NAME, LIQUOR, FLOWERS, PICKUP, CLUB, COFFEE, PARKING, ADDRESS = range(8)
 SIGNS = [
     dict(name="АКВАМАРИН",crossStreet="",kind="aquamarine"),
     dict(name="Алкотека",crossStreet="",kind="liquor"),
     dict(name="ЦВЕТЫ",crossStreet="",kind="flowers"),
-    dict(name="Подружка",crossStreet="",kind="beauty"),
     dict(name="WB",crossStreet="",kind="wildberries"),
     dict(name="БИЛЬЯРДНЫЙ КЛУБ",crossStreet="VIP ЗАЛ",kind="club-window"),
     dict(name="ДИМ КОФЕ",crossStreet="",kind="cafe"),
@@ -36,6 +36,22 @@ STEEL = (170,177,177)
 SLATE = (65,73,82)
 PLINTH = (45,48,53)
 RED = (163,38,44)
+
+
+def rounded_front_corner(shape):
+    outline = list(shape.exterior.coords)[:-1]
+    i = min(range(len(outline)),key=lambda i:outline[i][1])
+    corner = outline[i]
+    def approach(point):
+        scale = 1.26/math.dist(point,corner)
+        return tuple(v+(p-v)*scale for p,v in zip(point,corner))
+
+    left,right = approach(outline[i-1]),approach(outline[(i+1)%len(outline)])
+    points = []
+    for step in range(7):
+        t = step/6
+        points.append(tuple((1-t)**2*a+2*t*(1-t)*b+t*t*c for a,b,c in zip(left,corner,right)))
+    return Polygon([*outline[:i],*points,*outline[i+1:]])
 
 
 def aquamarine_style(identity, style):
@@ -77,13 +93,12 @@ def awning(mesh, at, normal, left, right, y):
         box_part(mesh,at,u-.023,u+.023,y-.39,y-.32,.985,.085,(97,41,43),2)
 
 
-def street_glass(mesh, at, normal, width, base, columns, wing=False):
+def street_glass(mesh, at, normal, width, base, columns):
     band = ((42,68,85),(52,82,99),(36,59,80),(48,75,92))
-    for low, high in ((1.02,3.54),(4.33,7.36),(7.81,10.48)) if not wing else ((.48,2.50),(3.24,5.15)):
+    for low, high in ((1.02,3.54),(4.33,7.36),(7.81,10.48)):
         glazed_band(mesh,at,normal,width,base+low,base+high,columns,band)
         face(mesh,at,0,width,base+high,base+high+.18,.042,normal,STEEL,1)
-    if not wing:
-        face(mesh,at,0,width,base+7.54,base+7.81,.06,normal,(156,170,182),1)
+    face(mesh,at,0,width,base+7.54,base+7.81,.06,normal,(156,170,182),1)
 
 
 def fence(mesh, line, terrain, height, filled):
@@ -114,15 +129,16 @@ def fence(mesh, line, terrain, height, filled):
 
 
 class Aquamarine:
-    def __init__(self, buildings, city, roads, rails, stops, crossings, road_axes):
+    def __init__(self, buildings, city, roads, rails, stops, crossings, road_axes, sidewalk):
         self.shape = next(shape for identity,_,shape in buildings if identity == BUILDING)
+        self.outline = rounded_front_corner(self.shape)
         ring = list(self.shape.exterior.coords)
         front = min(zip(ring,ring[1:]),key=lambda edge:(edge[0][1]+edge[1][1])/2)
         self.width,self.normal,self.at = wall_frame(*front)
         self.heading = math.atan2(self.normal[0],-self.normal[2])
         self.center = self.width*.50
         at = self.at
-        self.focus = box(-273,-707,-173,-584)
+        self.focus = box(-284,-707,-173,-584)
         area = self.focus.intersection(city)
         self.road_axes = {identity: list(parts(axis.intersection(area),"LineString"))
                           for identity,axis in road_axes.items()}
@@ -139,7 +155,7 @@ class Aquamarine:
         def line(points):
             return LineString([at(u,0,v)[::2] for u,v in points])
 
-        wing = polygon(((-5.3,-5.7),(-.035,-5.7),(-.035,.10),(-4.2,1.00),(-5.3,.32)))
+        wing = polygon(((-4.5,-4.65),(-.035,-4.65),(-.035,.10),(-3.6,.84),(-4.5,.23)))
         pickup = local_box(self.width+.035,self.width+4.9,-4.75,.87)
         self.shops = [(shape,i) for i,shape in ((0,wing),(1,pickup)) if self.clear(shape)]
         steps = local_box(self.center-1.82,self.center+1.82,.05,2.98)
@@ -147,7 +163,8 @@ class Aquamarine:
         self.shop_solids = [shape for shape,_ in self.shops]+[steps,ramp]
 
         # A continuous strip runs between the head-in bays at the shops and the curbside bays.
-        walk = line(((-27,13.8),(-15,12),(-7,10.35),(17.5,10.6),(32,10.55),(42,11.1),(54,12)))
+        walk = LineString([*sidewalk,at(-2.2,0,10.45)[::2],
+                           *[at(u,0,v)[::2] for u,v in ((17.5,10.6),(32,10.55),(42,11.1),(54,12))]])
         self.walk_axis = walk
         aisle = walk.buffer(1.48,cap_style="flat",join_style="round")
         approach = line(((self.center,2.8),(self.center,12.1))).buffer(1.82,cap_style="flat")
@@ -155,7 +172,7 @@ class Aquamarine:
         apron = local_box(-5.8,28.5,.015,10.14)
         pavement = unary_union([aisle,approach,crosswalk_link,apron]).intersection(city)
         self.walk = pavement.difference(unary_union([*blockers.geometries,*self.shop_solids]))
-        detail = line(((-24,13.5),(-15,11.67),(-7,10.02),(17.5,10.27),(32,10.22),(42,10.77),(53,11.62)))
+        detail = line(((-2.15,10.12),(17.5,10.27),(32,10.22),(42,10.77),(53,11.62)))
         self.paver_band = detail.buffer(.17,cap_style="flat").intersection(self.walk)
 
         self.bays, self.cars = [], []
@@ -234,7 +251,7 @@ class Aquamarine:
                     self.tree_wells.append(Point(x,z).buffer(.64,quad_segs=1))
 
     def bake_front(self, mesh, area, terrain, row, rows):
-        center = self.shape.representative_point()
+        center = self.outline.representative_point()
         if not area.covers(center):
             return
         a = self.at
@@ -242,21 +259,30 @@ class Aquamarine:
         base = terrain.height(center.x,center.y)
         grade = terrain.height(*a(middle,0,2.60)[::2])
         sill = grade+1.06
-        wall = list(self.shape.exterior.coords)
+        wall = list(self.outline.exterior.coords)
         for start,end in zip(wall,wall[1:]):
             length,n,at = wall_frame(start,end)
-            if n[0]*normal[0]+n[2]*normal[2]<-.35:
-                continue
-            street_glass(mesh,at,n,length,base,max(2,round(length/2.05)))
+            if length<1.27 or n[0]*normal[0]+n[2]*normal[2]>.93:
+                street_glass(mesh,at,n,length,base,max(1,round(length/2.05)))
+            else:
+                face(mesh,at,0,length,base+.43,base+10.62,.029,n,(174,179,181),23)
+                for i in range(1,round(length/2.88)):
+                    u=length*i/round(length/2.88)
+                    for y in (base+1.55,base+4.66,base+7.82):
+                        face(mesh,at,u-.53,u+.53,y,y+1.31,.040,n,STEEL,1)
+                        face(mesh,at,u-.43,u+.43,y+.09,y+1.24,.050,n,(59,77,91),8)
+                        face(mesh,at,u-.044,u+.044,y+.09,y+1.24,.057,n,STEEL)
+                    if i%2==0:
+                        box_part(mesh,at,u+.77,u+1.34,base+4.5,base+4.91,.28,.036,(167,170,164),23)
             face(mesh,at,0,length,base-.92,base+.43,.036,n,PLINTH,23)
             box_part(mesh,at,0,length,base+10.53,base+10.84,.12,-.18,(143,151,154),1)
-        for u,w in ((.1,.19),(middle-2.27,.64),(middle+2.25,.67),(width-.26,.22)):
+        for u,w in ((1.24,.19),(middle-2.27,.64),(middle+2.25,.67),(width-.26,.22)):
             box_part(mesh,a,u,u+w,base-1.05,base+4.04,.23,.015,(150,159,165),1)
-        for lo,hi,name in ((.35,middle+.75,1),(middle+.75,width-.20,0)):
+        for lo,hi,name in ((.75,middle+.75,LIQUOR),(middle+.75,width-.20,NAME)):
             sign_panel(mesh,a((lo+hi)/2,base+4.04,.30),normal[::2],hi-lo,.63,row+name,rows,SLATE,.047)
         glass_door(mesh,a,normal,middle,sill,2.16,.295)
-        sign_panel(mesh,a(middle-4.1,base+2.15,.087),normal[::2],4.08,1.26,row+5,rows,SLATE,.029)
-        sign_panel(mesh,a(width-.62,base+3.46,.22),normal[::2],.54,.20,row+8,rows,SLATE,.018)
+        sign_panel(mesh,a(middle-4.1,base+2.15,.087),normal[::2],4.08,1.26,row+CLUB,rows,SLATE,.029)
+        sign_panel(mesh,a(width-.62,base+3.46,.22),normal[::2],.54,.20,row+ADDRESS,rows,SLATE,.018)
         awning(mesh,a,normal,middle+2.87,width-.15,base+3.70)
         for index in range(6):
             v = 2.98-index*.31
@@ -282,29 +308,24 @@ class Aquamarine:
             if not area.covers(center):
                 continue
             base = terrain.height(center.x,center.y)
-            top = base+(5.63 if index==0 else 3.23)
+            top = base+(3.17 if index==0 else 3.23)
             edges = list(shape.exterior.coords)
             road_edge = max(zip(edges,edges[1:]),key=lambda edge:wall_frame(*edge)[1][0]*self.normal[0]
                             +wall_frame(*edge)[1][2]*self.normal[2])
             for a,b in zip(edges,edges[1:]):
                 width,normal,at = wall_frame(a,b)
-                face(mesh,at,0,width,base-1.13,top,0,normal,SLATE,23)
+                face(mesh,at,0,width,base-1.13,top,0,normal,(125,37,44) if index==0 else SLATE,23)
                 face(mesh,at,0,width,top-.30,top+.035,.042,normal,(148,154,158),1)
                 if (a,b)!=road_edge:
                     continue
-                if index==0:
-                    street_glass(mesh,at,normal,width,base,3,wing=True)
-                    storefronts = ((width*.27,3),(width*.74,2))
-                else:
-                    glazed_band(mesh,at,normal,width,base+.33,base+2.34,3,((32,54,67),(63,79,86)))
-                    storefronts = ((width*.60,4),)
-                for u,sign in storefronts:
-                    sill = terrain.height(*at(u,0,.24)[::2])+.055
-                    glass_door(mesh,at,normal,u,sill,2.13,.061)
-                    sign_panel(mesh,at(u,base+2.85,.149),normal[::2],1.85 if sign!=4 else .89,
-                               .37 if sign!=4 else .52,row+sign,rows,SLATE,.026)
-                    if sign!=3:
-                        awning(mesh,at,normal,u-1.02,u+1.02,base+2.63)
+                sign = FLOWERS if index==0 else PICKUP
+                u = width*.57
+                glazed_band(mesh,at,normal,width,base+.33,base+2.31,3,((33,56,68),(61,80,87)))
+                sill = terrain.height(*at(u,0,.24)[::2])+.055
+                glass_door(mesh,at,normal,u,sill,2.13,.061)
+                sign_panel(mesh,at(u,base+2.82,.149),normal[::2],1.85 if index==0 else .89,
+                           .36 if index==0 else .52,row+sign,rows,SLATE,.026)
+                awning(mesh,at,normal,u-1.02,u+1.02,base+2.60)
             roof_faces(mesh,shape,Roof(shape,False,top),(104,109,112))
 
     def bake_street(self, mesh, area, terrain, row, rows):
@@ -334,14 +355,14 @@ class Aquamarine:
                     box_part(mesh,raised,-.046,.046,h,h+.22,.034,-.034,RED,2)
             elif index==1:
                 box_part(mesh,at,-.032,.032,-.12,2.63,-.032,.032,STEEL,2)
-                sign_panel(mesh,at(0,2.43,.044),self.normal[::2],.52,.51,row+7,rows,SLATE,.021)
+                sign_panel(mesh,at(0,2.43,.044),self.normal[::2],.52,.51,row+PARKING,rows,SLATE,.021)
             else:
                 box_part(mesh,at,-1.51,1.51,-.24,2.74,1.16,-1.16,(174,178,171),23)
                 box_part(mesh,at,-1.62,1.62,2.72,2.92,1.26,-1.26,SLATE,2)
                 box_part(mesh,at,-1.10,1.10,.99,2.15,1.18,1.14,(56,77,82),8)
                 box_part(mesh,at,-1.13,1.13,.93,1.02,1.32,1.12,SLATE,1)
                 sign_panel(mesh,at(0,2.42,1.18),(math.sin(heading),-math.cos(heading)),
-                           2.38,.40,row+6,rows,SLATE,.035)
+                           2.38,.40,row+COFFEE,rows,SLATE,.035)
         if self.gate is not None and area.covers(self.gate.centroid):
             fence(mesh,self.gate,terrain,1.96,filled=True)
         rng = Random(3363)

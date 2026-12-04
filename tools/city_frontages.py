@@ -200,6 +200,8 @@ FRONTAGE_SIGNS = [dict(name=name,crossStreet=sub,kind=kind) for _,_,name,sub,kin
 
 # Different base finishes and balcony forms follow the selected blocks, not all houses on a street.
 APARTMENT_PROFILES = {
+    26940851: (PANEL,(176,177,170),3.12,"mixed"),      # Stavropolskaya 215/1 by the crossing
+    169406712: (PANEL,(183,183,175),3.19,"enclosed"),  # Stavropolskaya 215/2
     26940774: (PANEL,(197,185,158),3.12,"enclosed"),   # Stavropolskaya 228
     26939872: (PANEL,(212,201,187),3.25,"enclosed"),   # Stavropolskaya 230
     26940700: (PANEL,(190,176,145),3.06,"open"),       # Stavropolskaya 226
@@ -227,6 +229,10 @@ COURTYARD_FACADES = {
 
 def frontage_style(identity, tags, area):
     style = kubanskaya_style(identity,tags,style_for(identity,tags,area))
+    if identity==227619327:
+        # The pink low house visible past the Kubanskaya 54 storefronts.
+        return replace(style,material=PLASTER_HOUSE,wall=(180,133,126),roof=(102,106,100),
+                       height=3.28,floors=1,pitched=True)
     if identity in APARTMENT_PROFILES:
         material,wall,bay,balcony = APARTMENT_PROFILES[identity]
         return replace(style,material=material,wall=wall,bay=bay,balcony=balcony,
