@@ -47,7 +47,7 @@
     mono: ['000000', 'ffffff'],
   };
   var SPREAD = { pico8: 0.18, gameboy: 0.3, cga: 0.45, mono: 0.6 };
-  var DEFAULTS = { pix: 1, adaptive: true, speedMul: 1, palette: 'source', accent: '#e4342a', dither: false, natural: true, night: false, grain: false, mini: true, sound: true, masterVolume:82, environmentVolume:72, aimSensitivity:100 };
+  var DEFAULTS = { pix: 1, adaptive: true, speedMul: 1, palette: 'source', accent: '#e4342a', dither: false, natural: true, night: false, weather: 'clear', grain: false, mini: true, sound: true, masterVolume:82, environmentVolume:72, aimSensitivity:100 };
   var state = Object.assign({}, DEFAULTS, readSaved(), readQuery());
   state.aimSensitivity=Number.isFinite(state.aimSensitivity)?Math.max(40,Math.min(180,state.aimSensitivity)):100;
   var doomMode = false, cheatBuffer = '', cheatAt = 0, doomHorde = null, doomCorpses = [], doomKills = 0, doomGunGPU = null, doomBarrelGPU = null, doomFlameGPU = null;
@@ -174,6 +174,7 @@
     'uniform mat4 uModel, uView, uProj;\n' +
     'uniform vec3 uEye, uBg, uSunDirection;\n' +
     'uniform vec4 uEvening;\n' +
+    'uniform vec2 uWeather;\n' +
     'uniform float uFocal, uFogNear, uFogFar, uMaxPt, uLight, uTime, uAnim, uNatural, uRound, uDay;\n' +
     'flat out vec3 vCol, vFogCol;\n' +
     'flat out vec2 vRot;\n' +
@@ -186,8 +187,9 @@
     '  vRot = vec2(cos(a), sin(a));\n' +
     '  vPhase = seed * 30.0;\n' +
     '  if (vOrganic > 0.5 && uNatural > 0.5) {\n' +
-    '    float wind = sin(uTime * 1.1 + aPos.y * .7 + aPos.x * .3) * .045;\n' +
-    '    p.xz += vec2(wind, wind * .6) * smoothstep(3., 15., aPos.y);\n' +
+    '    float gust = 1.0 + uWeather.x * 1.45;\n' +
+    '    float wind = (sin(uTime * 1.25 + aPos.y * .65 + aPos.x * .24) + .35 * sin(uTime * 2.6 + aPos.z * .42)) * .045 * gust;\n' +
+    '    p.xz += vec2(wind, wind * .65) * smoothstep(2.4, 14., aPos.y);\n' +
     '  }\n' +
     '  if (uAnim > 0.5) {\n' +
     '    float ph = fract(aPos.y + uTime * 0.55), reach = length(aPos.xz);\n' +
@@ -220,6 +222,7 @@
     'flat in vec2 vRot;\n' +
     'flat in float vFog, vOrganic, vPointSize, vPhase;\n' +
     'uniform float uRound;\n' +
+    'uniform vec2 uWeather;\n' +
     'uniform sampler2D uFoliage;\n' +
     'uniform vec3 uPointSun;\n' + COLOR +
     'out vec4 o;\n' +
@@ -248,6 +251,7 @@
     '      }\n' +
     '      c *= mix(vec3(1.),vec3(1.15,1.08,.95),direct*uDay);\n' +
     '      c += vec3(.12,.09,.028)*through;\n' +
+    '      c *= mix(1., .84, uWeather.x * .45);\n' +
     '    }\n' +
     '    if (coverage < .05) discard;\n' +
     '  }\n' +
@@ -496,9 +500,41 @@
             reflection+=vec3(1.56,.73,.21)*glimmer*uMirrorStrength*(1.+uEvening.y*.66);
           }
           vec3 deep=mix(vec3(.08,.23,.21),sat,.15);
-          c=mix(deep,reflection,.22+.75*fresnel);
+          // Shallow water clarity, sandy bed and animated sunlight caustics near banks.
+          float shallow=0.;
+          if(vDist<78.){
+            vec2 o1=vec2(1.4)/uFrame.zw, o2=vec2(3.4)/uFrame.zw;
+            float n1=.25*((category(uv+vec2(o1.x,0.))!=4?1.:0.)+(category(uv-vec2(o1.x,0.))!=4?1.:0.)+
+              (category(uv+vec2(0.,o1.y))!=4?1.:0.)+(category(uv-vec2(0.,o1.y))!=4?1.:0.));
+            float n2=.25*((category(uv+vec2(o2.x,o2.y))!=4?1.:0.)+(category(uv+vec2(-o2.x,o2.y))!=4?1.:0.)+
+              (category(uv+vec2(o2.x,-o2.y))!=4?1.:0.)+(category(uv+vec2(-o2.x,-o2.y))!=4?1.:0.));
+            shallow=clamp(n1*.72+n2*.42,0.,1.);
+          }
+          vec3 bedCol=mix(vec3(.34,.36,.24),vec3(.48,.43,.29),skyNoise(vXZ*1.4));
+          if(shallow>.04&&uDay>.15&&vDist<65.){
+            float c1=sin(vXZ.x*3.6+uTime*1.4+skyNoise(vXZ*.9)*3.1);
+            float c2=sin(vXZ.y*4.1-uTime*1.1+skyNoise(vXZ*1.2+4.)*2.9);
+            float caust=pow(max(0.,c1*c2),3.)*shallow*uDay*(1.-uWeather.x*.8)*(1.-smoothstep(28.,65.,vDist));
+            bedCol+=vec3(.34,.38,.26)*caust*.85;
+          }
+          vec3 waterBody=mix(deep,bedCol,smoothstep(.05,.92,shallow)*.58);
+          if(uWeather.x>.02&&vDist<55.){
+            vec2 rc=floor(vXZ*1.45), rf=fract(vXZ*1.45)-.5;
+            float rh=hash(rc);
+            float rt=fract(uTime*1.35+rh*5.7);
+            float ring=1.-smoothstep(.02,.07,abs(length(rf)-rt*.44));
+            float dropFade=(1.-rt)*(1.-smoothstep(24.,55.,vDist))*uWeather.x;
+            n=normalize(n+vec3(rf.x,0.,rf.y)*ring*dropFade*.42);
+            waterBody+=vec3(.12,.16,.18)*ring*dropFade*.55;
+          }
+          c=mix(waterBody,reflection,mix(.22,.13,shallow)+.75*fresnel);
           float glint=pow(max(0.,dot(n,normalize(v+uSunDirection))),190.);
-          c+=vec3(1.,.88,.64)*glint*.8*uDay*detail;
+          c+=vec3(1.,.88,.64)*glint*.8*uDay*(1.-uWeather.x*.82)*detail;
+          if(shallow>.10&&vDist<60.){
+            float lap=sin(uTime*1.6-shallow*12.+skyNoise(vXZ*.9)*3.0);
+            float foam=smoothstep(.68,.98,lap)*smoothstep(.18,.82,shallow)*(1.-smoothstep(32.,60.,vDist));
+            c=mix(c,vec3(.68,.75,.72),foam*.22*uDay);
+          }
 
         }
         c=mix(c,vec3(.57,.73,.72),boatWake(vXZ,pixel)*.40);
@@ -616,6 +652,25 @@
         }
       }
       c*=1.-max(contact,furnitureShade);
+      // Wet surfaces & reflective rain puddles on paved paths and plazas.
+      if(uNatural>.5&&uWeather.x>.02&&cat!=4){
+        bool isPavedSurface=paved(cat)||trail>0||precise||ordinary;
+        float wet=uWeather.x;
+        c*=mix(1.,isPavedSurface?.72:.86,wet);
+        if(isPavedSurface&&vDist<85.){
+          float puddle=smoothstep(.54,.72,skyNoise(vXZ*.22+vec2(3.1,1.7)))*wet*(1.-smoothstep(45.,85.,vDist));
+          if(puddle>.02){
+            vec3 pv=normalize(uEye-vec3(vXZ.x,vHeight,vXZ.y));
+            vec2 rc=floor(vXZ*1.6), rf=fract(vXZ*1.6)-.5;
+            float rt=fract(uTime*1.5+hash(rc)*6.1);
+            float ring=(1.-smoothstep(.02,.06,abs(length(rf)-rt*.42)))*(1.-rt);
+            vec3 pn=normalize(vec3(rf.x*ring*.18,1.,rf.y*ring*.18));
+            vec3 skyRefl=mix(nightSky(reflect(-pv,pn),uTime),daylightSky(reflect(-pv,pn),uTime),uDay);
+            float pf=.08+.86*pow(1.-max(0.,dot(pn,pv)),4.);
+            c=mix(c,skyRefl,puddle*(.26+.52*pf));
+          }
+        }
+      }
       if(uEvening.z>.42&&cat!=4&&vXZ.x>150.&&vXZ.x<229.&&abs(vXZ.y+235.)<14.){
         float light=0.;
         for(int i=0;i<${ParkAtmosphere.shoreLamps.length};i++){
@@ -630,6 +685,10 @@
       }
       vec3 viewRay=normalize(vec3(vXZ.x,vHeight,vXZ.y)-uEye);
       float fog=uNatural>.5?aerialFogFactor(vDist,uFogNear,uFogFar):smoothstep(uFogNear,uFogFar,vDist);
+      if(uNatural>.5&&uWeather.y>.02){
+        float lowMist=smoothstep(4.5,-.4,vHeight)*(1.-exp(-vDist*.022))*uWeather.y*.58;
+        fog=clamp(fog+lowMist*(1.-fog),0.,1.);
+      }
       vec3 fogCol=aerialFogColor(viewRay,uDay,uBg);
       o=vec4(colorizeFog(litC,fog,fogCol),1.);
     }
@@ -980,7 +1039,7 @@
     gl.linkProgram(p);
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
     var u = { prog: p };
-    names.concat(['uMode', 'uPalN', 'uAccent', 'uBg', 'uPal', 'uDither', 'uSpread', 'uView', 'uProj', 'uFogNear', 'uFogFar', 'uLight', 'uTime', 'uNatural', 'uDay', 'uSunDirection', 'uEvening'])
+    names.concat(['uMode', 'uPalN', 'uAccent', 'uBg', 'uPal', 'uDither', 'uSpread', 'uView', 'uProj', 'uFogNear', 'uFogFar', 'uLight', 'uTime', 'uNatural', 'uDay', 'uSunDirection', 'uEvening', 'uWeather'])
       .forEach(function (k) { u[k] = gl.getUniformLocation(p, k); });
     return u;
   }
@@ -1078,6 +1137,38 @@
   var bloomExtractProg = program(POST_VS, BLOOM_EXTRACT_FS, ['uScene','uThreshold']);
   var bloomBlurProg = program(POST_VS, BLOOM_BLUR_FS, ['uSrc','uDir']);
   var postCompositeProg = program(POST_VS, POST_COMPOSITE_FS, ['uScene','uBloom','uBloomStrength','uGrainStrength']);
+  var RAIN_VS = `#version 300 es
+    uniform mat4 uView,uProj;
+    uniform vec3 uEye;
+    uniform float uTime;
+    out float vAlpha;
+    float rHash(float n){return fract(sin(n)*43758.5453123);}
+    void main(){
+      int id=gl_VertexID>>1;
+      int end=gl_VertexID&1;
+      float fid=float(id);
+      vec3 seed=vec3(rHash(fid*1.17+3.1),rHash(fid*2.31+7.3),rHash(fid*3.79+11.7));
+      vec3 box=vec3(36.,16.,36.);
+      vec3 rel=mod(seed*box-vec3(uEye.x-uTime*1.8,uEye.y+uTime*(13.+seed.x*4.),uEye.z-uTime*.9),box)-box*.5;
+      vec3 pos=uEye+rel;
+      if(end==1)pos+=vec3(-.06,-.52,-.03);
+      vec4 v=uView*vec4(pos,1.);
+      gl_Position=uProj*v;
+      float d=-v.z;
+      vAlpha=smoothstep(1.2,4.5,d)*(1.-smoothstep(14.,24.,d))*(end==0?.18:.52);
+    }
+  `;
+  var RAIN_FS = `#version 300 es
+    precision lowp float;
+    in float vAlpha;
+    uniform float uDay;
+    out vec4 o;
+    void main(){
+      vec3 col=mix(vec3(.45,.56,.72),vec3(.82,.88,.94),uDay);
+      o=vec4(col,vAlpha);
+    }
+  `;
+  var rainProg = program(RAIN_VS, RAIN_FS, ['uEye']);
   var V = program(ParkGroundcover.vertex, ParkGroundcover.fragment(COLOR), ['uEye','uShadeFrame','uShade','uRadius']);
   var coverField, coverMeshes;
   var skyVAO=gl.createVertexArray();
@@ -3073,10 +3164,16 @@
     window.__stats.evening={seconds:eveningClock.time(),progress:sceneEvening.progress,warmth:sceneEvening.warmth,
       dusk:sceneEvening.dusk,shadows:sceneEvening.shadow,fixtures:eveningEnabled?(state.night?1:sceneEvening.progress):0};
   }
+  function weatherVec() {
+    if (calibrationMode) return [0, 0];
+    return [state.weather === 'rain' ? 1 : 0, state.weather === 'mist' ? 1 : 0];
+  }
   function atmosphereUniforms(u) {
-    gl.uniform3fv(u.uSunDirection,sceneEvening.sun);
-    gl.uniform4f(u.uEvening,sceneEvening.warmth,sceneEvening.dusk,
+    var w = weatherVec();
+    if (u.uSunDirection) gl.uniform3fv(u.uSunDirection,sceneEvening.sun);
+    if (u.uEvening) gl.uniform4f(u.uEvening,sceneEvening.warmth,sceneEvening.dusk,
       eveningEnabled?(state.night?1:sceneEvening.progress):0,sceneEvening.shadow);
+    if (u.uWeather) gl.uniform2f(u.uWeather, w[0], w[1]);
   }
   function colorUniforms(u) {
     var mode = doomMode ? 0 : state.palette === 'accent' ? 0 : state.palette === 'source' ? 1 : 2;
@@ -3648,8 +3745,9 @@
       tgt = [ref.x + Math.sin(ref.heading) * 30, eye[1] + Math.tan(ref.pitch || 0) * 30, ref.z - Math.cos(ref.heading) * 30];
     }
     var view = lookAt(eye, tgt);
-    var localFog = infectedWorld ? 104 : state.night ? 70 : 170-36*sceneEvening.dusk;
-    var fogNear = infectedWorld ? 29 : state.night ? 10 : 60-20*sceneEvening.dusk;
+    var wv = weatherVec();
+    var localFog = infectedWorld ? 104 : state.night ? 70 : (170-36*sceneEvening.dusk)*(1-wv[0]*.32-wv[1]*.42);
+    var fogNear = infectedWorld ? 29 : state.night ? 10 : (60-20*sceneEvening.dusk)*(1-wv[0]*.45-wv[1]*.62);
     // A longer view over open water reveals the opposite bank while the park
     // continues to stream at its usual distance.
     var supView = Math.max(0, Math.min(1, (car.x - 199) / 16)) *
@@ -3697,7 +3795,7 @@
     }
 
     var sunPass = null;
-    if (sunShadowsEnabled && state.natural && !state.night && !doomMode && !infectedWorld && !topView && sceneEvening.daylight > .25) {
+    if (sunShadowsEnabled && state.natural && !state.night && !doomMode && !infectedWorld && !topView && sceneEvening.daylight > .25 && wv[0] < .8) {
       sunPass = drawSunShadow(eye, cfx, cfz, time, groundY, seated, walkingMode, infectedWorld, model);
       if (sunPass) calls += sunPass.calls;
     }
@@ -4308,6 +4406,22 @@
       var gear=drawCombatGear(aspect);
       calls+=gear.calls;
       window.__stats.mesh.triangles+=gear.triangles;
+    }
+    if (wv[0] > .02 && state.natural && !topView) {
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      gl.depthMask(false);
+      gl.useProgram(rainProg.prog);
+      gl.uniformMatrix4fv(rainProg.uView, false, view);
+      gl.uniformMatrix4fv(rainProg.uProj, false, proj);
+      gl.uniform3fv(rainProg.uEye, eye);
+      gl.uniform1f(rainProg.uTime, time);
+      gl.uniform1f(rainProg.uDay, doomMode || state.night ? 0 : infectedWorld ? .18 : sceneEvening.daylight);
+      gl.bindVertexArray(skyVAO);
+      gl.drawArrays(gl.LINES, 0, 3200);
+      gl.depthMask(true);
+      gl.disable(gl.BLEND);
+      calls++;
     }
     if (activePost) {
       runPostFX(activePost, nightGlow, time);
@@ -5663,6 +5777,7 @@
     $('natural').checked = state.natural;
     $('adaptive').checked = state.adaptive;
     $('night').checked = state.night;
+    if ($('weather')) $('weather').value = state.weather || 'clear';
     $('grainOn').checked = state.grain;
     $('miniOn').checked = state.mini;
     $('sound').checked = state.sound;
@@ -5692,6 +5807,7 @@
   bind('natural', 'natural', function (t) { return t.checked; });
   bind('adaptive', 'adaptive', function (t) { return t.checked; });
   bind('night', 'night', function (t) { return t.checked; });
+  if ($('weather')) bind('weather', 'weather', function (t) { return t.value; });
   bind('grainOn', 'grain', function (t) { return t.checked; });
   bind('miniOn', 'mini', function (t) { return t.checked; });
   bind('sound', 'sound', function (t) { return t.checked; });

@@ -58,6 +58,7 @@
   const lighting = `
     uniform vec3 uSunDirection;
     uniform vec4 uEvening;
+    uniform vec2 uWeather;
     vec3 eveningTint(){return mix(vec3(1.),vec3(1.16,.92,.74),uEvening.x*(1.-uEvening.y*.74));}
     float eveningSwitch(vec2 key,float earliest,float spread){
       float start=earliest+spread*fract(sin(dot(key,vec2(12.9898,78.233)))*43758.5453);
@@ -123,12 +124,15 @@
       c+=mix(vec3(1.,.82,.55),vec3(1.,.49,.15),warm)*(.10*pow(sun,12.)+.65*pow(sun,900.));
       vec2 p=ray.xz/(elevation+.28)*2.1+vec2(time*.0015,0.);
       float cloud=.57*skyNoise(p)+.28*skyNoise(p*2.03)+.15*skyNoise(p*4.07);
-      float cover=smoothstep(.54,.76,cloud)*smoothstep(.01,.16,elevation);
-      float silver=smoothstep(.52,.72,cloud)*(1.-smoothstep(.70,.88,cloud))*pow(sun,4.)*(1.-dusk*.7);
+      float cover=smoothstep(.54-uWeather.x*.30,.76-uWeather.x*.16,cloud)*smoothstep(.01,.16,elevation);
+      float silver=smoothstep(.52,.72,cloud)*(1.-smoothstep(.70,.88,cloud))*pow(sun,4.)*(1.-dusk*.7)*(1.-uWeather.x*.85);
       vec3 cloudCol=mix(vec3(.93,.95,.96),vec3(.78,.51,.48),warm);
+      cloudCol=mix(cloudCol,vec3(.50,.54,.58),uWeather.x*.78);
       cloudCol*=mix(.84,1.03,smoothstep(.54,.78,cloud));
       cloudCol+=mix(vec3(.42,.36,.24),vec3(.55,.28,.14),warm)*silver;
-      return mix(c,cloudCol,cover*.78);
+      vec3 sky=mix(c,cloudCol,clamp(cover*.78+uWeather.x*.42,0.,1.));
+      sky=mix(sky,vec3(.78,.82,.85),uWeather.y*smoothstep(.38,0.,elevation)*.72);
+      return sky;
     }
     vec3 nightSky(vec3 ray,float time){
       float el=max(ray.y,0.);
@@ -162,8 +166,10 @@
       vec3 eveHor=mix(vec3(.82,.56,.44),vec3(.24,.30,.48),smoothstep(0.,.28,el));
       vec3 duskHor=mix(vec3(.07,.10,.18),vec3(.04,.07,.14),smoothstep(0.,.28,el));
       vec3 horizon=mix(mix(dayHor,eveHor,warm),duskHor,dusk);
+      horizon=mix(horizon,mix(vec3(.48,.53,.57),vec3(.07,.09,.12),dusk),uWeather.x*.72);
+      horizon=mix(horizon,mix(vec3(.79,.83,.86),vec3(.12,.16,.22),dusk),uWeather.y*.65);
       float sun=max(dot(ray,uSunDirection),0.);
-      horizon+=mix(vec3(1.,.87,.62),vec3(1.,.52,.22),warm)*(.12*pow(sun,5.)+.14*pow(sun,24.))*(1.-dusk*.65);
+      horizon+=mix(vec3(1.,.87,.62),vec3(1.,.52,.22),warm)*(.12*pow(sun,5.)+.14*pow(sun,24.))*(1.-dusk*.65)*(1.-uWeather.x*.85);
       return mix(baseBg,horizon,day);
     }
     float aerialFogFactor(float dist,float nearD,float farD){
