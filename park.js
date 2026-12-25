@@ -785,10 +785,16 @@
     mesh.instVao = vao;
     return vao;
   }
-  function uploadMesh(entry) {
-    return uploadMeshData(ParkMeshes.build(entry));
+  function uploadPackedMesh(packed) {
+    var vao = gl.createVertexArray(), buffer = gl.createBuffer();
+    gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    gl.bufferData(gl.ARRAY_BUFFER, packed.ab, gl.STATIC_DRAW);
+    bindMeshAttribs();
+    gl.bindVertexArray(null);
+    return {id: ++meshId, vao: vao, instVao: null, buffer: buffer, n: packed.n, bytes: packed.n * 24,
+      center: packed.center, radius: packed.radius, forestLod: packed.forestLod, trunksOnly: false};
   }
-  function uploadMeshData(source) {
+  function packMeshData(source) {
     var n = source.n, raw = source.data;
     var ab = new ArrayBuffer(n * 24);
     var f32 = new Float32Array(ab), i8 = new Int8Array(ab), u8 = new Uint8Array(ab), u16 = new Uint16Array(ab);
@@ -805,13 +811,72 @@
       u16[u + 9] = cg <= 0 ? 0 : cg >= 1 ? 65535 : Math.round(cg * 65535);
       u16[u + 10] = cb <= 0 ? 0 : cb >= 1 ? 65535 : Math.round(cb * 65535);
     }
-    var vao = gl.createVertexArray(), buffer = gl.createBuffer();
-    gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-    gl.bufferData(gl.ARRAY_BUFFER, ab, gl.STATIC_DRAW);
-    bindMeshAttribs();
-    gl.bindVertexArray(null);
-    return {id: ++meshId, vao: vao, instVao: null, buffer: buffer, n: n, bytes: n * 24, center: source.center, radius: source.radius,
-      forestLod: source.forestLod, trunksOnly: false};
+    return {ab: ab, n: n, center: source.center, radius: source.radius, forestLod: source.forestLod};
+  }
+  function uploadMeshData(source) {
+    return uploadPackedMesh(packMeshData(source));
+  }
+  var meshWorkerPool = null, meshWorkerDisabled = false, meshJobSeq = 0;
+  function getMeshWorkerPool() {
+    if (meshWorkerDisabled || typeof Worker === 'undefined' || !window.__PARK_MESH_WORKER_URL) return null;
+    if (meshWorkerPool) return meshWorkerPool;
+    try {
+      var count = (navigator.hardwareConcurrency || 2) > 2 ? 2 : 1;
+      meshWorkerPool = [];
+      for (var i = 0; i < count; i++) {
+        (function () {
+          var w = new Worker(window.__PARK_MESH_WORKER_URL);
+          var slot = {worker: w, busy: 0, jobs: new Map()};
+          w.onmessage = function (ev) {
+            var msg = ev.data, job = slot.jobs.get(msg.jobId);
+            if (!job) return;
+            slot.jobs.delete(msg.jobId);
+            slot.busy--;
+            if (msg.error) job.reject(new Error(msg.error));
+            else job.resolve(msg);
+          };
+          w.onerror = function () {
+            meshWorkerDisabled = true;
+            if (meshWorkerPool) {
+              meshWorkerPool.forEach(function (s) {
+                s.jobs.forEach(function (j) { j.fallback(); });
+                s.jobs.clear();
+                try { s.worker.terminate(); } catch (e) {}
+              });
+              meshWorkerPool = null;
+            }
+          };
+          meshWorkerPool.push(slot);
+        })();
+      }
+      return meshWorkerPool;
+    } catch (e) {
+      meshWorkerDisabled = true;
+      return null;
+    }
+  }
+  function uploadMesh(entry, signal) {
+    if (signal && signal.aborted) return Promise.reject(new DOMException('Aborted', 'AbortError'));
+    var pool = getMeshWorkerPool();
+    if (!pool) return uploadMeshData(ParkMeshes.build(entry));
+    var slot = pool[0];
+    for (var i = 1; i < pool.length; i++) if (pool[i].busy < slot.busy) slot = pool[i];
+    var jobId = ++meshJobSeq;
+    return new Promise(function (resolve, reject) {
+      slot.busy++;
+      slot.jobs.set(jobId, {
+        resolve: function (packed) {
+          if (signal && signal.aborted) reject(new DOMException('Aborted', 'AbortError'));
+          else resolve(uploadPackedMesh(packed));
+        },
+        reject: reject,
+        fallback: function () {
+          if (signal && signal.aborted) reject(new DOMException('Aborted', 'AbortError'));
+          else resolve(uploadMeshData(ParkMeshes.build(entry)));
+        },
+      });
+      slot.worker.postMessage({jobId: jobId, entry: entry});
+    });
   }
   function releaseMesh(mesh){gl.deleteVertexArray(mesh.vao);if(mesh.instVao)gl.deleteVertexArray(mesh.instVao);gl.deleteBuffer(mesh.buffer);}
 
@@ -4121,7 +4186,7 @@
     gl.uniform1i(G.uForestContacts,6);
     gl.uniform4f(G.uForestContactFrame,contacts.x0,contacts.z0,contacts.width*contacts.mpp,contacts.height*contacts.mpp);
     meshes=new ParkStreaming.Stream(meshEntries.concat(ParkMeshes.facadeEntries(park,res[4].buildingFinishes),ParkMeshes.forestEntries(park.trees),ParkMeshes.bridgeEntries(park),
-      ParkZoo.entries(),ParkIsland.entries(park,cats)),uploadMesh,releaseMesh,4);
+      ParkZoo.entries(),ParkIsland.entries(park,cats)),uploadMesh,releaseMesh,6);
     // Fountain collision cells must not obscure the pavement around the scan.
     park.scans.forEach(function (scan) {
       var box = bbox(scan.footprint);

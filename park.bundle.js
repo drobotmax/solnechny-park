@@ -1,3 +1,4 @@
+window.__PARK_MESH_WORKER_URL = 'park-mesh-worker.bundle.js?v=8ec49bea7d';
 // === spz.js ===
 // SPZ (Niantic Gaussian splat) reader shared by the viewer and the park game.
 // Points use the shared position, colour and size fields. The Gaussian pass
@@ -9584,6 +9585,159 @@ const api={spec,build,wheelPose};if(typeof module!=='undefined'&&module.exports)
     return { sort, revisions: () => revisions };
   }
 
+  const WORKER_SOURCE = `
+    'use strict';
+    const BIN_COUNT = ${BIN_COUNT};
+    const scans = new Map();
+    self.onmessage = function (ev) {
+      const msg = ev.data;
+      if (msg.type === 'init') {
+        const size = msg.pos.length / 3;
+        scans.set(msg.id, {
+          pos: msg.pos,
+          size: size,
+          depths: new Float32Array(size),
+          keys: new Uint16Array(size),
+          offsets: new Uint32Array(BIN_COUNT),
+          spare: new ArrayBuffer(size * 4),
+        });
+        return;
+      }
+      if (msg.type === 'release') {
+        scans.delete(msg.id);
+        return;
+      }
+      if (msg.type === 'recycle') {
+        const s = scans.get(msg.id);
+        if (s && msg.buf) s.spare = msg.buf;
+        return;
+      }
+      if (msg.type === 'sort') {
+        const s = scans.get(msg.id);
+        if (!s) return;
+        const { pos, size, depths, keys, offsets } = s;
+        const dx = msg.dx, dy = msg.dy, dz = msg.dz;
+        let low = Infinity, high = -Infinity;
+        for (let i = 0, j = 0; i < size; i++, j += 3) {
+          const depth = Math.fround(pos[j]*dx + pos[j+1]*dy + pos[j+2]*dz);
+          depths[i] = depth;
+          if (depth < low) low = depth;
+          if (depth > high) high = depth;
+        }
+        const scale = high === low ? 0 : (BIN_COUNT - 1) / (high - low);
+        offsets.fill(0);
+        for (let i = 0; i < size; i++) {
+          const key = Math.floor((depths[i] - low) * scale);
+          keys[i] = key;
+          offsets[key]++;
+        }
+        let first = 0;
+        for (let i = 0; i < BIN_COUNT; i++) {
+          const count = offsets[i];
+          offsets[i] = first;
+          first += count;
+        }
+        const outBuf = msg.buf || s.spare || new ArrayBuffer(size * 4);
+        if (outBuf === s.spare) s.spare = null;
+        const order = new Uint32Array(outBuf);
+        for (let i = 0; i < size; i++) order[offsets[keys[i]]++] = i;
+        self.postMessage({ id: msg.id, order: order }, [outBuf]);
+      }
+    };
+  `;
+
+  let splatWorker = null, splatWorkerFailed = false, splatSeq = 0;
+  const splatHandlers = new Map();
+
+  function getSplatWorker() {
+    if (splatWorkerFailed || typeof Worker === 'undefined' || typeof Blob === 'undefined' || typeof URL === 'undefined') return null;
+    if (splatWorker) return splatWorker;
+    try {
+      const url = URL.createObjectURL(new Blob([WORKER_SOURCE], { type: 'application/javascript' }));
+      splatWorker = new Worker(url);
+      URL.revokeObjectURL(url);
+      splatWorker.onmessage = (ev) => {
+        const handler = splatHandlers.get(ev.data.id);
+        if (handler) handler(ev.data.order);
+      };
+      splatWorker.onerror = () => {
+        splatWorkerFailed = true;
+        try { splatWorker.terminate(); } catch (e) {}
+        splatWorker = null;
+      };
+      return splatWorker;
+    } catch (e) {
+      splatWorkerFailed = true;
+      return null;
+    }
+  }
+
+  function createWorkerSorter(positions) {
+    const worker = getSplatWorker();
+    if (!worker) return null;
+    const id = ++splatSeq;
+    const copy = new Float32Array(positions);
+    worker.postMessage({ type: 'init', id, pos: copy }, [copy.buffer]);
+
+    let last = null;
+    let inFlight = false;
+    let queued = null;
+    let readyOrder = null;
+    let spareBuf = null;
+    let revisions = 0;
+    let disposed = false;
+
+    function dispatch(dx, dy, dz) {
+      inFlight = true;
+      const buf = spareBuf;
+      spareBuf = null;
+      if (buf) worker.postMessage({ type: 'sort', id, dx, dy, dz, buf }, [buf]);
+      else worker.postMessage({ type: 'sort', id, dx, dy, dz });
+    }
+
+    splatHandlers.set(id, (order) => {
+      if (disposed) return;
+      if (readyOrder) spareBuf = readyOrder.buffer;
+      readyOrder = order;
+      if (queued) {
+        const next = queued;
+        queued = null;
+        dispatch(next[0], next[1], next[2]);
+      } else {
+        inFlight = false;
+      }
+    });
+
+    function sort(dx, dy, dz) {
+      if (!last || last[0]*dx + last[1]*dy + last[2]*dz <= SORT_THRESHOLD) {
+        last = [dx, dy, dz];
+        if (inFlight) queued = [dx, dy, dz];
+        else dispatch(dx, dy, dz);
+      }
+      if (!readyOrder) return null;
+      const order = readyOrder;
+      readyOrder = null;
+      revisions++;
+      return order;
+    }
+
+    function recycle(buf) {
+      if (disposed || !buf) return;
+      if (inFlight) spareBuf = buf;
+      else worker.postMessage({ type: 'recycle', id, buf }, [buf]);
+    }
+
+    function dispose() {
+      disposed = true;
+      splatHandlers.delete(id);
+      readyOrder = null;
+      spareBuf = null;
+      if (splatWorker) splatWorker.postMessage({ type: 'release', id });
+    }
+
+    return { sort, recycle, dispose, revisions: () => revisions };
+  }
+
   function texture(gl, format, type, data) {
     const tex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -9624,15 +9778,18 @@ const api={spec,build,wheelPose};if(typeof module!=='undefined'&&module.exports)
     const bands = texture(gl, gl.RGBA8, gl.UNSIGNED_BYTE, rgb);
     gl.bindTexture(gl.TEXTURE_2D, null);
 
+    const initialOrder = new Uint32Array(n);
+    for (let i = 0; i < n; i++) initialOrder[i] = i;
     const vao = gl.createVertexArray(), buffer = gl.createBuffer();
     gl.bindVertexArray(vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-    gl.bufferData(gl.ARRAY_BUFFER, n * 4, gl.STREAM_DRAW);
+    gl.bufferData(gl.ARRAY_BUFFER, initialOrder, gl.STREAM_DRAW);
     gl.enableVertexAttribArray(0);
     gl.vertexAttribIPointer(0, 1, gl.UNSIGNED_INT, 0, 0);
     gl.vertexAttribDivisor(0, 1);
     gl.bindVertexArray(null);
-    return { n, vao, buffer, data, bands, bandCount, sorter: createSorter(points.pos), cos, sin };
+    const sorter = createWorkerSorter(points.pos) || createSorter(points.pos);
+    return { n, vao, buffer, data, bands, bandCount, sorter, cos, sin };
   }
 
   function draw(gl, program, scan, view) {
@@ -9641,6 +9798,7 @@ const api={spec,build,wheelPose};if(typeof module!=='undefined'&&module.exports)
     if (order) {
       gl.bindBuffer(gl.ARRAY_BUFFER, scan.buffer);
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, order);
+      if (scan.sorter.recycle) scan.sorter.recycle(order.buffer);
     }
     gl.activeTexture(gl.TEXTURE14);
     gl.bindTexture(gl.TEXTURE_2D, scan.data);
@@ -9652,6 +9810,7 @@ const api={spec,build,wheelPose};if(typeof module!=='undefined'&&module.exports)
   }
 
   function release(gl, scan) {
+    if (scan.sorter && scan.sorter.dispose) scan.sorter.dispose();
     gl.deleteVertexArray(scan.vao);
     gl.deleteBuffer(scan.buffer);
     gl.deleteTexture(scan.data);
@@ -10901,10 +11060,16 @@ const api={spec,build,wheelPose};if(typeof module!=='undefined'&&module.exports)
     mesh.instVao = vao;
     return vao;
   }
-  function uploadMesh(entry) {
-    return uploadMeshData(ParkMeshes.build(entry));
+  function uploadPackedMesh(packed) {
+    var vao = gl.createVertexArray(), buffer = gl.createBuffer();
+    gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    gl.bufferData(gl.ARRAY_BUFFER, packed.ab, gl.STATIC_DRAW);
+    bindMeshAttribs();
+    gl.bindVertexArray(null);
+    return {id: ++meshId, vao: vao, instVao: null, buffer: buffer, n: packed.n, bytes: packed.n * 24,
+      center: packed.center, radius: packed.radius, forestLod: packed.forestLod, trunksOnly: false};
   }
-  function uploadMeshData(source) {
+  function packMeshData(source) {
     var n = source.n, raw = source.data;
     var ab = new ArrayBuffer(n * 24);
     var f32 = new Float32Array(ab), i8 = new Int8Array(ab), u8 = new Uint8Array(ab), u16 = new Uint16Array(ab);
@@ -10921,13 +11086,72 @@ const api={spec,build,wheelPose};if(typeof module!=='undefined'&&module.exports)
       u16[u + 9] = cg <= 0 ? 0 : cg >= 1 ? 65535 : Math.round(cg * 65535);
       u16[u + 10] = cb <= 0 ? 0 : cb >= 1 ? 65535 : Math.round(cb * 65535);
     }
-    var vao = gl.createVertexArray(), buffer = gl.createBuffer();
-    gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-    gl.bufferData(gl.ARRAY_BUFFER, ab, gl.STATIC_DRAW);
-    bindMeshAttribs();
-    gl.bindVertexArray(null);
-    return {id: ++meshId, vao: vao, instVao: null, buffer: buffer, n: n, bytes: n * 24, center: source.center, radius: source.radius,
-      forestLod: source.forestLod, trunksOnly: false};
+    return {ab: ab, n: n, center: source.center, radius: source.radius, forestLod: source.forestLod};
+  }
+  function uploadMeshData(source) {
+    return uploadPackedMesh(packMeshData(source));
+  }
+  var meshWorkerPool = null, meshWorkerDisabled = false, meshJobSeq = 0;
+  function getMeshWorkerPool() {
+    if (meshWorkerDisabled || typeof Worker === 'undefined' || !window.__PARK_MESH_WORKER_URL) return null;
+    if (meshWorkerPool) return meshWorkerPool;
+    try {
+      var count = (navigator.hardwareConcurrency || 2) > 2 ? 2 : 1;
+      meshWorkerPool = [];
+      for (var i = 0; i < count; i++) {
+        (function () {
+          var w = new Worker(window.__PARK_MESH_WORKER_URL);
+          var slot = {worker: w, busy: 0, jobs: new Map()};
+          w.onmessage = function (ev) {
+            var msg = ev.data, job = slot.jobs.get(msg.jobId);
+            if (!job) return;
+            slot.jobs.delete(msg.jobId);
+            slot.busy--;
+            if (msg.error) job.reject(new Error(msg.error));
+            else job.resolve(msg);
+          };
+          w.onerror = function () {
+            meshWorkerDisabled = true;
+            if (meshWorkerPool) {
+              meshWorkerPool.forEach(function (s) {
+                s.jobs.forEach(function (j) { j.fallback(); });
+                s.jobs.clear();
+                try { s.worker.terminate(); } catch (e) {}
+              });
+              meshWorkerPool = null;
+            }
+          };
+          meshWorkerPool.push(slot);
+        })();
+      }
+      return meshWorkerPool;
+    } catch (e) {
+      meshWorkerDisabled = true;
+      return null;
+    }
+  }
+  function uploadMesh(entry, signal) {
+    if (signal && signal.aborted) return Promise.reject(new DOMException('Aborted', 'AbortError'));
+    var pool = getMeshWorkerPool();
+    if (!pool) return uploadMeshData(ParkMeshes.build(entry));
+    var slot = pool[0];
+    for (var i = 1; i < pool.length; i++) if (pool[i].busy < slot.busy) slot = pool[i];
+    var jobId = ++meshJobSeq;
+    return new Promise(function (resolve, reject) {
+      slot.busy++;
+      slot.jobs.set(jobId, {
+        resolve: function (packed) {
+          if (signal && signal.aborted) reject(new DOMException('Aborted', 'AbortError'));
+          else resolve(uploadPackedMesh(packed));
+        },
+        reject: reject,
+        fallback: function () {
+          if (signal && signal.aborted) reject(new DOMException('Aborted', 'AbortError'));
+          else resolve(uploadMeshData(ParkMeshes.build(entry)));
+        },
+      });
+      slot.worker.postMessage({jobId: jobId, entry: entry});
+    });
   }
   function releaseMesh(mesh){gl.deleteVertexArray(mesh.vao);if(mesh.instVao)gl.deleteVertexArray(mesh.instVao);gl.deleteBuffer(mesh.buffer);}
 
@@ -14237,7 +14461,7 @@ const api={spec,build,wheelPose};if(typeof module!=='undefined'&&module.exports)
     gl.uniform1i(G.uForestContacts,6);
     gl.uniform4f(G.uForestContactFrame,contacts.x0,contacts.z0,contacts.width*contacts.mpp,contacts.height*contacts.mpp);
     meshes=new ParkStreaming.Stream(meshEntries.concat(ParkMeshes.facadeEntries(park,res[4].buildingFinishes),ParkMeshes.forestEntries(park.trees),ParkMeshes.bridgeEntries(park),
-      ParkZoo.entries(),ParkIsland.entries(park,cats)),uploadMesh,releaseMesh,4);
+      ParkZoo.entries(),ParkIsland.entries(park,cats)),uploadMesh,releaseMesh,6);
     // Fountain collision cells must not obscure the pavement around the scan.
     park.scans.forEach(function (scan) {
       var box = bbox(scan.footprint);
