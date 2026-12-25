@@ -102,14 +102,17 @@
     g.beam([-.049,.518,.209],[.049,.518,.209],.012,C.strap,20,5);
   }
 
-  function arm(g, guard = false) {
-    const sleeve=guard?C.uniform:C.jacket, cuff=guard?C.uniformTrim:C.collar;
+  function armColored(g, sleeve, cuff, skin = C.skin) {
     loft(g,[octagon(0,-.366,-.033,.093,.105,.025),octagon(0,-.245,-.012,.115,.128,.028),
       octagon(0,-.111,-.002,.132,.149,.033),octagon(0,-.035,.002,.145,.153,.037),
       octagon(0,.034,.004,.105,.117,.036)],sleeve,20);
     shell(g,octagon(0,-.370,-.033,.100,.112,.025),octagon(0,-.339,-.032,.103,.116,.026),cuff,20);
     loft(g,[octagon(0,-.456,-.041,.073,.074,.026),octagon(0,-.415,-.049,.088,.094,.024),
-      octagon(0,-.361,-.033,.074,.081,.023)],C.skin);
+      octagon(0,-.361,-.033,.074,.081,.023)],skin);
+  }
+
+  function arm(g, guard = false) {
+    armColored(g, guard ? C.uniform : C.jacket, guard ? C.uniformTrim : C.collar);
   }
 
   function shoe(g) {
@@ -497,31 +500,134 @@
     g.beam([0,.97,-.071],[0,.97,.071],.069,[.22,.48,.50],7,12);
   }
 
-  const coats=[[.62,.23,.25],[.30,.49,.36],[.64,.49,.21],[.36,.37,.57],[.17,.47,.49]];
-  function streetVisitor(g,coat,infected=false) {
-    const skin=infected ? [.55,.63,.50] : C.skin;
-    shell(g,octagon(0,.02,0,.33,.20,.045),octagon(0,.46,0,.43,.24,.052),coat);
-    for (const side of [-1,1]) {
-      const x=side*.245;
-      if (!infected) {
-        g.box(x,.275,0,.122,.29,.17,coat,7);
-        g.box(x,.112,0,.105,.10,.104,skin,7);
-        continue;
-      }
-      const lift=side===1?.066:0, reach=side===1?-.42:-.36;
-      g.beam([x,.385,-.025],[x+side*.037,.264+lift,reach+.065],.075,coat,7,7);
-      g.beam([x+side*.037,.264+lift,reach+.085],[x+side*.037,.264+lift,reach+.038],.074,[.24,.21,.27],7,7);
-      g.box(x+side*.038,.219+lift,reach,.101,.087,.139,skin,7);
+  const visitorStyles = [
+    { coat: [.62, .23, .25], trim: [.44, .16, .18], hair: [.22, .15, .11], skin: [.77, .55, .41], slim: false, head: 'short', accent: 'hoodie' },
+    { coat: [.28, .47, .35], trim: [.20, .34, .26], hair: [.48, .31, .19], skin: [.80, .59, .45], slim: true,  head: 'bob',   accent: 'scarf' },
+    { coat: [.66, .50, .21], trim: [.48, .36, .16], hair: [.56, .45, .27], skin: [.75, .53, .38], slim: false, head: 'cap',   accent: 'zip' },
+    { coat: [.34, .36, .55], trim: [.24, .26, .41], hair: [.16, .13, .13], skin: [.79, .57, .43], slim: true,  head: 'bun',   accent: 'scarf' },
+    { coat: [.17, .46, .49], trim: [.12, .33, .36], hair: [.29, .22, .16], skin: [.74, .51, .37], slim: false, head: 'beanie', accent: 'zip' },
+  ];
+  const coats = visitorStyles.map(s => s.coat);
+
+  function streetVisitor(g, styleOrCoat, infected = false) {
+    const st = Array.isArray(styleOrCoat)
+      ? { coat: styleOrCoat, trim: [.24, .21, .27], hair: [.32, .27, .39], skin: [.55, .63, .50], slim: false, head: 'short', accent: 'zip' }
+      : styleOrCoat;
+    const coat = st.coat, trim = infected ? [.24, .21, .27] : st.trim;
+    const skin = infected ? [.55, .63, .50] : st.skin;
+    const hair = infected ? [.32, .27, .39] : st.hair;
+    const wScale = st.slim && !infected ? .91 : 1.0;
+
+    // Pelvis / waistband seamlessly matching animated legs
+    shell(g, octagon(0, 0, 0, .35 * wScale, .24, .04), octagon(0, .16, 0, .36 * wScale, .245, .05), C.jeans, 20);
+
+    // Tapered soft-shouldered coat / jacket torso
+    loft(g, [
+      octagon(0, .12, 0, .355 * wScale, .25, .048),
+      octagon(0, .19, -.002, .360 * wScale, .26, .055),
+      octagon(0, .41, -.007, .425 * wScale, .28, .062),
+      octagon(0, .475, -.004, .420 * wScale, .26, .068),
+      octagon(0, .53, .004, .245, .215, .050)
+    ], coat, 20);
+    shell(g, octagon(0, .122, 0, .358 * wScale, .252, .046), octagon(0, .152, 0, .362 * wScale, .258, .048), trim, 20);
+
+    // Collar, scarf or hoodie detail
+    if (!infected && st.accent === 'scarf') {
+      const scarf = st.head === 'bob' ? [.86, .81, .70] : [.82, .77, .69];
+      loft(g, [
+        octagon(0, .495, .002, .245, .240, .055),
+        octagon(0, .565, .004, .225, .222, .052),
+        octagon(0, .595, .004, .185, .188, .042)
+      ], scarf, 20);
+      g.box(.045, .365, -.136, .068, .17, .024, scarf, 20);
+    } else if (!infected && st.accent === 'hoodie') {
+      const hood = [.78, .77, .72];
+      shell(g, octagon(0, .50, .008, .215, .220, .048), octagon(0, .562, .012, .195, .200, .044), hood, 20);
+      loft(g, [octagon(0, .43, .145, .175, .075, .028), octagon(0, .52, .135, .195, .090, .032),
+        octagon(0, .56, .110, .155, .070, .026)], trim, 20);
+      g.beam([0, .15, -.130], [0, .49, -.143], .008, trim, 20, 4);
+    } else {
+      shell(g, octagon(0, .505, .006, .208, .212, .045), octagon(0, .562, .006, .188, .188, .040), trim, 20);
+      g.beam([0, .15, -.130], [0, .52, -.135], .008, trim, 20, 4);
     }
-    g.box(0,.50,0,.106,.11,.107,skin,7);
-    shell(g,octagon(0,.55,0,.219,.21,.037),octagon(0,.80,0,.248,.228,.041),skin);
-    g.box(0,.813,.012,.252,.058,.236,infected?[.32,.27,.39]:C.hair,7);
-    for (const side of [-1,1]) g.box(side*.051,.704,-.116,.030,.019,.008,infected?[.78,1,.63]:C.dark,7);
+
+    // Small crossbody bag on variant 1 for variety
+    if (!infected && st.head === 'bob') {
+      const bag = [.34, .22, .15];
+      g.beam([-.13, .51, -.11], [.16, .18, -.13], .012, bag, 20, 4);
+      g.beam([-.13, .51, .11], [.16, .18, .12], .012, bag, 20, 4);
+      loft(g, [octagon(.185, .10, .01, .068, .165, .018), octagon(.195, .23, .01, .062, .158, .018)], bag, 20);
+    }
+
+    // Outstretched arms only for infected (regular visitors use animated instanced arms)
     if (infected) {
-      g.box(0,.594,-.109,.112,.034,.012,[.32,.37,.29],7);
-      g.tri([-.101,.698,-.108],[-.067,.634,-.116],[-.103,.613,-.106],[.43,.48,.38],7);
-      g.quad([-.11,.411,-.123],[-.019,.35,-.124],[.007,.326,-.124],[-.092,.356,-.123],[.24,.20,.26],7);
-      g.quad([.158,.25,-.12],[.112,.232,-.12],[.13,.191,-.12],[.171,.217,-.12],[.44,.33,.47],7);
+      for (const side of [-1, 1]) {
+        const x = side * .225;
+        const lift = side === 1 ? .066 : 0, reach = side === 1 ? -.42 : -.36;
+        g.beam([x, .415, -.02], [x + side * .035, .275 + lift, reach + .065], .062, coat, 20, 7);
+        g.beam([x + side * .035, .275 + lift, reach + .085], [x + side * .035, .275 + lift, reach + .035], .060, trim, 20, 7);
+        loft(g, [octagon(x + side * .038, .22 + lift, reach - .01, .078, .115, .024),
+          octagon(x + side * .038, .29 + lift, reach - .01, .082, .120, .024)], skin);
+      }
+    }
+
+    // Neck & anatomical sculpted head (matching player proportions)
+    shell(g, octagon(0, .555, .002, .108, .115, .027), octagon(0, .635, -.008, .130, .136, .030), skin);
+    loft(g, [
+      octagon(0, .616, -.014, .132, .146, .034),
+      octagon(0, .652, -.019, .186, .172, .038),
+      octagon(0, .740, -.010, .214, .210, .044),
+      octagon(0, .804, .001, .210, .202, .052),
+      octagon(0, .836, .006, .182, .178, .048)
+    ], skin);
+
+    // Nose, ears, eyes, eyebrows & mouth
+    const noseLit = skin.map(v => Math.min(1, v * 1.05)), noseSide = skin.map(v => v * .90);
+    g.tri([0, .756, -.113], [-.019, .705, -.108], [0, .705, -.140], noseLit, 7);
+    g.tri([0, .756, -.113], [0, .705, -.140], [.019, .705, -.108], noseSide, 7);
+    g.tri([0, .705, -.140], [-.019, .705, -.108], [.017, .697, -.107], skin, 7);
+    if (!infected) {
+      g.beam([-.022, .671, -.113], [.022, .674, -.113], .004, [.48, .31, .27], 7, 4);
+    } else {
+      g.box(0, .660, -.112, .078, .024, .012, [.28, .33, .25], 7);
+    }
+    for (const side of [-1, 1]) {
+      shell(g, octagon(side * .102, .692, -.012, .028, .046, .009), octagon(side * .109, .738, -.011, .034, .035, .009), skin);
+      g.box(side * .047, .739, -.116, .023, .011, .006, infected ? [.78, 1, .63] : C.dark, 7);
+      g.beam([side * .031, .758, -.114], [side * .067, .761, -.111], .005, hair, 7, 4);
+    }
+
+    // Distinct hairstyles & headwear per visitor variant
+    const hairline = [.796, .800, .760, .715, .700, .700, .715, .762];
+    const edge = octagon(0, .768, .008, .224, .222, .044).map(([x, , z], i) => [x, hairline[i], z]);
+    if (st.head === 'bob' && !infected) {
+      loft(g, [edge, octagon(0, .820, .008, .238, .232, .050), octagon(0, .866, .012, .178, .178, .050)], hair);
+      // Side & back bob drapes
+      loft(g, [octagon(0, .615, .045, .248, .170, .046), octagon(0, .745, .025, .246, .205, .048)], hair);
+    } else if (st.head === 'bun' && !infected) {
+      loft(g, [edge, octagon(0, .818, .008, .232, .226, .048), octagon(0, .864, .012, .172, .172, .050)], hair);
+      loft(g, [octagon(0, .735, .135, .090, .085, .026), octagon(0, .775, .155, .112, .105, .032),
+        octagon(0, .815, .140, .078, .075, .024)], hair);
+    } else if (st.head === 'cap' && !infected) {
+      const cap = [.16, .20, .26];
+      loft(g, [edge, octagon(0, .808, .008, .228, .222, .046)], hair);
+      loft(g, [octagon(0, .785, .002, .236, .234, .048), octagon(0, .850, .006, .218, .218, .052),
+        octagon(0, .886, .010, .148, .148, .044)], cap, 20);
+      loft(g, [octagon(0, .782, -.125, .185, .110, .042), octagon(0, .796, -.120, .195, .105, .042)], cap, 20);
+    } else if (st.head === 'beanie' && !infected) {
+      const beanie = [.25, .31, .35], cuffCol = [.20, .25, .29];
+      loft(g, [edge, octagon(0, .795, .008, .226, .220, .046)], hair);
+      shell(g, octagon(0, .776, .005, .240, .238, .050), octagon(0, .820, .008, .242, .240, .052), cuffCol, 20);
+      loft(g, [octagon(0, .818, .008, .232, .230, .052), octagon(0, .876, .014, .198, .198, .054),
+        octagon(0, .912, .018, .115, .115, .036)], beanie, 20);
+    } else {
+      loft(g, [edge, octagon(0, .820, .008, .236, .228, .050), octagon(0, .866, .012, .176, .176, .050)], hair);
+    }
+
+    if (infected) {
+      g.tri([-.095, .698, -.106], [-.064, .636, -.112], [-.098, .615, -.104], [.43, .48, .38], 7);
+      g.quad([-.11, .411, -.135], [-.019, .35, -.136], [.007, .326, -.136], [-.092, .356, -.135], [.24, .20, .26], 7);
+      g.quad([.152, .25, -.132], [.108, .232, -.132], [.126, .191, -.132], [.165, .217, -.132], [.44, .33, .47], 7);
     }
   }
 
@@ -667,7 +773,10 @@
       combatPistol,combatShotgun,combatAxe,combatFlash,combatChip,
       infectedVisitor:g=>streetVisitor(g,[.35,.27,.42],true),
       guardBody:g=>body(g,true),guardArm:g=>arm(g,true)};
-    coats.forEach((color,i)=>{shapes['visitor'+i]=g=>streetVisitor(g,color);});
+    visitorStyles.forEach((style, i) => {
+      shapes['visitor' + i] = g => streetVisitor(g, style);
+      shapes['visitorArm' + i] = g => armColored(g, style.coat, style.trim, style.skin);
+    });
     for (const [name,colors] of Object.entries(carColors)) {
       shapes[name] = g => car(g,colors);
       shapes[name+'Parked'] = g => parkedCar(g,colors,wheel);

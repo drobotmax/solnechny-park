@@ -2598,9 +2598,14 @@
           var y = ParkMeshes.terrainHeight(guest.x, guest.z) + .83;
           var step = Math.sin(guest.travel * 5.8) * .35;
           var tr = yawMat(guest.heading, guest.x, y + Math.abs(step) * .071, guest.z);
+          var armMesh = outingGPU['visitorArm' + visitor.color];
           qShadow(outingGPU['visitor' + visitor.color], tr);
           qShadow(outingGPU.leg, mat4mul(tr, pitchAt(-step, -.105, .022, 0)));
           qShadow(outingGPU.leg, mat4mul(tr, pitchAt(step, .105, .022, 0)));
+          if (armMesh) {
+            qShadow(armMesh, mat4mul(tr, pitchAt(step * .75, -.228, .455, 0)));
+            qShadow(armMesh, mat4mul(tr, pitchAt(-step * .75, .228, .455, 0)));
+          }
         });
         var guard = activity.guard;
         if (inBox(guard.x, guard.z, 1.5)) {
@@ -3431,7 +3436,7 @@
         batchPart(outingGPU[model],yawMat(pose.heading || 0,pose.x,y,pose.z));
       }
     }
-    function drawWalker(pose, model, gait) {
+    function drawWalker(pose, model, gait, armModel) {
       var y=ParkMeshes.terrainHeight(pose.x,pose.z)+.83;
       if (!ParkPerformance.visible(view,pose.x,y,pose.z,1.06,fov,aspect,Math.min(fogFar,58))) return;
       var step=Math.sin(pose.travel*5.8)*gait;
@@ -3439,6 +3444,9 @@
       batchPart(outingGPU[model],transform);
       [-1,1].forEach(function (side) {
         batchPart(outingGPU.leg,mat4mul(transform,pitchAt(step*side,side*.105,.022,0)));
+        if (armModel && outingGPU[armModel]) {
+          batchPart(outingGPU[armModel],mat4mul(transform,pitchAt(-step*side*.75,side*.228,.455,0)));
+        }
       });
     }
     if (infectedWorld) {
@@ -3489,7 +3497,7 @@
     } else {
       visitors.forEach(function (visitor) {
         var guest=ParkVenues.visitorPose(visitor,visitorTime);
-        drawWalker(guest,'visitor'+visitor.color,.35);
+        drawWalker(guest,'visitor'+visitor.color,.35,'visitorArm'+visitor.color);
       });
     }
     var attraction=activity.visit.site;
