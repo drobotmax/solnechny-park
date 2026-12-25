@@ -13079,13 +13079,14 @@ const api={spec,build,wheelPose};if(typeof module!=='undefined'&&module.exports)
     const rangeFade=clamp((range-distance)/(range*.48),0,1);
     const volume=rangeFade*rangeFade/(1+Math.pow(distance/8,1.25));
     const right=dx*Math.cos(ear.yaw)+dz*Math.sin(ear.yaw);
-    return { volume, pan:clamp(right/Math.max(3,distance)*.87,-.87,.87) };
+    return { volume, pan:clamp(right/Math.max(3,distance)*.87,-.87,.87), distance };
   }
 
   function create(music, zoo) {
-    let ctx=null, master=null, world=null, wildlife=null, fx=null, media=null;
+    let ctx=null, master=null, world=null, wildlife=null, fx=null, media=null, indoorFilter=null;
+    let synthRain=null, synthNight=null, synthSuspense=null;
     let resuming=null;
-    let enabled=true, audible=false, visible=true, volume=.82, ambience=.72;
+    let enabled=true, audible=false, visible=true, volume=.82, ambience=.72, indoor=false;
     let ear={x:0,y:1.6,z:0,yaw:0}, epoch=0;
     const library=new Map(), voices=new Set(), playing=new Map(), wanted=new Map();
     const variation=new Map(), deferred=new Map(), zooBuffers=new Map();
@@ -13098,6 +13099,7 @@ const api={spec,build,wheelPose};if(typeof module!=='undefined'&&module.exports)
       master.gain.setTargetAtTime(audible?volume*.88:0,t,.022);
       world.gain.setTargetAtTime(ambience,t,.07);
       wildlife.gain.setTargetAtTime(ambience,t,.07);
+      if (indoorFilter) indoorFilter.frequency.setTargetAtTime(indoor ? 1150 : 18500, t, .18);
     }
 
     function release(item,delay=.065) {
@@ -13114,6 +13116,9 @@ const api={spec,build,wheelPose};if(typeof module!=='undefined'&&module.exports)
       voices.clear();
       playing.forEach(v=>release(v));
       playing.clear();
+      if (synthRain) synthRain.gain.gain.setTargetAtTime(0, ctx.currentTime, .05);
+      if (synthNight) synthNight.gain.gain.setTargetAtTime(0, ctx.currentTime, .05);
+      if (synthSuspense) synthSuspense.gain.gain.setTargetAtTime(0, ctx.currentTime, .05);
     }
 
     function configure(options) {
@@ -13144,7 +13149,16 @@ const api={spec,build,wheelPose};if(typeof module!=='undefined'&&module.exports)
           compressor.threshold.value=-11; compressor.knee.value=13; compressor.ratio.value=6;
           compressor.attack.value=.009; compressor.release.value=.18;
           master.gain.value=0;
-          world.connect(master); wildlife.connect(master); fx.connect(master);
+          indoorFilter=ctx.createBiquadFilter ? ctx.createBiquadFilter() : null;
+          if (indoorFilter) {
+            indoorFilter.type='lowpass';
+            indoorFilter.frequency.value=18500;
+            world.connect(indoorFilter); wildlife.connect(indoorFilter);
+            indoorFilter.connect(master);
+          } else {
+            world.connect(master); wildlife.connect(master);
+          }
+          fx.connect(master);
           master.connect(compressor); compressor.connect(ctx.destination);
           if (music) {
             media=ctx.createMediaElementSource(music);
@@ -13198,24 +13212,27 @@ const api={spec,build,wheelPose};if(typeof module!=='undefined'&&module.exports)
       }
     }
 
-    function connect(buffer, bus, pan, rate) {
+    function connect(buffer, bus, pan, rate, cutoff) {
       const source=ctx.createBufferSource(), gain=ctx.createGain();
       const stereo=ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+      const filter=(cutoff && cutoff < 15000 && ctx.createBiquadFilter) ? ctx.createBiquadFilter() : null;
       source.buffer=buffer;
       source.playbackRate.value=rate;
       gain.gain.value=0;
-      source.connect(gain);
+      let node=source;
+      if (filter) { filter.type='lowpass'; filter.frequency.value=cutoff; node.connect(filter); node=filter; }
+      node.connect(gain);
       const out=bus==='wildlife'?wildlife:bus==='world'?world:fx;
       if (stereo) { stereo.pan.value=pan; gain.connect(stereo); stereo.connect(out); }
       else gain.connect(out);
-      return {source,gain,stereo};
+      return {source,gain,stereo,filter};
     }
 
     function disconnect(item) {
-      item.source.disconnect();item.gain.disconnect();item.stereo?.disconnect();
+      item.source.disconnect();item.filter?.disconnect();item.gain.disconnect();item.stereo?.disconnect();
     }
 
-    function trigger(key, bus, buffer, pan, level, rate, position) {
+    function trigger(key, bus, buffer, pan, level, rate, position, cutoff) {
       if (!buffer || !ready() || voices.size>=16) return false;
       if (bus==='wildlife' && !ambience) return false;
       let same=0, natural=0;
@@ -13225,7 +13242,7 @@ const api={spec,build,wheelPose};if(typeof module!=='undefined'&&module.exports)
       }
       if (bus==='wildlife'&&(same>0||natural>=5)) return false;
       if (same>=3) return false;
-      const item=connect(buffer,bus,pan,rate), t=ctx.currentTime;
+      const item=connect(buffer,bus,pan,rate,cutoff), t=ctx.currentTime;
       item.key=key;item.bus=bus;item.position=position;
       item.gain.gain.linearRampToValueAtTime(level,t+.009);
       item.source.onended=()=>{voices.delete(item);disconnect(item);};
@@ -13237,9 +13254,11 @@ const api={spec,build,wheelPose};if(typeof module!=='undefined'&&module.exports)
     function shot(key, options={}) {
       const spec=shotSpecs[key];
       if (!spec || !audible || (!ready() && !resuming) || (spec[1]==='wildlife' && !ambience)) return false;
-      const where=options.at?spatial(options.at,ear,options.range||40):{volume:1,pan:options.pan||0};
+      const range = options.range || 40;
+      const where=options.at?spatial(options.at,ear,range):{volume:1,pan:options.pan||0,distance:0};
       const level=spec[2]*where.volume*(options.volume??1);
       if (level<.004) return false;
+      const cutoff=options.at ? clamp(18000 - (where.distance / range) * 15800, 1600, 18000) : 18000;
       const count=spec[0], index=variation.get(key)||0, name=file(key,index);
       variation.set(key,(index+1)%count);
       const rate=(options.rate||1)*(1+(Math.random()-.5)*(options.variation??.08));
@@ -13248,14 +13267,14 @@ const api={spec,build,wheelPose};if(typeof module!=='undefined'&&module.exports)
       for (let i=1;!cached && i<count;i++) {
         cached=library.get(file(key,(index+i)%count))?.buffer;
       }
-      if (cached && ready()) return trigger(key,spec[1],cached,where.pan,level,rate);
+      if (cached && ready()) return trigger(key,spec[1],cached,where.pan,level,rate,undefined,cutoff);
       if (deferred.has(key)) return false;
       const request={epoch,at:now()};
       deferred.set(key,request);
       Promise.all([cached??desired,resuming??true]).then(([buffer,running])=>{
         if (deferred.get(key)!==request) return;
         deferred.delete(key);
-        if (running && request.epoch===epoch && now()-request.at<260) trigger(key,spec[1],buffer,where.pan,level,rate);
+        if (running && request.epoch===epoch && now()-request.at<260) trigger(key,spec[1],buffer,where.pan,level,rate,undefined,cutoff);
       });
       return true;
     }
@@ -13341,7 +13360,83 @@ const api={spec,build,wheelPose};if(typeof module!=='undefined'&&module.exports)
       });
     }
 
-    return {configure,unlock,ready,prime,shot,layer,listener,zooVoice,
+    function ensureSynthRain() {
+      if (synthRain || !ctx || !ctx.createBiquadFilter) return synthRain;
+      const len = ctx.sampleRate * 3, buf = ctx.createBuffer(1, len, ctx.sampleRate), ch = buf.getChannelData(0);
+      let b0=0,b1=0,b2=0;
+      for (let i=0;i<len;i++) {
+        const w = Math.random()*2-1;
+        b0 = .997*b0 + w*.029; b1 = .985*b1 + w*.032; b2 = .95*b2 + w*.048;
+        ch[i] = (b0+b1+b2+w*.09)*.42;
+      }
+      const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
+      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1450; bp.Q.value = .65;
+      const gain = ctx.createGain(); gain.gain.value = 0;
+      src.connect(bp); bp.connect(gain); gain.connect(world);
+      src.start();
+      synthRain = { src, bp, gain };
+      return synthRain;
+    }
+
+    function ensureSynthNight() {
+      if (synthNight || !ctx || !ctx.createOscillator) return synthNight;
+      const osc = ctx.createOscillator(), lfo = ctx.createOscillator();
+      const lfoGain = ctx.createGain(), gain = ctx.createGain();
+      osc.type = 'triangle'; osc.frequency.value = 4150;
+      lfo.type = 'sine'; lfo.frequency.value = 13.5;
+      lfoGain.gain.value = .018;
+      gain.gain.value = 0;
+      lfo.connect(lfoGain); lfoGain.connect(gain.gain);
+      const bp = ctx.createBiquadFilter ? ctx.createBiquadFilter() : null;
+      if (bp) { bp.type='bandpass'; bp.frequency.value=4200; bp.Q.value=4; osc.connect(bp); bp.connect(gain); }
+      else osc.connect(gain);
+      gain.connect(wildlife);
+      osc.start(); lfo.start();
+      synthNight = { osc, lfo, gain };
+      return synthNight;
+    }
+
+    function ensureSynthSuspense() {
+      if (synthSuspense || !ctx || !ctx.createOscillator) return synthSuspense;
+      const osc = ctx.createOscillator(), lfo = ctx.createOscillator();
+      const lfoGain = ctx.createGain(), gain = ctx.createGain();
+      osc.type = 'sine'; osc.frequency.value = 54;
+      lfo.type = 'sine'; lfo.frequency.value = 1.1;
+      lfoGain.gain.value = .06;
+      gain.gain.value = 0;
+      lfo.connect(lfoGain); lfoGain.connect(gain.gain);
+      osc.connect(gain); gain.connect(world);
+      osc.start(); lfo.start();
+      synthSuspense = { osc, lfo, gain };
+      return synthSuspense;
+    }
+
+    function ambienceState(opts) {
+      if (!ctx) return;
+      const t = ctx.currentTime;
+      const nextIndoor = !!opts.indoor;
+      if (nextIndoor !== indoor) { indoor = nextIndoor; updateGains(); }
+      const rainLvl = ready() && ambience > 0 ? clamp(opts.rain || 0, 0, 1) * .22 : 0;
+      if (rainLvl > .003 || synthRain) {
+        const r = ensureSynthRain();
+        if (r) r.gain.gain.setTargetAtTime(rainLvl, t, .25);
+      }
+      const nightLvl = ready() && ambience > 0 ? clamp(opts.night || 0, 0, 1) * .028 : 0;
+      if (nightLvl > .001 || synthNight) {
+        const n = ensureSynthNight();
+        if (n) n.gain.gain.setTargetAtTime(nightLvl, t, .35);
+      }
+      const suspLvl = ready() ? clamp(opts.suspense || 0, 0, 1) * .12 : 0;
+      if (suspLvl > .002 || synthSuspense) {
+        const s = ensureSynthSuspense();
+        if (s) {
+          s.gain.gain.setTargetAtTime(suspLvl, t, .22);
+          s.lfo.frequency.setTargetAtTime(1.0 + clamp(opts.suspense || 0, 0, 1) * 1.9, t, .25);
+        }
+      }
+    }
+
+    return {configure,unlock,ready,prime,shot,layer,listener,zooVoice,ambienceState,
       stats:()=>({voices:voices.size,loops:[...playing.keys()],decoded:[...library.values()].filter(v=>v.buffer).length})};
   }
 
@@ -14014,6 +14109,23 @@ const api={spec,build,wheelPose};if(typeof module!=='undefined'&&module.exports)
         link.download = 'solnechny-park-' + task.id + '.jpg';
         link.textContent = 'Скачать фото';
         item.append(img,link);
+        if (navigator.share) {
+          const shareBtn = document.createElement('button');
+          shareBtn.type = 'button';
+          shareBtn.textContent = 'Поделиться';
+          shareBtn.addEventListener('click', async () => {
+            try {
+              const blob = await (await fetch(src)).blob();
+              const file = new File([blob], 'solnechny-park-' + task.id + '.jpg', { type: 'image/jpeg' });
+              if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                await navigator.share({ title: 'Солнечный остров · ' + task.title, files: [file] });
+              } else {
+                await navigator.share({ title: 'Солнечный остров · ' + task.title, url: location.href });
+              }
+            } catch (_) { /* cancelled */ }
+          });
+          item.append(shareBtn);
+        }
         return item;
       }));
       game.clearInput();
@@ -19157,6 +19269,23 @@ if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Park
     parkAudio.layer('bike',pedaling*.27,0,.75+pedaling*.45);
     parkAudio.layer('wake',wake*.28,0,.78+wake*.32);
     parkAudio.layer('ride',ride);
+    var isRain = state.weather === 'rain' ? 1 : 0;
+    var nightAmt = state.night ? 1 : Math.max(0, (sceneEvening.dusk - .35) / .65);
+    var suspense = 0;
+    if (active && game.mode === 'survival' && survival && !survival.state.over) {
+      var nearestEnemy = 28;
+      survival.state.enemies.forEach(function (e) {
+        var d = Math.hypot(e.x - car.x, e.z - car.z);
+        if (d < nearestEnemy) nearestEnemy = d;
+      });
+      suspense = Math.max(.18, Math.min(1, 1 - nearestEnemy / 26));
+    }
+    parkAudio.ambienceState?.({
+      indoor: active && mode === 'cafe',
+      rain: active ? isRain : 0,
+      night: natural ? nightAmt : 0,
+      suspense: suspense
+    });
   }
 
   // ---------------------------------------------------------------- draw ---
@@ -21663,6 +21792,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Park
       return;
     }
     if (e.code === 'KeyV') cam.top = !cam.top;
+    if (e.code === 'KeyM' && !e.repeat) toggleParkMap();
     if (e.code === 'KeyH') togglePanel();
     if (e.code === 'KeyB' && !e.repeat) triggerHonk();
     if (e.code === 'KeyG' && !e.repeat) feedNearbyBirds();
@@ -21689,6 +21819,110 @@ if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Park
     b.addEventListener('pointercancel', off);
     b.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   });
+
+  // Unified analog touch joystick for walking & vehicle modes.
+  (function setupWalkStick() {
+    var el = $('walkStick');
+    if (!el) return;
+    var ptr = null;
+    function updateStick(e) {
+      if (!ptr || e.pointerId !== ptr.id) return;
+      var dx = e.clientX - ptr.x, dy = e.clientY - ptr.y;
+      var dist = Math.hypot(dx, dy), r = ptr.r, scale = Math.min(1, r / (dist || 1));
+      el.style.setProperty('--ws-x', (dx * scale).toFixed(1) + 'px');
+      el.style.setProperty('--ws-y', (dy * scale).toFixed(1) + 'px');
+      var nx = dx / r, ny = dy / r, dead = .22;
+      manualKeys.up = ny < -dead;
+      manualKeys.down = ny > dead;
+      manualKeys.left = nx < -dead;
+      manualKeys.right = nx > dead;
+      var sprint = ny < -.82 && dist >= r * .88;
+      manualKeys.turbo = sprint;
+      el.classList.toggle('sprint', sprint);
+    }
+    function endStick(e) {
+      if (!ptr || (e && e.pointerId !== ptr.id)) return;
+      ptr = null;
+      el.classList.remove('sprint');
+      el.style.removeProperty('--ws-x'); el.style.removeProperty('--ws-y');
+      manualKeys.up = manualKeys.down = manualKeys.left = manualKeys.right = manualKeys.turbo = false;
+    }
+    el.addEventListener('pointerdown', function (e) {
+      if (ptr || e.button !== 0) return;
+      e.preventDefault();
+      var box = el.getBoundingClientRect();
+      ptr = { id: e.pointerId, x: box.left + box.width / 2, y: box.top + box.height / 2, r: box.width * .36 };
+      try { el.setPointerCapture(e.pointerId); } catch (_) {}
+      updateStick(e);
+    });
+    el.addEventListener('pointermove', updateStick);
+    el.addEventListener('pointerup', endStick);
+    el.addEventListener('pointercancel', endStick);
+    el.addEventListener('lostpointercapture', endStick);
+  })();
+
+  // Interactive expandable park map dialog (click minimap or press M).
+  var mapPins = [];
+  function drawParkMapModal() {
+    var cv = $('parkMapCanvas');
+    if (!cv || !park || !mapCanvas) return;
+    var ctx = cv.getContext('2d'), W = cv.width, H = cv.height;
+    ctx.fillStyle = '#0c120e'; ctx.fillRect(0, 0, W, H);
+    var worldW = park.w * park.mpp, worldH = park.h * park.mpp;
+    var scale = Math.min((W - 20) / worldW, (H - 20) / worldH);
+    var ox = (W - worldW * scale) / 2, oy = (H - worldH * scale) / 2;
+    var toX = function (x) { return ox + (x - park.x0) * scale; };
+    var toY = function (z) { return oy + (z - park.z0) * scale; };
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(mapCanvas, ox, oy, worldW * scale, worldH * scale);
+    mapPins = [];
+    if (outing) {
+      outing.destinations().forEach(function (t) {
+        if (t.venue) return;
+        var px = toX(t.x), py = toY(t.z);
+        mapPins.push({ id: t.id, name: t.name, px: px, py: py });
+        ctx.fillStyle = '#111912'; ctx.beginPath(); ctx.arc(px, py, 6.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = t.color || '#f4d082'; ctx.beginPath(); ctx.arc(px, py, 4.5, 0, Math.PI * 2); ctx.fill();
+        ctx.font = '11px ui-monospace, Menlo, monospace';
+        ctx.fillStyle = '#0a0f0a'; ctx.fillText(t.name, px + 9, py + 4);
+        ctx.fillStyle = '#f5eedc'; ctx.fillText(t.name, px + 8, py + 3);
+      });
+    }
+    var ux = toX(car.x), uy = toY(car.z);
+    ctx.fillStyle = '#ff5040'; ctx.beginPath(); ctx.arc(ux, uy, 6, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.lineWidth = 1;
+  }
+  function toggleParkMap() {
+    var dlg = $('parkMapDialog');
+    if (!dlg || !park) return;
+    if (dlg.open) { dlg.close(); return; }
+    if (!inPark() || game.mode === 'survival') return;
+    clearKeys();
+    drawParkMapModal();
+    dlg.showModal();
+  }
+  if ($('mini')) $('mini').addEventListener('click', toggleParkMap);
+  if ($('parkMapCanvas')) $('parkMapCanvas').addEventListener('click', function (e) {
+    var cv = $('parkMapCanvas'), rect = cv.getBoundingClientRect();
+    var sx = (e.clientX - rect.left) * (cv.width / rect.width);
+    var sy = (e.clientY - rect.top) * (cv.height / rect.height);
+    var hit = mapPins.find(function (p) { return Math.hypot(p.px - sx, p.py - sy) < 22; });
+    if (!hit) return;
+    var sel = $('outingPlaces');
+    if (sel) {
+      sel.value = hit.id;
+      sel.dispatchEvent(new Event('change'));
+    }
+    if (outing) {
+      outing.state.message = 'Маршрут: ' + hit.name;
+      outing.state.messageTime = 2.4;
+    }
+    $('parkMapDialog').close();
+  });
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    navigator.serviceWorker.register('sw.js').catch(function () {});
+  }
 
   function combatLookGain() {
     return state.aimSensitivity/100*(combatPrecision() ? .57 : 1);

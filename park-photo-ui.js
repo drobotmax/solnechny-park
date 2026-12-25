@@ -170,6 +170,23 @@
         link.download = 'solnechny-park-' + task.id + '.jpg';
         link.textContent = 'Скачать фото';
         item.append(img,link);
+        if (navigator.share) {
+          const shareBtn = document.createElement('button');
+          shareBtn.type = 'button';
+          shareBtn.textContent = 'Поделиться';
+          shareBtn.addEventListener('click', async () => {
+            try {
+              const blob = await (await fetch(src)).blob();
+              const file = new File([blob], 'solnechny-park-' + task.id + '.jpg', { type: 'image/jpeg' });
+              if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                await navigator.share({ title: 'Солнечный остров · ' + task.title, files: [file] });
+              } else {
+                await navigator.share({ title: 'Солнечный остров · ' + task.title, url: location.href });
+              }
+            } catch (_) { /* cancelled */ }
+          });
+          item.append(shareBtn);
+        }
         return item;
       }));
       game.clearInput();

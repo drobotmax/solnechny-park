@@ -3119,6 +3119,23 @@
     parkAudio.layer('bike',pedaling*.27,0,.75+pedaling*.45);
     parkAudio.layer('wake',wake*.28,0,.78+wake*.32);
     parkAudio.layer('ride',ride);
+    var isRain = state.weather === 'rain' ? 1 : 0;
+    var nightAmt = state.night ? 1 : Math.max(0, (sceneEvening.dusk - .35) / .65);
+    var suspense = 0;
+    if (active && game.mode === 'survival' && survival && !survival.state.over) {
+      var nearestEnemy = 28;
+      survival.state.enemies.forEach(function (e) {
+        var d = Math.hypot(e.x - car.x, e.z - car.z);
+        if (d < nearestEnemy) nearestEnemy = d;
+      });
+      suspense = Math.max(.18, Math.min(1, 1 - nearestEnemy / 26));
+    }
+    parkAudio.ambienceState?.({
+      indoor: active && mode === 'cafe',
+      rain: active ? isRain : 0,
+      night: natural ? nightAmt : 0,
+      suspense: suspense
+    });
   }
 
   // ---------------------------------------------------------------- draw ---
@@ -5625,6 +5642,7 @@
       return;
     }
     if (e.code === 'KeyV') cam.top = !cam.top;
+    if (e.code === 'KeyM' && !e.repeat) toggleParkMap();
     if (e.code === 'KeyH') togglePanel();
     if (e.code === 'KeyB' && !e.repeat) triggerHonk();
     if (e.code === 'KeyG' && !e.repeat) feedNearbyBirds();
@@ -5651,6 +5669,110 @@
     b.addEventListener('pointercancel', off);
     b.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   });
+
+  // Unified analog touch joystick for walking & vehicle modes.
+  (function setupWalkStick() {
+    var el = $('walkStick');
+    if (!el) return;
+    var ptr = null;
+    function updateStick(e) {
+      if (!ptr || e.pointerId !== ptr.id) return;
+      var dx = e.clientX - ptr.x, dy = e.clientY - ptr.y;
+      var dist = Math.hypot(dx, dy), r = ptr.r, scale = Math.min(1, r / (dist || 1));
+      el.style.setProperty('--ws-x', (dx * scale).toFixed(1) + 'px');
+      el.style.setProperty('--ws-y', (dy * scale).toFixed(1) + 'px');
+      var nx = dx / r, ny = dy / r, dead = .22;
+      manualKeys.up = ny < -dead;
+      manualKeys.down = ny > dead;
+      manualKeys.left = nx < -dead;
+      manualKeys.right = nx > dead;
+      var sprint = ny < -.82 && dist >= r * .88;
+      manualKeys.turbo = sprint;
+      el.classList.toggle('sprint', sprint);
+    }
+    function endStick(e) {
+      if (!ptr || (e && e.pointerId !== ptr.id)) return;
+      ptr = null;
+      el.classList.remove('sprint');
+      el.style.removeProperty('--ws-x'); el.style.removeProperty('--ws-y');
+      manualKeys.up = manualKeys.down = manualKeys.left = manualKeys.right = manualKeys.turbo = false;
+    }
+    el.addEventListener('pointerdown', function (e) {
+      if (ptr || e.button !== 0) return;
+      e.preventDefault();
+      var box = el.getBoundingClientRect();
+      ptr = { id: e.pointerId, x: box.left + box.width / 2, y: box.top + box.height / 2, r: box.width * .36 };
+      try { el.setPointerCapture(e.pointerId); } catch (_) {}
+      updateStick(e);
+    });
+    el.addEventListener('pointermove', updateStick);
+    el.addEventListener('pointerup', endStick);
+    el.addEventListener('pointercancel', endStick);
+    el.addEventListener('lostpointercapture', endStick);
+  })();
+
+  // Interactive expandable park map dialog (click minimap or press M).
+  var mapPins = [];
+  function drawParkMapModal() {
+    var cv = $('parkMapCanvas');
+    if (!cv || !park || !mapCanvas) return;
+    var ctx = cv.getContext('2d'), W = cv.width, H = cv.height;
+    ctx.fillStyle = '#0c120e'; ctx.fillRect(0, 0, W, H);
+    var worldW = park.w * park.mpp, worldH = park.h * park.mpp;
+    var scale = Math.min((W - 20) / worldW, (H - 20) / worldH);
+    var ox = (W - worldW * scale) / 2, oy = (H - worldH * scale) / 2;
+    var toX = function (x) { return ox + (x - park.x0) * scale; };
+    var toY = function (z) { return oy + (z - park.z0) * scale; };
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(mapCanvas, ox, oy, worldW * scale, worldH * scale);
+    mapPins = [];
+    if (outing) {
+      outing.destinations().forEach(function (t) {
+        if (t.venue) return;
+        var px = toX(t.x), py = toY(t.z);
+        mapPins.push({ id: t.id, name: t.name, px: px, py: py });
+        ctx.fillStyle = '#111912'; ctx.beginPath(); ctx.arc(px, py, 6.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = t.color || '#f4d082'; ctx.beginPath(); ctx.arc(px, py, 4.5, 0, Math.PI * 2); ctx.fill();
+        ctx.font = '11px ui-monospace, Menlo, monospace';
+        ctx.fillStyle = '#0a0f0a'; ctx.fillText(t.name, px + 9, py + 4);
+        ctx.fillStyle = '#f5eedc'; ctx.fillText(t.name, px + 8, py + 3);
+      });
+    }
+    var ux = toX(car.x), uy = toY(car.z);
+    ctx.fillStyle = '#ff5040'; ctx.beginPath(); ctx.arc(ux, uy, 6, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.lineWidth = 1;
+  }
+  function toggleParkMap() {
+    var dlg = $('parkMapDialog');
+    if (!dlg || !park) return;
+    if (dlg.open) { dlg.close(); return; }
+    if (!inPark() || game.mode === 'survival') return;
+    clearKeys();
+    drawParkMapModal();
+    dlg.showModal();
+  }
+  if ($('mini')) $('mini').addEventListener('click', toggleParkMap);
+  if ($('parkMapCanvas')) $('parkMapCanvas').addEventListener('click', function (e) {
+    var cv = $('parkMapCanvas'), rect = cv.getBoundingClientRect();
+    var sx = (e.clientX - rect.left) * (cv.width / rect.width);
+    var sy = (e.clientY - rect.top) * (cv.height / rect.height);
+    var hit = mapPins.find(function (p) { return Math.hypot(p.px - sx, p.py - sy) < 22; });
+    if (!hit) return;
+    var sel = $('outingPlaces');
+    if (sel) {
+      sel.value = hit.id;
+      sel.dispatchEvent(new Event('change'));
+    }
+    if (outing) {
+      outing.state.message = 'Маршрут: ' + hit.name;
+      outing.state.messageTime = 2.4;
+    }
+    $('parkMapDialog').close();
+  });
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    navigator.serviceWorker.register('sw.js').catch(function () {});
+  }
 
   function combatLookGain() {
     return state.aimSensitivity/100*(combatPrecision() ? .57 : 1);

@@ -1,0 +1,10 @@
+{
+  "name": "Солнечный остров · Краснодар",
+  "short_name": "Солнечный остров",
+  "start_url": "park.html",
+  "display": "standalone",
+  "background_color": "#0a0a0a",
+  "theme_color": "#161c17",
+  "lang": "ru",
+  "description": "Интерактивная 3D-прогулка по парку Солнечный остров в Краснодаре"
+}
