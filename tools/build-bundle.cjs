@@ -85,34 +85,55 @@ const SCRIPTS = [
   'park.js',
 ];
 
-function concat(files, filename) {
+function concat(files, filename, checkOnly) {
   const parts = files.map((file) => {
     const src = fs.readFileSync(file, 'utf8');
     return `// === ${file} ===\n${src.trimEnd()}\n;`;
   });
-  const code = parts.join('\n');
+  const raw = parts.join('\n');
+  let code = raw;
+  let minified = false;
+  try {
+    const esbuild = require('esbuild');
+    code = esbuild.transformSync(raw, {
+      loader: 'js',
+      minify: true,
+      target: 'es2020',
+      legalComments: 'none',
+    }).code;
+    minified = true;
+  } catch (err) {
+    if (checkOnly) throw err;
+  }
   new vm.Script(code, { filename });
   const hash = crypto.createHash('sha256').update(code).digest('hex').slice(0, 10);
-  fs.writeFileSync(filename, code);
-  return { filename, files: files.length, bytes: Buffer.byteLength(code), hash };
+  if (!checkOnly) fs.writeFileSync(filename, code);
+  return {
+    filename,
+    files: files.length,
+    rawBytes: Buffer.byteLength(raw),
+    bytes: Buffer.byteLength(code),
+    minified,
+    hash,
+  };
 }
 
-const main = concat(SCRIPTS, 'park.bundle.js');
+const checkOnly = process.argv.includes('--check');
+const main = concat(SCRIPTS, 'park.bundle.js', checkOnly);
 
 const htmlPath = 'park.html';
 let html = fs.readFileSync(htmlPath, 'utf8');
 const tagRe = /<script src="park\.bundle\.js(\?v=[a-z0-9-]+)?"><\/script>/;
-if (tagRe.test(html)) {
-  const updated = html.replace(tagRe, `<script src="park.bundle.js?v=${main.hash}"></script>`);
-  if (updated !== html) fs.writeFileSync(htmlPath, updated);
-}
-
-if (process.argv.includes('--check')) {
+if (checkOnly) {
   const expected = `<script src="park.bundle.js?v=${main.hash}"></script>`;
-  if (!fs.readFileSync(htmlPath, 'utf8').includes(expected)) {
-    console.error('park.html bundle tag mismatch');
+  const diskHash = crypto.createHash('sha256').update(fs.readFileSync('park.bundle.js', 'utf8')).digest('hex').slice(0, 10);
+  if (!html.includes(expected) || diskHash !== main.hash) {
+    console.error('park.bundle.js or park.html is out of date. Run: npm run build:bundle');
     process.exit(1);
   }
+} else if (tagRe.test(html)) {
+  const updated = html.replace(tagRe, `<script src="park.bundle.js?v=${main.hash}"></script>`);
+  if (updated !== html) fs.writeFileSync(htmlPath, updated);
 }
 
 console.log(JSON.stringify({ main }, null, 2));
