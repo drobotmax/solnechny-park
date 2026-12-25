@@ -19641,8 +19641,10 @@ if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Park
       castPart(ferris.wheel, mat4mul(yawMat(ferris.yaw, ferris.x, ferris.hub, ferris.z), rollMat(phase)), ferris.wheel.n);
     }
     if (trainMeshes && avenueTrain) {
+      var trainKeys = ['engine', 'blue', 'yellow', 'red'];
       avenueTrain.units.forEach(function (unit, i) {
-        if (inBox(unit.x, unit.z, 4)) castPart(trainMeshes[i], yawMat(unit.heading, unit.x, 0, unit.z), trainMeshes[i].n);
+        var tm = trainMeshes[trainKeys[i]];
+        if (tm && inBox(unit.x, unit.z, 4)) castPart(tm, yawMat(unit.heading, unit.x, 0, unit.z), tm.n);
       });
     }
     if (!calibrationMode && walkingMode && !infectedWorld) {
