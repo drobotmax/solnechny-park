@@ -4780,18 +4780,20 @@ if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Park
       for (const other of nearby) {
         const a=other.pose.x-pose.x, b=other.pose.z-pose.z;
         const ahead=a*fx+b*fz, side=b*fx-a*fz;
-        if (ahead<-.43 || ahead>1.8 || Math.abs(side)>1) continue;
+        const fastPlayer=other.player && ((player?.speed||0)>2.0 || (player?.honk||0)>0);
+        const lookRange=fastPlayer ? 4.4 : 1.8, sideRange=fastPlayer ? 1.55 : 1;
+        if (ahead<-.43 || ahead>lookRange || Math.abs(side)>sideRange) continue;
         const facing=(Math.sin(other.pose.heading)*fx-Math.cos(other.pose.heading)*fz);
         if (!other.player && ahead>.35 && facing>.65) {
           if (Math.abs(side)<.48) pace=Math.min(pace,clamp((ahead-.4)/.65,.45,1));
           continue;
         }
-        const strength=clamp((1.8-ahead)/1.2,0,1)*clamp((1-Math.abs(side))/.5,0,1);
+        const strength=clamp((lookRange-ahead)/(fastPlayer?2.8:1.2),0,1)*clamp((sideRange-Math.abs(side))/(fastPlayer?.55:.5),0,1);
         // The separation needed to pass may exceed the remaining space on
         // the walker's right when someone is already standing in that lane.
         const sideOfRoute=side+sign*across;
         const preferred=(other.player ? sideOfRoute>.15 : side>.18) ? -1 : 1;
-        lateral+=preferred*strength*1.55;
+        lateral+=preferred*strength*(fastPlayer ? 2.35 : 1.55);
       }
       lateral=clamp(lateral,-1.8,1.8);
 
@@ -4928,7 +4930,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Park
       }));
       Object.assign(state,{wave:0,wait:6,left:0,health,score:0,time:0,shield:0,impact:0,rest:null,
         weapon:'pistol',ammo,cooldown:0,reloading:0,equip:0,windup:0,shot:null,hit:0,down:false,
-        enemies:[],fallen:[],over:false});
+        enemies:[],fallen:[],pickups:[],particles:[],banner:'',bannerTime:0,over:false});
       angle=0;
     }
     begin();
@@ -4975,6 +4977,20 @@ if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Park
       return true;
     }
 
+    function spawnPickup(actor, forcedKind) {
+      if (state.pickups.length >= 3) return;
+      const kind = forcedKind || (state.health < health && state.pickups.every(p => p.kind !== 'medkit') ? 'medkit' : 'ammo');
+      for (let attempt = 0; attempt < 24; attempt++) {
+        angle = (angle + 2.3999632297) % TAU;
+        const ring = 9.5 + (attempt % 4) * 3.1;
+        const x = actor.x + Math.sin(angle) * ring, z = actor.z - Math.cos(angle) * ring;
+        const surface = world.surface(x, z);
+        if (world.blocked(x, z, .45) || !surface || surface === 10) continue;
+        state.pickups.push({ kind, x, z, age: 0 });
+        break;
+      }
+    }
+
     function spawn(actor) {
       const wave=++state.wave, size=Math.min(18,5+wave*2);
       state.rest=null;
@@ -4993,6 +5009,25 @@ if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Park
           break;
         }
       }
+      if (wave % 3 === 0) {
+        for (let attempt = 0; attempt < 36; attempt++) {
+          angle = (angle + 2.3999632297) % TAU;
+          const ring = 15.5 + (attempt % 4) * 2.5;
+          const x = actor.x + Math.sin(angle) * ring, z = actor.z - Math.cos(angle) * ring;
+          const surface = world.surface(x, z);
+          if (world.blocked(x, z, .58) || !surface || surface === 10) continue;
+          const bossHp = 280 + wave * 25;
+          state.enemies.push({
+            kind: 'visitor', boss: true, pace: 1.32 + Math.min(.45, wave * .04), points: 300,
+            radius: .58, maxHp: bossHp, hp: bossHp, body: [1.18, .48, 1.15, .40],
+            x, z, heading: angle + Math.PI, travel: 0, vx: 0, vz: 0, stagger: 0
+          });
+          state.banner = 'Волна ' + wave + ': Вожак!';
+          state.bannerTime = 4.2;
+          break;
+        }
+      }
+      spawnPickup(actor);
       if (!state.enemies.length) state.wait=1.2;
     }
 
@@ -5036,16 +5071,33 @@ if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Park
     }
 
     function hurt(enemy,damage,dx,dz,push) {
-      const length=Math.hypot(dx,dz)||1, speed=push/length;
+      const length=Math.hypot(dx,dz)||1, speed=(enemy.boss ? push * .42 : push)/length;
       enemy.hp=Math.max(0,enemy.hp-damage);
       enemy.vx=dx*speed;
       enemy.vz=dz*speed;
-      enemy.stagger=.15+push*.023;
+      enemy.stagger=(enemy.boss ? .08 : .15)+push*(enemy.boss ? .01 : .023);
       state.hit=.18;
+      const py = heightAt(enemy) + enemy.body[0] * .75;
+      for (let p = 0; p < 3; p++) {
+        const a = (state.time * 13 + p * 2.1 + enemy.x) % TAU;
+        state.particles.push({
+          x: enemy.x, y: py, z: enemy.z,
+          vx: Math.sin(a) * 1.9 + dx / length * 1.4,
+          vy: 1.5 + (p % 2) * 1.1,
+          vz: Math.cos(a) * 1.9 + dz / length * 1.4,
+          age: 0
+        });
+      }
+      if (state.particles.length > 42) state.particles.splice(0, state.particles.length - 42);
       if (enemy.hp>0) return;
       state.score+=enemy.points;
       state.down=true;
       state.enemies.splice(state.enemies.indexOf(enemy),1);
+      if (enemy.boss) {
+        state.pickups.push({ kind: state.health < health ? 'medkit' : 'ammo', x: enemy.x, z: enemy.z, age: 0 });
+        state.banner = 'Вожак повержен · +300';
+        state.bannerTime = 3.2;
+      }
       const lift=enemy.kind==='bird'?birdLift(enemy,state.time):.03;
       state.fallen.push({...enemy,lift,vy:.72+push*.21,fall:0,age:0,resting:false,
         tumble:(enemy.travel%1<.5?-1:1)});
@@ -5208,6 +5260,31 @@ if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Park
         if (state.over) break;
       }
       updateFallen(dt);
+      state.bannerTime = Math.max(0, state.bannerTime - dt);
+      state.particles = state.particles.filter(p => {
+        p.age += dt;
+        if (p.age > .65) return false;
+        p.vy -= 9.5 * dt;
+        p.x += p.vx * dt; p.y = Math.max(terrain(p.x, p.z) + .03, p.y + p.vy * dt); p.z += p.vz * dt;
+        return true;
+      });
+      state.pickups = state.pickups.filter(item => {
+        item.age += dt;
+        if (item.age > 45) return false;
+        if (Math.hypot(item.x - actor.x, item.z - actor.z) > 1.45) return true;
+        if (item.kind === 'medkit' && state.health < health) {
+          state.health = Math.min(health, state.health + 1);
+          state.banner = 'Аптечка · здоровье +1';
+        } else {
+          state.ammo.pistol.reserve = Math.min(weapons.pistol.supply, state.ammo.pistol.reserve + 10);
+          state.ammo.shotgun.reserve = Math.min(weapons.shotgun.supply, state.ammo.shotgun.reserve + 4);
+          state.score += 40;
+          state.banner = 'Боезапас · патроны +40 очк.';
+        }
+        state.bannerTime = 2.8;
+        world.signal?.('coin', { volume: .72 });
+        return false;
+      });
     }
 
     function cancelAttack() {
@@ -5681,6 +5758,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Park
     const raceCart = {...Challenges.grid,kind:'cart',model:'carRed',radius:CART_RADIUS,axle:CART_AXLE,travel:0,steer:0};
     const state = { mode: 'walk', money: 600, caught: 0, hotDogs: 0, angle: 0, rideTime: 0, requestStop: false,
       fishTime: 0, biteAt: 0, snackTime: 0, snack:null, message: '', messageTime: 0,
+      gear: { proRod: false, pass: false }, bestFish: null,
       gaitPhase:0, sprinting:false, exhausted:false, skating:false, skateLean:0, skatePaved:false,
       cart, carts, bike, scooters, roadCars, vessels, vehicle:null, guard, chase, delivery, angling, hunt, race, raceCart, photo, visit };
     let walkVX = 0, walkVZ = 0;
@@ -5892,7 +5970,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Park
       Object.assign(guard,guardStart,{travel:0,speed:0});
       Object.assign(chase,{active:false,lead:0,remaining:0,wins:0});
       Object.assign(state, { money: 600, caught: 0, hotDogs: 0, angle: 0, rideTime: 0, requestStop: false,
-        gaitPhase:0, exhausted:false,
+        gaitPhase:0, exhausted:false, gear: { proRod: false, pass: false }, bestFish: null,
         fishTime: 0, biteAt: 0, snackTime: 0, snack:null, message: '', messageTime: 0 });
       Object.assign(train, Train.make(stops[0]), { stopIndex: 0, dwell: 34 });
       change('walk', start);
@@ -6228,7 +6306,8 @@ if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Park
     }
 
     function enterVenue(site) {
-      if (site.price && !pay(site.price)) return;
+      const freePass = state.gear.pass && site.type !== 'cafe' && site.type !== 'gallery';
+      if (site.price && !freePass && !pay(site.price)) return;
       Object.assign(visit,{site,time:0,score:0,lastHit:-1,won:false});
       const mode = site.type==='cafe' ? 'cafe' : site.type==='gallery' ? 'gallery' : 'attraction';
       change(mode,site.gate);
@@ -6290,8 +6369,9 @@ if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Park
 
     function waitForBite() {
       state.fishTime = 0;
-      state.biteAt = 2.3 + Math.random() * 2.5;
-      say('Жди поклёвки');
+      const mult = state.gear.proRod ? .65 : 1;
+      state.biteAt = (2.3 + Math.random() * 2.5) * mult;
+      say(state.gear.proRod ? 'Жди поклёвки (спиннинг)' : 'Жди поклёвки');
     }
 
     function linePrompt() {
@@ -6300,13 +6380,34 @@ if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Park
         : {id:'stow-line', label:'Смотать леску'};
     }
 
+    const FISH_SPECIES = [
+      { name: 'Карась', w: .45 }, { name: 'Плотва', w: .35 }, { name: 'Окунь', w: .62 },
+      { name: 'Сазан', w: 1.85 }, { name: 'Щука', w: 2.35 }, { name: 'Сом', w: 3.40 }
+    ];
     function catchFish(reward) {
-      const fish = ['Карась', 'Плотва', 'Окунь'][state.caught % 3];
+      const pool = state.gear.proRod ? FISH_SPECIES : FISH_SPECIES.slice(0, 3);
+      const pick = pool[state.caught % pool.length];
+      const weight = +(pick.w * (.85 + ((state.caught * 37) % 10) * .04)).toFixed(2);
+      const payout = state.gear.proRod ? Math.round(reward * 1.4) : reward;
       state.caught++;
-      state.money += reward;
-      say(fish + ' · улов +' + reward + ' ₽');
+      state.money += payout;
+      if (!state.bestFish || weight > state.bestFish.weight) state.bestFish = { name: pick.name, weight };
+      say(pick.name + ' (' + weight.toFixed(1).replace('.', ',') + ' кг) · +' + payout + ' ₽');
       completeRouteStep('fish');
       world.playSound?.('splash');
+    }
+
+    const UPGRADES = {
+      proRod: { title: 'Спиннинг', price: 250, note: 'Быстрее клёв и улов +40%' },
+      pass: { title: 'Абонемент дня', price: 350, note: 'Бесплатный паровозик и аттракционы' }
+    };
+    function buyUpgrade(id) {
+      const item = UPGRADES[id];
+      if (!item || state.gear[id] || !pay(item.price)) return false;
+      state.gear[id] = true;
+      world.playSound?.('coin');
+      say(item.title + ' куплен · ' + item.note);
+      return true;
     }
 
     function stowWaterLine() {
@@ -6330,8 +6431,8 @@ if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Park
       const previous=state.fishTime;
       state.fishTime += dt;
       if(pulling&&Math.floor(previous*2.4)!==Math.floor(state.fishTime*2.4)) world.playSound?.('reel');
-      angling.tension = Math.max(0,angling.tension + (pulling ? .34 : -.52) * dt);
-      angling.progress = Math.max(0,angling.progress + (pulling ? .33 : -.04) * dt);
+      angling.tension = Math.max(0,angling.tension + (pulling ? (state.gear.proRod ? .25 : .34) : -.52) * dt);
+      angling.progress = Math.max(0,angling.progress + (pulling ? (state.gear.proRod ? .40 : .33) : -.04) * dt);
       if (angling.tension >= 1 || state.fishTime >= REEL_LIMIT) {
         const snapped = angling.tension >= 1;
         stowWaterLine();
@@ -6702,14 +6803,14 @@ if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Park
           say(action.visitor);
           break;
         case 'train':
-          if (pay(TRAIN_TICKET)) {
+          if (state.gear.pass || pay(TRAIN_TICKET)) {
             change('train', train.units[1]);
             syncSeat();
             world.playSound?.('board');
           }
           break;
         case 'carousel':
-          if (pay(RIDE_TICKET)) {
+          if (state.gear.pass || pay(RIDE_TICKET)) {
             state.angle = state.rideTime = 0;
             change('carousel', { ...rideGate, heading: 0 });
             syncSeat();
@@ -6825,7 +6926,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Park
       walkBlocked, cartBlocked, waterBlocked, trafficFootprint, trainStations, ride, rideGate, cast, bobber,
       route, routeStep, startRoute, routeLength:routeSteps.length,
       trackDelivery, cancelDelivery, deliveryStep, challengeStep, challengeControl, challengeAction, sailingGoal, stopWalking,
-      photoTask, openPhotoCamera, recordPhoto, orderDish, galleryTarget, hitGallery, exitVenue,
+      photoTask, openPhotoCamera, recordPhoto, orderDish, buyUpgrade, upgrades: UPGRADES, galleryTarget, hitGallery, exitVenue,
       checkpointVehicle, checkpointFallback, restoreCheckpointVehicle, restoreCheckpointWalk };
   }
 
@@ -13957,7 +14058,18 @@ const api={spec,build,wheelPose};if(typeof module!=='undefined'&&module.exports)
       button.addEventListener('click',()=>game.outing().orderDish(dish.id));
       return button;
     });
-    dishList.append(...dishes);
+    const upgradeSpecs=[
+      {id:'proRod',title:'Спиннинг',price:250},
+      {id:'pass',title:'Абонемент дня',price:350}
+    ];
+    const upgradeButtons=upgradeSpecs.map(spec=>{
+      const button=document.createElement('button');
+      button.type='button';
+      button.textContent=spec.title+' · '+spec.price+' ₽';
+      button.addEventListener('click',()=>game.outing().buyUpgrade?.(spec.id));
+      return button;
+    });
+    dishList.append(...dishes,...upgradeButtons);
     const plates=Array.from({length:6},(_,i)=>{
       const button=document.createElement('button');
       button.type='button';
@@ -14076,7 +14188,14 @@ const api={spec,build,wheelPose};if(typeof module!=='undefined'&&module.exports)
         : remaining ? 'Поездка · '+remaining+' с' : 'Поездка завершена');
       set(get('venueNotice'),state.messageTime>0 ? state.message : '');
       dishList.hidden=!cafe;
-      if (cafe) dishes.forEach((button,i)=>{button.disabled=!!state.snackTime || state.money<ParkVenues.dishes[i].price;});
+      if (cafe) {
+        dishes.forEach((button,i)=>{button.disabled=!!state.snackTime || state.money<ParkVenues.dishes[i].price;});
+        upgradeButtons.forEach((button,i)=>{
+          const spec=upgradeSpecs[i], owned=!!state.gear?.[spec.id];
+          set(button, owned ? spec.title+' · куплено' : spec.title+' · '+spec.price+' ₽');
+          button.disabled=owned || state.money<spec.price;
+        });
+      }
     }
 
     function place(button,point) {
@@ -14146,7 +14265,7 @@ const api={spec,build,wheelPose};if(typeof module!=='undefined'&&module.exports)
         reload.disabled=!!state.reloading || state.equip>0 || ammo.rounds>=spec.capacity || !ammo.reserve;
         if (state.reloading) reloadBar.value=1-state.reloading/spec.reload;
       }
-      set(reloadNote,state.reloading ? 'Перезарядка' : !ammo ? 'Ближний бой' : !ammo.rounds ? 'Нет патронов' : '');
+      set(reloadNote,state.bannerTime>0 ? state.banner : state.reloading ? 'Перезарядка' : !ammo ? 'Ближний бой' : !ammo.rounds ? 'Нет патронов' : '');
       set(fire.firstElementChild,ammo ? 'Огонь' : 'Удар');
     }
 
@@ -19456,6 +19575,18 @@ if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Park
       dynLightsCol.set([1.8, 1.25, .62, flashT * 1.45], 0);
       dynLightCount = 1;
     }
+    if (infectedWorld && survival && survival.state.pickups) {
+      survival.state.pickups.forEach(function (pk) {
+        if (dynLightCount >= 8) return;
+        var idx = dynLightCount * 4;
+        var py = terrainHeight(pk.x, pk.z) + .55;
+        dynLightsPos[idx] = pk.x; dynLightsPos[idx + 1] = py; dynLightsPos[idx + 2] = pk.z; dynLightsPos[idx + 3] = 8.5;
+        if (pk.kind === 'medkit') { dynLightsCol[idx] = .35; dynLightsCol[idx + 1] = 1.45; dynLightsCol[idx + 2] = .55; }
+        else { dynLightsCol[idx] = 1.45; dynLightsCol[idx + 1] = 1.05; dynLightsCol[idx + 2] = .25; }
+        dynLightsCol[idx + 3] = .95 + .25 * Math.sin(time * 4 + pk.x);
+        dynLightCount++;
+      });
+    }
     if (nightGlow > .02 && worldLamps.length) {
       var best = [];
       for (var i = 0; i < worldLamps.length; i++) {
@@ -20629,6 +20760,10 @@ if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Park
         var lift=fallen?enemy.lift:enemy.kind==='bird'?ParkSurvival.birdLift(enemy,night.time):0;
         var shake=fallen?enemy.fall:Math.min(.38,enemy.stagger*1.3)-(enemy.kind==='visitor'?.061:0);
         var base=yawMat(enemy.heading,enemy.x,height+lift,enemy.z);
+        if (enemy.boss) {
+          var bs = 1.42;
+          base = mat4mul(base, [bs,0,0,0, 0,bs,0,0, 0,0,bs,0, 0,0,0,1]);
+        }
         if (fallen) base=mat4mul(base,twist(enemy.tumble*enemy.fall*.26));
         if (shake) base=mat4mul(base,pitchAt(shake,0,.035*shake,0));
         if (!fallen && enemy.stagger>.13) gl.uniform1f(M.uLight,1.08);
@@ -20655,6 +20790,23 @@ if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Park
       }
       night.enemies.forEach(function (enemy) { drawInfected(enemy,false); });
       night.fallen.forEach(function (enemy) { drawInfected(enemy,true); });
+      if (night.pickups && night.pickups.length) {
+        gl.uniform1f(M.uLight, 1.25);
+        night.pickups.forEach(function (pk) {
+          var py = ParkMeshes.terrainHeight(pk.x, pk.z) + .42 + .10 * Math.sin(night.time * 3.4 + pk.x);
+          var sc = pk.kind === 'medkit' ? 3.8 : 4.2;
+          var pm = mat4mul(yawMat(night.time * 1.6 + pk.z, pk.x, py, pk.z), [sc,0,0,0, 0,sc*.75,0,0, 0,0,sc,0, 0,0,0,1]);
+          part(outingGPU.combatChip, pm);
+        });
+        gl.uniform1f(M.uLight, state.night ? .5 : .77);
+      }
+      if (night.particles && night.particles.length) {
+        night.particles.forEach(function (pt) {
+          var ps = 1.35 * (1 - pt.age / .65);
+          var pm = mat4mul(yawMat(pt.age * 11, pt.x, pt.y, pt.z), [ps,0,0,0, 0,ps,0,0, 0,0,ps,0, 0,0,0,1]);
+          part(outingGPU.combatChip, pm);
+        });
+      }
       var shot=night.shot;
       if (shot?.age<.16) {
         shot.ends.forEach(function (end,index) {
@@ -20878,6 +21030,41 @@ if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Park
     return tiles.length>0 && tiles.every(tile=>city.stream.resident.has(tile.id));
   }
 
+  var honkTimer = 0;
+  function triggerHonk() {
+    if (!inPark() || game.mode === 'survival') return;
+    honkTimer = 1.4;
+    if (outing && outing.state.mode === 'bike') parkAudio.shot('point', { volume: .75, rate: 1.55 });
+    else parkAudio.shot('board', { volume: .65, rate: .78 });
+  }
+  function feedNearbyBirds() {
+    if (game.mode !== 'walk' || !outing || outing.state.mode !== 'walk') return;
+    var attracted = 0;
+    if (pigeons && pigeons.birds) {
+      pigeons.birds.forEach(function (b) {
+        if (b.dead) return;
+        var d = Math.hypot(b.x - car.x, b.z - car.z);
+        if (d < 18 && d > 1.2) {
+          b.heading = Math.atan2(car.x - b.x, -(car.z - b.z));
+          b.x += Math.sin(b.heading) * Math.min(1.6, d * .25);
+          b.z -= Math.cos(b.heading) * Math.min(1.6, d * .25);
+          attracted++;
+        }
+      });
+    }
+    if (mallards && mallards.birds) {
+      mallards.birds.forEach(function (b) {
+        if (b.dead) return;
+        var d = Math.hypot(b.x - car.x, b.z - car.z);
+        if (d < 22 && d > 2.2) { b.heading = Math.atan2(car.x - b.x, -(car.z - b.z)); attracted++; }
+      });
+    }
+    car.stamina = Math.min(STAMINA, car.stamina + 1.2);
+    parkAudio.shot(attracted > 0 ? 'pigeon' : 'pick', { volume: .68 });
+    outing.state.message = attracted > 0 ? 'Птицы слетелись на угощение (' + attracted + ')' : 'Крошки брошены · поблизости тихо';
+    outing.state.messageTime = 2.4;
+  }
+
   function advanceCityLife(step,walking) {
     if (!cityLife || outbreakScene()) { cityTraffic=null; return; }
     cityLifeTime+=step;
@@ -20919,7 +21106,10 @@ if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Park
         }
         else if (!photoUI.camera.open && !photoUI.album.open) physics(STEP);
         if (!surviving) {
+          honkTimer = Math.max(0, honkTimer - STEP);
           var publicWalker=walking && outing.state.mode==='walk' ? car : null;
+          var crowdActor = publicWalker ? { x: car.x, z: car.z, heading: car.heading, radius: .30, speed: Math.abs(car.v), honk: honkTimer }
+            : (walking && (outing.state.mode === 'drive' || outing.state.mode === 'bike') ? { x: car.x, z: car.z, heading: car.heading, radius: .85, speed: Math.abs(car.v), honk: honkTimer } : null);
           if (!doomMode) {
             var feedingObserver=publicWalker || (game.mode==='free' ? car : null);
             ParkZooFeeding.update(zoo,STEP,feedingObserver,function(x,z,r,fromX,fromZ){
@@ -20931,7 +21121,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Park
             visitorCrowd.watch(ParkZooFeeding.audience,
               ['approach','present','stretch','take','lower'].includes(feedingPhase),publicWalker);
           }
-          visitorCrowd.update(STEP,publicWalker);
+          visitorCrowd.update(STEP,crowdActor);
         }
         acc -= STEP;
       }
@@ -21474,6 +21664,8 @@ if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Park
     }
     if (e.code === 'KeyV') cam.top = !cam.top;
     if (e.code === 'KeyH') togglePanel();
+    if (e.code === 'KeyB' && !e.repeat) triggerHonk();
+    if (e.code === 'KeyG' && !e.repeat) feedNearbyBirds();
     if (e.code === 'KeyE' && game.mode === 'walk') {
       e.preventDefault();
       if (!e.repeat) interactOuting();

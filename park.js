@@ -3537,6 +3537,18 @@
       dynLightsCol.set([1.8, 1.25, .62, flashT * 1.45], 0);
       dynLightCount = 1;
     }
+    if (infectedWorld && survival && survival.state.pickups) {
+      survival.state.pickups.forEach(function (pk) {
+        if (dynLightCount >= 8) return;
+        var idx = dynLightCount * 4;
+        var py = terrainHeight(pk.x, pk.z) + .55;
+        dynLightsPos[idx] = pk.x; dynLightsPos[idx + 1] = py; dynLightsPos[idx + 2] = pk.z; dynLightsPos[idx + 3] = 8.5;
+        if (pk.kind === 'medkit') { dynLightsCol[idx] = .35; dynLightsCol[idx + 1] = 1.45; dynLightsCol[idx + 2] = .55; }
+        else { dynLightsCol[idx] = 1.45; dynLightsCol[idx + 1] = 1.05; dynLightsCol[idx + 2] = .25; }
+        dynLightsCol[idx + 3] = .95 + .25 * Math.sin(time * 4 + pk.x);
+        dynLightCount++;
+      });
+    }
     if (nightGlow > .02 && worldLamps.length) {
       var best = [];
       for (var i = 0; i < worldLamps.length; i++) {
@@ -4710,6 +4722,10 @@
         var lift=fallen?enemy.lift:enemy.kind==='bird'?ParkSurvival.birdLift(enemy,night.time):0;
         var shake=fallen?enemy.fall:Math.min(.38,enemy.stagger*1.3)-(enemy.kind==='visitor'?.061:0);
         var base=yawMat(enemy.heading,enemy.x,height+lift,enemy.z);
+        if (enemy.boss) {
+          var bs = 1.42;
+          base = mat4mul(base, [bs,0,0,0, 0,bs,0,0, 0,0,bs,0, 0,0,0,1]);
+        }
         if (fallen) base=mat4mul(base,twist(enemy.tumble*enemy.fall*.26));
         if (shake) base=mat4mul(base,pitchAt(shake,0,.035*shake,0));
         if (!fallen && enemy.stagger>.13) gl.uniform1f(M.uLight,1.08);
@@ -4736,6 +4752,23 @@
       }
       night.enemies.forEach(function (enemy) { drawInfected(enemy,false); });
       night.fallen.forEach(function (enemy) { drawInfected(enemy,true); });
+      if (night.pickups && night.pickups.length) {
+        gl.uniform1f(M.uLight, 1.25);
+        night.pickups.forEach(function (pk) {
+          var py = ParkMeshes.terrainHeight(pk.x, pk.z) + .42 + .10 * Math.sin(night.time * 3.4 + pk.x);
+          var sc = pk.kind === 'medkit' ? 3.8 : 4.2;
+          var pm = mat4mul(yawMat(night.time * 1.6 + pk.z, pk.x, py, pk.z), [sc,0,0,0, 0,sc*.75,0,0, 0,0,sc,0, 0,0,0,1]);
+          part(outingGPU.combatChip, pm);
+        });
+        gl.uniform1f(M.uLight, state.night ? .5 : .77);
+      }
+      if (night.particles && night.particles.length) {
+        night.particles.forEach(function (pt) {
+          var ps = 1.35 * (1 - pt.age / .65);
+          var pm = mat4mul(yawMat(pt.age * 11, pt.x, pt.y, pt.z), [ps,0,0,0, 0,ps,0,0, 0,0,ps,0, 0,0,0,1]);
+          part(outingGPU.combatChip, pm);
+        });
+      }
       var shot=night.shot;
       if (shot?.age<.16) {
         shot.ends.forEach(function (end,index) {
@@ -4959,6 +4992,41 @@
     return tiles.length>0 && tiles.every(tile=>city.stream.resident.has(tile.id));
   }
 
+  var honkTimer = 0;
+  function triggerHonk() {
+    if (!inPark() || game.mode === 'survival') return;
+    honkTimer = 1.4;
+    if (outing && outing.state.mode === 'bike') parkAudio.shot('point', { volume: .75, rate: 1.55 });
+    else parkAudio.shot('board', { volume: .65, rate: .78 });
+  }
+  function feedNearbyBirds() {
+    if (game.mode !== 'walk' || !outing || outing.state.mode !== 'walk') return;
+    var attracted = 0;
+    if (pigeons && pigeons.birds) {
+      pigeons.birds.forEach(function (b) {
+        if (b.dead) return;
+        var d = Math.hypot(b.x - car.x, b.z - car.z);
+        if (d < 18 && d > 1.2) {
+          b.heading = Math.atan2(car.x - b.x, -(car.z - b.z));
+          b.x += Math.sin(b.heading) * Math.min(1.6, d * .25);
+          b.z -= Math.cos(b.heading) * Math.min(1.6, d * .25);
+          attracted++;
+        }
+      });
+    }
+    if (mallards && mallards.birds) {
+      mallards.birds.forEach(function (b) {
+        if (b.dead) return;
+        var d = Math.hypot(b.x - car.x, b.z - car.z);
+        if (d < 22 && d > 2.2) { b.heading = Math.atan2(car.x - b.x, -(car.z - b.z)); attracted++; }
+      });
+    }
+    car.stamina = Math.min(STAMINA, car.stamina + 1.2);
+    parkAudio.shot(attracted > 0 ? 'pigeon' : 'pick', { volume: .68 });
+    outing.state.message = attracted > 0 ? 'Птицы слетелись на угощение (' + attracted + ')' : 'Крошки брошены · поблизости тихо';
+    outing.state.messageTime = 2.4;
+  }
+
   function advanceCityLife(step,walking) {
     if (!cityLife || outbreakScene()) { cityTraffic=null; return; }
     cityLifeTime+=step;
@@ -5000,7 +5068,10 @@
         }
         else if (!photoUI.camera.open && !photoUI.album.open) physics(STEP);
         if (!surviving) {
+          honkTimer = Math.max(0, honkTimer - STEP);
           var publicWalker=walking && outing.state.mode==='walk' ? car : null;
+          var crowdActor = publicWalker ? { x: car.x, z: car.z, heading: car.heading, radius: .30, speed: Math.abs(car.v), honk: honkTimer }
+            : (walking && (outing.state.mode === 'drive' || outing.state.mode === 'bike') ? { x: car.x, z: car.z, heading: car.heading, radius: .85, speed: Math.abs(car.v), honk: honkTimer } : null);
           if (!doomMode) {
             var feedingObserver=publicWalker || (game.mode==='free' ? car : null);
             ParkZooFeeding.update(zoo,STEP,feedingObserver,function(x,z,r,fromX,fromZ){
@@ -5012,7 +5083,7 @@
             visitorCrowd.watch(ParkZooFeeding.audience,
               ['approach','present','stretch','take','lower'].includes(feedingPhase),publicWalker);
           }
-          visitorCrowd.update(STEP,publicWalker);
+          visitorCrowd.update(STEP,crowdActor);
         }
         acc -= STEP;
       }
@@ -5555,6 +5626,8 @@
     }
     if (e.code === 'KeyV') cam.top = !cam.top;
     if (e.code === 'KeyH') togglePanel();
+    if (e.code === 'KeyB' && !e.repeat) triggerHonk();
+    if (e.code === 'KeyG' && !e.repeat) feedNearbyBirds();
     if (e.code === 'KeyE' && game.mode === 'walk') {
       e.preventDefault();
       if (!e.repeat) interactOuting();

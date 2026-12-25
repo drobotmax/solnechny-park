@@ -23,7 +23,18 @@
       button.addEventListener('click',()=>game.outing().orderDish(dish.id));
       return button;
     });
-    dishList.append(...dishes);
+    const upgradeSpecs=[
+      {id:'proRod',title:'Спиннинг',price:250},
+      {id:'pass',title:'Абонемент дня',price:350}
+    ];
+    const upgradeButtons=upgradeSpecs.map(spec=>{
+      const button=document.createElement('button');
+      button.type='button';
+      button.textContent=spec.title+' · '+spec.price+' ₽';
+      button.addEventListener('click',()=>game.outing().buyUpgrade?.(spec.id));
+      return button;
+    });
+    dishList.append(...dishes,...upgradeButtons);
     const plates=Array.from({length:6},(_,i)=>{
       const button=document.createElement('button');
       button.type='button';
@@ -142,7 +153,14 @@
         : remaining ? 'Поездка · '+remaining+' с' : 'Поездка завершена');
       set(get('venueNotice'),state.messageTime>0 ? state.message : '');
       dishList.hidden=!cafe;
-      if (cafe) dishes.forEach((button,i)=>{button.disabled=!!state.snackTime || state.money<ParkVenues.dishes[i].price;});
+      if (cafe) {
+        dishes.forEach((button,i)=>{button.disabled=!!state.snackTime || state.money<ParkVenues.dishes[i].price;});
+        upgradeButtons.forEach((button,i)=>{
+          const spec=upgradeSpecs[i], owned=!!state.gear?.[spec.id];
+          set(button, owned ? spec.title+' · куплено' : spec.title+' · '+spec.price+' ₽');
+          button.disabled=owned || state.money<spec.price;
+        });
+      }
     }
 
     function place(button,point) {
@@ -212,7 +230,7 @@
         reload.disabled=!!state.reloading || state.equip>0 || ammo.rounds>=spec.capacity || !ammo.reserve;
         if (state.reloading) reloadBar.value=1-state.reloading/spec.reload;
       }
-      set(reloadNote,state.reloading ? 'Перезарядка' : !ammo ? 'Ближний бой' : !ammo.rounds ? 'Нет патронов' : '');
+      set(reloadNote,state.bannerTime>0 ? state.banner : state.reloading ? 'Перезарядка' : !ammo ? 'Ближний бой' : !ammo.rounds ? 'Нет патронов' : '');
       set(fire.firstElementChild,ammo ? 'Огонь' : 'Удар');
     }
 

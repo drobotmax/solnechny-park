@@ -200,6 +200,7 @@
     const raceCart = {...Challenges.grid,kind:'cart',model:'carRed',radius:CART_RADIUS,axle:CART_AXLE,travel:0,steer:0};
     const state = { mode: 'walk', money: 600, caught: 0, hotDogs: 0, angle: 0, rideTime: 0, requestStop: false,
       fishTime: 0, biteAt: 0, snackTime: 0, snack:null, message: '', messageTime: 0,
+      gear: { proRod: false, pass: false }, bestFish: null,
       gaitPhase:0, sprinting:false, exhausted:false, skating:false, skateLean:0, skatePaved:false,
       cart, carts, bike, scooters, roadCars, vessels, vehicle:null, guard, chase, delivery, angling, hunt, race, raceCart, photo, visit };
     let walkVX = 0, walkVZ = 0;
@@ -411,7 +412,7 @@
       Object.assign(guard,guardStart,{travel:0,speed:0});
       Object.assign(chase,{active:false,lead:0,remaining:0,wins:0});
       Object.assign(state, { money: 600, caught: 0, hotDogs: 0, angle: 0, rideTime: 0, requestStop: false,
-        gaitPhase:0, exhausted:false,
+        gaitPhase:0, exhausted:false, gear: { proRod: false, pass: false }, bestFish: null,
         fishTime: 0, biteAt: 0, snackTime: 0, snack:null, message: '', messageTime: 0 });
       Object.assign(train, Train.make(stops[0]), { stopIndex: 0, dwell: 34 });
       change('walk', start);
@@ -747,7 +748,8 @@
     }
 
     function enterVenue(site) {
-      if (site.price && !pay(site.price)) return;
+      const freePass = state.gear.pass && site.type !== 'cafe' && site.type !== 'gallery';
+      if (site.price && !freePass && !pay(site.price)) return;
       Object.assign(visit,{site,time:0,score:0,lastHit:-1,won:false});
       const mode = site.type==='cafe' ? 'cafe' : site.type==='gallery' ? 'gallery' : 'attraction';
       change(mode,site.gate);
@@ -809,8 +811,9 @@
 
     function waitForBite() {
       state.fishTime = 0;
-      state.biteAt = 2.3 + Math.random() * 2.5;
-      say('Жди поклёвки');
+      const mult = state.gear.proRod ? .65 : 1;
+      state.biteAt = (2.3 + Math.random() * 2.5) * mult;
+      say(state.gear.proRod ? 'Жди поклёвки (спиннинг)' : 'Жди поклёвки');
     }
 
     function linePrompt() {
@@ -819,13 +822,34 @@
         : {id:'stow-line', label:'Смотать леску'};
     }
 
+    const FISH_SPECIES = [
+      { name: 'Карась', w: .45 }, { name: 'Плотва', w: .35 }, { name: 'Окунь', w: .62 },
+      { name: 'Сазан', w: 1.85 }, { name: 'Щука', w: 2.35 }, { name: 'Сом', w: 3.40 }
+    ];
     function catchFish(reward) {
-      const fish = ['Карась', 'Плотва', 'Окунь'][state.caught % 3];
+      const pool = state.gear.proRod ? FISH_SPECIES : FISH_SPECIES.slice(0, 3);
+      const pick = pool[state.caught % pool.length];
+      const weight = +(pick.w * (.85 + ((state.caught * 37) % 10) * .04)).toFixed(2);
+      const payout = state.gear.proRod ? Math.round(reward * 1.4) : reward;
       state.caught++;
-      state.money += reward;
-      say(fish + ' · улов +' + reward + ' ₽');
+      state.money += payout;
+      if (!state.bestFish || weight > state.bestFish.weight) state.bestFish = { name: pick.name, weight };
+      say(pick.name + ' (' + weight.toFixed(1).replace('.', ',') + ' кг) · +' + payout + ' ₽');
       completeRouteStep('fish');
       world.playSound?.('splash');
+    }
+
+    const UPGRADES = {
+      proRod: { title: 'Спиннинг', price: 250, note: 'Быстрее клёв и улов +40%' },
+      pass: { title: 'Абонемент дня', price: 350, note: 'Бесплатный паровозик и аттракционы' }
+    };
+    function buyUpgrade(id) {
+      const item = UPGRADES[id];
+      if (!item || state.gear[id] || !pay(item.price)) return false;
+      state.gear[id] = true;
+      world.playSound?.('coin');
+      say(item.title + ' куплен · ' + item.note);
+      return true;
     }
 
     function stowWaterLine() {
@@ -849,8 +873,8 @@
       const previous=state.fishTime;
       state.fishTime += dt;
       if(pulling&&Math.floor(previous*2.4)!==Math.floor(state.fishTime*2.4)) world.playSound?.('reel');
-      angling.tension = Math.max(0,angling.tension + (pulling ? .34 : -.52) * dt);
-      angling.progress = Math.max(0,angling.progress + (pulling ? .33 : -.04) * dt);
+      angling.tension = Math.max(0,angling.tension + (pulling ? (state.gear.proRod ? .25 : .34) : -.52) * dt);
+      angling.progress = Math.max(0,angling.progress + (pulling ? (state.gear.proRod ? .40 : .33) : -.04) * dt);
       if (angling.tension >= 1 || state.fishTime >= REEL_LIMIT) {
         const snapped = angling.tension >= 1;
         stowWaterLine();
@@ -1221,14 +1245,14 @@
           say(action.visitor);
           break;
         case 'train':
-          if (pay(TRAIN_TICKET)) {
+          if (state.gear.pass || pay(TRAIN_TICKET)) {
             change('train', train.units[1]);
             syncSeat();
             world.playSound?.('board');
           }
           break;
         case 'carousel':
-          if (pay(RIDE_TICKET)) {
+          if (state.gear.pass || pay(RIDE_TICKET)) {
             state.angle = state.rideTime = 0;
             change('carousel', { ...rideGate, heading: 0 });
             syncSeat();
@@ -1344,7 +1368,7 @@
       walkBlocked, cartBlocked, waterBlocked, trafficFootprint, trainStations, ride, rideGate, cast, bobber,
       route, routeStep, startRoute, routeLength:routeSteps.length,
       trackDelivery, cancelDelivery, deliveryStep, challengeStep, challengeControl, challengeAction, sailingGoal, stopWalking,
-      photoTask, openPhotoCamera, recordPhoto, orderDish, galleryTarget, hitGallery, exitVenue,
+      photoTask, openPhotoCamera, recordPhoto, orderDish, buyUpgrade, upgrades: UPGRADES, galleryTarget, hitGallery, exitVenue,
       checkpointVehicle, checkpointFallback, restoreCheckpointVehicle, restoreCheckpointWalk };
   }
 

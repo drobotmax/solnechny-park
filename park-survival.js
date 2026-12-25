@@ -55,7 +55,7 @@
       }));
       Object.assign(state,{wave:0,wait:6,left:0,health,score:0,time:0,shield:0,impact:0,rest:null,
         weapon:'pistol',ammo,cooldown:0,reloading:0,equip:0,windup:0,shot:null,hit:0,down:false,
-        enemies:[],fallen:[],over:false});
+        enemies:[],fallen:[],pickups:[],particles:[],banner:'',bannerTime:0,over:false});
       angle=0;
     }
     begin();
@@ -102,6 +102,20 @@
       return true;
     }
 
+    function spawnPickup(actor, forcedKind) {
+      if (state.pickups.length >= 3) return;
+      const kind = forcedKind || (state.health < health && state.pickups.every(p => p.kind !== 'medkit') ? 'medkit' : 'ammo');
+      for (let attempt = 0; attempt < 24; attempt++) {
+        angle = (angle + 2.3999632297) % TAU;
+        const ring = 9.5 + (attempt % 4) * 3.1;
+        const x = actor.x + Math.sin(angle) * ring, z = actor.z - Math.cos(angle) * ring;
+        const surface = world.surface(x, z);
+        if (world.blocked(x, z, .45) || !surface || surface === 10) continue;
+        state.pickups.push({ kind, x, z, age: 0 });
+        break;
+      }
+    }
+
     function spawn(actor) {
       const wave=++state.wave, size=Math.min(18,5+wave*2);
       state.rest=null;
@@ -120,6 +134,25 @@
           break;
         }
       }
+      if (wave % 3 === 0) {
+        for (let attempt = 0; attempt < 36; attempt++) {
+          angle = (angle + 2.3999632297) % TAU;
+          const ring = 15.5 + (attempt % 4) * 2.5;
+          const x = actor.x + Math.sin(angle) * ring, z = actor.z - Math.cos(angle) * ring;
+          const surface = world.surface(x, z);
+          if (world.blocked(x, z, .58) || !surface || surface === 10) continue;
+          const bossHp = 280 + wave * 25;
+          state.enemies.push({
+            kind: 'visitor', boss: true, pace: 1.32 + Math.min(.45, wave * .04), points: 300,
+            radius: .58, maxHp: bossHp, hp: bossHp, body: [1.18, .48, 1.15, .40],
+            x, z, heading: angle + Math.PI, travel: 0, vx: 0, vz: 0, stagger: 0
+          });
+          state.banner = 'Волна ' + wave + ': Вожак!';
+          state.bannerTime = 4.2;
+          break;
+        }
+      }
+      spawnPickup(actor);
       if (!state.enemies.length) state.wait=1.2;
     }
 
@@ -163,16 +196,33 @@
     }
 
     function hurt(enemy,damage,dx,dz,push) {
-      const length=Math.hypot(dx,dz)||1, speed=push/length;
+      const length=Math.hypot(dx,dz)||1, speed=(enemy.boss ? push * .42 : push)/length;
       enemy.hp=Math.max(0,enemy.hp-damage);
       enemy.vx=dx*speed;
       enemy.vz=dz*speed;
-      enemy.stagger=.15+push*.023;
+      enemy.stagger=(enemy.boss ? .08 : .15)+push*(enemy.boss ? .01 : .023);
       state.hit=.18;
+      const py = heightAt(enemy) + enemy.body[0] * .75;
+      for (let p = 0; p < 3; p++) {
+        const a = (state.time * 13 + p * 2.1 + enemy.x) % TAU;
+        state.particles.push({
+          x: enemy.x, y: py, z: enemy.z,
+          vx: Math.sin(a) * 1.9 + dx / length * 1.4,
+          vy: 1.5 + (p % 2) * 1.1,
+          vz: Math.cos(a) * 1.9 + dz / length * 1.4,
+          age: 0
+        });
+      }
+      if (state.particles.length > 42) state.particles.splice(0, state.particles.length - 42);
       if (enemy.hp>0) return;
       state.score+=enemy.points;
       state.down=true;
       state.enemies.splice(state.enemies.indexOf(enemy),1);
+      if (enemy.boss) {
+        state.pickups.push({ kind: state.health < health ? 'medkit' : 'ammo', x: enemy.x, z: enemy.z, age: 0 });
+        state.banner = 'Вожак повержен · +300';
+        state.bannerTime = 3.2;
+      }
       const lift=enemy.kind==='bird'?birdLift(enemy,state.time):.03;
       state.fallen.push({...enemy,lift,vy:.72+push*.21,fall:0,age:0,resting:false,
         tumble:(enemy.travel%1<.5?-1:1)});
@@ -335,6 +385,31 @@
         if (state.over) break;
       }
       updateFallen(dt);
+      state.bannerTime = Math.max(0, state.bannerTime - dt);
+      state.particles = state.particles.filter(p => {
+        p.age += dt;
+        if (p.age > .65) return false;
+        p.vy -= 9.5 * dt;
+        p.x += p.vx * dt; p.y = Math.max(terrain(p.x, p.z) + .03, p.y + p.vy * dt); p.z += p.vz * dt;
+        return true;
+      });
+      state.pickups = state.pickups.filter(item => {
+        item.age += dt;
+        if (item.age > 45) return false;
+        if (Math.hypot(item.x - actor.x, item.z - actor.z) > 1.45) return true;
+        if (item.kind === 'medkit' && state.health < health) {
+          state.health = Math.min(health, state.health + 1);
+          state.banner = 'Аптечка · здоровье +1';
+        } else {
+          state.ammo.pistol.reserve = Math.min(weapons.pistol.supply, state.ammo.pistol.reserve + 10);
+          state.ammo.shotgun.reserve = Math.min(weapons.shotgun.supply, state.ammo.shotgun.reserve + 4);
+          state.score += 40;
+          state.banner = 'Боезапас · патроны +40 очк.';
+        }
+        state.bannerTime = 2.8;
+        world.signal?.('coin', { volume: .72 });
+        return false;
+      });
     }
 
     function cancelAttack() {

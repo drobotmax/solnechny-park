@@ -707,18 +707,20 @@
       for (const other of nearby) {
         const a=other.pose.x-pose.x, b=other.pose.z-pose.z;
         const ahead=a*fx+b*fz, side=b*fx-a*fz;
-        if (ahead<-.43 || ahead>1.8 || Math.abs(side)>1) continue;
+        const fastPlayer=other.player && ((player?.speed||0)>2.0 || (player?.honk||0)>0);
+        const lookRange=fastPlayer ? 4.4 : 1.8, sideRange=fastPlayer ? 1.55 : 1;
+        if (ahead<-.43 || ahead>lookRange || Math.abs(side)>sideRange) continue;
         const facing=(Math.sin(other.pose.heading)*fx-Math.cos(other.pose.heading)*fz);
         if (!other.player && ahead>.35 && facing>.65) {
           if (Math.abs(side)<.48) pace=Math.min(pace,clamp((ahead-.4)/.65,.45,1));
           continue;
         }
-        const strength=clamp((1.8-ahead)/1.2,0,1)*clamp((1-Math.abs(side))/.5,0,1);
+        const strength=clamp((lookRange-ahead)/(fastPlayer?2.8:1.2),0,1)*clamp((sideRange-Math.abs(side))/(fastPlayer?.55:.5),0,1);
         // The separation needed to pass may exceed the remaining space on
         // the walker's right when someone is already standing in that lane.
         const sideOfRoute=side+sign*across;
         const preferred=(other.player ? sideOfRoute>.15 : side>.18) ? -1 : 1;
-        lateral+=preferred*strength*1.55;
+        lateral+=preferred*strength*(fastPlayer ? 2.35 : 1.55);
       }
       lateral=clamp(lateral,-1.8,1.8);
 
