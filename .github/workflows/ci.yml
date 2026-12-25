@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: [main, 'feature/**']
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check JS syntax
+        run: |
+          node --check park.js
+          node --check park-atmosphere.js
+          node --check park-audio.js
+          node --check park-survival.js
+          node --check park-outing.js
+          node --check park-venues.js
+          node --check park-world-ui.js
+          node --check park-photo-ui.js
+      - name: Verify bundle freshness
+        run: node tools/build-bundle.cjs --check
+      - name: Run unit tests
+        run: node --test tests/*.test.js
