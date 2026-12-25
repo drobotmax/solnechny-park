@@ -123,8 +123,37 @@
       c+=mix(vec3(1.,.82,.55),vec3(1.,.49,.15),warm)*(.10*pow(sun,12.)+.65*pow(sun,900.));
       vec2 p=ray.xz/(elevation+.28)*2.1+vec2(time*.0015,0.);
       float cloud=.57*skyNoise(p)+.28*skyNoise(p*2.03)+.15*skyNoise(p*4.07);
-      float cover=smoothstep(.55,.76,cloud)*smoothstep(.01,.16,elevation);
-      return mix(c,mix(vec3(.94,.95,.94),vec3(.77,.49,.49),warm),cover*.76);
+      float cover=smoothstep(.54,.76,cloud)*smoothstep(.01,.16,elevation);
+      float silver=smoothstep(.52,.72,cloud)*(1.-smoothstep(.70,.88,cloud))*pow(sun,4.)*(1.-dusk*.7);
+      vec3 cloudCol=mix(vec3(.93,.95,.96),vec3(.78,.51,.48),warm);
+      cloudCol*=mix(.84,1.03,smoothstep(.54,.78,cloud));
+      cloudCol+=mix(vec3(.42,.36,.24),vec3(.55,.28,.14),warm)*silver;
+      return mix(c,cloudCol,cover*.78);
+    }
+    vec3 nightSky(vec3 ray,float time){
+      float el=max(ray.y,0.);
+      vec3 col=mix(vec3(.032,.048,.082),vec3(.009,.015,.036),pow(el,.55));
+      vec3 moonDir=normalize(vec3(.48,.62,.62));
+      float moonDot=max(dot(ray,moonDir),0.);
+      col+=vec3(.30,.40,.62)*(.08*pow(moonDot,8.)+.18*pow(moonDot,42.));
+      col+=vec3(.88,.92,1.)*smoothstep(.9986,.9995,moonDot)*.85;
+      if(el>.03){
+        vec2 sc=ray.xz/(el+.22)*68.;
+        vec2 cell=floor(sc), f=fract(sc)-.5;
+        float h=skyHash(cell);
+        if(h>.988){
+          float d=length(f);
+          float twinkle=.65+.35*sin(time*(1.8+h*5.)+h*90.);
+          float star=smoothstep(.26,.04,d)*smoothstep(.03,.28,el)*twinkle*(h-.988)/.012;
+          col+=mix(vec3(.75,.85,1.),vec3(1.,.93,.80),fract(h*43.))*star*.82;
+        }
+      }
+      return col;
+    }
+    float cloudShadow(vec2 xz,float time){
+      vec2 p=xz*.0048+vec2(time*.0015,0.);
+      float cloud=.57*skyNoise(p)+.28*skyNoise(p*2.03)+.15*skyNoise(p*4.07);
+      return mix(1.,.86,smoothstep(.56,.78,cloud));
     }
     vec3 aerialFogColor(vec3 ray,float day,vec3 baseBg){
       float el=max(ray.y,0.);
@@ -358,7 +387,45 @@
     return {width:size,height:size,data};
   }
 
-  const api = {glsl, lighting, skyVS, skyFS, sampleEvening, eveningClock, shoreLamps, buildShoreLamps, foliageMask, shadowMap, sceneShadeMap, contactMap, earthDetail};
+  const pointLightGLSL = `
+    uniform int uPointLightCount;
+    uniform vec4 uPointLights[8];
+    uniform vec4 uPointColors[8];
+    uniform vec4 uFlashPos, uFlashDir;
+    vec3 evalDynamicLights(vec3 pos, vec3 n) {
+      vec3 acc = vec3(0.);
+      for (int i = 0; i < 8; i++) {
+        if (i >= uPointLightCount) break;
+        vec4 lp = uPointLights[i];
+        vec3 delta = lp.xyz - pos;
+        float dist2 = dot(delta, delta);
+        float r = lp.w;
+        if (dist2 >= r * r) continue;
+        float dist = sqrt(dist2);
+        vec3 dir = delta / max(dist, .001);
+        float fade = 1. - smoothstep(r * .25, r, dist);
+        float att = fade * fade / (1. + dist2 * .09);
+        float wrap = .38 + .62 * max(0., dot(n, dir));
+        acc += uPointColors[i].rgb * (uPointColors[i].a * att * wrap);
+      }
+      if (uFlashDir.w > .001) {
+        vec3 fromFlash = pos - uFlashPos.xyz;
+        float dist2 = dot(fromFlash, fromFlash);
+        float range = uFlashPos.w;
+        if (dist2 < range * range && dist2 > .01) {
+          float dist = sqrt(dist2);
+          vec3 ray = fromFlash / dist;
+          float cone = smoothstep(.74, .95, dot(ray, uFlashDir.xyz));
+          float fade = 1. - smoothstep(range * .22, range, dist);
+          float facing = .35 + .65 * max(0., dot(n, -ray));
+          acc += vec3(1.05, .96, .80) * (uFlashDir.w * cone * fade * fade * facing / (1. + dist2 * .025));
+        }
+      }
+      return acc;
+    }
+  `;
+
+  const api = {glsl, lighting, pointLightGLSL, skyVS, skyFS, sampleEvening, eveningClock, shoreLamps, buildShoreLamps, foliageMask, shadowMap, sceneShadeMap, contactMap, earthDetail};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ParkAtmosphere = api;
 })(typeof window !== 'undefined' ? window : globalThis);
