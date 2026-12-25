@@ -11,13 +11,26 @@
     }
     vec3 daylightSky(vec3 ray,float time){
       float elevation=max(ray.y,0.);
-      vec3 c=mix(vec3(.76,.83,.87),vec3(.23,.48,.75),pow(elevation,.55));
+      vec3 c=mix(vec3(.76,.83,.89),vec3(.23,.48,.75),pow(elevation,.55));
       float sun=max(dot(ray,SUN),0.);
-      c+=vec3(1.,.82,.55)*(.10*pow(sun,12.)+.65*pow(sun,900.));
+      c+=vec3(1.,.85,.58)*(.09*pow(sun,5.)+.11*pow(sun,16.)+.65*pow(sun,900.));
       vec2 p=ray.xz/(elevation+.28)*2.1+vec2(time*.0015,0.);
       float cloud=.57*skyNoise(p)+.28*skyNoise(p*2.03)+.15*skyNoise(p*4.07);
       float cover=smoothstep(.55,.76,cloud)*smoothstep(.01,.16,elevation);
       return mix(c,vec3(.94,.95,.94),cover*.76);
+    }
+    vec3 aerialFogColor(vec3 ray,float day,vec3 baseBg){
+      float el=max(ray.y,0.);
+      vec3 horizon=mix(vec3(.76,.83,.89),vec3(.48,.66,.84),smoothstep(0.,.28,el));
+      float sun=max(dot(ray,SUN),0.);
+      horizon+=vec3(1.,.87,.62)*(.12*pow(sun,5.)+.14*pow(sun,24.));
+      return mix(baseBg,horizon,day);
+    }
+    float aerialFogFactor(float dist,float nearD,float farD){
+      float start=nearD*.45;
+      float t=clamp((dist-start)/max(farD-start,1.),0.,1.);
+      float s=t*t*(3.-2.*t);
+      return clamp(s*.84+t*t*.16,0.,1.);
     }
   `;
   const skyVS = `#version 300 es

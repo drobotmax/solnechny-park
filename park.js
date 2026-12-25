@@ -143,6 +143,10 @@
     '    if (dd < bd) { bd = dd; best = uPal[i]; }\n' +
     '  }\n' +
     '  return best;\n' +
+    '}\n' +
+    'vec3 colorizeFog(vec3 c, float fog, vec3 fogCol) {\n' +
+    '  if (uMode == 1 && uNatural > 0.5) return colorize(mix(c, fogCol, fog), 0.0);\n' +
+    '  return colorize(c, fog);\n' +
     '}\n';
 
   var SHADOW_SAMPLE_GLSL = `
@@ -179,8 +183,9 @@
     'uniform bool uInstanced;\n' +
     'uniform float uDensity;\n' +
     'uniform mat4 uModel, uView, uProj;\n' +
-    'uniform float uFocal, uFogNear, uFogFar, uMaxPt, uLight, uTime, uAnim, uNatural, uRound;\n' +
-    'flat out vec3 vCol;\n' +
+    'uniform vec3 uEye, uBg;\n' +
+    'uniform float uFocal, uFogNear, uFogFar, uMaxPt, uLight, uTime, uAnim, uNatural, uRound, uDay;\n' +
+    'flat out vec3 vCol, vFogCol;\n' +
     'flat out vec2 vRot;\n' +
     'flat out float vFog, vOrganic, vPointSize, vPhase;\n' +
     'void main() {\n' +
@@ -198,17 +203,26 @@
     '    float ph = fract(aPos.y + uTime * 0.55), reach = length(aPos.xz);\n' +
     '    p = vec3(aPos.x * ph, 0.6 + (5.5 - reach) * 4.0 * ph * (1.0 - ph), aPos.z * ph);\n' +
     '  }\n' +
-    '  vec4 v = uView * (uInstanced ? aInstance : uModel) * vec4(p, 1.0);\n' +
+    '  vec4 world = (uInstanced ? aInstance : uModel) * vec4(p, 1.0);\n' +
+    '  vec4 v = uView * world;\n' +
     '  gl_Position = uProj * v;\n' +
     '  gl_PointSize = clamp(2.0 * aSize * uDensity * uFocal / max(-v.z, 1e-3) * mix(1., 1.18, uNatural * max(vOrganic,uRound)), 1.0, uMaxPt);\n' +
     '  vPointSize = gl_PointSize;\n' +
     '  float em = aCol.a < 0.75 ? 1.0 : 0.0;\n' +
     '  vCol = aCol.rgb * mix(uLight, 1.15, em);\n' +
-    '  vFog = smoothstep(uFogNear, uFogFar, -v.z) * (1.0 - 0.6 * em);\n' +
+    '  float dist = -v.z;\n' +
+    '  float fogT = uNatural > 0.5 ? clamp((dist - uFogNear * 0.45) / max(uFogFar - uFogNear * 0.45, 1.0), 0.0, 1.0) : smoothstep(uFogNear, uFogFar, dist);\n' +
+    '  float fogCurve = uNatural > 0.5 ? clamp((fogT * fogT * (3.0 - 2.0 * fogT)) * 0.84 + fogT * fogT * 0.16, 0.0, 1.0) : fogT;\n' +
+    '  vFog = fogCurve * (1.0 - 0.6 * em);\n' +
+    '  vec3 ray = normalize(world.xyz - uEye);\n' +
+    '  vec3 horizon = mix(vec3(.76,.83,.89), vec3(.48,.66,.84), smoothstep(0., .28, max(ray.y, 0.)));\n' +
+    '  float sun = max(dot(ray, normalize(vec3(-.45,.82,-.32))), 0.);\n' +
+    '  horizon += vec3(1.,.87,.62) * (.12 * pow(sun, 5.) + .14 * pow(sun, 24.));\n' +
+    '  vFogCol = mix(uBg, horizon, uDay);\n' +
     '}\n';
   var PTS_FS = '#version 300 es\n' +
     'precision highp float;\n' +
-    'flat in vec3 vCol;\n' +
+    'flat in vec3 vCol, vFogCol;\n' +
     'flat in vec2 vRot;\n' +
     'flat in float vFog, vOrganic, vPointSize, vPhase;\n' +
     'uniform float uRound;\n' +
@@ -240,7 +254,7 @@
     '      if (coverage < .05) discard;\n' +
     '    }\n' +
     '  }\n' +
-    '  o = vec4(colorize(c, vFog), coverage);\n' +
+    '  o = vec4(colorizeFog(c, vFog, vFogCol), coverage);\n' +
     '}\n';
 
   var GROUND_VS = '#version 300 es\n' +
@@ -273,7 +287,7 @@
     uniform int uRampPass;
     uniform sampler2D uGround,uAlbedo,uShadow,uAsphaltDetail,uEarthDetail,uPavementDistance,uForestContacts;
     uniform sampler2D uWaterMirror;
-    uniform vec2 uScenePixel;
+    uniform vec2 uScenePixel,uGroundSize;
     uniform float uMirrorStrength;
     uniform vec4 uWakeRegion,uWakeSamples[${ParkWake.capacity}];
     uniform vec3 uEye;
@@ -359,24 +373,7 @@
       vec3 undergrowth=mix(mix(turf,earth,cover),leaf,t.y*mix(.24,.85,cover));
       return mix(undergrowth*(.82+.34*t.x),sat,.15);
     }
-    void main(){
-      vec2 uv=(vXZ-uFrame.xy)/uFrame.zw;
-      int cell=groundCell(uv),cat=cell&31,trail=cell>>5;
-      if(uRampPass==1&&(vRampHeight<.002||cat==4))discard;
-      vec3 shading=texture(uShadow,uv).rgb;
-      // Collision cells are wider than the rail meshes; keep their exposed edges asphalt.
-      vec2 bridgeDelta=vXZ-uRampFrame.xy;
-      float bridgeS=dot(bridgeDelta,uRampFrame.zw);
-      float bridgeL=abs(bridgeDelta.x*uRampFrame.w-bridgeDelta.y*uRampFrame.z);
-      if(cat==13&&bridgeS>=uRampShape.x&&bridgeS<=0.&&bridgeL<5.)cat=3;
-      vec3 sat=pow(texture(uAlbedo,uv).rgb,vec3(.8))*1.2;
-      float near=1.-smoothstep(12.,45.,vDist);
-      // Fade subpixel grain and joints before they shimmer while moving.
-      float pixel=max(length(dFdx(vXZ)),length(dFdy(vXZ)));
-      float grain=(hash(floor(vXZ/.06))-.5)*(1.-smoothstep(.025,.12,pixel));
-      float h=hash(floor(vXZ/.15));
-      vec3 c=sat*(.94+grain*.15);
-      int paintCat=trail>=6&&!paved(cat)?(trail==6?3:2):cat;
+    vec3 landPaint(int paintCat,vec3 sat,float near,float pixel,float grain,float h,float canopy,float bridgeS,float bridgeL){
       if(paintCat==2||paintCat==11){
         vec2 size=paintCat==11?vec2(.48,.48):vec2(.6,.3);
         vec2 p=vXZ;
@@ -386,66 +383,129 @@
         float jointFade=1.-smoothstep(.06,.25,pixel);
         float tile=hash(cell);
         vec3 stone=paintCat==11?mix(vec3(.58,.54,.48),vec3(.72,.68,.59),tile):mix(vec3(.62,.61,.55),vec3(.77,.73,.65),tile);
-        // A sparse warm tile colour variation, without a repeated chessboard.
         stone=mix(stone,vec3(.57,.43,.34),step(.91,tile)*.35);
-        c=mix(vec3(.67,.64,.57),stone,jointFade);
-        c*=1.-joint*.25*jointFade;
-        c+=grain*.10;
-      }else if(paintCat==3||paintCat==9){
-        float wear=hash(floor(vXZ/2.8));
+        vec3 col=mix(vec3(.67,.64,.57),stone,jointFade);
+        col*=1.-joint*.25*jointFade;
+        return col+grain*.10;
+      }
+      if(paintCat==3||paintCat==9){
+        float wear=skyNoise(vXZ*.35);
         float fine=hash(floor(vXZ/.09))-.5;
-        c=vec3(.43,.44,.45)*(.96+.07*wear)+fine*.018*(1.-smoothstep(.08,.2,pixel));
+        vec3 col=vec3(.43,.44,.45)*(.96+.07*wear)+fine*.018*(1.-smoothstep(.08,.2,pixel));
         if(paintCat==3&&uNatural>.5){
           float weight=recordedAsphalt(vXZ,bridgeS,bridgeL);
           if(weight>.001){
             float aggregate=texture(uAsphaltDetail,vXZ/1.24).r-.5;
             vec3 photographed=vec3(.565,.555,.53)*(.965+.065*wear)+aggregate*.28;
-            c=mix(c,photographed,weight);
+            col=mix(col,photographed,weight);
           }
         }
-        bool entrance=vXZ.x>-24.&&vXZ.x<60.&&vXZ.y>-444.&&vXZ.y< -365.;
+        bool entrance=vXZ.x>-24.&&vXZ.x<60.&&vXZ.y>-444.&&vXZ.y<-365.;
         if(paintCat==3&&entrance&&vDist<45.){
           float detail=1.-smoothstep(25.,45.,vDist);
-          c*=1.-.23*asphaltCrack(vXZ,pixel)*detail;
+          col*=1.-.23*asphaltCrack(vXZ,pixel)*detail;
         }
-      }else if(cat==4){
-        float w=sin(vXZ.x*.45+uTime*.9)*sin(vXZ.y*.6-uTime*1.2);
-        c=mix(vec3(.17,.32,.30),sat,.35)+(w>.82?vec3(.18):vec3(0.));
-        if(uNatural>.5){
-          vec3 v=normalize(uEye-vec3(vXZ.x,0.,vXZ.y));
-          float distortion=skyNoise(vXZ*.13)*3.;
-          float a=dot(vXZ,vec2(.74,.32))*2.1+uTime*.75+distortion;
-          float b=dot(vXZ,vec2(-.38,.93))*3.7-uTime*1.1+distortion*.7;
-          float ripple=dot(vXZ,vec2(.31,-.84))*6.2+uTime*1.3+distortion*1.6;
-          float detail=(1.-smoothstep(45.,125.,vDist))*(1.-smoothstep(.13,.56,pixel));
-          vec3 n=normalize(vec3((cos(a)*.013+cos(b)*.009+sin(ripple)*.006)*detail,1.,
-            (sin(a)*.016+cos(b)*.007+cos(ripple)*.006)*detail));
-          float fresnel=.025+.975*pow(1.-max(0.,dot(n,v)),5.);
-          vec3 reflection=daylightSky(reflect(-v,n),uTime);
-          reflection=mix(vec3(.035,.055,.075),reflection,uDay);
-          if(uMirrorStrength>0. && vDist<100.){
-            vec2 mirrorUV=gl_FragCoord.xy*uScenePixel;
-            vec2 border=min(mirrorUV,1.-mirrorUV);
-            float rippleScale=smoothstep(0.,.035,min(border.x,border.y));
-            vec4 mirror=texture(uWaterMirror,mirrorUV+n.xz*.37*rippleScale);
-            // Transparent target edges are premultiplied by bilinear filtering.
-            reflection+=(mirror.rgb-reflection*mirror.a)*uMirrorStrength*(1.-smoothstep(45.,100.,vDist));
+        return col;
+      }
+      if(paintCat==1||paintCat==8)return vergeColor(paintCat,sat,near,h,canopy);
+      if(paintCat==7)return mix(sat,vec3(.25,.58,.28),.3)*(mod(floor(vXZ.x/4.),2.)>.5?1.:.9);
+      return sat*(.94+grain*.15);
+    }
+    vec3 waterSurface(vec2 uv,vec3 sat,float pixel){
+      float w=sin(vXZ.x*.45+uTime*.9)*sin(vXZ.y*.6-uTime*1.2);
+      vec3 col=mix(vec3(.17,.32,.30),sat,.35)+(w>.82?vec3(.18):vec3(0.));
+      if(uNatural>.5){
+        vec3 v=normalize(uEye-vec3(vXZ.x,0.,vXZ.y));
+        float shallow=0.,nearLand=0.;
+        if(vDist<120.){
+          vec2 o1=vec2(.75)/uFrame.zw,o2=vec2(2.3)/uFrame.zw;
+          nearLand=.25*((category(uv+vec2(o1.x,0.))!=4?1.:0.)+(category(uv-vec2(o1.x,0.))!=4?1.:0.)+
+            (category(uv+vec2(0.,o1.y))!=4?1.:0.)+(category(uv-vec2(0.,o1.y))!=4?1.:0.));
+          float midLand=.25*((category(uv+vec2(o2.x,o2.y))!=4?1.:0.)+(category(uv+vec2(-o2.x,o2.y))!=4?1.:0.)+
+            (category(uv+vec2(o2.x,-o2.y))!=4?1.:0.)+(category(uv+vec2(-o2.x,-o2.y))!=4?1.:0.));
+          shallow=clamp(nearLand*.68+midLand*.42,0.,1.);
+        }
+        float distortion=skyNoise(vXZ*.13)*3.;
+        float a=dot(vXZ,vec2(.74,.32))*2.1+uTime*.75+distortion;
+        float b=dot(vXZ,vec2(-.38,.93))*3.7-uTime*1.1+distortion*.7;
+        float ripple=dot(vXZ,vec2(.31,-.84))*6.2+uTime*1.3+distortion*1.6;
+        float detail=(1.-smoothstep(45.,125.,vDist))*(1.-smoothstep(.13,.56,pixel));
+        float amp=mix(1.,.55,shallow)*detail;
+        vec3 n=normalize(vec3((cos(a)*.013+cos(b)*.009+sin(ripple)*.006)*amp,1.,
+          (sin(a)*.016+cos(b)*.007+cos(ripple)*.006)*amp));
+        float fresnel=.025+.975*pow(1.-max(0.,dot(n,v)),5.);
+        vec3 reflection=daylightSky(reflect(-v,n),uTime);
+        reflection=mix(vec3(.035,.055,.075),reflection,uDay);
+        if(uMirrorStrength>0. && vDist<100.){
+          vec2 mirrorUV=gl_FragCoord.xy*uScenePixel;
+          vec2 border=min(mirrorUV,1.-mirrorUV);
+          float rippleScale=smoothstep(0.,.035,min(border.x,border.y));
+          vec4 mirror=texture(uWaterMirror,mirrorUV+n.xz*.37*rippleScale);
+          reflection+=(mirror.rgb-reflection*mirror.a)*uMirrorStrength*(1.-smoothstep(45.,100.,vDist));
+        }
+        vec3 deep=mix(vec3(.065,.20,.205),sat,.14);
+        vec3 shallowTint=mix(vec3(.13,.25,.20),sat,.22);
+        vec3 waterBody=mix(deep,shallowTint,smoothstep(0.,.85,shallow));
+        col=mix(waterBody,reflection,mix(.22,.14,shallow)+.75*fresnel);
+        float glint=pow(max(0.,dot(n,normalize(v+SUN))),190.);
+        col+=vec3(1.,.88,.64)*glint*.8*uDay*detail;
+        if(shallow>.08&&vDist<75.){
+          float lap=sin(uTime*1.5-shallow*13.+skyNoise(vXZ*.9)*3.2);
+          float foam=smoothstep(.65,.98,lap)*smoothstep(.15,.75,nearLand)*(1.-smoothstep(35.,75.,vDist));
+          col=mix(col,vec3(.56,.68,.64),foam*.24*uDay);
+        }
+      }
+      return mix(col,vec3(.57,.73,.72),boatWake(vXZ,pixel)*.40);
+    }
+    void main(){
+      vec2 uv=(vXZ-uFrame.xy)/uFrame.zw;
+      int cell=groundCell(uv),cat=cell&31,trail=cell>>5;
+      if(uRampPass==1&&(vRampHeight<.002||cat==4))discard;
+      vec3 shading=texture(uShadow,uv).rgb;
+      // Collision cells are wider than the rail meshes; keep their exposed edges asphalt.
+      vec2 bridgeDelta=vXZ-uRampFrame.xy;
+      float bridgeS=dot(bridgeDelta,uRampFrame.zw);
+      float bridgeL=abs(bridgeDelta.x*uRampFrame.w-bridgeDelta.y*uRampFrame.z);
+      bool onBridge=bridgeS>=uRampShape.x&&bridgeS<=0.&&bridgeL<5.;
+      if(cat==13&&onBridge)cat=3;
+      vec3 sat=pow(texture(uAlbedo,uv).rgb,vec3(.8))*1.2;
+      float near=1.-smoothstep(12.,45.,vDist);
+      // Fade subpixel grain and joints before they shimmer while moving.
+      float pixel=max(length(dFdx(vXZ)),length(dFdy(vXZ)));
+      float grain=(hash(floor(vXZ/.06))-.5)*(1.-smoothstep(.025,.12,pixel));
+      float h=hash(floor(vXZ/.15));
+      int paintCat=trail>=6&&!paved(cat)?(trail==6?3:2):cat;
+      vec3 c=cat==4?waterSurface(uv,sat,pixel):landPaint(paintCat,sat,near,pixel,grain,h,shading.r,bridgeS,bridgeL);
+      // Smooth 0.4 m raster stair-stepping at surface and shoreline borders.
+      if(uNatural>.5&&vDist<80.&&trail==0&&!onBridge&&uGroundSize.x>1.){
+        vec2 gp=uv*uGroundSize-.5;
+        vec2 f=fract(gp);
+        vec2 b=(floor(gp)+.5)/uGroundSize;
+        vec2 stepUV=1./uGroundSize;
+        int c00=category(b),c10=category(b+vec2(stepUV.x,0.)),
+            c01=category(b+vec2(0.,stepUV.y)),c11=category(b+stepUV);
+        if(c00!=c10||c00!=c01||c00!=c11){
+          float jitter=(skyNoise(vXZ*3.6)-.5)*.22;
+          vec2 fj=clamp(f+vec2(jitter,-jitter),0.,1.);
+          float w00=(1.-fj.x)*(1.-fj.y),w10=fj.x*(1.-fj.y),w01=(1.-fj.x)*fj.y,w11=fj.x*fj.y;
+          float wSelf=(c00==cat?w00:0.)+(c10==cat?w10:0.)+(c01==cat?w01:0.)+(c11==cat?w11:0.);
+          int other=c00!=cat?c00:c10!=cat?c10:c01!=cat?c01:c11;
+          float wOther=1.-wSelf;
+          if(cat==4||other==4){
+            int landCat=cat==4?other:cat;
+            vec3 bankCol=landPaint(landCat,sat,near,pixel,grain,h,shading.r,bridgeS,bridgeL)*vec3(.82,.84,.78);
+            vec3 waterCol=cat==4?c:waterSurface(uv,sat,pixel);
+            float waterWeight=cat==4?wSelf:wOther;
+            float shoreBlend=smoothstep(.16,.84,waterWeight);
+            c=mix(bankCol,waterCol,shoreBlend);
+          }else if(wOther>.01){
+            vec3 otherCol=landPaint(other,sat,near,pixel,grain,h,shading.r,bridgeS,bridgeL);
+            c=mix(otherCol,c,smoothstep(.22,.78,wSelf));
           }
-          vec3 deep=mix(vec3(.08,.23,.21),sat,.15);
-          c=mix(deep,reflection,.22+.75*fresnel);
-          float glint=pow(max(0.,dot(n,normalize(v+SUN))),190.);
-          c+=vec3(1.,.88,.64)*glint*.8*uDay*detail;
-          vec2 off=vec2(1.2)/uFrame.zw;
-          float shore=(category(uv+vec2(off.x,0.))!=4?1.:0.)+
-            (category(uv-vec2(off.x,0.))!=4?1.:0.)+
-            (category(uv+vec2(0.,off.y))!=4?1.:0.)+
-            (category(uv-vec2(0.,off.y))!=4?1.:0.);
-          c=mix(c,vec3(.19,.30,.23),min(1.,shore)*.28);
         }
-        c=mix(c,vec3(.57,.73,.72),boatWake(vXZ,pixel)*.40);
-      }else if(cat==7)c=mix(sat,vec3(.25,.58,.28),.3)*(mod(floor(vXZ.x/4.),2.)>.5?1.:.9);
+      }
       if(trail==0||trail==4){
-        if(cat==1||cat==8||trail==4)c=vergeColor(cat,sat,near,h,shading.r);
+        if(trail==4&&cat!=4)c=vergeColor(cat,sat,near,h,shading.r);
       }else{
         float distance=textureLod(uPavementDistance,(vXZ-uPavementFrame.xy)/uPavementFrame.zw,0.).r*2.-1.;
         float edge=clamp(pixel*.65,.055,.26), coverage=smoothstep(-edge,edge,distance);
@@ -500,7 +560,10 @@
         if(uStroller.w<2.5)contact+=actorShade*(1.-contact);
       }
       c*=1.-max(contact,furnitureShade);
-      o=vec4(colorize(c*uLight,smoothstep(uFogNear,uFogFar,vDist)),1.);
+      vec3 viewRay=normalize(vec3(vXZ.x,vRampHeight,vXZ.y)-uEye);
+      float fog=uNatural>.5?aerialFogFactor(vDist,uFogNear,uFogFar):smoothstep(uFogNear,uFogFar,vDist);
+      vec3 fogCol=aerialFogColor(viewRay,uDay,uBg);
+      o=vec4(colorizeFog(c*uLight,fog,fogCol),1.);
     }
   `;
 
@@ -531,7 +594,17 @@
     uniform float uFogNear,uFogFar,uLight,uTime,uMeshCoverage;
   ` + COLOR + ParkAtmosphere.glsl + SHADOW_SAMPLE_GLSL + `
     out vec4 o;
-    float noise(vec3 p){return fract(sin(dot(floor(p),vec3(17.1,89.7,43.2)))*43758.5453);}
+    float cellHash(vec3 p){return fract(sin(dot(p,vec3(17.1,89.7,43.2)))*43758.5453);}
+    float smoothNoise(vec3 p){
+      vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+      float n000=cellHash(i),n100=cellHash(i+vec3(1.,0.,0.));
+      float n010=cellHash(i+vec3(0.,1.,0.)),n110=cellHash(i+vec3(1.,1.,0.));
+      float n001=cellHash(i+vec3(0.,0.,1.)),n101=cellHash(i+vec3(1.,0.,1.));
+      float n011=cellHash(i+vec3(0.,1.,1.)),n111=cellHash(i+vec3(1.,1.,1.));
+      float nx00=mix(n000,n100,f.x),nx10=mix(n010,n110,f.x);
+      float nx01=mix(n001,n101,f.x),nx11=mix(n011,n111,f.x);
+      return mix(mix(nx00,nx10,f.y),mix(nx01,nx11,f.y),f.z);
+    }
     void main(){
       vec3 n=normalize(vNormal);if(!gl_FrontFacing)n=-n;
       vec3 light=SUN;
@@ -545,10 +618,10 @@
       vec3 spec=vec3(0.);
       bool isSign=false;
       float detail=1.-smoothstep(35.,100.,vDistance);
-      if(vMaterial==1.){
-        float cellFootprint=length(fwidth(vPos))*30.;
-        float grain=abs(n.y)<.24?smoothstep(.12,.42,cellFootprint):1.;
-        c*=mix(1.,.94+.12*noise(vPos*30.),detail*grain);
+      if(vMaterial==1.&&detail>0.){
+        float fine=1.-smoothstep(.02,.12,length(fwidth(vPos)));
+        float plaster=smoothNoise(vPos*7.)*.6+smoothNoise(vPos*22.)*.4;
+        c*=mix(1.,.93+.14*plaster,detail*(.45+.55*fine));
       }
       if(vMaterial==4.)c*=mix(1.,.88+.12*step(.08,fract(vPos.x*2.+vPos.z*.25)),detail);
       if(vMaterial==2.){
@@ -556,8 +629,8 @@
         shade+=sp; spec+=vec3(1.,.96,.88)*sp*sunVis*uDay;
       }
       if(vMaterial==5.&&detail>0.){
-        float grain=noise(vec3(vPos.x*45.,vPos.y*2.,vPos.z*45.));
-        c*=mix(1.,.78+.30*grain,detail);
+        float grain=smoothNoise(vec3(vPos.x*22.,vPos.y*2.4,vPos.z*22.))*.65+smoothNoise(vec3(vPos.x*48.,vPos.y*7.,vPos.z*48.))*.35;
+        c*=mix(1.,.78+.36*grain,detail);
       }
       if(vMaterial==3.){
         float f=pow(1.-abs(dot(n,normalize(uEye-vPos))),3.);
@@ -574,10 +647,10 @@
         float row=vPos.y*7.,u=dot(vPos,across)*3.2+floor(row)*.5;
         float edge=1.-smoothstep(.025,.075,abs(fract(row)-.5));
         float seam=1.-smoothstep(.015,.04,abs(fract(u)-.5));
-        c*=mix(1.,.93+.11*noise(vec3(floor(u),floor(row),0.))-edge*.22-seam*.12,detail);
+        c*=mix(1.,.93+.11*cellHash(vec3(floor(u),floor(row),0.))-edge*.22-seam*.12,detail);
       }
       if(vMaterial==10.){
-        c*=mix(1.,.98+.025*noise(vPos*55.),detail);
+        c*=mix(1.,.97+.05*smoothNoise(vPos*32.),detail);
         shade=.68+.32*ndl;
         float sp=.18*pow(max(0.,dot(reflect(-light,n),normalize(uEye-vPos))),36.)*uDay;
         spec+=vec3(1.,.97,.90)*sp*sunVis;
@@ -595,28 +668,28 @@
         float board=fract(vPos.y*7.5),fade=1.-smoothstep(.08,.20,fwidth(vPos.y)*7.5);
         float groove=1.-smoothstep(.018,.070,abs(board-.5));
         c*=1.-groove*.28*detail*fade;
-        c*=mix(1.,.94+.09*noise(vec3(vPos.x*8.,vPos.y*160.,vPos.z*8.)),detail*.6);
+        c*=mix(1.,.93+.12*smoothNoise(vec3(vPos.x*6.,vPos.y*65.,vPos.z*6.)),detail*.65);
       }
       if(vMaterial==7.)shade=.78+.22*ndl;
       if(vMaterial==16.){
-        float leaf=noise(vPos*28.),spray=noise(vPos*7.);
-        c*=mix(1.,.70+.35*leaf+.20*spray,detail);
+        float broad=smoothNoise(vPos*4.5),leaf=smoothNoise(vPos*14.),fine=smoothNoise(vPos*32.);
+        c*=mix(1.,.72+.26*broad+.22*leaf+.14*fine,detail);
         shade=.68+.32*ndl;
       }
       if(vMaterial==17.){
-        float weave=noise(vLocal*640.),fold=noise(vLocal*38.);
-        c*=.94+.065*weave+.035*fold;
+        float weave=smoothNoise(vLocal*240.),fold=smoothNoise(vLocal*24.);
+        c*=.93+.08*weave+.05*fold;
         shade=.69+.31*ndl;
       }
       if(vMaterial==18.){
         float groove=step(.82,fract(atan(vLocal.z,vLocal.y)*5.1));
-        c*=.95+.04*noise(vLocal*390.)-.08*groove;
+        c*=.94+.06*smoothNoise(vLocal*180.)-.08*groove;
         shade=.72+.28*ndl;
       }
       if(vMaterial==20.){
         float visibleThread=1.-smoothstep(.002,.009,length(fwidth(vLocal)));
         float twill=sin((vLocal.y+vLocal.x*.45)*660.)*cos((vLocal.z-vLocal.x*.55)*550.);
-        float textureTone=.98+.06*(noise(vLocal*155.)-.5)+twill*.055;
+        float textureTone=.98+.07*(smoothNoise(vLocal*90.)-.5)+twill*.055;
         c*=mix(1.,textureTone,visibleThread);
         shade=.73+.27*ndl;
       }
@@ -631,12 +704,12 @@
           float row=floor(grid.y),strip=grid.x+.5*mod(row,2.);
           float lap=1.-smoothstep(.045,.19,fract(grid.y));
           float join=1.-smoothstep(.012,.073,abs(fract(strip)-.5));
-          float tile=noise(vec3(floor(strip+.5),row,21.));
+          float tile=cellHash(vec3(floor(strip+.5),row,21.));
           c*=1.+roofDetail*(.18*(tile-.5)-.17*lap-.10*join);
           roofNormal=normalize(n+tangent*sin(strip*6.283)*.18*roofDetail);
         }else{
           float seam=1.-smoothstep(.018,.062,abs(fract(grid.x)-.5));
-          float panel=noise(vec3(floor(grid.x+.5),floor(grid.y),22.));
+          float panel=cellHash(vec3(floor(grid.x+.5),floor(grid.y),22.));
           c*=1.+roofDetail*(.105*(panel-.5)-.18*seam);
           roofNormal=normalize(n+tangent*sin(grid.x*6.283)*.055*roofDetail);
         }
@@ -681,7 +754,10 @@
       }else{
         c=c*shade*(.78+.22*smoothstep(0.,1.2,vPos.y))*uLight;
       }
-      o=vec4(colorize(c,smoothstep(uFogNear,uFogFar,vDistance)),uMeshCoverage);
+      vec3 viewRay=normalize(vPos-uEye);
+      float fog=uNatural>.5?aerialFogFactor(vDistance,uFogNear,uFogFar):smoothstep(uFogNear,uFogFar,vDistance);
+      vec3 fogCol=aerialFogColor(viewRay,uDay,uBg);
+      o=vec4(colorizeFog(c,fog,fogCol),uMeshCoverage);
     }
   `;
 
@@ -756,8 +832,8 @@
       .forEach(function (k) { u[k] = gl.getUniformLocation(p, k); });
     return u;
   }
-  var P = program(PTS_VS, PTS_FS, ['uModel', 'uFocal', 'uMaxPt', 'uAnim', 'uInstanced', 'uDensity', 'uPointSun', 'uRound', 'uFoliage']);
-  var G = program(GROUND_VS, GROUND_FS, ['uGround', 'uAlbedo', 'uShadow', 'uAsphaltDetail', 'uEarthDetail', 'uPavementDistance', 'uPavementFrame', 'uForestContacts', 'uForestContactFrame', 'uEye', 'uStroller', 'uFrame', 'uTrainContact', 'uRampFrame', 'uRampShape', 'uRampPass', 'uWaterMirror', 'uScenePixel', 'uMirrorStrength', 'uWakeRegion', 'uWakeSamples', 'uSunShadow', 'uSunMatrix', 'uSunShadowStrength', 'uSunTexel']);
+  var P = program(PTS_VS, PTS_FS, ['uModel', 'uEye', 'uFocal', 'uMaxPt', 'uAnim', 'uInstanced', 'uDensity', 'uPointSun', 'uRound', 'uFoliage']);
+  var G = program(GROUND_VS, GROUND_FS, ['uGround', 'uAlbedo', 'uShadow', 'uAsphaltDetail', 'uEarthDetail', 'uPavementDistance', 'uPavementFrame', 'uForestContacts', 'uForestContactFrame', 'uEye', 'uStroller', 'uFrame', 'uTrainContact', 'uRampFrame', 'uRampShape', 'uRampPass', 'uWaterMirror', 'uScenePixel', 'uGroundSize', 'uMirrorStrength', 'uWakeRegion', 'uWakeSamples', 'uSunShadow', 'uSunMatrix', 'uSunShadowStrength', 'uSunTexel']);
   var M = program(MESH_VS, MESH_FS, ['uEye', 'uModel', 'uInstanced', 'uTicketAtlas', 'uRideAtlas', 'uShoreAtlas', 'uVerandaAtlas', 'uPlanetariumAtlas', 'uCanopyShade', 'uShadeFrame', 'uMeshCoverage', 'uSunShadow', 'uSunMatrix', 'uSunShadowStrength', 'uSunTexel']);
   gl.useProgram(M.prog);
   gl.uniform1f(M.uMeshCoverage, 1);
@@ -2955,6 +3031,7 @@
 
     gl.useProgram(P.prog);
     colorUniforms(P);
+    gl.uniform3fv(P.uEye, eye);
     if(state.natural)gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
     gl.uniform3f(P.uPointSun,
       view[0]*-.45+view[4]*.82+view[8]*-.32,
@@ -4571,6 +4648,7 @@
     gl.uniform1i(G.uAsphaltDetail,3);gl.uniform1i(G.uEarthDetail,4);
     gl.uniform1i(G.uPavementDistance,5);gl.uniform1i(G.uForestContacts,6);gl.uniform1i(G.uWaterMirror,8);
     gl.uniform1i(G.uSunShadow,15);
+    gl.uniform2f(G.uGroundSize,park.w,park.h);
     gl.useProgram(P.prog);
     gl.uniform1i(P.uFoliage,7);
     gl.useProgram(M.prog);
