@@ -223,6 +223,132 @@
     return { sort, revisions: () => revisions };
   }
 
+  const WORKER_SOURCE = `
+    'use strict';
+    const BIN_COUNT = ${BIN_COUNT};
+    const scans = new Map();
+    self.onmessage = function (ev) {
+      const msg = ev.data;
+      if (msg.type === 'init') {
+        const size = msg.pos.length / 3;
+        scans.set(msg.id, {
+          pos: msg.pos, size,
+          depths: new Float32Array(size), keys: new Uint16Array(size),
+          offsets: new Uint32Array(BIN_COUNT), spare: new ArrayBuffer(size * 4),
+        });
+        return;
+      }
+      if (msg.type === 'release') { scans.delete(msg.id); return; }
+      if (msg.type === 'recycle') {
+        const s = scans.get(msg.id);
+        if (s && msg.buf) s.spare = msg.buf;
+        return;
+      }
+      if (msg.type === 'sort') {
+        const s = scans.get(msg.id);
+        if (!s) return;
+        const { pos, size, depths, keys, offsets } = s;
+        const dx = msg.dx, dy = msg.dy, dz = msg.dz;
+        let low = Infinity, high = -Infinity;
+        for (let i = 0, j = 0; i < size; i++, j += 3) {
+          const depth = Math.fround(pos[j]*dx + pos[j+1]*dy + pos[j+2]*dz);
+          depths[i] = depth;
+          if (depth < low) low = depth;
+          if (depth > high) high = depth;
+        }
+        const scale = high === low ? 0 : (BIN_COUNT - 1) / (high - low);
+        offsets.fill(0);
+        for (let i = 0; i < size; i++) {
+          const key = Math.floor((depths[i] - low) * scale);
+          keys[i] = key;
+          offsets[key]++;
+        }
+        let first = 0;
+        for (let i = 0; i < BIN_COUNT; i++) {
+          const count = offsets[i];
+          offsets[i] = first;
+          first += count;
+        }
+        const outBuf = msg.buf || s.spare || new ArrayBuffer(size * 4);
+        if (outBuf === s.spare) s.spare = null;
+        const order = new Uint32Array(outBuf);
+        for (let i = 0; i < size; i++) order[offsets[keys[i]]++] = i;
+        self.postMessage({ id: msg.id, order }, [outBuf]);
+      }
+    };
+  `;
+
+  let splatWorker = null, splatWorkerFailed = false, splatSeq = 0;
+  const splatHandlers = new Map();
+
+  function getSplatWorker() {
+    if (splatWorkerFailed || typeof Worker === 'undefined' || typeof Blob === 'undefined' || typeof URL === 'undefined') return null;
+    if (splatWorker) return splatWorker;
+    try {
+      const url = URL.createObjectURL(new Blob([WORKER_SOURCE], { type: 'application/javascript' }));
+      splatWorker = new Worker(url);
+      URL.revokeObjectURL(url);
+      splatWorker.onmessage = (ev) => {
+        const handler = splatHandlers.get(ev.data.id);
+        if (handler) handler(ev.data.order);
+      };
+      splatWorker.onerror = () => {
+        splatWorkerFailed = true;
+        try { splatWorker.terminate(); } catch (e) {}
+        splatWorker = null;
+      };
+      return splatWorker;
+    } catch (e) {
+      splatWorkerFailed = true;
+      return null;
+    }
+  }
+
+  function createWorkerSorter(positions) {
+    const worker = getSplatWorker();
+    if (!worker) return null;
+    const id = ++splatSeq;
+    const copy = new Float32Array(positions);
+    worker.postMessage({ type: 'init', id, pos: copy }, [copy.buffer]);
+    let last = null, inFlight = false, queued = null, readyOrder = null, spareBuf = null, revisions = 0, disposed = false;
+
+    function dispatch(dx, dy, dz) {
+      inFlight = true;
+      const buf = spareBuf; spareBuf = null;
+      if (buf) worker.postMessage({ type: 'sort', id, dx, dy, dz, buf }, [buf]);
+      else worker.postMessage({ type: 'sort', id, dx, dy, dz });
+    }
+    splatHandlers.set(id, (order) => {
+      if (disposed) return;
+      if (readyOrder) spareBuf = readyOrder.buffer;
+      readyOrder = order;
+      if (queued) { const next = queued; queued = null; dispatch(next[0], next[1], next[2]); }
+      else inFlight = false;
+    });
+    return {
+      sort(dx, dy, dz) {
+        if (!last || last[0]*dx + last[1]*dy + last[2]*dz <= SORT_THRESHOLD) {
+          last = [dx, dy, dz];
+          if (inFlight) queued = [dx, dy, dz];
+          else dispatch(dx, dy, dz);
+        }
+        if (!readyOrder) return null;
+        const order = readyOrder; readyOrder = null; revisions++;
+        return order;
+      },
+      recycle(buf) {
+        if (disposed || !buf) return;
+        if (inFlight) spareBuf = buf;
+        else worker.postMessage({ type: 'recycle', id, buf }, [buf]);
+      },
+      dispose() {
+        disposed = true; splatHandlers.delete(id); readyOrder = null; spareBuf = null;
+        if (splatWorker) splatWorker.postMessage({ type: 'release', id });
+      },
+      revisions: () => revisions,
+    };
+  }
+
   function texture(gl, format, type, data) {
     const tex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -262,15 +388,18 @@
     const bands = texture(gl, gl.RGBA8, gl.UNSIGNED_BYTE, rgb);
     gl.bindTexture(gl.TEXTURE_2D, null);
 
+    const initialOrder = new Uint32Array(n);
+    for (let i = 0; i < n; i++) initialOrder[i] = i;
     const vao = gl.createVertexArray(), buffer = gl.createBuffer();
     gl.bindVertexArray(vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-    gl.bufferData(gl.ARRAY_BUFFER, n * 4, gl.STREAM_DRAW);
+    gl.bufferData(gl.ARRAY_BUFFER, initialOrder, gl.STREAM_DRAW);
     gl.enableVertexAttribArray(0);
     gl.vertexAttribIPointer(0, 1, gl.UNSIGNED_INT, 0, 0);
     gl.vertexAttribDivisor(0, 1);
     gl.bindVertexArray(null);
-    return {n,vao,buffer,data,bands,bandCount,sorter:createSorter(points.pos),cos,sin,origin:origin||[0,0,0]};
+    const sorter = createWorkerSorter(points.pos) || createSorter(points.pos);
+    return {n,vao,buffer,data,bands,bandCount,sorter,cos,sin,origin:origin||[0,0,0]};
   }
 
   function draw(gl,program,scan,view,bandLimit) {
@@ -279,6 +408,7 @@
     if (order) {
       gl.bindBuffer(gl.ARRAY_BUFFER, scan.buffer);
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, order);
+      if (scan.sorter.recycle) scan.sorter.recycle(order.buffer);
     }
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, scan.data);
@@ -292,6 +422,7 @@
   }
 
   function release(gl, scan) {
+    if (scan.sorter && scan.sorter.dispose) scan.sorter.dispose();
     gl.deleteVertexArray(scan.vao);
     gl.deleteBuffer(scan.buffer);
     gl.deleteTexture(scan.data);

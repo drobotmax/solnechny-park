@@ -126,6 +126,23 @@
       float cover=smoothstep(.55,.76,cloud)*smoothstep(.01,.16,elevation);
       return mix(c,mix(vec3(.94,.95,.94),vec3(.77,.49,.49),warm),cover*.76);
     }
+    vec3 aerialFogColor(vec3 ray,float day,vec3 baseBg){
+      float el=max(ray.y,0.);
+      float warm=uEvening.x, dusk=uEvening.y;
+      vec3 dayHor=mix(vec3(.76,.83,.89),vec3(.48,.66,.84),smoothstep(0.,.28,el));
+      vec3 eveHor=mix(vec3(.82,.56,.44),vec3(.24,.30,.48),smoothstep(0.,.28,el));
+      vec3 duskHor=mix(vec3(.07,.10,.18),vec3(.04,.07,.14),smoothstep(0.,.28,el));
+      vec3 horizon=mix(mix(dayHor,eveHor,warm),duskHor,dusk);
+      float sun=max(dot(ray,uSunDirection),0.);
+      horizon+=mix(vec3(1.,.87,.62),vec3(1.,.52,.22),warm)*(.12*pow(sun,5.)+.14*pow(sun,24.))*(1.-dusk*.65);
+      return mix(baseBg,horizon,day);
+    }
+    float aerialFogFactor(float dist,float nearD,float farD){
+      float start=nearD*.45;
+      float t=clamp((dist-start)/max(farD-start,1.),0.,1.);
+      float s=t*t*(3.-2.*t);
+      return clamp(s*.84+t*t*.16,0.,1.);
+    }
   `;
   const skyVS = `#version 300 es
     out vec2 vScreen;
@@ -187,14 +204,22 @@
       const cz = (z + .32 / .82 * h * .65 * stretch - park.z0) * sz;
       const extra=(stretch-1)*h*.13;
       const rx = (crown * .95 + h * .06 + extra) * sx, rz = (crown * .95 + extra*.65) * sz;
-      for (let iy = Math.max(0, Math.floor(cz - rz)); iy <= Math.min(height - 1, Math.ceil(cz + rz)); iy++) {
-        for (let ix = Math.max(0, Math.floor(cx - rx)); ix <= Math.min(width - 1, Math.ceil(cx + rx)); ix++) {
-          const r = Math.hypot((ix + .5 - cx) / rx, (iy + .5 - cz) / rz);
-          if (r >= 1) continue;
-          const edge = Math.max(0, Math.min(1, (1 - r) / .38));
+      const invRx = 1 / rx, invRz = 1 / rz;
+      const y0 = Math.max(0, Math.floor(cz - rz)), y1 = Math.min(height - 1, Math.ceil(cz + rz));
+      const x0 = Math.max(0, Math.floor(cx - rx)), x1 = Math.min(width - 1, Math.ceil(cx + rx));
+      for (let iy = y0; iy <= y1; iy++) {
+        const dy = (iy + .5 - cz) * invRz, dy2 = dy * dy;
+        if (dy2 >= 1) continue;
+        const rowOffset = iy * width;
+        for (let ix = x0; ix <= x1; ix++) {
+          const dx = (ix + .5 - cx) * invRx;
+          const r2 = dx * dx + dy2;
+          if (r2 >= 1) continue;
+          const r = Math.sqrt(r2);
+          const edge = r <= .62 ? 1 : (1 - r) / .38;
           const shade = Math.round(190 * edge * edge * (3 - 2 * edge));
-          const i = iy * width + ix;
-          data[i] = Math.max(data[i], shade);
+          const i = rowOffset + ix;
+          if (shade > data[i]) data[i] = shade;
         }
       }
     }

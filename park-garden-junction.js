@@ -88,7 +88,7 @@ function solid(x,z){
  if(J.distance(sportsFence,x,z)<.22&&(x<122.5||x>127.5)||J.distance(volleyballFence,x,z)<.22||J.distance(treeRope,x,z)<.055)return true;
  return J.distance(hedge,x,z)<.37||Math.hypot(x-pole[0],z-pole[1])<.18||bushes.some(([px,pz,rx,h,rz])=>((x-px)/(rx*.65))**2+((z-pz)/(rz*.65))**2<1);
 }
-function clearsTree(x,z){return J.inside(square,x,z)||J.inside(platform,x,z)||J.inside(sportsGround,x,z)||J.distance(shortcut,x,z)<1.15||J.distance(westAccess,x,z)<1.65||J.distance(stairApproach,x,z)<2.0||J.distance(courtLane,x,z)<1.3||solid(x,z);}
+function clearsTree(x,z){if(x<50||x>148||z<-230||z>-180)return false;return J.inside(square,x,z)||J.inside(platform,x,z)||J.inside(sportsGround,x,z)||J.distance(shortcut,x,z)<1.15||J.distance(westAccess,x,z)<1.65||J.distance(stairApproach,x,z)<2.0||J.distance(courtLane,x,z)<1.3||solid(x,z);}
 function cells(park,fn){for(let iz=Math.max(0,Math.floor((-228-park.z0)/park.mpp));iz<=Math.min(park.h-1,Math.ceil((-178-park.z0)/park.mpp));iz++)for(let ix=Math.max(0,Math.floor((52-park.x0)/park.mpp));ix<=Math.min(park.w-1,Math.ceil((146-park.x0)/park.mpp));ix++)fn(iz*park.w+ix,park.x0+(ix+.5)*park.mpp,park.z0+(iz+.5)*park.mpp);}
 function applyGround(cats,park){const retired=park.rides[45].pts,edge=retired.concat([retired[0]]);cells(park,(i,x,z)=>{
  // The moved playground's raster extends beyond its old polygon by one cell.

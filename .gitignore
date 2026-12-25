@@ -16,3 +16,4 @@ captures/**/images/
 captures/**/sfm/
 captures/**/training/
 tools/local/
+tasks/

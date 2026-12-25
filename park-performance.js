@@ -41,7 +41,7 @@
       return false;
     };
   }
-  function stride(distance) { return distance > 120 ? 4 : distance > 65 ? 2 : 1; }
+  function stride(distance) { return distance > 155 ? 8 : distance > 120 ? 4 : distance > 65 ? 2 : 1; }
   function trunksOnly(depth, radius, projectedBranchWidth, wasReduced) {
     var nearest = depth - radius;
     // Keep nearby trees intact, and use separate thresholds to hold the current

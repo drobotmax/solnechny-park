@@ -107,6 +107,7 @@
     'uniform float uDither, uSpread, uNatural, uDay;\n' +
     'const float B[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.);\n' +
     'float bayer() { ivec2 q = ivec2(gl_FragCoord.xy) & 3; return (B[q.x + 4 * q.y] + 0.5) / 16.0; }\n' +
+    'vec3 acesTone(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }\n' +
     'vec3 colorize(vec3 c, float fog) {\n' +
     '  float t = uDither > 0.5 ? bayer() : 0.5;\n' +
     '  if (uMode == 0) {\n' +
@@ -115,7 +116,14 @@
     '    return uAccent * k;\n' +
     '  }\n' +
     '  c = mix(c, uBg, fog);\n' +
-    '  if (uMode == 1) return c;\n' +
+    '  if (uMode == 1) {\n' +
+    '    if (uNatural > 0.5) {\n' +
+    '      vec3 lin = max(c, 0.0); lin *= lin;\n' +
+    '      vec3 mapped = acesTone(lin * 0.78) * 1.064;\n' +
+    '      c = sqrt(clamp(mapped, 0.0, 1.0));\n' +
+    '    }\n' +
+    '    return c;\n' +
+    '  }\n' +
     '  c += (t - 0.5) * uSpread;\n' +
     '  vec3 best = uPal[0]; float bd = 1e9;\n' +
     '  for (int i = 0; i < 16; i++) {\n' +
@@ -124,7 +132,34 @@
     '    if (dd < bd) { bd = dd; best = uPal[i]; }\n' +
     '  }\n' +
     '  return best;\n' +
+    '}\n' +
+    'vec3 colorizeFog(vec3 c, float fog, vec3 fogCol) {\n' +
+    '  if (uMode == 1 && uNatural > 0.5) return colorize(mix(c, fogCol, fog), 0.0);\n' +
+    '  return colorize(c, fog);\n' +
     '}\n';
+
+  var SHADOW_SAMPLE_GLSL = `
+    uniform highp sampler2DShadow uSunShadow;
+    uniform mat4 uSunMatrix;
+    uniform float uSunShadowStrength, uSunTexel;
+    vec2 sampleSunShadow(vec3 worldPos, float bias) {
+      if (uSunShadowStrength <= 0.001) return vec2(1.0, 0.0);
+      vec4 lp = uSunMatrix * vec4(worldPos, 1.0);
+      vec3 sc = lp.xyz / lp.w * 0.5 + 0.5;
+      float edge = max(abs(sc.x * 2.0 - 1.0), abs(sc.y * 2.0 - 1.0));
+      if (edge >= 0.996 || sc.z >= 1.0) return vec2(1.0, 0.0);
+      float z = sc.z - bias;
+      float r = uSunTexel * 1.35;
+      float vis = 0.25 * (
+        texture(uSunShadow, vec3(sc.xy + vec2(-0.62, -0.24) * r, z)) +
+        texture(uSunShadow, vec3(sc.xy + vec2( 0.24, -0.62) * r, z)) +
+        texture(uSunShadow, vec3(sc.xy + vec2( 0.62,  0.24) * r, z)) +
+        texture(uSunShadow, vec3(sc.xy + vec2(-0.24,  0.62) * r, z))
+      );
+      float cover = (1.0 - smoothstep(0.80, 0.996, edge)) * uSunShadowStrength;
+      return vec2(mix(1.0, vis, cover), cover);
+    }
+  `;
 
   // Points. Alpha below 0.75 marks emissive points (lamps, beacons) that
   // ignore the night dimming. uAnim 1 = fountain: aPos.xz is a jet's reach,
@@ -137,13 +172,19 @@
     'uniform bool uInstanced;\n' +
     'uniform float uDensity;\n' +
     'uniform mat4 uModel, uView, uProj;\n' +
-    'uniform float uFocal, uFogNear, uFogFar, uMaxPt, uLight, uTime, uAnim, uNatural, uRound;\n' +
-    'out vec3 vCol;\n' +
-    'out float vFog, vOrganic, vPointSize, vSeed;\n' + ParkCity.parkCutGLSL +
+    'uniform vec3 uEye, uBg, uSunDirection;\n' +
+    'uniform vec4 uEvening;\n' +
+    'uniform float uFocal, uFogNear, uFogFar, uMaxPt, uLight, uTime, uAnim, uNatural, uRound, uDay;\n' +
+    'flat out vec3 vCol, vFogCol;\n' +
+    'flat out vec2 vRot;\n' +
+    'flat out float vFog, vOrganic, vPointSize, vPhase;\n' + ParkCity.parkCutGLSL +
     'void main() {\n' +
     '  vec3 p = aPos;\n' +
     '  vOrganic = aCol.a > 0.9 && aCol.a < 0.98 ? 1.0 : 0.0;\n' +
-    '  vSeed = fract(sin(dot(aPos.xz,vec2(12.9898,78.233)))*43758.5453);\n' +
+    '  float seed = fract(sin(dot(aPos.xz,vec2(12.9898,78.233)))*43758.5453);\n' +
+    '  float a = seed * 6.2831853;\n' +
+    '  vRot = vec2(cos(a), sin(a));\n' +
+    '  vPhase = seed * 30.0;\n' +
     '  if (vOrganic > 0.5 && uNatural > 0.5) {\n' +
     '    float wind = sin(uTime * 1.1 + aPos.y * .7 + aPos.x * .3) * .045;\n' +
     '    p.xz += vec2(wind, wind * .6) * smoothstep(3., 15., aPos.y);\n' +
@@ -152,18 +193,32 @@
     '    float ph = fract(aPos.y + uTime * 0.55), reach = length(aPos.xz);\n' +
     '    p = vec3(aPos.x * ph, 0.6 + (5.5 - reach) * 4.0 * ph * (1.0 - ph), aPos.z * ph);\n' +
     '  }\n' +
-    '  vec4 v = uView * (uInstanced ? aInstance : uModel) * vec4(p, 1.0);\n' +
+    '  vec4 world = (uInstanced ? aInstance : uModel) * vec4(p, 1.0);\n' +
+    '  vec4 v = uView * world;\n' +
     '  gl_Position = insideRect(aPos.xz,uParkCut) ? vec4(2.,2.,2.,1.) : uProj * v;\n' +
     '  gl_PointSize = clamp(2.0 * aSize * uDensity * uFocal / max(-v.z, 1e-3) * mix(1., 1.18, uNatural * max(vOrganic,uRound)), 1.0, uMaxPt);\n' +
     '  vPointSize = gl_PointSize;\n' +
     '  float em = aCol.a < 0.75 ? 1.0 : 0.0;\n' +
     '  vCol = aCol.rgb * mix(uLight, 1.15, em);\n' +
-    '  vFog = smoothstep(uFogNear, uFogFar, -v.z) * (1.0 - 0.6 * em);\n' +
+    '  float dist = -v.z;\n' +
+    '  float fogT = uNatural > 0.5 ? clamp((dist - uFogNear * 0.45) / max(uFogFar - uFogNear * 0.45, 1.0), 0.0, 1.0) : smoothstep(uFogNear, uFogFar, dist);\n' +
+    '  float fogCurve = uNatural > 0.5 ? clamp((fogT * fogT * (3.0 - 2.0 * fogT)) * 0.84 + fogT * fogT * 0.16, 0.0, 1.0) : fogT;\n' +
+    '  vFog = fogCurve * (1.0 - 0.6 * em);\n' +
+    '  vec3 ray = normalize(world.xyz - uEye);\n' +
+    '  float el = max(ray.y, 0.);\n' +
+    '  vec3 dayHor = mix(vec3(.76,.83,.89), vec3(.48,.66,.84), smoothstep(0., .28, el));\n' +
+    '  vec3 eveHor = mix(vec3(.82,.56,.44), vec3(.24,.30,.48), smoothstep(0., .28, el));\n' +
+    '  vec3 duskHor = mix(vec3(.07,.10,.18), vec3(.04,.07,.14), smoothstep(0., .28, el));\n' +
+    '  vec3 horizon = mix(mix(dayHor, eveHor, uEvening.x), duskHor, uEvening.y);\n' +
+    '  float sun = max(dot(ray, uSunDirection), 0.);\n' +
+    '  horizon += mix(vec3(1.,.87,.62), vec3(1.,.52,.22), uEvening.x) * (.12 * pow(sun, 5.) + .14 * pow(sun, 24.)) * (1. - uEvening.y * .65);\n' +
+    '  vFogCol = mix(uBg, horizon, uDay);\n' +
     '}\n';
   var PTS_FS = '#version 300 es\n' +
     'precision highp float;\n' +
-    'in vec3 vCol;\n' +
-    'in float vFog, vOrganic, vPointSize, vSeed;\n' +
+    'flat in vec3 vCol, vFogCol;\n' +
+    'flat in vec2 vRot;\n' +
+    'flat in float vFog, vOrganic, vPointSize, vPhase;\n' +
     'uniform float uRound;\n' +
     'uniform sampler2D uFoliage;\n' +
     'uniform vec3 uPointSun;\n' + COLOR +
@@ -176,22 +231,27 @@
     '    coverage = 1. - smoothstep(1. - edge, 1., r);\n' +
     '    if (coverage < .05) discard;\n' +
     '    if (vOrganic > .5) {\n' +
-    '      float angle = atan(q.y,q.x);\n' +
-    '      float outline = r * (1. + .13 * sin(angle * 7. + vSeed * 30.));\n' +
-    '      coverage *= 1. - smoothstep(.78,1.,outline);\n' +
-    '      float a = vSeed * 6.28, ca = cos(a), sa = sin(a);\n' +
-    '      vec2 leaf = texture(uFoliage,mat2(ca,-sa,sa,ca)*q*.5+.5).rg;\n' +
-    '      coverage *= mix(1.,leaf.r,smoothstep(3.,14.,vPointSize));\n' +
     '      vec3 n = vec3(q.x,-q.y,sqrt(max(0.,1.-r)));\n' +
     '      float direct=max(0.,dot(n,uPointSun));\n' +
     '      float through=smoothstep(.10,.85,-uPointSun.z)*pow(1.-n.z,2.)*uDay;\n' +
-    '      c *= (.94 + .16*direct) * mix(1.,.74 + leaf.g*.4,smoothstep(3.,14.,vPointSize));\n' +
+    '      if (vPointSize > 3.0) {\n' +
+    '        float angle = atan(q.y,q.x);\n' +
+    '        float outline = r * (1. + .13 * sin(angle * 7. + vPhase));\n' +
+    '        coverage *= 1. - smoothstep(.78,1.,outline);\n' +
+    '        vec2 uv = vec2(vRot.x * q.x - vRot.y * q.y, vRot.y * q.x + vRot.x * q.y) * .5 + .5;\n' +
+    '        vec2 leaf = texture(uFoliage, uv).rg;\n' +
+    '        float leafMix = smoothstep(3.,14.,vPointSize);\n' +
+    '        coverage *= mix(1.,leaf.r,leafMix);\n' +
+    '        c *= (.94 + .16*direct) * mix(1.,.74 + leaf.g*.4,leafMix);\n' +
+    '      } else {\n' +
+    '        c *= (.94 + .16*direct);\n' +
+    '      }\n' +
     '      c *= mix(vec3(1.),vec3(1.15,1.08,.95),direct*uDay);\n' +
     '      c += vec3(.12,.09,.028)*through;\n' +
     '    }\n' +
     '    if (coverage < .05) discard;\n' +
     '  }\n' +
-    '  o = vec4(colorize(c, vFog), coverage);\n' +
+    '  o = vec4(colorizeFog(c, vFog, vFogCol), coverage);\n' +
     '}\n';
 
   var GROUND_VS = '#version 300 es\n' +
@@ -242,7 +302,7 @@
     uniform vec3 uShoreLamps[${ParkAtmosphere.shoreLamps.length}];
     uniform vec2 uWestLeg;
     uniform float uTime,uFogNear,uFogFar,uLight;
-  ` + COLOR + ParkAtmosphere.glsl + `
+  ` + COLOR + ParkAtmosphere.glsl + SHADOW_SAMPLE_GLSL + `
     out vec4 o;
     float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
     int groundCell(vec2 uv){return int(texture(uGround,uv).r*255.+.5);}
@@ -522,14 +582,16 @@
         vec2 sway=.09*vec2(sin(uTime*.52+vXZ.x*.13),cos(uTime*.46+vXZ.y*.16));
         float gaps=skyNoise(vXZ*1.18+sway)*.75+.25*skyNoise(vXZ*3.4+sway*1.7);
         float dapple=mix(.82,1.-.71*smoothstep(.53,.72,gaps),1.-smoothstep(27.,72.,vDist));
-        float occlusion=max(shading.r*dapple,shading.g);
+        vec2 dyn=sampleSunShadow(vec3(vXZ.x,vHeight+.03,vXZ.y),.00075);
+        float solidShade=mix(shading.g,(1.-dyn.x)*.82,dyn.y);
+        float occlusion=max(shading.r*dapple,solidShade);
         c*=mix(vec3(1.085,1.045,.96),vec3(.46,.57,.72),occlusion*uDay);
         vec2 actorDelta=vXZ-uStroller.xy;
         vec2 d=mat2(cos(uStroller.z),-sin(uStroller.z),sin(uStroller.z),cos(uStroller.z))*actorDelta;
         vec2 footprint=uStroller.w<.5?vec2(.42,.78):uStroller.w<1.5?vec2(.38,.35):vec2(.73,1.18);
-        float actorShade=(1.-smoothstep(.35,1.,length(d/footprint)))*.27;
+        float actorShade=(1.-smoothstep(.35,1.,length(d/footprint)))*(dyn.y>.5?.16:.27);
         float shadowReach=mix(1.14,5.2,uEvening.w);
-        if(uStroller.w>.5&&uStroller.w<1.5&&dot(actorDelta,actorDelta)<pow(shadowReach+.5,2.)){
+        if(dyn.y<.5&&uStroller.w>.5&&uStroller.w<1.5&&dot(actorDelta,actorDelta)<pow(shadowReach+.5,2.)){
           vec2 away=normalize(-uSunDirection.xz);
           float reach=clamp(dot(actorDelta,away),0.,shadowReach);
           float width=mix(.20,mix(.31,.38,uEvening.w),reach/shadowReach);
@@ -545,9 +607,9 @@
             if(dot(delta,delta)>pow(shadowReach+.5,2.))continue;
             float heel=1.-smoothstep(.09,.37,length(delta));
             float reach=clamp(dot(delta,away),0.,shadowReach*.9);
-            float sunShade=(1.-smoothstep(.07,.19+.16*reach/shadowReach,length(delta-away*reach)))*uDay;
+            float sunShade=dyn.y<.5?(1.-smoothstep(.07,.19+.16*reach/shadowReach,length(delta-away*reach)))*uDay:0.;
             float fade=1.-smoothstep(12.,17.,distance(uVisitorContacts[i],uEye.xz));
-            shade=max(shade,max(.26*heel,.26*sunShade)*fade);
+            shade=max(shade,max(.22*heel,.26*sunShade)*fade);
           }
           contact+=shade*(1.-contact);
         }
@@ -561,7 +623,10 @@
         }
         c+=vec3(.19,.102,.025)*light;
       }
-      o=vec4(colorize(c*eveningTint()*uLight,smoothstep(uFogNear,uFogFar,vDist)),1.);
+      vec3 viewRay=normalize(vec3(vXZ.x,vHeight,vXZ.y)-uEye);
+      float fog=uNatural>.5?aerialFogFactor(vDist,uFogNear,uFogFar):smoothstep(uFogNear,uFogFar,vDist);
+      vec3 fogCol=aerialFogColor(viewRay,uDay,uBg);
+      o=vec4(colorizeFog(c*eveningTint()*uLight,fog,fogCol),1.);
     }
   `;
 
@@ -633,9 +698,20 @@
     uniform vec3 uCityTile;
     uniform vec4 uShadeFrame,uParkFacadeCuts[2];
     uniform float uFogNear,uFogFar,uLight,uTime,uMeshCoverage;
-  ` + COLOR + ParkAtmosphere.glsl + ParkCity.appearanceGLSL + ParkCity.facadeGLSL + ParkCity.parkCutGLSL + `
+  ` + COLOR + ParkAtmosphere.glsl + SHADOW_SAMPLE_GLSL + ParkCity.appearanceGLSL + ParkCity.facadeGLSL + ParkCity.parkCutGLSL + `
     out vec4 o;
-    float noise(vec3 p){return fract(sin(dot(floor(p),vec3(17.1,89.7,43.2)))*43758.5453);}
+    float cellHash(vec3 p){return fract(sin(dot(p,vec3(17.1,89.7,43.2)))*43758.5453);}
+    float smoothNoise(vec3 p){
+      vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+      float n000=cellHash(i),n100=cellHash(i+vec3(1.,0.,0.));
+      float n010=cellHash(i+vec3(0.,1.,0.)),n110=cellHash(i+vec3(1.,1.,0.));
+      float n001=cellHash(i+vec3(0.,0.,1.)),n101=cellHash(i+vec3(1.,0.,1.));
+      float n011=cellHash(i+vec3(0.,1.,1.)),n111=cellHash(i+vec3(1.,1.,1.));
+      float nx00=mix(n000,n100,f.x),nx10=mix(n010,n110,f.x);
+      float nx01=mix(n001,n101,f.x),nx11=mix(n011,n111,f.x);
+      return mix(mix(nx00,nx10,f.y),mix(nx01,nx11,f.y),f.z);
+    }
+    float noise(vec3 p){return smoothNoise(p);}
     float roughness(float material){
       if(material==2.||material==23.)return .24;
       if(material==3.||material==8.)return .12;
@@ -649,25 +725,31 @@
           insideRect(vPos.xz,uParkFacadeCuts[1])) discard;
       vec3 n=normalize(vNormal);if(!gl_FrontFacing)n=-n;
       vec3 light=uSunDirection;
-      float shade=.58+.42*max(0.,dot(n,light));
+      float ndl=max(0.,dot(n,light));
+      float shade=.58+.42*ndl;
+      float sunVis=1.;
+      if(uNatural>.5&&uDay>.1&&ndl>.001&&uSunShadowStrength>.001){
+        sunVis=sampleSunShadow(vPos+n*.045,mix(.0016,.00045,ndl)).x;
+      }
       vec3 c=vColor;
+      bool isSign=false;
       float detail=1.-smoothstep(35.,100.,vDistance);
-      if(vMaterial==1.){
-        float cellFootprint=length(fwidth(vPos))*30.;
-        float grain=abs(n.y)<.24?smoothstep(.12,.42,cellFootprint):1.;
-        c*=mix(1.,.94+.12*noise(vPos*30.),detail*grain);
+      if(vMaterial==1.&&detail>0.){
+        float fine=1.-smoothstep(.02,.12,length(fwidth(vPos)));
+        float plaster=smoothNoise(vPos*7.)*.6+smoothNoise(vPos*22.)*.4;
+        c*=mix(1.,.93+.14*plaster,detail*(.45+.55*fine));
       }
       if(vMaterial==4.)c*=mix(1.,.88+.12*step(.08,fract(vPos.x*2.+vPos.z*.25)),detail);
-      if(vMaterial==2.)shade+=.12*pow(max(0.,dot(reflect(-light,n),normalize(uEye-vPos))),20.);
+      if(vMaterial==2.)shade+=.12*pow(max(0.,dot(reflect(-light,n),normalize(uEye-vPos))),20.)*sunVis;
       if(vMaterial==5.&&detail>0.){
-        float grain=noise(vec3(vPos.x*45.,vPos.y*2.,vPos.z*45.));
-        c*=mix(1.,.78+.30*grain,detail);
+        float grain=smoothNoise(vec3(vPos.x*22.,vPos.y*2.4,vPos.z*22.))*.65+smoothNoise(vec3(vPos.x*48.,vPos.y*7.,vPos.z*48.))*.35;
+        c*=mix(1.,.78+.36*grain,detail);
       }
       bool entranceWall=(vMaterial>=72.&&vMaterial<=75.)||vMaterial==88.;
       if((vMaterial>=64.&&vMaterial<=68.)||vMaterial==80.||entranceWall){
         float facadeDetail=1.-smoothstep(70.,190.,vDistance);
         c=cityFacade(c,vLocal.xy,entranceWall?vMaterial-8.:vMaterial,facadeDetail,entranceWall);
-        shade=.69+.31*max(0.,dot(n,light));
+        shade=.69+.31*ndl;
       }
       if(vMaterial==24. && uNatural>.5){
         vec3 bark=texture(uBarkRelief,vLocal.xy).rgb;
@@ -675,6 +757,7 @@
         vec3 relief=normalize(n+.72*((bark.g*2.-1.)*tangent+(1.-bark.b*2.)*cross(tangent,n)));
         c*=mix(1.,.43+1.92*bark.r,detail);
         float sunlit=max(0.,dot(mix(n,relief,detail),light));
+        ndl=sunlit;
         shade=.74+.36*sunlit;
         c*=mix(vec3(.97,.99,1.03),vec3(1.08,1.04,.95),sunlit*uDay);
       }
@@ -683,27 +766,27 @@
         c=mix(c,vec3(.61,.72,.77),.22+f*.42);
         shade=.8+.2*max(0.,n.y);
       }
-      if(vMaterial==6.){c=texture(uTicketAtlas,vColor.rg).rgb;shade=.94;}
-      if(vMaterial==78.){c=texture(uTicketAtlas,vLocal.xy).rgb;shade=.96;}
+      if(vMaterial==6.){c=texture(uTicketAtlas,vColor.rg).rgb;shade=.94;isSign=true;}
+      if(vMaterial==78.){c=texture(uTicketAtlas,vLocal.xy).rgb;shade=.96;isSign=true;}
       if(vMaterial==79.&&uCityTile.z>0.){
         vec2 uv=(vPos.xz-uCityTile.xy)/uCityTile.z;
         c*=streetShade(streetAppearance(uCityAppearance,uv).b);
       }
-      if(vMaterial==9.){c=texture(uRideAtlas,vColor.rg).rgb;shade=.88+.12*max(0.,dot(n,light));}
-      if(vMaterial==13.){c=texture(uShoreAtlas,vColor.rg).rgb;shade=.94;}
-      if(vMaterial==15.){c=texture(uVerandaAtlas,vColor.rg).rgb;shade=.94;}
-      if(vMaterial==19.){c=texture(uPlanetariumAtlas,vColor.rg).rgb;shade=.96;}
+      if(vMaterial==9.){c=texture(uRideAtlas,vColor.rg).rgb;shade=.88+.12*ndl;isSign=true;}
+      if(vMaterial==13.){c=texture(uShoreAtlas,vColor.rg).rgb;shade=.94;isSign=true;}
+      if(vMaterial==15.){c=texture(uVerandaAtlas,vColor.rg).rgb;shade=.94;isSign=true;}
+      if(vMaterial==19.){c=texture(uPlanetariumAtlas,vColor.rg).rgb;shade=.96;isSign=true;}
       if(vMaterial==14.){
         vec3 across=normalize(vec3(n.z,0.,-n.x));
         float row=vPos.y*7.,u=dot(vPos,across)*3.2+floor(row)*.5;
         float edge=1.-smoothstep(.025,.075,abs(fract(row)-.5));
         float seam=1.-smoothstep(.015,.04,abs(fract(u)-.5));
-        c*=mix(1.,.93+.11*noise(vec3(floor(u),floor(row),0.))-edge*.22-seam*.12,detail);
+        c*=mix(1.,.93+.11*cellHash(vec3(floor(u),floor(row),0.))-edge*.22-seam*.12,detail);
       }
       if(vMaterial==10.){
-        c*=mix(1.,.98+.025*noise(vPos*55.),detail);
-        shade=.68+.32*max(0.,dot(n,light));
-        c+=vec3(.16)*pow(max(0.,dot(reflect(-light,n),normalize(uEye-vPos))),36.)*uDay;
+        c*=mix(1.,.97+.05*smoothNoise(vPos*32.),detail);
+        shade=.68+.32*ndl;
+        c+=vec3(.16)*pow(max(0.,dot(reflect(-light,n),normalize(uEye-vPos))),36.)*uDay*sunVis;
       }
       if(vMaterial==11.){
         vec3 across=normalize(vec3(n.z,0.,-n.x));
@@ -711,36 +794,37 @@
         float joint=1.-smoothstep(.015,.055,abs(fract(vPos.y*4.+wave*.055)-.5));
         c*=mix(1.,.96+.04*wave-joint*.22,detail);
         vec3 roofNormal=normalize(n+across*cos(u*19.)*.10*detail);
-        shade=.64+.36*max(0.,dot(roofNormal,light));
+        ndl=max(0.,dot(roofNormal,light));
+        shade=.64+.36*ndl;
       }
       if(vMaterial==12.){
         float board=fract(vPos.y*7.5),fade=1.-smoothstep(.08,.20,fwidth(vPos.y)*7.5);
         float groove=1.-smoothstep(.018,.070,abs(board-.5));
         c*=1.-groove*.28*detail*fade;
-        c*=mix(1.,.94+.09*noise(vec3(vPos.x*8.,vPos.y*160.,vPos.z*8.)),detail*.6);
+        c*=mix(1.,.93+.12*smoothNoise(vec3(vPos.x*6.,vPos.y*65.,vPos.z*6.)),detail*.65);
       }
-      if(vMaterial==7.)shade=.78+.22*max(0.,dot(n,light));
+      if(vMaterial==7.)shade=.78+.22*ndl;
       if(vMaterial==16.){
-        float leaf=noise(vPos*28.),spray=noise(vPos*7.);
-        c*=mix(1.,.70+.35*leaf+.20*spray,detail);
-        shade=.68+.32*max(0.,dot(n,light));
+        float broad=smoothNoise(vPos*4.5),leaf=smoothNoise(vPos*14.),fine=smoothNoise(vPos*32.);
+        c*=mix(1.,.72+.26*broad+.22*leaf+.14*fine,detail);
+        shade=.68+.32*ndl;
       }
       if(vMaterial==17.){
-        float weave=noise(vLocal*640.),fold=noise(vLocal*38.);
-        c*=.94+.065*weave+.035*fold;
-        shade=.69+.31*max(0.,dot(n,light));
+        float weave=smoothNoise(vLocal*240.),fold=smoothNoise(vLocal*24.);
+        c*=.93+.08*weave+.05*fold;
+        shade=.69+.31*ndl;
       }
       if(vMaterial==18.){
         float groove=step(.82,fract(atan(vLocal.z,vLocal.y)*5.1));
-        c*=.95+.04*noise(vLocal*390.)-.08*groove;
-        shade=.72+.28*max(0.,dot(n,light));
+        c*=.94+.06*smoothNoise(vLocal*180.)-.08*groove;
+        shade=.72+.28*ndl;
       }
       if(vMaterial==20.){
         float visibleThread=1.-smoothstep(.002,.009,length(fwidth(vLocal)));
         float twill=sin((vLocal.y+vLocal.x*.45)*660.)*cos((vLocal.z-vLocal.x*.55)*550.);
-        float textureTone=.98+.06*(noise(vLocal*155.)-.5)+twill*.055;
+        float textureTone=.98+.07*(smoothNoise(vLocal*90.)-.5)+twill*.055;
         c*=mix(1.,textureTone,visibleThread);
-        shade=.73+.27*max(0.,dot(n,light));
+        shade=.73+.27*ndl;
       }
       if(vMaterial==21.||vMaterial==22.){
         vec3 tangent=vec3(n.z,0.,-n.x);
@@ -753,48 +837,84 @@
           float row=floor(grid.y),strip=grid.x+.5*mod(row,2.);
           float lap=1.-smoothstep(.045,.19,fract(grid.y));
           float join=1.-smoothstep(.012,.073,abs(fract(strip)-.5));
-          float tile=noise(vec3(floor(strip+.5),row,21.));
+          float tile=cellHash(vec3(floor(strip+.5),row,21.));
           c*=1.+roofDetail*(.18*(tile-.5)-.17*lap-.10*join);
           roofNormal=normalize(n+tangent*sin(strip*6.283)*.18*roofDetail);
         }else{
           float seam=1.-smoothstep(.018,.062,abs(fract(grid.x)-.5));
-          float panel=noise(vec3(floor(grid.x+.5),floor(grid.y),22.));
+          float panel=cellHash(vec3(floor(grid.x+.5),floor(grid.y),22.));
           c*=1.+roofDetail*(.105*(panel-.5)-.18*seam);
           roofNormal=normalize(n+tangent*sin(grid.x*6.283)*.055*roofDetail);
         }
-        shade=.64+.36*max(0.,dot(roofNormal,light));
-        shade+=.07*roofDetail*pow(max(0.,dot(reflect(-light,roofNormal),normalize(uEye-vPos))),24.)*uDay;
+        ndl=max(0.,dot(roofNormal,light));
+        shade=.64+.36*ndl;
+        shade+=.07*roofDetail*pow(max(0.,dot(reflect(-light,roofNormal),normalize(uEye-vPos))),24.)*uDay*sunVis;
       }
       if(vMaterial==23.){
         float rain=skyNoise(vec2((vPos.x*.81+vPos.z*.64)*4.0,vPos.y*.48));
         float patina=skyNoise(vPos.xz*.62+vec2(vPos.y*.18,-vPos.y*.27));
         c*=1.-(.25*smoothstep(.36,.77,rain)+.14*patina)*detail;
         c=mix(c,c*vec3(1.06,1.015,.91),patina*.6*detail);
-        shade+=.13*pow(max(0.,dot(reflect(-light,n),normalize(uEye-vPos))),15.)*uDay;
+        shade+=.13*pow(max(0.,dot(reflect(-light,n),normalize(uEye-vPos))),15.)*uDay*sunVis;
       }
       if(vMaterial==8.){
         vec3 v=normalize(uEye-vPos);
         vec3 reflection=mix(vec3(.07,.09,.11),daylightSky(reflect(-v,n),uTime),uDay);
         float fresnel=pow(1.-max(0.,dot(n,v)),5.);
         c=mix(vColor,reflection,.22+.35*fresnel);
-        shade=.76+.24*max(0.,dot(n,light));
-        c+=vec3(1.,.96,.88)*.32*pow(max(0.,dot(n,normalize(light+v))),65.)*uDay;
+        shade=.76+.24*ndl;
+        c+=vec3(1.,.96,.88)*.32*pow(max(0.,dot(n,normalize(light+v))),65.)*uDay*sunVis;
       }
-      if(uNatural>.5&&uDay>.5&&vDistance<78.){
+      float canopyWeight=0.;
+      if(uNatural>.5&&uDay>.1&&vDistance<78.){
         vec2 shadowUV=(vPos.xz-uShadeFrame.xy)/uShadeFrame.zw;
         float canopy=texture(uCanopyShade,shadowUV).r*(1.-smoothstep(3.,18.,vPos.y));
-        float weight=canopy*(1.-smoothstep(46.,78.,vDistance));
-        c*=mix(vec3(1.),vec3(.65,.75,.87),weight);
+        canopyWeight=canopy*(1.-smoothstep(46.,78.,vDistance));
       }
       float rough=roughness(vMaterial);
       vec3 viewDir=normalize(uEye-vPos),halfDir=normalize(light+viewDir);
-      float spec=pow(max(0.,dot(n,halfDir)),mix(110.,8.,rough))*mix(.20,.025,rough)*uDay*uNatural;
-      c+=vec3(1.,.96,.88)*spec;
-      c*=mix(1.,vAO,uNatural)*shade*(.78+.22*smoothstep(0.,1.2,vPos.y))*uLight*eveningTint();
+      float spec=pow(max(0.,dot(n,halfDir)),mix(110.,8.,rough))*mix(.20,.025,rough)*uDay*uNatural*sunVis*(1.-canopyWeight*.75);
+      float ao=mix(1.,vAO,uNatural)*(.78+.22*smoothstep(0.,1.2,vPos.y));
+      if(uNatural>.5){
+        float hemi=n.y*.5+.5;
+        vec3 dayAmb=mix(vec3(.44,.41,.35),vec3(.48,.56,.68),hemi);
+        vec3 nightAmb=mix(vec3(.24,.28,.36),vec3(.38,.48,.66),hemi);
+        vec3 amb=mix(nightAmb,dayAmb,uDay);
+        float lit=sunVis*(1.-canopyWeight*.78);
+        vec3 lighting=isSign
+          ? mix(vec3(.68,.73,.82),vec3(1.05,1.02,.96),.32+.68*lit*(.30+.70*ndl))*mix(.62,1.,uDay)
+          : amb+vec3(1.06,1.01,.90)*(ndl*lit*uDay*.56);
+        c=(c*lighting+vec3(1.,.96,.88)*spec)*ao*uLight*eveningTint();
+      }else{
+        c=(c*shade+vec3(1.,.96,.88)*spec)*ao*uLight*eveningTint();
+      }
       c+=eveningEmission(vPos,vMaterial,vColor);
       if(vMaterial==77.)c+=vec3(.82,.56,.27)*uEvening.y;
-      o=vec4(colorize(c,smoothstep(uFogNear,uFogFar,vDistance)),uMeshCoverage);
+      vec3 viewRay=normalize(vPos-uEye);
+      float fog=uNatural>.5?aerialFogFactor(vDistance,uFogNear,uFogFar):smoothstep(uFogNear,uFogFar,vDistance);
+      vec3 fogCol=aerialFogColor(viewRay,uDay,uBg);
+      o=vec4(colorizeFog(c,fog,fogCol),uMeshCoverage);
     }
+  `;
+
+  var SHADOW_VS = `#version 300 es
+    layout(location=0) in vec3 aPos;
+    layout(location=3) in float aMaterial;
+    uniform mat4 uLightVP,uModel;
+    uniform bool uVisitorRig;
+    uniform mat4 uVisitorBones[` + ParkVisitorModel.boneCount + `];
+    void main(){
+      vec4 local=vec4(aPos,1.);
+      if(uVisitorRig){
+        int tag=int(aMaterial)-32;
+        local=uVisitorBones[tag & 15]*local;
+      }
+      gl_Position=uLightVP*uModel*local;
+    }
+  `;
+  var SHADOW_FS = `#version 300 es
+    precision lowp float;
+    void main(){}
   `;
 
   var MIRROR_MESH_FS = `#version 300 es
@@ -855,12 +975,13 @@
       .forEach(function (k) { u[k] = gl.getUniformLocation(p, k); });
     return u;
   }
-  var P = program(PTS_VS, PTS_FS, ['uModel', 'uFocal', 'uMaxPt', 'uAnim', 'uInstanced', 'uDensity', 'uPointSun', 'uRound', 'uFoliage', 'uParkCut']);
-  var G = program(GROUND_VS, GROUND_FS, ['uGround', 'uAlbedo', 'uShadow', 'uAsphaltDetail', 'uEarthDetail', 'uPavementDistance', 'uCurbField', 'uBeachField', 'uPavementFrame', 'uForestContacts', 'uForestContactFrame', 'uEye', 'uStroller', 'uVisitorContacts[0]', 'uVisitorContactCount', 'uFrame', 'uTrainContact', 'uRampFrame', 'uRampShape', 'uRampPass', 'uWaterPass', 'uShoreMask', 'uEveningShade', 'uShoreLamps[0]', 'uForestJoin', 'uForestLegs', 'uWestLeg', 'uWaterMirror', 'uWoodlandFloor', 'uScenePixel', 'uMirrorStrength', 'uWakeRegion', 'uWakeSamples', 'uElephantTrough', 'uGiraffeFeeder']);
+  var P = program(PTS_VS, PTS_FS, ['uModel', 'uEye', 'uFocal', 'uMaxPt', 'uAnim', 'uInstanced', 'uDensity', 'uPointSun', 'uRound', 'uFoliage', 'uParkCut']);
+  var G = program(GROUND_VS, GROUND_FS, ['uGround', 'uAlbedo', 'uShadow', 'uAsphaltDetail', 'uEarthDetail', 'uPavementDistance', 'uCurbField', 'uBeachField', 'uPavementFrame', 'uForestContacts', 'uForestContactFrame', 'uEye', 'uStroller', 'uVisitorContacts[0]', 'uVisitorContactCount', 'uFrame', 'uTrainContact', 'uRampFrame', 'uRampShape', 'uRampPass', 'uWaterPass', 'uShoreMask', 'uEveningShade', 'uShoreLamps[0]', 'uForestJoin', 'uForestLegs', 'uWestLeg', 'uWaterMirror', 'uWoodlandFloor', 'uScenePixel', 'uMirrorStrength', 'uWakeRegion', 'uWakeSamples', 'uElephantTrough', 'uGiraffeFeeder', 'uSunShadow', 'uSunMatrix', 'uSunShadowStrength', 'uSunTexel']);
   G.uParkCut=gl.getUniformLocation(G.prog,'uParkCut');
-  var meshUniforms=['uEye', 'uModel', 'uTicketAtlas', 'uRideAtlas', 'uShoreAtlas', 'uVerandaAtlas', 'uPlanetariumAtlas', 'uCanopyShade', 'uShadeFrame', 'uMeshCoverage', 'uBarkRelief', 'uCityAppearance', 'uCityTile', 'uParkCut', 'uParkFacadeCuts'];
+  var meshUniforms=['uEye', 'uModel', 'uTicketAtlas', 'uRideAtlas', 'uShoreAtlas', 'uVerandaAtlas', 'uPlanetariumAtlas', 'uCanopyShade', 'uShadeFrame', 'uMeshCoverage', 'uBarkRelief', 'uCityAppearance', 'uCityTile', 'uParkCut', 'uParkFacadeCuts', 'uSunShadow', 'uSunMatrix', 'uSunShadowStrength', 'uSunTexel'];
   var M = program(MESH_VS, MESH_FS, meshUniforms.concat(['uVisitorRig','uVisitorBones[0]']));
   var I = program(INSTANCE_VS,MESH_FS,meshUniforms);
+  var shadowProg = program(SHADOW_VS, SHADOW_FS, ['uLightVP', 'uModel', 'uVisitorRig', 'uVisitorBones[0]']);
   gl.useProgram(M.prog);
   gl.uniform1f(M.uMeshCoverage, 1);
   gl.useProgram(I.prog);gl.uniform1f(I.uMeshCoverage,1);
@@ -922,7 +1043,7 @@
       gl.bufferData(gl.ARRAY_BUFFER, a[0], gl.STATIC_DRAW); return buffer;
     });
     var vaos = {};
-    [1, 2, 4].forEach(function (stride) {
+    [1, 2, 4, 8].forEach(function (stride) {
       var vao = gl.createVertexArray(); gl.bindVertexArray(vao);
       attrs.forEach(function (a, i) {
         gl.bindBuffer(gl.ARRAY_BUFFER, buffers[i]); gl.enableVertexAttribArray(i);
@@ -1753,6 +1874,10 @@
     var z = norm([e[0] - t[0], e[1] - t[1], e[2] - t[2]]);
     var x = norm(cross([0, 1, 0], z)), y = cross(z, x);
     return [x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -dot(x, e), -dot(y, e), -dot(z, e), 1];
+  }
+  function ortho(l, r, b, t, n, f) {
+    var rl = 1 / (r - l), tb = 1 / (t - b), fn = 1 / (f - n);
+    return [2 * rl, 0, 0, 0, 0, 2 * tb, 0, 0, 0, 0, -2 * fn, 0, -(r + l) * rl, -(t + b) * tb, -(f + n) * fn, 1];
   }
   function norm(v) { var l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; }
   function cross(a, b) { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; }
@@ -3080,6 +3205,133 @@
     return result;
   }
 
+  var sunShadow = null, sunShadowsEnabled = true;
+  function sunShadowTarget() {
+    if (!sunShadowsEnabled) return null;
+    if (sunShadow) return sunShadow;
+    var size = 2048;
+    var depth = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE9);
+    gl.bindTexture(gl.TEXTURE_2D, depth);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, size, size, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL);
+    var framebuffer = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depth, 0);
+    gl.drawBuffers([gl.NONE]);
+    gl.readBuffer(gl.NONE);
+    var complete = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    if (!complete) {
+      gl.deleteFramebuffer(framebuffer);
+      gl.deleteTexture(depth);
+      sunShadowsEnabled = false;
+      return null;
+    }
+    sunShadow = { size: size, depth: depth, framebuffer: framebuffer, matrix: new Float32Array(16) };
+    return sunShadow;
+  }
+
+  function drawSunShadow(eye, cfx, cfz, time, groundY, seated, walkingMode, infectedWorld, model) {
+    var target = sunShadowTarget();
+    if (!target) return null;
+    var radius = 58, focusAhead = 22;
+    var fx = eye[0] + cfx * focusAhead, fz = eye[2] + cfz * focusAhead;
+    var sun = sceneEvening.sun;
+    var lightDist = 92;
+    var lv = lookAt([fx + sun[0] * lightDist, sun[1] * lightDist, fz + sun[2] * lightDist], [fx, 0, fz]);
+    var texelWorld = (2 * radius) / target.size;
+    lv[12] = Math.round(lv[12] / texelWorld) * texelWorld;
+    lv[13] = Math.round(lv[13] / texelWorld) * texelWorld;
+    var lp = ortho(-radius, radius, -radius, radius, 8, 220);
+    var lvp = mat4mul(lp, lv);
+    target.matrix.set(lvp);
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
+    gl.viewport(0, 0, target.size, target.size);
+    gl.colorMask(false, false, false, false);
+    gl.enable(gl.DEPTH_TEST);
+    gl.enable(gl.POLYGON_OFFSET_FILL);
+    gl.polygonOffset(1.8, 3.0);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    gl.useProgram(shadowProg.prog);
+    gl.uniformMatrix4fv(shadowProg.uLightVP, false, lvp);
+    gl.uniform1i(shadowProg.uVisitorRig, 0);
+
+    var calls = 0;
+    var maxDist = radius + 24;
+    function inBox(x, z, r) { return Math.abs(x - fx) <= maxDist + r && Math.abs(z - fz) <= maxDist + r; }
+    function castPart(mesh, transform, count) {
+      if (!mesh) return;
+      gl.uniformMatrix4fv(shadowProg.uModel, false, transform);
+      gl.bindVertexArray(mesh.vao);
+      drawMesh(mesh, count);
+      calls++;
+    }
+
+    if (meshes) {
+      meshes.resident.forEach(function (item) {
+        var m = item.value;
+        if (!inBox(m.center[0], m.center[2], m.radius)) return;
+        var count = m.forestLod ? m.forestLod.trunkVertices : m.n;
+        castPart(m, IDENT, count);
+      });
+    }
+    if (city && !infectedWorld) {
+      for (const { value: { mesh } } of city.stream.resident.values()) {
+        if (mesh && inBox(mesh.center[0], mesh.center[2], mesh.radius)) castPart(mesh, IDENT, mesh.n);
+      }
+    }
+    if (eveningLampMesh && inBox(192, -237, 41)) castPart(eveningLampMesh, IDENT, eveningLampMesh.n);
+    if (outing && outing.state) {
+      outing.state.vessels.forEach(function (vessel) {
+        if (!inBox(vessel.x, vessel.z, 2.3)) return;
+        vesselParts(vessel, time, function (part, mat) { castPart(part, mat, part.n); });
+      });
+      if (carouselGPU && inBox(outing.ride.x, outing.ride.z, 5)) {
+        castPart(carouselGPU, yawMat(walkingMode ? outing.state.angle : 0, outing.ride.x, 0, outing.ride.z), carouselGPU.n);
+      }
+    }
+    if (ferris && inBox(ferris.x, ferris.z, ferris.radius + 4)) {
+      var phase = time * .05;
+      if (walkingMode && outing.state.visit.site?.type === 'wheel' && seated) phase = seated.phase;
+      castPart(ferris.frame, yawMat(ferris.yaw, ferris.x, 0, ferris.z), ferris.frame.n);
+      castPart(ferris.wheel, mat4mul(yawMat(ferris.yaw, ferris.x, ferris.hub, ferris.z), rollMat(phase)), ferris.wheel.n);
+    }
+    if (trainMeshes && avenueTrain) {
+      avenueTrain.units.forEach(function (unit, i) {
+        if (inBox(unit.x, unit.z, 4)) castPart(trainMeshes[i], yawMat(unit.heading, unit.x, 0, unit.z), trainMeshes[i].n);
+      });
+    }
+    if (!calibrationMode && walkingMode && !infectedWorld) {
+      drawVisitors(shadowProg, function (x, y, z) { return inBox(x, z, 1.5); }, castPart);
+      gl.uniform1i(shadowProg.uVisitorRig, 0);
+      if (outingGPU && inBox(car.x, car.z, 3)) {
+        if (seated) {
+          var sm = seatedModel(seated);
+          castPart(outingGPU.body, sm, outingGPU.body.n);
+          castPart(outingGPU.seatedLegs, sm, outingGPU.seatedLegs.n);
+        } else if (outing.state.mode === 'walk') {
+          var pm = yawMat(car.heading, car.x, groundY + .84, car.z);
+          castPart(outingGPU.body, pm, outingGPU.body.n);
+        }
+      }
+    } else if (!calibrationMode && !walkingMode && stroller && stroller.solid && inBox(car.x, car.z, 3)) {
+      castPart(stroller.solid, model, stroller.solid.n);
+    }
+
+    gl.disable(gl.POLYGON_OFFSET_FILL);
+    gl.colorMask(true, true, true, true);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    return { target: target, calls: calls };
+  }
+
   var batches = new WeakMap(), activeBatches = [];
   function draw(now, dt) {
     gpuTimer.begin();
@@ -3190,12 +3442,24 @@
       submitted += reflection.points;
     }
 
+    var sunPass = null;
+    if (sunShadowsEnabled && state.natural && !state.night && !doomMode && !infectedWorld && !topView && sceneEvening.daylight > .25) {
+      sunPass = drawSunShadow(eye, cfx, cfz, time, groundY, seated, walkingMode, infectedWorld, model);
+      if (sunPass) calls += sunPass.calls;
+    }
+
     var cc = clearColor();
     gl.clearColor(cc[0], cc[1], cc[2], 1);
     gl.enable(gl.DEPTH_TEST);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.useProgram(G.prog);
     colorUniforms(G);
+    gl.uniform1f(G.uSunShadowStrength, sunPass ? sceneEvening.daylight * .92 : 0);
+    if (sunPass) {
+      gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D, sunPass.target.depth); gl.uniform1i(G.uSunShadow, 9);
+      gl.uniformMatrix4fv(G.uSunMatrix, false, sunPass.target.matrix);
+      gl.uniform1f(G.uSunTexel, 1 / sunPass.target.size);
+    }
     gl.uniformMatrix4fv(G.uView, false, view);
     gl.uniformMatrix4fv(G.uProj, false, proj);
     avenueTrain.units.forEach(function(p,i){var c=Math.abs(Math.cos(p.heading)),s=Math.abs(Math.sin(p.heading)),l=ParkAvenueTrain.spec.lengths[i]*.42;trainContacts.set([p.x,p.z,c*.62+s*l,s*.62+c*l],i*4);});
@@ -3249,6 +3513,20 @@
     updateStream(meshes,eye[0],eye[2],localFog+96,now);
     gl.useProgram(M.prog);colorUniforms(M);
     gl.uniform1f(M.uTime,time);
+    gl.uniform1f(M.uSunShadowStrength, sunPass ? sceneEvening.daylight * .92 : 0);
+    if (sunPass) {
+      gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, sunPass.target.depth); gl.uniform1i(M.uSunShadow, 3);
+      gl.uniformMatrix4fv(M.uSunMatrix, false, sunPass.target.matrix);
+      gl.uniform1f(M.uSunTexel, 1 / sunPass.target.size);
+    }
+    gl.useProgram(I.prog);
+    gl.uniform1f(I.uSunShadowStrength, sunPass ? sceneEvening.daylight * .92 : 0);
+    if (sunPass) {
+      gl.uniform1i(I.uSunShadow, 3);
+      gl.uniformMatrix4fv(I.uSunMatrix, false, sunPass.target.matrix);
+      gl.uniform1f(I.uSunTexel, 1 / sunPass.target.size);
+    }
+    gl.useProgram(M.prog);
     gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,ticketAtlasTex);gl.uniform1i(M.uTicketAtlas,4);
     gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,rideAtlasTex);gl.uniform1i(M.uRideAtlas,5);
     gl.activeTexture(gl.TEXTURE6);gl.bindTexture(gl.TEXTURE_2D,shoreAtlasTex);gl.uniform1i(M.uShoreAtlas,6);
@@ -3491,6 +3769,7 @@
 
     gl.useProgram(P.prog);
     colorUniforms(P);
+    gl.uniform3fv(P.uEye, eye);
     gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,foliageTex);gl.uniform1i(P.uFoliage,3);
     if(state.natural)gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
     gl.uniform3f(P.uPointSun,
@@ -5522,7 +5801,7 @@
     var res = await Promise.all([
       fetch('park/park.json?v=20261020-approach2').then(function (r) { if (!r.ok) throw new Error('park.json ' + r.status); return r.json(); }),
       loadImage('park/ground.png?v=20261020-approach2'),
-      loadImage('park/albedo.jpg'),
+      loadImage('park/albedo.webp').catch(function () { return loadImage('park/albedo.jpg'); }),
       fetch('park/scans.json').then(function (r) { if (!r.ok) throw new Error('scans.json ' + r.status); return r.json(); }),
       fetch('park/stream-manifest.json?v=20261204-rooms-release').then(function(r) {if(!r.ok) throw new Error('stream manifest '+r.status);return r.json();}),
       loadImage('park/recorded-asphalt.webp').catch(function () { return null; }),

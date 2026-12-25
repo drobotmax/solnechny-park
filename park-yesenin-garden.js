@@ -65,7 +65,7 @@ function solid(x,z){
  const c=Math.cos(bicycle.yaw),s=Math.sin(bicycle.yaw),dx=x-bicycle.at[0],dz=z-bicycle.at[1];return Math.abs(c*dx+s*dz)<.94&&Math.abs(-s*dx+c*dz)<.25;
 }
 function nearPath(x,z){return paths.some(p=>J.distance(p,x,z)<halfWidth);}
-function clearsTree(x,z){return J.inside(lawn,x,z)||J.inside(pocket,x,z)||paths.some(p=>J.distance(p,x,z)<1.5)||thickets.some(([px,pz,rx,h,rz])=>Math.hypot(x-px,z-pz)<Math.max(rx,rz)+.5)||groves.some(p=>Math.hypot(x-p[0],z-p[1])<3.1);}
+function clearsTree(x,z){if(x<85||x>140||z<-236||z>-193)return false;return J.inside(lawn,x,z)||J.inside(pocket,x,z)||paths.some(p=>J.distance(p,x,z)<1.5)||thickets.some(([px,pz,rx,h,rz])=>Math.hypot(x-px,z-pz)<Math.max(rx,rz)+.5)||groves.some(p=>Math.hypot(x-p[0],z-p[1])<3.1);}
 function cells(park,fn){for(let iz=Math.max(0,Math.floor((-235-park.z0)/park.mpp));iz<=Math.min(park.h-1,Math.ceil((-195-park.z0)/park.mpp));iz++)for(let ix=Math.max(0,Math.floor((87-park.x0)/park.mpp));ix<=Math.min(park.w-1,Math.ceil((139-park.x0)/park.mpp));ix++)fn(iz*park.w+ix,park.x0+(ix+.5)*park.mpp,park.z0+(iz+.5)*park.mpp);}
 function applyGround(cats,park){cells(park,(i,x,z)=>{const old=cats[i]&31;if([4,5,12,13].includes(old)||L.inSite(x,z))return;
  if(J.inside(lawn,x,z))cats[i]=65;if(J.inside(pocket,x,z))cats[i]=66;if(nearPath(x,z))cats[i]=67;
