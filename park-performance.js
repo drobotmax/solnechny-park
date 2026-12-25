@@ -10,7 +10,7 @@
     return Math.abs(cx) <= depth*tx + radius*Math.sqrt(1+tx*tx) &&
       Math.abs(cy) <= depth*ty + radius*Math.sqrt(1+ty*ty);
   }
-  function stride(distance) { return distance > 120 ? 4 : distance > 65 ? 2 : 1; }
+  function stride(distance) { return distance > 155 ? 8 : distance > 120 ? 4 : distance > 65 ? 2 : 1; }
   function trunksOnly(depth, radius, projectedBranchWidth, wasReduced) {
     var nearest = depth - radius;
     // Keep nearby trees intact, and use separate thresholds to hold the current

@@ -46,6 +46,17 @@
     cga: ['000000', '55ffff', 'ff55ff', 'ffffff'],
     mono: ['000000', 'ffffff'],
   };
+  var PALETTE_FLAT = {};
+  Object.keys(PALETTES).forEach(function (name) {
+    var pal = PALETTES[name], flat = new Float32Array(48);
+    pal.forEach(function (c, i) {
+      flat[i * 3] = parseInt(c.substr(0, 2), 16) / 255;
+      flat[i * 3 + 1] = parseInt(c.substr(2, 2), 16) / 255;
+      flat[i * 3 + 2] = parseInt(c.substr(4, 2), 16) / 255;
+    });
+    PALETTE_FLAT[name] = flat;
+  });
+  var accentCacheKey = '', accentCacheVal = [0, 0, 0];
   var SPREAD = { pico8: 0.18, gameboy: 0.3, cga: 0.45, mono: 0.6 };
   var DEFAULTS = { pix: 1, adaptive: true, speedMul: 1, palette: 'source', accent: '#e4342a', dither: false, natural: true, night: false, grain: false, mini: true, sound: true, masterVolume:82, environmentVolume:72, aimSensitivity:100 };
   var state = Object.assign({}, DEFAULTS, readSaved(), readQuery());
@@ -138,12 +149,16 @@
     'uniform float uDensity;\n' +
     'uniform mat4 uModel, uView, uProj;\n' +
     'uniform float uFocal, uFogNear, uFogFar, uMaxPt, uLight, uTime, uAnim, uNatural, uRound;\n' +
-    'out vec3 vCol;\n' +
-    'out float vFog, vOrganic, vPointSize, vSeed;\n' +
+    'flat out vec3 vCol;\n' +
+    'flat out vec2 vRot;\n' +
+    'flat out float vFog, vOrganic, vPointSize, vPhase;\n' +
     'void main() {\n' +
     '  vec3 p = aPos;\n' +
     '  vOrganic = aCol.a > 0.9 && aCol.a < 0.98 ? 1.0 : 0.0;\n' +
-    '  vSeed = fract(sin(dot(aPos.xz,vec2(12.9898,78.233)))*43758.5453);\n' +
+    '  float seed = fract(sin(dot(aPos.xz,vec2(12.9898,78.233)))*43758.5453);\n' +
+    '  float a = seed * 6.2831853;\n' +
+    '  vRot = vec2(cos(a), sin(a));\n' +
+    '  vPhase = seed * 30.0;\n' +
     '  if (vOrganic > 0.5 && uNatural > 0.5) {\n' +
     '    float wind = sin(uTime * 1.1 + aPos.y * .7 + aPos.x * .3) * .045;\n' +
     '    p.xz += vec2(wind, wind * .6) * smoothstep(3., 15., aPos.y);\n' +
@@ -162,8 +177,9 @@
     '}\n';
   var PTS_FS = '#version 300 es\n' +
     'precision highp float;\n' +
-    'in vec3 vCol;\n' +
-    'in float vFog, vOrganic, vPointSize, vSeed;\n' +
+    'flat in vec3 vCol;\n' +
+    'flat in vec2 vRot;\n' +
+    'flat in float vFog, vOrganic, vPointSize, vPhase;\n' +
     'uniform float uRound;\n' +
     'uniform sampler2D uFoliage;\n' +
     'uniform vec3 uPointSun;\n' + COLOR +
@@ -176,16 +192,22 @@
     '    coverage = 1. - smoothstep(1. - edge, 1., r);\n' +
     '    if (coverage < .05) discard;\n' +
     '    if (vOrganic > .5) {\n' +
-    '      float angle = atan(q.y,q.x);\n' +
-    '      float outline = r * (1. + .13 * sin(angle * 7. + vSeed * 30.));\n' +
-    '      coverage *= 1. - smoothstep(.78,1.,outline);\n' +
-    '      float a = vSeed * 6.28, ca = cos(a), sa = sin(a);\n' +
-    '      vec2 leaf = texture(uFoliage,mat2(ca,-sa,sa,ca)*q*.5+.5).rg;\n' +
-    '      coverage *= mix(1.,leaf.r,smoothstep(3.,14.,vPointSize));\n' +
     '      vec3 n = vec3(q.x,-q.y,sqrt(max(0.,1.-r)));\n' +
-    '      c *= (.94 + .16 * max(0.,dot(n,uPointSun))) * mix(1.,.74 + leaf.g * .4,smoothstep(3.,14.,vPointSize));\n' +
+    '      float sunShade = .94 + .16 * max(0.,dot(n,uPointSun));\n' +
+    '      if (vPointSize > 3.0) {\n' +
+    '        float angle = atan(q.y,q.x);\n' +
+    '        float outline = r * (1. + .13 * sin(angle * 7. + vPhase));\n' +
+    '        coverage *= 1. - smoothstep(.78,1.,outline);\n' +
+    '        vec2 uv = vec2(vRot.x * q.x - vRot.y * q.y, vRot.y * q.x + vRot.x * q.y) * .5 + .5;\n' +
+    '        vec2 leaf = texture(uFoliage, uv).rg;\n' +
+    '        float leafMix = smoothstep(3.,14.,vPointSize);\n' +
+    '        coverage *= mix(1.,leaf.r,leafMix);\n' +
+    '        c *= sunShade * mix(1.,.74 + leaf.g * .4,leafMix);\n' +
+    '      } else {\n' +
+    '        c *= sunShade;\n' +
+    '      }\n' +
+    '      if (coverage < .05) discard;\n' +
     '    }\n' +
-    '    if (coverage < .05) discard;\n' +
     '  }\n' +
     '  o = vec4(colorize(c, vFog), coverage);\n' +
     '}\n';
@@ -454,12 +476,16 @@
     layout(location=1) in vec3 aNormal;
     layout(location=2) in vec3 aColor;
     layout(location=3) in float aMaterial;
+    layout(location=4) in mat4 aInstance;
+    uniform bool uInstanced;
     uniform mat4 uView,uProj,uModel;
     out vec3 vPos,vNormal,vColor,vLocal;
     flat out float vMaterial;
     out float vDistance;
-    void main(){vec4 world=uModel*vec4(aPos,1.),p=uView*world;gl_Position=uProj*p;
-      vPos=world.xyz;vLocal=aPos;vNormal=mat3(uModel)*aNormal;vColor=aColor;vMaterial=aMaterial;vDistance=-p.z;}
+    void main(){
+      mat4 m=uInstanced?aInstance:uModel;
+      vec4 world=m*vec4(aPos,1.),p=uView*world;gl_Position=uProj*p;
+      vPos=world.xyz;vLocal=aPos;vNormal=mat3(m)*aNormal;vColor=aColor;vMaterial=aMaterial;vDistance=-p.z;}
   `;
   var MESH_FS = `#version 300 es
     precision highp float;
@@ -656,10 +682,13 @@
   }
   var P = program(PTS_VS, PTS_FS, ['uModel', 'uFocal', 'uMaxPt', 'uAnim', 'uInstanced', 'uDensity', 'uPointSun', 'uRound', 'uFoliage']);
   var G = program(GROUND_VS, GROUND_FS, ['uGround', 'uAlbedo', 'uShadow', 'uAsphaltDetail', 'uEarthDetail', 'uPavementDistance', 'uPavementFrame', 'uForestContacts', 'uForestContactFrame', 'uEye', 'uStroller', 'uFrame', 'uTrainContact', 'uRampFrame', 'uRampShape', 'uRampPass', 'uWaterMirror', 'uScenePixel', 'uMirrorStrength', 'uWakeRegion', 'uWakeSamples']);
-  var M = program(MESH_VS, MESH_FS, ['uEye', 'uModel', 'uTicketAtlas', 'uRideAtlas', 'uShoreAtlas', 'uVerandaAtlas', 'uPlanetariumAtlas', 'uCanopyShade', 'uShadeFrame', 'uMeshCoverage']);
+  var M = program(MESH_VS, MESH_FS, ['uEye', 'uModel', 'uInstanced', 'uTicketAtlas', 'uRideAtlas', 'uShoreAtlas', 'uVerandaAtlas', 'uPlanetariumAtlas', 'uCanopyShade', 'uShadeFrame', 'uMeshCoverage']);
   gl.useProgram(M.prog);
   gl.uniform1f(M.uMeshCoverage, 1);
-  var mirrorMesh = program(MESH_VS, MIRROR_MESH_FS, ['uModel']);
+  gl.uniform1i(M.uInstanced, 0);
+  var mirrorMesh = program(MESH_VS, MIRROR_MESH_FS, ['uModel', 'uInstanced']);
+  gl.useProgram(mirrorMesh.prog);
+  gl.uniform1i(mirrorMesh.uInstanced, 0);
   var mirrorPoint = program(MIRROR_POINT_VS, MIRROR_POINT_FS, ['uFocal']);
   var F = null;
   if (new URLSearchParams(location.search).get('scan') !== 'points') {
@@ -707,7 +736,10 @@
     return cloudVAO(new Float32Array(this.pos), new Uint8Array(this.col), new Float32Array(this.size));
   };
   function clamp255(v) { return v < 0 ? 0 : v > 255 ? 255 : v; }
-  var cloudId = 0;
+  var cloudId = 0, meshId = 0;
+  var cloudInstScratch = new Float32Array(256 * 16);
+  var meshInstBuf = gl.createBuffer(), meshInstCap = 0;
+  var meshInstScratch = new Float32Array(256 * 16);
   function cloudVAO(pos, col, size) {
     var attrs = [[pos, 3, gl.FLOAT, false, 4], [col, 4, gl.UNSIGNED_BYTE, true, 1], [size, 1, gl.FLOAT, false, 4]];
     var buffers = attrs.map(function (a) {
@@ -715,7 +747,7 @@
       gl.bufferData(gl.ARRAY_BUFFER, a[0], gl.STATIC_DRAW); return buffer;
     });
     var vaos = {};
-    [1, 2, 4].forEach(function (stride) {
+    [1, 2, 4, 8].forEach(function (stride) {
       var vao = gl.createVertexArray(); gl.bindVertexArray(vao);
       attrs.forEach(function (a, i) {
         gl.bindBuffer(gl.ARRAY_BUFFER, buffers[i]); gl.enableVertexAttribArray(i);
@@ -728,21 +760,60 @@
     var center=lo.map(function (v,i) {return size.length ? (v+hi[i])/2 : 0;});
     var radius=size.length ? Math.hypot(hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2])/2+2 : 0;
     gl.bindVertexArray(null);
-    return {id: ++cloudId, vao: vaos[1], vaos: vaos, n: size.length, center: center, radius: radius, buffers: buffers, instances: gl.createBuffer()};
+    return {id: ++cloudId, vao: vaos[1], vaos: vaos, n: size.length, center: center, radius: radius, buffers: buffers, instances: gl.createBuffer(), instanceCap: 0};
   }
 
+  function bindMeshAttribs() {
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0);
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.BYTE, true, 24, 12);
+    gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 3, gl.UNSIGNED_SHORT, true, 24, 16);
+    gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 1, gl.UNSIGNED_BYTE, false, 24, 15);
+  }
+  function ensureMeshInstVao(mesh) {
+    if (mesh.instVao) return mesh.instVao;
+    var vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, mesh.buffer);
+    bindMeshAttribs();
+    gl.bindBuffer(gl.ARRAY_BUFFER, meshInstBuf);
+    for (var i = 0; i < 4; i++) {
+      gl.enableVertexAttribArray(4 + i);
+      gl.vertexAttribPointer(4 + i, 4, gl.FLOAT, false, 64, i * 16);
+      gl.vertexAttribDivisor(4 + i, 1);
+    }
+    gl.bindVertexArray(null);
+    mesh.instVao = vao;
+    return vao;
+  }
   function uploadMesh(entry) {
     return uploadMeshData(ParkMeshes.build(entry));
   }
   function uploadMeshData(source) {
-    var vao=gl.createVertexArray(),buffer=gl.createBuffer();
-    gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,source.data,gl.STATIC_DRAW);
-    [3,3,3,1].forEach(function(size,i){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,size,gl.FLOAT,false,40,i*12);});
+    var n = source.n, raw = source.data;
+    var ab = new ArrayBuffer(n * 24);
+    var f32 = new Float32Array(ab), i8 = new Int8Array(ab), u8 = new Uint8Array(ab), u16 = new Uint16Array(ab);
+    for (var i = 0; i < n; i++) {
+      var s = i * 10, f = i * 6, b = i * 24, u = i * 12;
+      f32[f] = raw[s]; f32[f + 1] = raw[s + 1]; f32[f + 2] = raw[s + 2];
+      var nx = raw[s + 3], ny = raw[s + 4], nz = raw[s + 5];
+      i8[b + 12] = nx <= -1 ? -127 : nx >= 1 ? 127 : Math.round(nx * 127);
+      i8[b + 13] = ny <= -1 ? -127 : ny >= 1 ? 127 : Math.round(ny * 127);
+      i8[b + 14] = nz <= -1 ? -127 : nz >= 1 ? 127 : Math.round(nz * 127);
+      u8[b + 15] = raw[s + 9] & 255;
+      var cr = raw[s + 6], cg = raw[s + 7], cb = raw[s + 8];
+      u16[u + 8] = cr <= 0 ? 0 : cr >= 1 ? 65535 : Math.round(cr * 65535);
+      u16[u + 9] = cg <= 0 ? 0 : cg >= 1 ? 65535 : Math.round(cg * 65535);
+      u16[u + 10] = cb <= 0 ? 0 : cb >= 1 ? 65535 : Math.round(cb * 65535);
+    }
+    var vao = gl.createVertexArray(), buffer = gl.createBuffer();
+    gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    gl.bufferData(gl.ARRAY_BUFFER, ab, gl.STATIC_DRAW);
+    bindMeshAttribs();
     gl.bindVertexArray(null);
-    return {vao:vao,buffer:buffer,n:source.n,center:source.center,radius:source.radius,
-      forestLod:source.forestLod,trunksOnly:false};
+    return {id: ++meshId, vao: vao, instVao: null, buffer: buffer, n: n, bytes: n * 24, center: source.center, radius: source.radius,
+      forestLod: source.forestLod, trunksOnly: false};
   }
-  function releaseMesh(mesh){gl.deleteVertexArray(mesh.vao);gl.deleteBuffer(mesh.buffer);}
+  function releaseMesh(mesh){gl.deleteVertexArray(mesh.vao);if(mesh.instVao)gl.deleteVertexArray(mesh.instVao);gl.deleteBuffer(mesh.buffer);}
 
   function releaseCloud(c) {
     Object.keys(c.vaos).forEach(function (key) {gl.deleteVertexArray(c.vaos[key]);});
@@ -2037,12 +2108,12 @@
   function colorUniforms(u) {
     var mode = doomMode ? 0 : state.palette === 'accent' ? 0 : state.palette === 'source' ? 1 : 2;
     gl.uniform1i(u.uMode, mode);
-    gl.uniform3fv(u.uAccent, doomMode ? [1, 0.09, 0.025] : hex(state.accent));
+    if (accentCacheKey !== state.accent) { accentCacheKey = state.accent; accentCacheVal = hex(state.accent); }
+    gl.uniform3fv(u.uAccent, doomMode ? [1, 0.09, 0.025] : accentCacheVal);
     gl.uniform3fv(u.uBg, bgColor());
     if (mode === 2) {
-      var pal = PALETTES[state.palette], flat = new Float32Array(48);
-      pal.forEach(function (c, i) { flat.set(hex(c), i * 3); });
-      gl.uniform3fv(u.uPal, flat);
+      var pal = PALETTES[state.palette];
+      gl.uniform3fv(u.uPal, PALETTE_FLAT[state.palette]);
       gl.uniform1i(u.uPalN, pal.length);
       gl.uniform1f(u.uSpread, state.dither ? SPREAD[state.palette] : 0);
     }
@@ -2265,11 +2336,14 @@
     var mirrorStrength = 0, reflection = null;
     if (shoreReflections && state.natural && !topView && !calibrationMode && !doomMode && !infectedWorld) {
       var shoreDistance = Math.hypot(eye[0] - ParkOuting.dock.x, eye[2] - ParkOuting.dock.z);
-      mirrorStrength = .84 * Math.max(0, Math.min(1, (90 - shoreDistance) / 32));
+      if (shoreDistance < 90 && ParkPerformance.visible(view, ParkOuting.dock.x + 12, 0, ParkOuting.dock.z, 55, fov, aspect, 110)) {
+        mirrorStrength = .84 * Math.max(0, Math.min(1, (90 - shoreDistance) / 32));
+      }
       var reflectionCenter = ParkOuting.dock, reflectionRange = 105;
       var entrance = ParkHouseSurroundings.pier;
       var entranceDistance = Math.hypot(eye[0] - entrance.x, eye[2] - entrance.z);
-      if (entranceDistance < 66 && ParkPerformance.visible(view, entrance.x, 0, entrance.z, 44, fov, aspect, 76)) {
+      if (entranceDistance < 66 && eye[0] < 16 &&
+        ParkPerformance.visible(view, entrance.x - 10, 0, entrance.z - 12, 28, fov, aspect, 76)) {
         reflectionCenter = entrance;
         reflectionRange = 80;
         mirrorStrength = .74 * Math.min(1, (66 - entranceDistance) / 23);
@@ -2304,13 +2378,6 @@
     waterWake.update(time,sailing ? outing.state.vehicle : null,car.v);
     gl.uniform4fv(G.uWakeRegion,waterWake.region);
     if (waterWake.region[3]>0) gl.uniform4fv(G.uWakeSamples,waterWake.samples,0,waterWake.region[3]*4);
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, groundTex); gl.uniform1i(G.uGround, 0);
-    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, albedoTex); gl.uniform1i(G.uAlbedo, 1);
-    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, shadowTex); gl.uniform1i(G.uShadow, 2);
-    gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, asphaltDetailTex); gl.uniform1i(G.uAsphaltDetail, 3);
-    gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, earthDetailTex); gl.uniform1i(G.uEarthDetail, 4);
-    gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, pavementDistanceTex);
-    gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, forestContactTex);
     gl.uniform1f(G.uMirrorStrength, reflection ? mirrorStrength : 0);
     if (reflection) {
       gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D, shoreMirror.color);
@@ -2329,19 +2396,63 @@
     meshes.update(eye[0],eye[2],localFog+96);
     gl.useProgram(M.prog);colorUniforms(M);
     gl.uniform1f(M.uTime,time);
-    gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,ticketAtlasTex);gl.uniform1i(M.uTicketAtlas,4);
-    gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,rideAtlasTex);gl.uniform1i(M.uRideAtlas,5);
-    gl.activeTexture(gl.TEXTURE6);gl.bindTexture(gl.TEXTURE_2D,shoreAtlasTex);gl.uniform1i(M.uShoreAtlas,6);
-    gl.activeTexture(gl.TEXTURE7);gl.bindTexture(gl.TEXTURE_2D,verandaAtlasTex);gl.uniform1i(M.uVerandaAtlas,7);
-    gl.activeTexture(gl.TEXTURE9);gl.bindTexture(gl.TEXTURE_2D,planetariumAtlasTex);
+    gl.uniform1i(M.uInstanced,0);
     gl.uniformMatrix4fv(M.uView,false,view);gl.uniformMatrix4fv(M.uProj,false,proj);
     gl.uniformMatrix4fv(M.uModel,false,IDENT);
     gl.uniform3fv(M.uEye,eye);gl.uniform1f(M.uFogNear,fogNear);gl.uniform1f(M.uFogFar,fogFar);
-    var meshTriangles=0,meshBytes=0,farTreeSectors=0,savedTreeTriangles=0,facadeTriangles=0,wheelTriangles=0;
+    var meshBatches = new Map();
+    function queueMesh(mesh, transform) {
+      var batch = meshBatches.get(mesh.id);
+      if (!batch) { batch = { mesh: mesh, count: 0, matrices: [] }; meshBatches.set(mesh.id, batch); }
+      for (var mi = 0; mi < 16; mi++) batch.matrices.push(transform[mi]);
+      batch.count++;
+    }
+    function flushMeshes() {
+      var batchCalls = 0, batchTriangles = 0;
+      if (!meshBatches.size) return { calls: 0, triangles: 0 };
+      meshBatches.forEach(function (batch) {
+        var mesh = batch.mesh, count = batch.count;
+        if (count === 1) {
+          gl.uniform1i(M.uInstanced, 0);
+          gl.uniformMatrix4fv(M.uModel, false, batch.matrices);
+          gl.bindVertexArray(mesh.vao);
+          gl.drawArrays(gl.TRIANGLES, 0, mesh.n);
+        } else {
+          var floats = count * 16;
+          if (floats > meshInstScratch.length) {
+            var next = meshInstScratch.length;
+            while (next < floats) next *= 2;
+            meshInstScratch = new Float32Array(next);
+          }
+          meshInstScratch.set(batch.matrices);
+          gl.bindBuffer(gl.ARRAY_BUFFER, meshInstBuf);
+          if (count > meshInstCap) {
+            meshInstCap = Math.max(count, meshInstCap ? meshInstCap * 2 : 128);
+            gl.bufferData(gl.ARRAY_BUFFER, meshInstCap * 64, gl.DYNAMIC_DRAW);
+          }
+          gl.bufferSubData(gl.ARRAY_BUFFER, 0, meshInstScratch.subarray(0, floats));
+          gl.uniform1i(M.uInstanced, 1);
+          gl.bindVertexArray(ensureMeshInstVao(mesh));
+          gl.drawArraysInstanced(gl.TRIANGLES, 0, mesh.n, count);
+        }
+        batchCalls++;
+        batchTriangles += (mesh.n / 3) * count;
+      });
+      meshBatches.clear();
+      gl.uniform1i(M.uInstanced, 0);
+      return { calls: batchCalls, triangles: batchTriangles };
+    }
+    var meshTriangles=0,meshBytes=0,farTreeSectors=0,savedTreeTriangles=0,facadeTriangles=0,wheelTriangles=0,cullingOn=false;
     meshes.resident.forEach(function(item){
-      var m=item.value;meshBytes+=m.n*40;
-      if(!ParkPerformance.visible(view,m.center[0],m.center[1],m.center[2],m.radius,fov,canvas.width/canvas.height,fogFar+30))return;
+      var m=item.value;meshBytes+=m.bytes;
+      if(!ParkPerformance.visible(view,m.center[0],m.center[1],m.center[2],m.radius,fov,aspect,fogFar+30))return;
       var count=m.n;
+      var wantsCull = item.entry.kind === 'forest';
+      if (wantsCull !== cullingOn) {
+        if (wantsCull) gl.enable(gl.CULL_FACE);
+        else gl.disable(gl.CULL_FACE);
+        cullingOn = wantsCull;
+      }
       if (m.forestLod && optimized && !calibrationMode) {
         var depth=-(view[2]*m.center[0]+view[6]*m.center[1]+view[10]*m.center[2]+view[14]);
         m.trunksOnly=ParkPerformance.trunksOnly(depth,m.radius,m.forestLod.branchWidth*focal,m.trunksOnly);
@@ -2354,12 +2465,12 @@
       gl.bindVertexArray(m.vao);gl.drawArrays(gl.TRIANGLES,0,count);meshTriangles+=count/3;calls++;
       if (item.entry.kind==='facadeSector' || item.entry.kind==='approachWall') facadeTriangles+=count/3;
     });
+    if (cullingOn) { gl.disable(gl.CULL_FACE); cullingOn = false; }
     outing.state.vessels.forEach(function(vessel){
       if(!ParkPerformance.visible(view,vessel.x,.7,vessel.z,2.3,fov,aspect,Math.min(130,fogFar+30)))return;
       var part=vesselMesh(vessel);
-      gl.uniformMatrix4fv(M.uModel,false,vesselModel(time,vessel));
-      gl.bindVertexArray(part.vao);gl.drawArrays(gl.TRIANGLES,0,part.n);
-      meshTriangles+=part.n/3;calls++;
+      queueMesh(part,vesselModel(time,vessel));
+      meshTriangles+=part.n/3;
     });
     if(orbiter && ParkPerformance.visible(view,orbiter.ride.x,2.5,orbiter.ride.z,7,fov,aspect,fogFar+30)){
       var ride=orbiter.ride, visit=outing.state.visit;
@@ -2378,13 +2489,13 @@
     }
     gl.uniformMatrix4fv(M.uModel,false,IDENT);
     if (shoreView > 0 && ParkPerformance.visible(view, horizonGPU.center[0], horizonGPU.center[1], horizonGPU.center[2],
-      horizonGPU.radius, fov, canvas.width / canvas.height, fogFar + 30)) {
+      horizonGPU.radius, fov, aspect, fogFar + 30)) {
       gl.bindVertexArray(horizonGPU.vao);
       gl.drawArrays(gl.TRIANGLES, 0, horizonGPU.n);
       meshTriangles += horizonGPU.n / 3;
       calls++;
     }
-    if (ParkPerformance.visible(view, outing.ride.x, 2.7, outing.ride.z, 4.4, fov, canvas.width / canvas.height, fogFar + 30)) {
+    if (ParkPerformance.visible(view, outing.ride.x, 2.7, outing.ride.z, 4.4, fov, aspect, fogFar + 30)) {
       gl.uniformMatrix4fv(M.uModel, false, yawMat(walkingMode ? outing.state.angle : 0, outing.ride.x, 0, outing.ride.z));
       gl.bindVertexArray(carouselGPU.vao);
       gl.drawArrays(gl.TRIANGLES, 0, carouselGPU.n);
@@ -2407,39 +2518,45 @@
         var offset=ParkFerris.cabinOffset(ferris.radius,phase,i);
         var cx=ferris.x+wheelBase[0]*offset[0],cy=ferris.hub+offset[1],cz=ferris.z+wheelBase[2]*offset[0];
         if (!optimized || ParkPerformance.visible(view,cx,cy-.62,cz,1.9,fov,aspect,fogFar+30)) {
-          drawWheelPart(ferris.cabins[i%ferris.cabins.length],yawMat(ferris.yaw,cx,cy,cz));
+          var cabin = ferris.cabins[i%ferris.cabins.length];
+          queueMesh(cabin,yawMat(ferris.yaw,cx,cy,cz));
+          wheelTriangles+=cabin.n/3;
         }
       }
       meshTriangles+=wheelTriangles;
     }
     // The train reuses a wheel mesh and transforms each carriage along its travelled path.
     var trainTriangles=0,trainVisible=0;
-    function drawTrainPart(part,transform){gl.uniformMatrix4fv(M.uModel,false,transform);gl.bindVertexArray(part.vao);gl.drawArrays(gl.TRIANGLES,0,part.n);trainTriangles+=part.n/3;calls++;}
+    function drawTrainPart(part,transform,batchable){
+      if (batchable) { queueMesh(part,transform); trainTriangles+=part.n/3; return; }
+      gl.uniformMatrix4fv(M.uModel,false,transform);gl.bindVertexArray(part.vao);gl.drawArrays(gl.TRIANGLES,0,part.n);trainTriangles+=part.n/3;calls++;
+    }
     avenueTrain.units.forEach(function(unit,i){
-      if(!ParkPerformance.visible(view,unit.x,1,unit.z,2.8,fov,canvas.width/canvas.height,fogFar+30))return;
+      if(!ParkPerformance.visible(view,unit.x,1,unit.z,2.8,fov,aspect,fogFar+30))return;
       trainVisible++;
       var base=yawMat(unit.heading,unit.x,ParkMeshes.terrainHeight(unit.x,unit.z),unit.z);
-      drawTrainPart(trainMeshes[['engine','blue','yellow','red'][i]],base);
-      ParkAvenueTrain.spec.axles[i].forEach(function(z){[-1,1].forEach(function(side){drawTrainPart(trainMeshes.wheel,mat4mul(base,ParkAvenueTrain.wheelPose(side*.73,z,avenueTrain.travel)));});});
+      drawTrainPart(trainMeshes[['engine','blue','yellow','red'][i]],base,false);
+      ParkAvenueTrain.spec.axles[i].forEach(function(z){[-1,1].forEach(function(side){drawTrainPart(trainMeshes.wheel,mat4mul(base,ParkAvenueTrain.wheelPose(side*.73,z,avenueTrain.travel)),true);});});
       if(i===0)return;
       var prev=avenueTrain.units[i-1],lengths=ParkAvenueTrain.spec.lengths;
       var ax=prev.x-Math.sin(prev.heading)*lengths[i-1]/2,az=prev.z+Math.cos(prev.heading)*lengths[i-1]/2;
       var bx=unit.x+Math.sin(unit.heading)*lengths[i]/2,bz=unit.z-Math.cos(unit.heading)*lengths[i]/2,dx=bx-ax,dz=bz-az,len=Math.hypot(dx,dz);
-      if(len>.001)drawTrainPart(trainMeshes.coupler,[dz/len,0,-dx/len,0,0,1,0,0,dx,0,dz,0,ax,.40,az,1]);
+      if(len>.001)drawTrainPart(trainMeshes.coupler,[dz/len,0,-dx/len,0,0,1,0,0,dx,0,dz,0,ax,.40,az,1],true);
     });
     var zooVisible=0,zooTriangles=0;
-    function drawZooPart(part,transform){gl.uniformMatrix4fv(M.uModel,false,transform);gl.bindVertexArray(part.vao);gl.drawArrays(gl.TRIANGLES,0,part.n);zooTriangles+=part.n/3;calls++;}
     zoo.animals.forEach(function(d){
       if(infectedWorld)return;
-      if(!ParkPerformance.visible(view,d.x,2,d.z,6,fov,canvas.width/canvas.height,fogFar+30))return;
+      if(!ParkPerformance.visible(view,d.x,2,d.z,6,fov,aspect,fogFar+30))return;
       zooVisible++;var parts=zooGPU[d.species],spec=ParkZoo.legSpec[d.species];
       var base=yawMat(d.heading,d.x,0,d.z);
-      drawZooPart(parts.body,base);
+      queueMesh(parts.body,base); zooTriangles+=parts.body.n/3;
       [-1,1].forEach(function(side){(d.species==='flamingo'?[0]:[-1,1]).forEach(function(end){
         var swing=d.v?Math.sin(d.phase+(side===end?Math.PI:0))*.28:0,c=Math.cos(swing),sn=Math.sin(swing);
-        drawZooPart(parts.leg,mat4mul(base,[1,0,0,0,0,c,sn,0,0,-sn,c,0,side*spec.x,spec.y,end*spec.z,1]));
+        queueMesh(parts.leg,mat4mul(base,[1,0,0,0,0,c,sn,0,0,-sn,c,0,side*spec.x,spec.y,end*spec.z,1]));
+        zooTriangles+=parts.leg.n/3;
       });});
     });
+    calls += flushMeshes().calls;
     window.__stats.zoo={animals:zoo.animals.length,visible:zooVisible,bytes:zooMeshBytes,triangles:zooTriangles};
     gl.uniformMatrix4fv(M.uModel,false,IDENT);
     window.__stats.train={distance:avenueTrain.distance,speed:avenueTrain.speed,waiting:avenueTrain.waiting,phase:avenueTrain.units[0].phase,units:avenueTrain.units.map(function(p){return {x:p.x,z:p.z,heading:p.heading};}),visible:trainVisible,triangles:trainTriangles,bytes:trainMeshBytes};
@@ -2449,7 +2566,6 @@
 
     gl.useProgram(P.prog);
     colorUniforms(P);
-    gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,foliageTex);gl.uniform1i(P.uFoliage,3);
     if(state.natural)gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
     gl.uniform3f(P.uPointSun,
       view[0]*-.45+view[4]*.82+view[8]*-.32,
@@ -2482,13 +2598,24 @@
     function flushClouds() {
       gl.uniform1i(P.uInstanced,1);
       batches.forEach(function (batch) {
-        var c=batch.cloud; gl.bindVertexArray(c.vaos[batch.stride]);
+        var c=batch.cloud, floats=batch.matrices.length, instances=floats/16;
+        if (floats > cloudInstScratch.length) {
+          var next = cloudInstScratch.length;
+          while (next < floats) next *= 2;
+          cloudInstScratch = new Float32Array(next);
+        }
+        cloudInstScratch.set(batch.matrices);
+        gl.bindVertexArray(c.vaos[batch.stride]);
         gl.bindBuffer(gl.ARRAY_BUFFER,c.instances);
-        gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(batch.matrices),gl.DYNAMIC_DRAW);
+        if (instances > c.instanceCap) {
+          c.instanceCap = Math.max(instances, c.instanceCap ? c.instanceCap * 2 : 32);
+          gl.bufferData(gl.ARRAY_BUFFER, c.instanceCap * 64, gl.DYNAMIC_DRAW);
+        }
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, cloudInstScratch.subarray(0, floats));
         for(var i=0;i<4;i++) { gl.enableVertexAttribArray(3+i); gl.vertexAttribPointer(3+i,4,gl.FLOAT,false,64,i*16); gl.vertexAttribDivisor(3+i,1); }
         gl.uniform1f(P.uDensity,Math.sqrt(batch.stride)); gl.uniform1f(P.uMaxPt,batch.maxPt);
         gl.uniform1f(P.uRound,batch.maxPt<=14?1:0);
-        gl.drawArraysInstanced(gl.POINTS,0,Math.ceil(c.n/batch.stride),batch.matrices.length/16); calls++;
+        gl.drawArraysInstanced(gl.POINTS,0,Math.ceil(c.n/batch.stride),instances); calls++;
         for(var i=0;i<4;i++) {gl.disableVertexAttribArray(3+i);gl.vertexAttribDivisor(3+i,0);}
       });
       batches.clear(); gl.uniform1i(P.uInstanced,0);
@@ -2664,7 +2791,7 @@
     gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
     if (!calibrationMode && walkingMode) {
       gl.useProgram(M.prog);
-      var drawn = drawOuting(time, groundY, seated, view, fov, fogFar, playerCoverage,infectedWorld);
+      var drawn = drawOuting(time, groundY, seated, view, fov, fogFar, playerCoverage, infectedWorld, queueMesh, flushMeshes);
       calls += drawn.calls;
       window.__stats.mesh.triangles += drawn.triangles;
     }
@@ -2741,8 +2868,8 @@
     gl.uniform1f(F.uFocal, focal);
     gl.uniform1f(F.uFogNear, fogNear);
     gl.uniform1f(F.uFogFar, fogFar);
-    gl.uniform1i(F.uSplatData, 0);
-    gl.uniform1i(F.uSplatBands, 1);
+    gl.uniform1i(F.uSplatData, 14);
+    gl.uniform1i(F.uSplatBands, 15);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.depthMask(false);
@@ -2798,13 +2925,17 @@
     return {calls,triangles};
   }
 
-  function drawOuting(time, groundY, seated, view, fov, fogFar, playerCoverage,infectedWorld) {
+  function drawOuting(time, groundY, seated, view, fov, fogFar, playerCoverage, infectedWorld, queueMesh, flushMeshes) {
     var activity = outing.state, n = 0, tris = 0;
     function part(mesh, transform) {
       gl.uniformMatrix4fv(M.uModel, false, transform);
       gl.bindVertexArray(mesh.vao);
       gl.drawArrays(gl.TRIANGLES, 0, mesh.n);
       n++;
+      tris += mesh.n / 3;
+    }
+    function batchPart(mesh, transform) {
+      queueMesh(mesh, transform);
       tris += mesh.n / 3;
     }
 
@@ -2814,15 +2945,15 @@
       if (!ParkPerformance.visible(view,cart.x,height + .6,cart.z,1.55,fov,aspect,fogFar + 30)) return;
       var cartRoot = yawMat(cart.heading,cart.x,height,cart.z);
       if (activity.vehicle !== cart) {
-        part(outingGPU[cart.model + 'Parked'],cartRoot);
+        batchPart(outingGPU[cart.model + 'Parked'],cartRoot);
         return;
       }
-      part(outingGPU[cart.model],cartRoot);
+      batchPart(outingGPU[cart.model],cartRoot);
       var wheel = ParkAvenueTrain.wheelPose(0, 0, cart.travel);
       [-ParkOuting.CART_AXLE, ParkOuting.CART_AXLE].forEach(function (z) {
         [-.56, .56].forEach(function (x) {
           var rotation = z < 0 ? cart.steer * .36 : 0;
-          part(trainMeshes.wheel, mat4mul(mat4mul(cartRoot, yawMat(rotation, x, 0, z)), wheel));
+          batchPart(trainMeshes.wheel, mat4mul(mat4mul(cartRoot, yawMat(rotation, x, 0, z)), wheel));
         });
       });
     }
@@ -2831,7 +2962,7 @@
     function drawProp(model, pose, radius, offset) {
       var y = ParkMeshes.terrainHeight(pose.x,pose.z);
       if (ParkPerformance.visible(view,pose.x,y + offset,pose.z,radius,fov,aspect,fogFar)) {
-        part(outingGPU[model],yawMat(pose.heading || 0,pose.x,y,pose.z));
+        batchPart(outingGPU[model],yawMat(pose.heading || 0,pose.x,y,pose.z));
       }
     }
     function drawWalker(pose, model, gait) {
@@ -2839,9 +2970,9 @@
       if (!ParkPerformance.visible(view,pose.x,y,pose.z,1.06,fov,aspect,Math.min(fogFar,58))) return;
       var step=Math.sin(pose.travel*5.8)*gait;
       var transform=yawMat(pose.heading,pose.x,y+Math.abs(step)*.071,pose.z);
-      part(outingGPU[model],transform);
+      batchPart(outingGPU[model],transform);
       [-1,1].forEach(function (side) {
-        part(outingGPU.leg,mat4mul(transform,pitchAt(step*side,side*.105,.022,0)));
+        batchPart(outingGPU.leg,mat4mul(transform,pitchAt(step*side,side*.105,.022,0)));
       });
     }
     if (infectedWorld) {
@@ -2854,25 +2985,27 @@
         var base=yawMat(enemy.heading,enemy.x,height+lift,enemy.z);
         if (fallen) base=mat4mul(base,twist(enemy.tumble*enemy.fall*.26));
         if (shake) base=mat4mul(base,pitchAt(shake,0,.035*shake,0));
-        if (!fallen && enemy.stagger>.13) gl.uniform1f(M.uLight,1.08);
+        var flash = !fallen && enemy.stagger>.13;
+        var emit = flash ? part : batchPart;
+        if (flash) gl.uniform1f(M.uLight,1.08);
         if (enemy.kind==='visitor') {
           var step=fallen?.57:Math.sin(enemy.travel*6.5)*.59;
           var torso=mat4mul(base,yawMat(0,0,.83+(fallen?0:Math.abs(step)*.064),0));
-          part(outingGPU.infectedVisitor,torso);
+          emit(outingGPU.infectedVisitor,torso);
           [-1,1].forEach(function (side) {
-            part(outingGPU.leg,mat4mul(torso,pitchAt(step*side,side*.105,.022,0)));
+            emit(outingGPU.leg,mat4mul(torso,pitchAt(step*side,side*.105,.022,0)));
           });
         } else if (enemy.kind==='dog') {
           if (!fallen) base[13]+=Math.abs(Math.sin(enemy.travel*9))*.051;
-          part(outingGPU.infectedDog,base);
+          emit(outingGPU.infectedDog,base);
         } else {
-          part(outingGPU.infectedBird,base);
+          emit(outingGPU.infectedBird,base);
           var flap=fallen?.86:Math.sin(night.time*21+enemy.travel)*.87, c=Math.cos(flap),s=Math.sin(flap);
           [-1,1].forEach(function(side){
-            part(outingGPU.infectedWing,mat4mul(base,[side*c,s,0,0,-side*s,c,0,0,0,0,1,0,side*.07,.01,0,1]));
+            emit(outingGPU.infectedWing,mat4mul(base,[side*c,s,0,0,-side*s,c,0,0,0,0,1,0,side*.07,.01,0,1]));
           });
         }
-        if (!fallen && enemy.stagger>.13) gl.uniform1f(M.uLight,state.night?.5:.77);
+        if (flash) gl.uniform1f(M.uLight,state.night?.5:.77);
       }
       night.enemies.forEach(function (enemy) { drawInfected(enemy,false); });
       night.fallen.forEach(function (enemy) { drawInfected(enemy,true); });
@@ -2883,7 +3016,7 @@
           var [x,y,z]=end.point, age=shot.age;
           for (var bit=0;bit<3;bit++) {
             var angle=index*2.4+bit*2.1;
-            part(outingGPU.combatChip,yawMat(angle+age*9,x+Math.sin(angle)*age*1.3,y+.028+age*(.4+bit*.27),z+Math.cos(angle)*age*1.3));
+            batchPart(outingGPU.combatChip,yawMat(angle+age*9,x+Math.sin(angle)*age*1.3,y+.028+age*(.4+bit*.27),z+Math.cos(angle)*age*1.3));
           }
         });
       }
@@ -2896,7 +3029,7 @@
     var attraction=activity.visit.site;
     if (activity.mode==='attraction' && attraction.model!=='orbiter' && attraction.type!=='wheel' && attraction.type!=='jump' && attraction.type!=='slide') {
       var cartModel=outingGPU[attraction.type==='water' ? 'rowboat' : 'ridePod'];
-      part(cartModel,yawMat(seated.heading,seated.x,seated.y-.50,seated.z));
+      batchPart(cartModel,yawMat(seated.heading,seated.x,seated.y-.50,seated.z));
     }
     drawProp('mushroomBasket',ParkChallenges.basket,.83,.46);
     drawProp('raceSign',ParkChallenges.raceSign,.75,.68);
@@ -2913,22 +3046,23 @@
     }
     var bike = activity.bike, bikeHeight = ParkMeshes.terrainHeight(bike.x,bike.z);
     if (ParkPerformance.visible(view,bike.x,bikeHeight + .5,bike.z,1.23,fov,aspect,fogFar + 30)) {
-      part(outingGPU.bicycle,yawMat(bike.heading,bike.x,bikeHeight,bike.z));
+      batchPart(outingGPU.bicycle,yawMat(bike.heading,bike.x,bikeHeight,bike.z));
     }
     var buoy = ParkOuting.fishingGround;
     if (ParkPerformance.visible(view,buoy.x,.5,buoy.z,1.12,fov,aspect,fogFar + 30)) {
-      part(outingGPU.fishingBuoy,yawMat(0,buoy.x,ParkPhoto.buoyLift(time),buoy.z));
+      batchPart(outingGPU.fishingBuoy,yawMat(0,buoy.x,ParkPhoto.buoyLift(time),buoy.z));
     }
     var guard = activity.guard, guardHeight = ParkMeshes.terrainHeight(guard.x,guard.z);
     if (!infectedWorld && ParkPerformance.visible(view,guard.x,guardHeight + .85,guard.z,1.15,fov,aspect,fogFar + 30)) {
       var guardSwing = Math.sin(guard.travel * 5.4) * Math.min(.62,guard.speed * .21);
       var guardModel = yawMat(guard.heading,guard.x,guardHeight + .83 + Math.abs(guardSwing) * .06,guard.z);
-      part(outingGPU.guardBody,guardModel);
+      batchPart(outingGPU.guardBody,guardModel);
       [-1,1].forEach(function (side) {
-        part(outingGPU.leg,mat4mul(guardModel,pitchAt(side * guardSwing,side * .105,.022,0)));
-        part(outingGPU.guardArm,mat4mul(guardModel,pitchAt(-side * guardSwing,side * .235,.47,0)));
+        batchPart(outingGPU.leg,mat4mul(guardModel,pitchAt(side * guardSwing,side * .105,.022,0)));
+        batchPart(outingGPU.guardArm,mat4mul(guardModel,pitchAt(-side * guardSwing,side * .235,.47,0)));
       });
     }
+    n += flushMeshes().calls;
 
     // Keep the scene visible even if the camera retracts into the player's body.
     if (playerCoverage === 0) return { calls: n, triangles: tris };
@@ -3873,7 +4007,7 @@
     var res = await Promise.all([
       fetch('park/park.json?v=20261020-approach2').then(function (r) { if (!r.ok) throw new Error('park.json ' + r.status); return r.json(); }),
       loadImage('park/ground.png?v=20261020-approach2'),
-      loadImage('park/albedo.jpg'),
+      loadImage('park/albedo.webp').catch(function () { return loadImage('park/albedo.jpg'); }),
       fetch('park/scans.json').then(function (r) { if (!r.ok) throw new Error('scans.json ' + r.status); return r.json(); }),
       fetch('park/stream-manifest.json?v=20261130-controls').then(function(r) {if(!r.ok) throw new Error('stream manifest '+r.status);return r.json();}),
       loadImage('park/recorded-asphalt.webp').catch(function () { return null; }),
@@ -3987,7 +4121,7 @@
     gl.uniform1i(G.uForestContacts,6);
     gl.uniform4f(G.uForestContactFrame,contacts.x0,contacts.z0,contacts.width*contacts.mpp,contacts.height*contacts.mpp);
     meshes=new ParkStreaming.Stream(meshEntries.concat(ParkMeshes.facadeEntries(park,res[4].buildingFinishes),ParkMeshes.forestEntries(park.trees),ParkMeshes.bridgeEntries(park),
-      ParkZoo.entries(),ParkIsland.entries(park,cats)),uploadMesh,releaseMesh,2);
+      ParkZoo.entries(),ParkIsland.entries(park,cats)),uploadMesh,releaseMesh,4);
     // Fountain collision cells must not obscure the pavement around the scan.
     park.scans.forEach(function (scan) {
       var box = bbox(scan.footprint);
@@ -4025,26 +4159,34 @@
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
     gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D, shadowTex);
     var leaves=ParkAtmosphere.foliageMask();
-    foliageTex=texture(3,gl.RG8,gl.RG,leaves.width,leaves.height,leaves.data);
+    foliageTex=texture(7,gl.RG8,gl.RG,leaves.width,leaves.height,leaves.data);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.generateMipmap(gl.TEXTURE_2D);
-    ticketAtlasTex=texture(4,gl.RGBA8,gl.RGBA,0,0,null,ParkTicketOffice.atlas());
+    ticketAtlasTex=texture(9,gl.RGBA8,gl.RGBA,0,0,null,ParkTicketOffice.atlas());
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.generateMipmap(gl.TEXTURE_2D);
-    rideAtlasTex=texture(5,gl.RGBA8,gl.RGBA,0,0,null,ParkTransylvania.atlas());
+    rideAtlasTex=texture(10,gl.RGBA8,gl.RGBA,0,0,null,ParkTransylvania.atlas());
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.generateMipmap(gl.TEXTURE_2D);
-    shoreAtlasTex=texture(6,gl.RGBA8,gl.RGBA,0,0,null,ParkHouseSurroundings.atlas());
+    shoreAtlasTex=texture(11,gl.RGBA8,gl.RGBA,0,0,null,ParkHouseSurroundings.atlas());
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.generateMipmap(gl.TEXTURE_2D);
-    verandaAtlasTex=texture(7,gl.RGBA8,gl.RGBA,0,0,null,ParkVeranda.atlas());
+    verandaAtlasTex=texture(12,gl.RGBA8,gl.RGBA,0,0,null,ParkVeranda.atlas());
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.generateMipmap(gl.TEXTURE_2D);
-    planetariumAtlasTex=texture(9,gl.RGBA8,gl.RGBA,0,0,null,ParkPlanetarium.atlas());
+    planetariumAtlasTex=texture(13,gl.RGBA8,gl.RGBA,0,0,null,ParkPlanetarium.atlas());
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.generateMipmap(gl.TEXTURE_2D);
+    gl.useProgram(G.prog);
+    gl.uniform1i(G.uGround,0);gl.uniform1i(G.uAlbedo,1);gl.uniform1i(G.uShadow,2);
+    gl.uniform1i(G.uAsphaltDetail,3);gl.uniform1i(G.uEarthDetail,4);
+    gl.uniform1i(G.uPavementDistance,5);gl.uniform1i(G.uForestContacts,6);gl.uniform1i(G.uWaterMirror,8);
+    gl.useProgram(P.prog);
+    gl.uniform1i(P.uFoliage,7);
     gl.useProgram(M.prog);
-    gl.uniform1i(M.uPlanetariumAtlas,9);
+    gl.uniform1i(M.uTicketAtlas,9);gl.uniform1i(M.uRideAtlas,10);
+    gl.uniform1i(M.uShoreAtlas,11);gl.uniform1i(M.uVerandaAtlas,12);
+    gl.uniform1i(M.uPlanetariumAtlas,13);
     gl.uniform1i(M.uCanopyShade,2);
     gl.uniform4f(M.uShadeFrame,park.x0,park.z0,park.w*park.mpp,park.h*park.mpp);
     rgba=null; cv.width=cv.height=1; res[1]=res[2]=null;
@@ -4084,7 +4226,7 @@
     world = new ParkStreaming.Stream(res[4].chunks, async function(entry,signal) {
       var c=await loadPackedCloud(entry,signal);
       var gpu=cloudVAO(c.pos,c.col,c.size);gpu.cx=entry.cx;gpu.cz=entry.cz;return gpu;
-    }, releaseCloud, 2);
+    }, releaseCloud, 6);
     var tour=new URLSearchParams(location.search).get('tour');
     var islandStop=walkTour(tour);
     var walkerStart=[ParkOuting.start.x,ParkOuting.start.z];
@@ -4093,17 +4235,20 @@
     window.__stats.scans=park.scans.map(function (scan) { return {id:scan.id,at:scan.at,points:0}; });
     scanStream=new ParkStreaming.Stream(park.scans.map(function (scan) {
       return Object.assign({cx:scan.at[0],cz:scan.at[1]},scan);
-    }),loadCapturedScan,releaseCapturedScan,2);
-    scanStream.update(initial[0],initial[1],scanRadius);
+    }),loadCapturedScan,releaseCapturedScan,4);
+    var warmRadius = tour === 'fountains' ? 140 : 96;
+    var waitScans = tour === 'fountains';
+    if (waitScans) scanStream.update(initial[0],initial[1],scanRadius);
     var warmStart=performance.now();
     while(true) {
-      world.update(initial[0],initial[1],220);
+      world.update(initial[0],initial[1],warmRadius);
       if(world.failed.size) throw new Error('Не загрузился участок парка. Обновите страницу.');
       var waited=performance.now()-warmStart;
-      if(!world.pending.size && (!scanStream.pending.size || waited>10000)) break;
+      if(!world.pending.size && (!waitScans || !scanStream.pending.size || waited>10000)) break;
       if(waited>45000) throw new Error('Медленная загрузка парка. Обновите страницу.');
       await new Promise(function(resolve) {setTimeout(resolve,16);});
     }
+    world.update(initial[0],initial[1],220);
     park.landmarks.forEach(function (lm) {
       if (lm.kind === 'wheel') ferris = buildWheel(lm, r);
       if (lm.kind === 'fountain') jets = buildFountainJets(lm, r);

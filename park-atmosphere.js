@@ -79,14 +79,22 @@
       const cx = (x + .45 / .82 * h * .65 - park.x0) * sx;
       const cz = (z + .32 / .82 * h * .65 - park.z0) * sz;
       const rx = (crown * .95 + h * .06) * sx, rz = crown * .95 * sz;
-      for (let iy = Math.max(0, Math.floor(cz - rz)); iy <= Math.min(height - 1, Math.ceil(cz + rz)); iy++) {
-        for (let ix = Math.max(0, Math.floor(cx - rx)); ix <= Math.min(width - 1, Math.ceil(cx + rx)); ix++) {
-          const r = Math.hypot((ix + .5 - cx) / rx, (iy + .5 - cz) / rz);
-          if (r >= 1) continue;
-          const edge = Math.max(0, Math.min(1, (1 - r) / .38));
+      const invRx = 1 / rx, invRz = 1 / rz;
+      const y0 = Math.max(0, Math.floor(cz - rz)), y1 = Math.min(height - 1, Math.ceil(cz + rz));
+      const x0 = Math.max(0, Math.floor(cx - rx)), x1 = Math.min(width - 1, Math.ceil(cx + rx));
+      for (let iy = y0; iy <= y1; iy++) {
+        const dy = (iy + .5 - cz) * invRz, dy2 = dy * dy;
+        if (dy2 >= 1) continue;
+        const rowOffset = iy * width;
+        for (let ix = x0; ix <= x1; ix++) {
+          const dx = (ix + .5 - cx) * invRx;
+          const r2 = dx * dx + dy2;
+          if (r2 >= 1) continue;
+          const r = Math.sqrt(r2);
+          const edge = r <= .62 ? 1 : (1 - r) / .38;
           const shade = Math.round(190 * edge * edge * (3 - 2 * edge));
-          const i = iy * width + ix;
-          data[i] = Math.max(data[i], shade);
+          const i = rowOffset + ix;
+          if (shade > data[i]) data[i] = shade;
         }
       }
     }

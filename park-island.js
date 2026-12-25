@@ -59,16 +59,20 @@ function verge(cat) { return cat === 1 || cat === 8; }
 function encodeDistance(meters) { return Math.max(1, Math.min(255, Math.round((1 + meters) * 127.5))); }
 
 function pavementMap(cats, park) {
-  const pixels = cats.map(value => value & 31);
-  let left = park.w, right = -1, top = park.h, bottom = -1;
-  for (let row = 0; row < park.h; row++) {
-    for (let col = 0; col < park.w; col++) {
-      const index = row*park.w + col, cat = pixels[index];
-      if (!(cats[index] & 64) || !(paved(cat) || verge(cat))) continue;
-      left = Math.min(left,col);
-      right = Math.max(right,col);
-      top = Math.min(top,row);
-      bottom = row;
+  const pw = park.w, ph = park.h, len = cats.length;
+  const pixels = new Uint8Array(len);
+  let left = pw, right = -1, top = ph, bottom = -1;
+  for (let row = 0, index = 0; row < ph; row++) {
+    for (let col = 0; col < pw; col++, index++) {
+      const value = cats[index], cat = value & 31;
+      pixels[index] = cat;
+      if (!(value & 64)) continue;
+      if (cat === 1 || cat === 2 || cat === 3 || cat === 8 || cat === 9 || cat === 11) {
+        if (col < left) left = col;
+        if (col > right) right = col;
+        if (row < top) top = row;
+        bottom = row;
+      }
     }
   }
   if (right < 0) return {pixels,data:new Uint8Array(1),w:1,h:1,x0:park.x0,z0:park.z0};

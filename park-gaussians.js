@@ -247,6 +247,7 @@
         }
       }
     }
+    gl.activeTexture(gl.TEXTURE14);
     const data = texture(gl, gl.RGBA32F, gl.FLOAT, packSplatData(points, cos, sin));
     const bands = texture(gl, gl.RGBA8, gl.UNSIGNED_BYTE, rgb);
     gl.bindTexture(gl.TEXTURE_2D, null);
@@ -269,9 +270,9 @@
       gl.bindBuffer(gl.ARRAY_BUFFER, scan.buffer);
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, order);
     }
-    gl.activeTexture(gl.TEXTURE0);
+    gl.activeTexture(gl.TEXTURE14);
     gl.bindTexture(gl.TEXTURE_2D, scan.data);
-    gl.activeTexture(gl.TEXTURE1);
+    gl.activeTexture(gl.TEXTURE15);
     gl.bindTexture(gl.TEXTURE_2D, scan.bands);
     gl.uniform1i(program.uBandCount, scan.bandCount);
     gl.uniform2f(program.uYaw, scan.cos, scan.sin);
