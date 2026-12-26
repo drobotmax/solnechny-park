@@ -25,6 +25,11 @@ RYOTEI = 1183448656
 KISSATEN = 1183448661
 TEA_HOUSE = 1168004511
 NOH_THEATRE = 1183448646
+KOMINKA = 1183448645
+TSUBONIWA = 1183448648
+ZAZENDO = 1183448650
+KAKEDZUKURI = 1183448652
+JAPANESE_PAVILIONS = frozenset((RYOTEI, KISSATEN, TEA_HOUSE, NOH_THEATRE, KOMINKA, TSUBONIWA, ZAZENDO, KAKEDZUKURI))
 
 GALITSKY_START = [-1826.0, -3978.0, -0.45]
 JAPANESE_START = [-1408.0, -4018.0, 1.48]
@@ -48,6 +53,9 @@ def galitsky_style(identity, style):
     if identity == CATHEDRAL:
         return replace(style, material=SHOP, height=16.5, floors=4,
                        wall=(178, 86, 68), roof=(72, 108, 84), pitched=False, bare=True)
+    if identity in JAPANESE_PAVILIONS:
+        return replace(style, material=SHOP, height=4.4, floors=1,
+                       wall=(224, 214, 194), roof=(46, 52, 58), pitched=True, bare=True)
     return style
 
 TRAVERTINE = (222, 212, 192)
@@ -396,6 +404,36 @@ def amphitheatre(mesh, ax, az, heading, terrain):
     box_part(mesh, at, -5.4, 5.4, 0.95, 5.05, 6.94, 7.02, (46, 78, 104), 3)
 
 
+def ryotei_facade_trim(mesh, poly, area, terrain):
+    """Japanese cedar eaves, timber posts, and warm shoji glow along Ryotei restaurant walls."""
+    ring = list(poly.exterior.coords)
+    for i in range(len(ring) - 1):
+        ax, az = ring[i]
+        bx, bz = ring[i + 1]
+        length = math.hypot(bx - ax, bz - az)
+        if length < 3.0:
+            continue
+        mx, mz = (ax + bx) / 2.0, (az + bz) / 2.0
+        if not area.covers(Point(mx, mz)):
+            continue
+        tx, tz = (bx - ax) / length, (bz - az) / length
+        nx, nz = tz, -tx
+        if poly.contains(Point(mx + nx * 0.4, mz + nz * 0.4)):
+            nx, nz = -nx, -nz
+        y = terrain.height(mx, mz)
+        heading = math.atan2(nx, nz)
+        at = frame(mx + nx * 0.14, y, mz + nz * 0.14, heading)
+        hw = length * 0.49
+        # Overhanging dark Japanese eaves + cedar frieze + warm shoji band.
+        box_part(mesh, at, -hw - 0.15, hw + 0.15, 3.85, 4.18, -0.05, 0.95, ROOF_DARK, 1)
+        box_part(mesh, at, -hw, hw, 3.52, 3.85, -0.05, 0.24, CEDAR)
+        box_part(mesh, at, -hw + 0.3, hw - 0.3, 1.35, 3.25, -0.02, 0.12, (242, 224, 182), 77)
+        steps = max(2, int(length // 3.2))
+        for k in range(steps + 1):
+            u = -hw + k * (length / steps)
+            box_part(mesh, at, u - 0.11, u + 0.11, -2.5, 3.85, -0.04, 0.22, CEDAR)
+
+
 def karamon_gate(mesh, gx, gz, heading, terrain):
     """Traditional Japanese Karamon timber entrance gate for the Japanese Garden."""
     y = terrain.height(gx, gz)
@@ -673,6 +711,8 @@ class GalitskyPark:
         # Architectural evening crown & colonnade lighting on Stadium Krasnodar.
         if self.stadium is not None and area.intersects(self.stadium):
             stadium_lighting(mesh, self.stadium, area, terrain)
+        if self.ryotei is not None and area.intersects(self.ryotei):
+            ryotei_facade_trim(mesh, self.ryotei, area, terrain)
 
         # Storefronts around Stadium & Vostochno-Kruglikovskaya.
         for sx, sz, nx, nz, width, offset, awning in self.items:

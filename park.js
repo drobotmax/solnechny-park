@@ -2780,6 +2780,8 @@
     }
     startGame('walk');
     positionWalkTour(stop,id);
+    if (document.activeElement && document.activeElement !== stage) document.activeElement.blur?.();
+    stage.focus({preventScroll:true});
   }
 
   const roomErrors={
@@ -5612,6 +5614,11 @@
       backOrPause();
       return;
     }
+    if (field && inPark() && KEYMAP[e.code] && e.target.matches?.('select')) {
+      e.target.blur();
+      stage.focus({preventScroll:true});
+      field = false;
+    }
     if (field) {
       if (!inPark() && e.code === 'Tab') keepMenuFocus(e);
       return;
@@ -6530,7 +6537,7 @@
       loadImage('park/recorded-asphalt.webp').catch(function () { return null; }),
       loadImage('park/bark-relief.webp').catch(function () { return null; }),
       loadImage('park/woodland-floor.webp').catch(function () { return null; }),
-      fetch('park/city/manifest.json?v=36').then(r=>r.ok ? r.json() : null).catch(()=>null),
+      fetch('park/city/manifest.json?v=37').then(r=>r.ok ? r.json() : null).catch(()=>null),
       fetch('park/street-furniture.json?v=20261204-osm-dressing').then(function (r) { return r.ok ? r.json() : {items:[]}; }).catch(function () { return {items:[]}; }),
     ]);
     if (res[4].version !== 2) throw new Error('Unsupported park stream manifest version');
