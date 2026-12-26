@@ -28,6 +28,7 @@ from city_starokubanskaya import SIGNS as STARO_SIGNS, START as STARO_START, Sta
 from city_tamanskaya import SIGNS as TAMAN_SIGNS, START as TAMAN_START, TamanskayaWest
 from city_krasnodar1 import (KRASNODAR1_START, SIGNS as K1_SIGNS, VISHNYAKOVSKY_START,
                              VishnyakovskyAndStation, krasnodar1_style)
+from city_stavropolskaya import SIGNS as STAV_SIGNS, StavropolskayaStorefronts
 from city_courtyard import CourtyardDressing
 from city_facades import Mesh, bake_building, entrance_sites, number, parts, style_for
 from city_frontages import (FRONTAGE_SIGNS, KUBANSKAYA_47, PAIR_ROW, bake_frontage, frontage_entrances,
@@ -360,6 +361,7 @@ def make_tiles(source, park_path, dem, out):
     staro = StarokubanskayaJunction(buildings,city,road_areas,tram_bounds,stop_bounds)
     taman = TamanskayaWest(buildings,city,road_areas,tram_bounds)
     k1 = VishnyakovskyAndStation(buildings,city,road_areas,tram_bounds)
+    stav_shops = StavropolskayaStorefronts(buildings)
     podium = KubanskayaPodium(buildings,city,road_areas,marked)
     podium.grade(terrain)
     corner = KubanskayaCorner(buildings,city,road_areas,kuban,marked,podium)
@@ -439,7 +441,7 @@ def make_tiles(source, park_path, dem, out):
     signs = list(sign_sites({key:STARTS[key] for key in STREET_NAMES},lamps,city,
                             STRtree([*obstructions,*tree_trunks])))
     placards = [*PLACARDS,MARKET_SIGN,*FRONTAGE_SIGNS,*AQUAMARINE_SIGNS,*PODIUM_SIGNS,*CORNER_SIGNS,*WEST_SIGNS,
-                *BULGARIA_SIGNS,*KUBSU_SIGNS,*STARO_SIGNS,*TAMAN_SIGNS,*K1_SIGNS,dict(name="СТАРАЯ КУБАНЬ",crossStreet="",kind="square")]
+                *BULGARIA_SIGNS,*KUBSU_SIGNS,*STARO_SIGNS,*TAMAN_SIGNS,*K1_SIGNS,*STAV_SIGNS,dict(name="СТАРАЯ КУБАНЬ",crossStreet="",kind="square")]
     sign_rows = len(STREET_NAMES)+len(placards)
     market_row = len(STREET_NAMES)+len(PLACARDS)
     frontage_row_base = market_row+1
@@ -452,6 +454,7 @@ def make_tiles(source, park_path, dem, out):
     staro_row = kubsu_row+len(KUBSU_SIGNS)
     taman_row = staro_row+len(STARO_SIGNS)
     k1_row = taman_row+len(TAMAN_SIGNS)
+    stav_row = k1_row+len(K1_SIGNS)
     street_fixtures = [*(Point(site[:2]).buffer(.28) for site in lamps),
                 *(Point(sign[:2]).buffer(.27) for sign in signs),*tram_bounds,
                 *stop_bounds,*market.obstacles()]
@@ -577,6 +580,7 @@ def make_tiles(source, park_path, dem, out):
                 staro.bake(mesh,area,terrain,staro_row,sign_rows)
                 taman.bake(mesh,area,terrain,taman_row,sign_rows)
                 k1.bake(mesh,area,terrain,k1_row,sign_rows)
+                stav_shops.bake(mesh,area,terrain,stav_row,sign_rows)
                 greenery.bake(mesh,area,terrain)
                 realm.bake(mesh,area,terrain,driveway_gaps)
                 courts.bake(mesh,area,terrain)

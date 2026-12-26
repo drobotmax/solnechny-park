@@ -121,7 +121,7 @@
         throw new Error('Invalid city street signs');
       }
       const placards=manifest.placards ?? [];
-      if (!Array.isArray(placards) || placards.length>120 ||
+      if (!Array.isArray(placards) || placards.length>180 ||
           placards.some(sign=>!sign || typeof sign.name!=='string' || typeof sign.crossStreet!=='string')) {
         throw new Error('Invalid city placards');
       }
@@ -240,7 +240,7 @@
 
   function signAtlas(streets) {
     const canvas=document.createElement('canvas'), ctx=canvas.getContext('2d');
-    const rowHeight=Math.min(120,Math.floor(2048/Math.max(1,streets.length)));
+    const rowHeight=Math.min(120,Math.floor(4096/Math.max(1,streets.length)));
     const colors={stop:'#275067',square:'#364a3c',facade:'#cecdbc',theatre:'#233342',
       cafe:'#424b3d',bakery:'#8e5662',pharmacy:'#286b4d',food:'#874731',shop:'#33465c',
       institution:'#9c8b65',mall:'#2a617a',address:'#28506b',entrance:'#25485a',clinic:'#346d77',pawn:'#8e3039',bank:'#304d76',
@@ -248,9 +248,13 @@
       liquor:'#282322','club-window':'#182c49',aquamarine:'#e5e3d8',flowers:'#e5ded2',beauty:'#e9dadf',
       cosmetics:'#a91e4f',culinary:'#242c3a',dental:'#414a52','pharmacy-front':'#2c3d49',
       'clinic-front':'#454e56',magnit:'#a52b63','corner-grocery':'#3e4b31',lexica:'#28313c','water-kiosk':'#296894',
-      cinema:'#1d2c3f',restaurant:'#4a2824',university:'#1c395e',junction:'#1d4b6e',station:'#23354c'};
+      cinema:'#1d2c3f',restaurant:'#4a2824',university:'#1c395e',junction:'#1d4b6e',station:'#23354c',
+      sber:'#1e823e','magnit-red':'#b8222a',ozon:'#1858c6',beeline:'#222220',coffee:'#2d2521',
+      'bakery-warm':'#8c482a','pharmacy-green':'#1f7a4e',optics:'#23486a',jewelry:'#94242e',
+      florist:'#9c3654',fastfood:'#b04422',tech:'#283444'};
     const inks={facade:'#514c3e',arena:'#234a74',grocery:'#f2ce49',childcare:'#f6d63d',
-      aquamarine:'#176b83',flowers:'#913849',beauty:'#96264e',culinary:'#efc646','corner-grocery':'#efc646'};
+      aquamarine:'#176b83',flowers:'#913849',beauty:'#96264e',culinary:'#efc646','corner-grocery':'#efc646',
+      beeline:'#f5c72c',jewelry:'#f4d26a'};
     const plain=new Set(['facade','wildberries','liquor','club-window','aquamarine','flowers','beauty',
       'cosmetics','culinary','dental','pharmacy-front','clinic-front','magnit','corner-grocery','lexica','water-kiosk']);
     canvas.width=512;

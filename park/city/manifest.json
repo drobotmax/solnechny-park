@@ -69,9 +69,9 @@
       -2.49
     ],
     "city-bulgaria": [
-      -1338.5,
-      -1163.5,
-      0.43
+      -1354.5,
+      -1096.0,
+      0.18
     ],
     "city-kubsu": [
       -1841.3,
@@ -557,6 +557,11 @@
       "kind": "restaurant"
     },
     {
+      "name": "СКВЕР У «БОЛГАРИИ»",
+      "crossStreet": "ул. Ставропольская",
+      "kind": "square"
+    },
+    {
       "name": "СКВЕР КУБГУ",
       "crossStreet": "ул. Ставропольская, 149",
       "kind": "square"
@@ -595,6 +600,216 @@
       "name": "КРАСНОДАР-I",
       "crossStreet": "ЖЕЛЕЗНОДОРОЖНЫЙ ВОКЗАЛ",
       "kind": "station"
+    },
+    {
+      "name": "ОАЗИС",
+      "crossStreet": "ПРОДУКТЫ",
+      "kind": "grocery"
+    },
+    {
+      "name": "СДЭК",
+      "crossStreet": "ПУНКТ ВЫДАЧИ",
+      "kind": "sber"
+    },
+    {
+      "name": "МАГНИТ",
+      "crossStreet": "СУПЕРМАРКЕТ",
+      "kind": "magnit-red"
+    },
+    {
+      "name": "OZON",
+      "crossStreet": "ПУНКТ ВЫДАЧИ",
+      "kind": "ozon"
+    },
+    {
+      "name": "СБЕРБАНК",
+      "crossStreet": "ОТДЕЛЕНИЕ",
+      "kind": "sber"
+    },
+    {
+      "name": "ЖИВОЕ ПИВО",
+      "crossStreet": "МАГАЗИН",
+      "kind": "bakery-warm"
+    },
+    {
+      "name": "ЦВЕТЫ",
+      "crossStreet": "ЦВЕТОЧНЫЙ РЫНОК",
+      "kind": "florist"
+    },
+    {
+      "name": "ЛОРА ПЛЮС",
+      "crossStreet": "АПТЕКА",
+      "kind": "pharmacy-green"
+    },
+    {
+      "name": "COFFEE LIKE",
+      "crossStreet": "КОФЕ С СОБОЙ",
+      "kind": "coffee"
+    },
+    {
+      "name": "DIM COFFEE",
+      "crossStreet": "КОФЕЙНЯ",
+      "kind": "coffee"
+    },
+    {
+      "name": "РОСПЕЧАТЬ",
+      "crossStreet": "ПРЕССА",
+      "kind": "shop"
+    },
+    {
+      "name": "ХЛЕБНИЦА",
+      "crossStreet": "ПЕКАРНЯ",
+      "kind": "bakery-warm"
+    },
+    {
+      "name": "БИЛАЙН",
+      "crossStreet": "САЛОН СВЯЗИ",
+      "kind": "beeline"
+    },
+    {
+      "name": "3Z",
+      "crossStreet": "ОФТАЛЬМОЛОГИЯ",
+      "kind": "optics"
+    },
+    {
+      "name": "МАГНИТ КОСМЕТИК",
+      "crossStreet": "КОСМЕТИКА",
+      "kind": "magnit"
+    },
+    {
+      "name": "МАГНИТ",
+      "crossStreet": "У ДОМА",
+      "kind": "magnit-red"
+    },
+    {
+      "name": "ВЕРШКИ & КОРЕШКИ",
+      "crossStreet": "ОВОЩИ И ФРУКТЫ",
+      "kind": "agrokompleks"
+    },
+    {
+      "name": "БАРСИК",
+      "crossStreet": "ЗООМАГАЗИН",
+      "kind": "grocery"
+    },
+    {
+      "name": "ВИТА ЭКСПРЕСС",
+      "crossStreet": "АПТЕКА",
+      "kind": "pharmacy-green"
+    },
+    {
+      "name": "ЧИО ЧИО",
+      "crossStreet": "ПАРИКМАХЕРСКАЯ",
+      "kind": "beauty"
+    },
+    {
+      "name": "АВИТО",
+      "crossStreet": "ПУНКТ ВЫДАЧИ",
+      "kind": "ozon"
+    },
+    {
+      "name": "ОПТИКА",
+      "crossStreet": "СУХАРЕВСКОЙ",
+      "kind": "optics"
+    },
+    {
+      "name": "ПАШКОВСКИЙ ХЛЕБ",
+      "crossStreet": "ПЕКАРНЯ",
+      "kind": "bakery-warm"
+    },
+    {
+      "name": "ВКУСНОЛЮБОВ",
+      "crossStreet": "БЛИННАЯ",
+      "kind": "fastfood"
+    },
+    {
+      "name": "ЛИЗА",
+      "crossStreet": "КАФЕ",
+      "kind": "cafe"
+    },
+    {
+      "name": "У ТРЁХ БЕРЁЗ",
+      "crossStreet": "КАФЕ",
+      "kind": "cafe"
+    },
+    {
+      "name": "OZON",
+      "crossStreet": "ПУНКТ ВЫДАЧИ",
+      "kind": "ozon"
+    },
+    {
+      "name": "DIM COFFEE",
+      "crossStreet": "КОФЕЙНЯ",
+      "kind": "coffee"
+    },
+    {
+      "name": "ЦЕНТР-ИНВЕСТ",
+      "crossStreet": "БАНК",
+      "kind": "sber"
+    },
+    {
+      "name": "АВИТО",
+      "crossStreet": "ПУНКТ ВЫДАЧИ",
+      "kind": "ozon"
+    },
+    {
+      "name": "ВАНИЛЬ",
+      "crossStreet": "КОНДИТЕРСКАЯ",
+      "kind": "bakery-warm"
+    },
+    {
+      "name": "МАК КРАСНЫЙ",
+      "crossStreet": "ЦВЕТЫ",
+      "kind": "florist"
+    },
+    {
+      "name": "АГРОКОМПЛЕКС",
+      "crossStreet": "ВЫСЕЛКОВСКИЙ",
+      "kind": "agrokompleks"
+    },
+    {
+      "name": "ПЕРВОМАЙСКИЙ",
+      "crossStreet": "БАНК",
+      "kind": "bank"
+    },
+    {
+      "name": "OZON",
+      "crossStreet": "ПУНКТ ВЫДАЧИ",
+      "kind": "ozon"
+    },
+    {
+      "name": "HAPPYPC",
+      "crossStreet": "КОМПЬЮТЕРЫ",
+      "kind": "tech"
+    },
+    {
+      "name": "ПЕЧКА",
+      "crossStreet": "ПИРОЖКОВАЯ",
+      "kind": "bakery-warm"
+    },
+    {
+      "name": "ЛАКИ ФАРМА",
+      "crossStreet": "АПТЕКА",
+      "kind": "pharmacy-green"
+    },
+    {
+      "name": "ЗДЕСЬ АПТЕКА",
+      "crossStreet": "АПТЕКА",
+      "kind": "pharmacy-green"
+    },
+    {
+      "name": "NEWS & COFFEE",
+      "crossStreet": "КОФЕЙНЯ",
+      "kind": "coffee"
+    },
+    {
+      "name": "УНИВЕРСИТЕТ",
+      "crossStreet": "КАФЕ",
+      "kind": "cafe"
+    },
+    {
+      "name": "585 ЗОЛОТОЙ",
+      "crossStreet": "ЮВЕЛИРНЫЙ",
+      "kind": "jewelry"
     },
     {
       "name": "СТАРАЯ КУБАНЬ",
@@ -1812,20 +2027,20 @@
         ],
         [
           [
-            -1356.5,
-            -1165.0
+            -1350.0,
+            -1102.0
           ],
           [
-            -1344.0,
-            -1166.5
+            -1355.0,
+            -1078.0
           ],
           [
-            -1330.0,
-            -1163.5
+            -1361.0,
+            -1052.0
           ],
           [
-            -1318.5,
-            -1159.5
+            -1368.0,
+            -1024.0
           ]
         ]
       ]
@@ -3265,14 +3480,14 @@
     {
       "ix": -3,
       "iz": -4,
-      "src": "tile--3_-4-b4b35be46d93.bin.gz",
-      "bytes": 1100401
+      "src": "tile--3_-4-d7480846cf5d.bin.gz",
+      "bytes": 1103137
     },
     {
       "ix": -2,
       "iz": -4,
-      "src": "tile--2_-4-e58585860d28.bin.gz",
-      "bytes": 1021998
+      "src": "tile--2_-4-5cbeb0479bd1.bin.gz",
+      "bytes": 1022748
     },
     {
       "ix": -1,
@@ -3301,7 +3516,7 @@
     {
       "ix": -9,
       "iz": -3,
-      "src": "tile--9_-3-102dac4794e7.bin.gz",
+      "src": "tile--9_-3-a68693dac5b5.bin.gz",
       "bytes": 675102
     },
     {
@@ -3313,8 +3528,8 @@
     {
       "ix": -7,
       "iz": -3,
-      "src": "tile--7_-3-373bc83e269c.bin.gz",
-      "bytes": 1186535
+      "src": "tile--7_-3-3bac3ec2b570.bin.gz",
+      "bytes": 1186538
     },
     {
       "ix": -6,
@@ -3331,20 +3546,20 @@
     {
       "ix": -4,
       "iz": -3,
-      "src": "tile--4_-3-97dc540e2026.bin.gz",
+      "src": "tile--4_-3-227072598abd.bin.gz",
       "bytes": 1125653
     },
     {
       "ix": -3,
       "iz": -3,
-      "src": "tile--3_-3-c7c2cdce920d.bin.gz",
-      "bytes": 967419
+      "src": "tile--3_-3-45f5fb2ef2ed.bin.gz",
+      "bytes": 967420
     },
     {
       "ix": -2,
       "iz": -3,
-      "src": "tile--2_-3-daa3c1bb468d.bin.gz",
-      "bytes": 2238606
+      "src": "tile--2_-3-15cb71cd6b9d.bin.gz",
+      "bytes": 2238610
     },
     {
       "ix": -1,
@@ -3361,8 +3576,8 @@
     {
       "ix": -11,
       "iz": -2,
-      "src": "tile--11_-2-d2d2604c4f71.bin.gz",
-      "bytes": 531540
+      "src": "tile--11_-2-f0b16e0f9142.bin.gz",
+      "bytes": 531539
     },
     {
       "ix": -10,
@@ -3403,26 +3618,26 @@
     {
       "ix": -4,
       "iz": -2,
-      "src": "tile--4_-2-62a3591489f9.bin.gz",
-      "bytes": 1329689
+      "src": "tile--4_-2-b2f51d837537.bin.gz",
+      "bytes": 1348170
     },
     {
       "ix": -3,
       "iz": -2,
-      "src": "tile--3_-2-85faffbd1a5c.bin.gz",
-      "bytes": 1656139
+      "src": "tile--3_-2-055068fe49c6.bin.gz",
+      "bytes": 1763656
     },
     {
       "ix": -2,
       "iz": -2,
-      "src": "tile--2_-2-026dd652e5cc.bin.gz",
-      "bytes": 2040695
+      "src": "tile--2_-2-7ea72fa19ef1.bin.gz",
+      "bytes": 2025241
     },
     {
       "ix": -1,
       "iz": -2,
-      "src": "tile--1_-2-54684955ffed.bin.gz",
-      "bytes": 773170
+      "src": "tile--1_-2-0663ab765ae3.bin.gz",
+      "bytes": 798649
     },
     {
       "ix": 0,
@@ -3487,20 +3702,20 @@
     {
       "ix": -2,
       "iz": -1,
-      "src": "tile--2_-1-048a5be510f2.bin.gz",
-      "bytes": 3084017
+      "src": "tile--2_-1-4f6b1176a30b.bin.gz",
+      "bytes": 3080786
     },
     {
       "ix": -1,
       "iz": -1,
-      "src": "tile--1_-1-209a94fff395.bin.gz",
-      "bytes": 4865680
+      "src": "tile--1_-1-a5ba44e72b55.bin.gz",
+      "bytes": 4867497
     },
     {
       "ix": 0,
       "iz": -1,
-      "src": "tile-0_-1-9c71542e8563.bin.gz",
-      "bytes": 313885
+      "src": "tile-0_-1-65d340be3c4b.bin.gz",
+      "bytes": 313879
     },
     {
       "ix": -11,
