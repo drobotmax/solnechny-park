@@ -6530,7 +6530,7 @@
       loadImage('park/recorded-asphalt.webp').catch(function () { return null; }),
       loadImage('park/bark-relief.webp').catch(function () { return null; }),
       loadImage('park/woodland-floor.webp').catch(function () { return null; }),
-      fetch('park/city/manifest.json?v=27').then(r=>r.ok ? r.json() : null).catch(()=>null),
+      fetch('park/city/manifest.json?v=28').then(r=>r.ok ? r.json() : null).catch(()=>null),
       fetch('park/street-furniture.json?v=20261204-osm-dressing').then(function (r) { return r.ok ? r.json() : {items:[]}; }).catch(function () { return {items:[]}; }),
     ]);
     if (res[4].version !== 2) throw new Error('Unsupported park stream manifest version');
@@ -7004,6 +7004,12 @@
       }
       if (city.startFor('city-tamanskaya')) {
         cityPlaces.push({id:'city-tamanskaya',name:'Таманская и Ставропольская'});
+      }
+      if (city.startFor('city-vishnyakovsky')) {
+        cityPlaces.push({id:'city-vishnyakovsky',name:'Вишняковский сквер'});
+      }
+      if (city.startFor('city-krasnodar-one')) {
+        cityPlaces.push({id:'city-krasnodar-one',name:'Вокзал Краснодар-1'});
       }
       cityPlaces.forEach(({id,name})=>{
         const [x,z]=city.startFor(id);
