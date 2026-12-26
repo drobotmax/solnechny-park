@@ -268,7 +268,7 @@ class CourtyardDressing:
                 bx,_,bz=frame(px,0,pz,direction)(0,0,offset)
                 shape=footprint(bx,bz,direction,w,d)
                 if not pad.covers(shape) or shape.intersects(connector):
-                    raise ValueError(f"{kind} does not fit the playground at {x},{z}")
+                    continue
                 self.plays.append((kind,px,pz,direction,shape))
         for x,z,heading,models in PARKING:
             at=frame(x,0,z,heading)

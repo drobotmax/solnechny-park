@@ -32,6 +32,7 @@ from city_stavropolskaya import SIGNS as STAV_SIGNS, StavropolskayaStorefronts
 from city_center import SIGNS as CENTER_SIGNS, START as CENTER_START, KrasnodarCenter
 from city_krasnaya_north import (ALEXANDROVSKY_START, SIGNS as KRASNAYA_NORTH_SIGNS,
                                  TEATRALNAYA_START, KrasnayaNorth)
+from city_galitsky import (GALITSKY_START, JAPANESE_START, SIGNS as GALITSKY_SIGNS, GalitskyPark)
 from city_courtyard import CourtyardDressing
 from city_facades import Mesh, bake_building, entrance_sites, number, parts, style_for
 from city_frontages import (FRONTAGE_SIGNS, KUBANSKAYA_47, PAIR_ROW, bake_frontage, frontage_entrances,
@@ -188,7 +189,7 @@ def features(source, projector):
                     for polygon in parts(geometry, "Polygon"):
                         if polygon.area >= 2:
                             buildings.append((obj["id"], tags, orient(polygon, sign=1)))
-            elif (tags.get("natural") == "water" or tags.get("waterway") == "riverbank") and tags.get("amenity") != "fountain" and tags.get("water") != "fountain":
+            elif (tags.get("natural") == "water" or tags.get("waterway") == "riverbank") and tags.get("amenity") != "fountain" and tags.get("water") != "fountain" and not (tags.get("water") in ("pond", "reflecting_pool", "basin") and geometry.area < 8000):
                 ground.append((3, WATER, geometry))
             else:
                 category = WOOD if tags.get("natural") == "wood" else LAWN
@@ -367,6 +368,7 @@ def make_tiles(source, park_path, dem, out):
     stav_shops = StavropolskayaStorefronts(buildings)
     center = KrasnodarCenter(buildings,city,road_areas,tram_bounds)
     krasnaya_north = KrasnayaNorth(buildings,city,road_areas,tram_bounds)
+    galitsky = GalitskyPark(buildings,city,road_areas,tram_bounds)
     podium = KubanskayaPodium(buildings,city,road_areas,marked)
     podium.grade(terrain)
     corner = KubanskayaCorner(buildings,city,road_areas,kuban,marked,podium)
@@ -411,6 +413,9 @@ def make_tiles(source, park_path, dem, out):
     for walk in krasnaya_north.walks:
         ground.append((2.58,PATH,walk))
         finishes[id(walk)] = CONCRETE_PATH
+    for walk in galitsky.walks:
+        ground.append((2.58,PATH,walk))
+        finishes[id(walk)] = CONCRETE_PATH
     ground.extend((2.3,SAND,shape) for shape in center.pads)
     ground.append((2.47,PARKING,market.parking))
     marked_index = STRtree(marked)
@@ -424,7 +429,7 @@ def make_tiles(source, park_path, dem, out):
         ground.append((2.46,PATH,apron))
         finishes[id(apron)] = CONCRETE_PATH
     obstructions.extend([*kuban_details.fixed,*aquamarine.obstacles(),*podium.solids,*corner.solids,
-                         *west_entrance.solids,*bulgaria.solids,*kubsu.solids,*staro.solids,*taman.solids,*k1.solids,*center.solids,*krasnaya_north.solids])
+                         *west_entrance.solids,*bulgaria.solids,*kubsu.solids,*staro.solids,*taman.solids,*k1.solids,*center.solids,*krasnaya_north.solids,*galitsky.solids])
     greens = [geometry for _,category,geometry in ground if category in (WOOD,LAWN)]
     barriers = STRtree(obstructions)
     trees = list(tree_sites(city,greens,barriers))
@@ -439,6 +444,7 @@ def make_tiles(source, park_path, dem, out):
     k1.vegetation(trees)
     center.vegetation(trees)
     krasnaya_north.vegetation(trees)
+    galitsky.vegetation(trees)
     _,context = get_elements(source,"context")
     square = next((projection.area(item) for item in context if item["id"]==scenes.square_id),None)
     scenes.vegetation(square,STRtree([*obstructions,*tram_bounds,*stop_bounds]),trees,city)
@@ -456,7 +462,7 @@ def make_tiles(source, park_path, dem, out):
                             STRtree([*obstructions,*tree_trunks])))
     placards = [*PLACARDS,MARKET_SIGN,*FRONTAGE_SIGNS,*AQUAMARINE_SIGNS,*PODIUM_SIGNS,*CORNER_SIGNS,*WEST_SIGNS,
                 *BULGARIA_SIGNS,*KUBSU_SIGNS,*STARO_SIGNS,*TAMAN_SIGNS,*K1_SIGNS,*STAV_SIGNS,*CENTER_SIGNS,
-                *KRASNAYA_NORTH_SIGNS,
+                *KRASNAYA_NORTH_SIGNS,*GALITSKY_SIGNS,
                 dict(name="СТАРАЯ КУБАНЬ",crossStreet="",kind="square")]
     sign_rows = len(STREET_NAMES)+len(placards)
     market_row = len(STREET_NAMES)+len(PLACARDS)
@@ -473,6 +479,7 @@ def make_tiles(source, park_path, dem, out):
     stav_row = k1_row+len(K1_SIGNS)
     center_row = stav_row+len(STAV_SIGNS)
     krasnaya_north_row = center_row+len(CENTER_SIGNS)
+    galitsky_row = krasnaya_north_row+len(KRASNAYA_NORTH_SIGNS)
     street_fixtures = [*(Point(site[:2]).buffer(.28) for site in lamps),
                 *(Point(sign[:2]).buffer(.27) for sign in signs),*tram_bounds,
                 *stop_bounds,*market.obstacles()]
@@ -510,6 +517,7 @@ def make_tiles(source, park_path, dem, out):
     ground.extend((6.2,FENCE,shape) for shape in k1.solids if not shape.is_empty)
     ground.extend((6.2,FENCE,shape) for shape in center.solids if not shape.is_empty)
     ground.extend((6.2,FENCE,shape) for shape in krasnaya_north.solids if not shape.is_empty)
+    ground.extend((6.2,FENCE,shape) for shape in galitsky.solids if not shape.is_empty)
     ground.extend((3.5,FENCE,Point(site[:2]).buffer(.22)) for site in lamps)
     ground.extend((3.5,FENCE,Point(sign[:2]).buffer(.19)) for sign in signs if sign[-1])
     tree_index = STRtree([Point(site[:2]) for site in trees])
@@ -525,7 +533,7 @@ def make_tiles(source, park_path, dem, out):
         jobs = []
         for iz in range(north, south):
             for ix in range(west, east):
-                if iz < -4 and ix >= -10:
+                if iz < -4 and not (-14 <= ix <= -11 or -5 <= ix <= -2):
                     continue
                 x0, z0 = GRID[0]+ix*SIZE, GRID[1]+iz*SIZE
                 rect = box(x0, z0, x0+SIZE, z0+SIZE)
@@ -605,6 +613,7 @@ def make_tiles(source, park_path, dem, out):
                 stav_shops.bake(mesh,area,terrain,stav_row,sign_rows)
                 center.bake(mesh,area,terrain,center_row,sign_rows)
                 krasnaya_north.bake(mesh,area,terrain,krasnaya_north_row,sign_rows)
+                galitsky.bake(mesh,area,terrain,galitsky_row,sign_rows)
                 greenery.bake(mesh,area,terrain)
                 realm.bake(mesh,area,terrain,driveway_gaps)
                 courts.bake(mesh,area,terrain)
@@ -664,6 +673,8 @@ def make_tiles(source, park_path, dem, out):
     districts["city-krasnaya"] = center.traffic()
     districts["city-teatralnaya"] = krasnaya_north.teatralnaya_traffic()
     districts["city-alexandrovsky"] = krasnaya_north.alexandrovsky_traffic()
+    districts["city-galitsky"] = galitsky.galitsky_traffic()
+    districts["city-japanese-garden"] = galitsky.japanese_traffic()
     starts = {**STARTS, "city-selezneva-beetle": BEETLE_START, "city-kubanskaya-shore": SHORE_START,
               "city-aquamarine": AQUAMARINE_START, "city-kubanskaya-shops": PODIUM_START,
               "city-kubanskaya-corner": CORNER_START, "city-kubanskaya-lexica": WEST_START,
@@ -671,7 +682,8 @@ def make_tiles(source, park_path, dem, out):
               "city-starokubanskaya": STARO_START, "city-tamanskaya": TAMAN_START,
               "city-vishnyakovsky": VISHNYAKOVSKY_START, "city-krasnodar-one": KRASNODAR1_START,
               "city-krasnaya": CENTER_START, "city-teatralnaya": TEATRALNAYA_START,
-              "city-alexandrovsky": ALEXANDROVSKY_START}
+              "city-alexandrovsky": ALEXANDROVSKY_START, "city-galitsky": GALITSKY_START,
+              "city-japanese-garden": JAPANESE_START}
     manifest = dict(version=2, size=SIZE, pixels=PIXELS, origin=GRID, limits=LIMITS,
                     start=[4.5,-451,-0.22], starts=starts, streets=streets, parkCut=PARK_CUT,
                     parkFacadeCut=facade_cuts[0], parkFacadeCuts=facade_cuts,
