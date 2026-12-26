@@ -137,7 +137,7 @@
       const back=path.at(distance-4.25), front=path.at(distance+4.25);
       pose.heading=Math.atan2(front.x-back.x,back.z-front.z);
     }
-    return {...pose,type,id,variant,color:id%3,heading:pose.heading+(reverse?Math.PI:0),
+    return {...pose,type,id,variant,color:id%6,heading:pose.heading+(reverse?Math.PI:0),
       opacity,travel:travel+id*.43,strideWeight:.62,lookYaw:.11*Math.sin(travel*.3+id)};
   }
 
@@ -243,10 +243,10 @@
     tram.box(0,3.10,0,2.33,.23,13.26,[.71,.69,.60]);
     tram.box(0,3.32,0,2.14,.11,12.95,cream);
     for (const side of [-1,1]) {
-      for(let z=-5.7;z<6.;z+=1.46)tram.box(side*1.231,1.91,z,.018,.98,1.18,dark,8);
+      for(let z=-5.7;z<6.;z+=1.46)tram.box(side*1.231,1.91,z,.018,.98,1.18,dark,83);
       for(const z of [-4.18,-.34,4.35]) {
         tram.box(side*1.251,.82,z,.022,2.12,.93,[.63,.65,.60]);
-        tram.box(side*1.266,1.86,z,.015,.96,.79,dark,8);
+        tram.box(side*1.266,1.86,z,.015,.96,.79,dark,83);
         tram.box(side*1.279,.87,z,.013,1.95,.044,steel);
         tram.box(side*1.262,.87,z,.018,.10,.95,steel,2);
       }
@@ -254,11 +254,11 @@
     }
     for(const side of [-1,1]) {
       const z=side*6.666;
-      tram.box(0,1.94,z,1.90,1.02,.047,dark,8);
+      tram.box(0,1.94,z,1.90,1.02,.047,dark,83);
       tram.box(0,1.98,z+side*.03,.062,.92,.026,cream);
       tram.box(0,.65,z,2.24,.19,.16,steel);
       tram.box(0,2.76,z+side*.04,.86,.22,.034,[.21,.23,.20]);
-      for(const x of [-.70,.70])tram.box(x,1.22,z,.23,.19,.09,side<0?bright:[.78,.12,.08],2);
+      for(const x of [-.70,.70])tram.box(x,1.22,z,.23,.19,.09,side<0?bright:[.78,.12,.08],side<0?81:82);
     }
     collector(tram);
     const modern=new Geometry(), blue=[.18,.40,.56], pale=[.68,.78,.77], glass=[.085,.15,.19];
@@ -276,33 +276,56 @@
         [.99,2.72,direction-side*.04],[-.99,2.72,direction-side*.04],glass,8);
       modern.box(0,2.90,direction,2.15,.22,.35,blue);
       modern.box(0,2.40,direction+side*.12,.91,.20,.045,[.30,.26,.16]);
-      for (const x of [-.77,.77])modern.box(x,.94,direction+side*.24,.34,.15,.043,side<0?bright:[.75,.14,.10],2);
+      for (const x of [-.77,.77])modern.box(x,.94,direction+side*.24,.34,.15,.043,side<0?bright:[.75,.14,.10],side<0?81:82);
       for (let z=-5.4;z<5.6;z+=1.36) {
-        modern.box(side*1.249,1.69,z,.025,.99,1.20,[.17,.27,.32],8);
+        modern.box(side*1.249,1.69,z,.025,.99,1.20,[.17,.27,.32],83);
       }
       for (const z of [-4.26,.14,4.24]) {
         modern.box(side*1.267,.64,z,.027,2.04,1.07,[.19,.25,.28]);
-        modern.box(side*1.286,1.04,z,.011,1.38,.86,[.29,.40,.43],8);
+        modern.box(side*1.286,1.04,z,.011,1.38,.86,[.29,.40,.43],83);
         modern.box(side*1.30,1.02,z,.014,1.68,.039,pale);
       }
       for (const z of [-4.35,-3.22,3.24,4.33])wheel(modern,side*.77,z,.38,.20);
     }
     collector(modern);
-    const cars=[[.65,.69,.68],[.20,.32,.41],[.58,.22,.19]].map((body,index)=>{
-      const g=new Geometry(), width=1.77+index*.034, h=index===1?.60:.49;
-      g.box(0,.29,0,width,.46,4.27,body,2);
+    const carSpecs=[
+      {body:[.65,.69,.68],kind:'sedan',w:1.77,h:.49},
+      {body:[.20,.32,.41],kind:'suv',w:1.83,h:.62},
+      {body:[.58,.22,.19],kind:'sedan',w:1.79,h:.49},
+      {body:[.86,.71,.18],kind:'taxi',w:1.78,h:.50},
+      {body:[.84,.85,.83],kind:'hatch',w:1.76,h:.53},
+      {body:[.79,.82,.83],kind:'van',w:1.88,h:.94}
+    ];
+    const cars=carSpecs.map((spec)=>{
+      const {body,kind,w:width,h}=spec;
+      const g=new Geometry(), isVan=kind==='van', isHatch=kind==='hatch'||kind==='suv';
+      g.box(0,.29,0,width,isVan?.56:.46,4.27,body,2);
       g.box(0,.24,0,width*.99,.16,4.15,steel,1);
-      const low=width*.42, high=width*.35, roof=.73+h;
-      g.quad([-low,.73,-1.12],[low,.73,-1.12],[high,roof,-.65],[-high,roof,-.65],dark,8);
-      g.quad([low,.73,1.17],[-low,.73,1.17],[-high,roof,.87],[high,roof,.87],dark,8);
-      g.box(0,roof,.113,high*2+.06,.083,1.58,body,2);
+      const low=width*.42, high=width*(isVan?.40:.35), roof=(isVan?.83:.73)+h;
+      const fBot=isVan?-1.62:-1.12, fTop=isVan?-1.34:-.65;
+      const rBot=isVan?1.98:isHatch?1.62:1.17, rTop=isVan?1.86:isHatch?1.35:.87;
+      g.quad([-low,isVan?.83:.73,fBot],[low,isVan?.83:.73,fBot],[high,roof,fTop],[-high,roof,fTop],dark,8);
+      g.quad([low,isVan?.83:.73,rBot],[-low,isVan?.83:.73,rBot],[-high,roof,rTop],[high,roof,rTop],dark,8);
+      g.box(0,roof,(fTop+rTop)/2,high*2+.06,.083,rTop-fTop+.06,body,2);
       for(const x of [-1,1]){
-        g.quad([x*low,.73,1.17],[x*low,.73,-1.12],[x*high,roof,-.65],[x*high,roof,.87],dark,8);
+        g.quad([x*low,isVan?.83:.73,rBot],[x*low,isVan?.83:.73,fBot],[x*high,roof,fTop],[x*high,roof,rTop],dark,8);
         g.box(x*width*.409,.75,.19,.07,h,.12,body,2);
-        g.box(x*width*.493,.86,-.90,.24,.14,.29,body,2);
+        if(isVan) g.box(x*width*.409,.82,1.12,.07,h*.95,.14,body,2);
+        g.box(x*width*.493,.86,isVan?-1.40:-.90,.24,.14,.29,body,2);
         for(const z of [-1.25,1.21])wheel(g,x*width*.432,z,.305,.21);
-        g.box(x*.61,.53,-2.14,.33,.13,.048,bright,2);
-        g.box(x*.65,.55,2.14,.27,.15,.046,[.73,.14,.093],2);
+        g.box(x*.61,.53,-2.14,.33,.13,.048,bright,81);
+        g.box(x*.65,.55,2.14,.27,.15,.046,[.73,.14,.093],82);
+      }
+      if(kind==='taxi'){
+        g.box(0,roof+.085,.02,.46,.13,.22,[.95,.82,.26],81);
+        for(const x of [-1,1]) g.box(x*width*.498,.54,.02,.022,.10,1.65,[.16,.17,.16],2);
+      }
+      if(kind==='suv'||kind==='hatch'){
+        for(const x of [-.48,.48]) g.box(x,roof+.06,(fTop+rTop)/2,.045,.045,(rTop-fTop)*.82,steel,2);
+      }
+      if(isVan){
+        g.box(0,.52,-2.145,width*.72,.20,.03,[.18,.21,.22],1);
+        for(const x of [-1,1]) g.box(x*width*.496,.52,.04,.02,.18,3.6,[.22,.36,.52],2);
       }
       g.box(0,.38,-2.159,.75,.16,.03,steel,1);
       g.box(0,.38,2.159,.45,.116,.03,[.82,.81,.75]);

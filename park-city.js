@@ -247,7 +247,8 @@
       arena:'#c4ccd0',agrokompleks:'#497736',grocery:'#336458',childcare:'#2d768a',pickup:'#225aab',
       liquor:'#282322','club-window':'#182c49',aquamarine:'#e5e3d8',flowers:'#e5ded2',beauty:'#e9dadf',
       cosmetics:'#a91e4f',culinary:'#242c3a',dental:'#414a52','pharmacy-front':'#2c3d49',
-      'clinic-front':'#454e56',magnit:'#a52b63','corner-grocery':'#3e4b31',lexica:'#28313c','water-kiosk':'#296894'};
+      'clinic-front':'#454e56',magnit:'#a52b63','corner-grocery':'#3e4b31',lexica:'#28313c','water-kiosk':'#296894',
+      cinema:'#1d2c3f',restaurant:'#4a2824'};
     const inks={facade:'#514c3e',arena:'#234a74',grocery:'#f2ce49',childcare:'#f6d63d',
       aquamarine:'#176b83',flowers:'#913849',beauty:'#96264e',culinary:'#efc646','corner-grocery':'#efc646'};
     const plain=new Set(['facade','wildberries','liquor','club-window','aquamarine','flowers','beauty',
@@ -516,6 +517,30 @@
         panel=mix(panel,frameColor*.92,ledge);
       }
       return mix(wall,panel,detail*close*smoothstep(-.05,.14,uv.y));
+    }
+    vec3 cityFacadeEmission(vec3 wall,vec2 uv,float material,float detail,bool plain,float progress) {
+      if(plain||progress<=.32||material==68.||detail<=.002)return vec3(0.);
+      vec2 cell=fract(uv), bay=floor(uv);
+      vec2 aa=clamp(fwidth(uv),vec2(.007),vec2(.18));
+      bool shop=material==67.&&uv.y<1.;
+      bool loggia=(material==64.||material==65.)&&mod(bay.x,3.)>=2.;
+      vec2 size=shop?vec2(.414,.394):loggia?vec2(.342,.345):vec2(.282,.269);
+      vec2 local=cell-vec2(.5,shop?.49:.57);
+      float glass=cityBox(local,size-vec2(.037,.035),aa);
+      if(glass<=.001)return vec3(0.);
+      float seed=skyNoise(bay*3.17+floor(wall.rg*255.)*1.31);
+      float lit=step(shop?.22:.52,seed);
+      if(lit<.5)return vec3(0.);
+      float start=.34+.36*fract(seed*17.3);
+      float on=smoothstep(start,start+.09,progress);
+      float warmMix=fract(seed*31.7);
+      vec3 glow=shop
+        ? mix(vec3(1.18,.88,.54),vec3(1.06,.92,.72),warmMix)
+        : warmMix>.86
+          ? vec3(.56,.74,.96)
+          : mix(vec3(1.16,.70,.29),vec3(1.04,.84,.54),warmMix/.86);
+      float interior=.66+.34*smoothstep(.15,.85,cell.y);
+      return glow*glass*interior*on*detail*smoothstep(-.05,.14,uv.y);
     }`;
 
   const api={World,Elevation,terrainIndices,decode,groundVS,groundFS,appearanceGLSL,parkCutGLSL,facadeGLSL,signAtlas};

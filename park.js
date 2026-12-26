@@ -778,7 +778,7 @@
     float noise(vec3 p){return smoothNoise(p);}
     float roughness(float material){
       if(material==2.||material==23.)return .24;
-      if(material==3.||material==8.)return .12;
+      if(material==3.||material==8.||material==83.)return .12;
       if(material==17.||material==20.)return .92;
       if(material==18.)return .78;
       if(material==5.||material==16.)return .95;
@@ -921,7 +921,7 @@
         c=mix(c,c*vec3(1.06,1.015,.91),patina*.6*detail);
         shade+=.13*pow(max(0.,dot(reflect(-light,n),normalize(uEye-vPos))),15.)*uDay*sunVis;
       }
-      if(vMaterial==8.){
+      if(vMaterial==8.||vMaterial==83.){
         vec3 v=normalize(uEye-vPos);
         vec3 reflection=mix(vec3(.07,.09,.11),daylightSky(reflect(-v,n),uTime),uDay);
         float fresnel=pow(1.-max(0.,dot(n,v)),5.);
@@ -957,7 +957,14 @@
         c=(c*shade+vec3(1.,.96,.88)*spec)*ao*uLight*eveningTint();
       }
       c+=eveningEmission(vPos,vMaterial,vColor);
-      if(vMaterial==77.)c+=vec3(.82,.56,.27)*uEvening.y;
+      if((vMaterial>=64.&&vMaterial<=68.)||vMaterial==80.||entranceWall){
+        float winDetail=1.-smoothstep(140.,260.,vDistance);
+        c+=cityFacadeEmission(vColor,vLocal.xy,entranceWall?vMaterial-8.:vMaterial,winDetail,entranceWall,uEvening.z);
+      }
+      if(vMaterial==77.)c+=vec3(1.52,1.04,.46)*smoothstep(.34,.72,uEvening.z);
+      if(vMaterial==81.)c+=vec3(1.85,1.72,1.32)*smoothstep(.28,.66,uEvening.z);
+      if(vMaterial==82.)c+=vec3(1.55,.18,.10)*smoothstep(.30,.68,uEvening.z);
+      if(vMaterial==83.)c+=vec3(.92,.64,.32)*smoothstep(.36,.74,uEvening.z);
       vec3 viewRay=normalize(vPos-uEye);
       float fog=uNatural>.5?aerialFogFactor(vDistance,uFogNear,uFogFar):smoothstep(uFogNear,uFogFar,vDistance);
       vec3 fogCol=aerialFogColor(viewRay,uDay,uBg);
@@ -1779,7 +1786,7 @@
   var city = null, cityGround = null, cityArrival = null, citySignsTex = null, cityAppearanceFallback = null;
   const NO_PARK_CUT=[0,0,0,0];
   const NO_PARK_FACADE_CUTS=[...NO_PARK_CUT,...NO_PARK_CUT];
-  var cityLife = null, cityVehicles = null, bridgeRoute = null;
+  var cityLife = null, cityVehicles = null, bridgeRoute = null, cityMapData = null;
   var cityTraffic = null, cityLifeTime = 0;
   var curbFieldTex = null, beachFieldTex = null;
   var asphaltDetailTex = null, earthDetailTex = null, pavementDistanceTex = null, forestContactTex = null, shoreMaskTex = null;
@@ -3110,8 +3117,24 @@
     parkAudio.layer('shore',wet.volume*(mode==='sail'?.49:.38),wet.pan);
     parkAudio.layer('fountain',fountain.volume*.36,fountain.pan);
     parkAudio.layer('crowd',visitors.volume*.23,visitors.pan);
-    parkAudio.layer('train',active&&!doomMode?engine.volume*Math.min(.36,.05+avenueTrain.speed*.073):0,
-      engine.pan,Math.min(1.25,.72+avenueTrain.speed*.10));
+    var tramNear=null, tramDist=Infinity;
+    if (active && !doomMode && cityTraffic?.actors?.length) {
+      for (var ti=0; ti<cityTraffic.actors.length; ti++) {
+        var ta=cityTraffic.actors[ti];
+        if (ta.type!=='tram') continue;
+        var td=Math.hypot(ta.x-car.x,ta.z-car.z);
+        if (td<tramDist) { tramDist=td; tramNear=ta; }
+      }
+      if (tramNear && tramDist<18) parkAudio.tramBell?.(tramNear);
+    }
+    var trainVol = active&&!doomMode ? engine.volume*Math.min(.36,.05+avenueTrain.speed*.073) : 0;
+    var trainPan = engine.pan, trainRate = Math.min(1.25,.72+avenueTrain.speed*.10);
+    if (tramNear && tramDist<52) {
+      var tramSp = ParkAudio.spatial(tramNear, {x:car.x,y:1.6,z:car.z,yaw:cam.yaw+cam.orbit}, 52);
+      var tramVol = tramSp.volume * .30;
+      if (tramVol > trainVol) { trainVol = tramVol; trainPan = tramSp.pan; trainRate = .86; }
+    }
+    parkAudio.layer('train',trainVol,trainPan,trainRate);
     var keeperCart=zoo?.feeding, cartAudio=active&&!doomMode&&keeperCart?.rolling ?
       ParkAudio.spatial(keeperCart.cart,{x:car.x,y:1.45,z:car.z,yaw:cam.yaw+cam.orbit},35) : {volume:0,pan:0};
     parkAudio.layer('zoo-cart',cartAudio.volume*.92,cartAudio.pan,.80);
@@ -5713,32 +5736,128 @@
     el.addEventListener('lostpointercapture', endStick);
   })();
 
-  // Interactive expandable park map dialog (click minimap or press M).
-  var mapPins = [];
+  // Interactive expandable park & city map dialog (click minimap or press M).
+  var mapPins = [], mapView = 'park', mapSelectedPin = null;
+  function setMapView(next) {
+    mapView = (next === 'city' && city) ? 'city' : 'park';
+    mapSelectedPin = null;
+    if ($('mapViewPark')) $('mapViewPark').setAttribute('aria-pressed', String(mapView === 'park'));
+    if ($('mapViewCity')) {
+      $('mapViewCity').hidden = !city;
+      $('mapViewCity').setAttribute('aria-pressed', String(mapView === 'city'));
+    }
+    if ($('parkMapTitle')) $('parkMapTitle').textContent = mapView === 'city' ? 'Карта города и парка' : 'Карта «Солнечного острова»';
+    if ($('parkMapTravel')) $('parkMapTravel').hidden = true;
+    if ($('parkMapHint')) $('parkMapHint').textContent = mapView === 'city'
+      ? 'Нажми на район, чтобы проложить маршрут или перейти туда'
+      : 'Нажми на метку на карте, чтобы проложить маршрут';
+    drawParkMapModal();
+  }
   function drawParkMapModal() {
     var cv = $('parkMapCanvas');
     if (!cv || !park || !mapCanvas) return;
     var ctx = cv.getContext('2d'), W = cv.width, H = cv.height;
     ctx.fillStyle = '#0c120e'; ctx.fillRect(0, 0, W, H);
-    var worldW = park.w * park.mpp, worldH = park.h * park.mpp;
-    var scale = Math.min((W - 20) / worldW, (H - 20) / worldH);
-    var ox = (W - worldW * scale) / 2, oy = (H - worldH * scale) / 2;
-    var toX = function (x) { return ox + (x - park.x0) * scale; };
-    var toY = function (z) { return oy + (z - park.z0) * scale; };
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(mapCanvas, ox, oy, worldW * scale, worldH * scale);
     mapPins = [];
-    if (outing) {
-      outing.destinations().forEach(function (t) {
-        if (t.venue) return;
-        var px = toX(t.x), py = toY(t.z);
-        mapPins.push({ id: t.id, name: t.name, px: px, py: py });
-        ctx.fillStyle = '#111912'; ctx.beginPath(); ctx.arc(px, py, 6.5, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = t.color || '#f4d082'; ctx.beginPath(); ctx.arc(px, py, 4.5, 0, Math.PI * 2); ctx.fill();
-        ctx.font = '11px ui-monospace, Menlo, monospace';
-        ctx.fillStyle = '#0a0f0a'; ctx.fillText(t.name, px + 9, py + 4);
-        ctx.fillStyle = '#f5eedc'; ctx.fillText(t.name, px + 8, py + 3);
-      });
+    var toX, toY, scale;
+    if (mapView === 'city' && city) {
+      var b = city.bounds;
+      var worldW = b.maxX - b.minX, worldH = b.maxZ - b.minZ;
+      scale = Math.min((W - 24) / worldW, (H - 24) / worldH);
+      var ox = (W - worldW * scale) / 2, oy = (H - worldH * scale) / 2;
+      toX = function (x) { return ox + (x - b.minX) * scale; };
+      toY = function (z) { return oy + (z - b.minZ) * scale; };
+      // Subtle tile grid with resident tiles softly highlighted.
+      for (var tile of city.index.values()) {
+        var tx = toX(tile.x), ty = toY(tile.z), ts = city.size * scale;
+        ctx.fillStyle = city.stream.resident.has(tile.id) ? 'rgba(92,138,98,0.16)' : 'rgba(255,255,255,0.025)';
+        ctx.fillRect(tx + 1, ty + 1, ts - 2, ts - 2);
+        ctx.strokeStyle = 'rgba(130,152,132,0.16)';
+        ctx.strokeRect(tx + .5, ty + .5, ts - 1, ts - 1);
+      }
+      // Embed the park raster at its real coordinates inside the city.
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(mapCanvas, toX(park.x0), toY(park.z0), park.w * park.mpp * scale, park.h * park.mpp * scale);
+      ctx.strokeStyle = 'rgba(168,220,161,0.55)';
+      ctx.strokeRect(toX(park.x0), toY(park.z0), park.w * park.mpp * scale, park.h * park.mpp * scale);
+      // Draw district roads.
+      if (cityMapData?.districts) {
+        ctx.strokeStyle = 'rgba(170,186,184,0.45)';
+        ctx.lineWidth = 1.5;
+        Object.values(cityMapData.districts).forEach(function (d) {
+          (d.roads || []).forEach(function (pts) {
+            if (!pts || pts.length < 2) return;
+            ctx.beginPath();
+            pts.forEach(function (pt, idx) {
+              if (idx === 0) ctx.moveTo(toX(pt[0]), toY(pt[1]));
+              else ctx.lineTo(toX(pt[0]), toY(pt[1]));
+            });
+            ctx.stroke();
+          });
+        });
+      }
+      // Draw tram routes in warm vermilion.
+      if (cityMapData?.tramRoutes) {
+        ctx.strokeStyle = 'rgba(232,116,74,0.82)';
+        ctx.lineWidth = 2;
+        cityMapData.tramRoutes.forEach(function (tr) {
+          var pts = tr.points;
+          if (!pts || pts.length < 2) return;
+          ctx.beginPath();
+          pts.forEach(function (pt, idx) {
+            if (idx === 0) ctx.moveTo(toX(pt[0]), toY(pt[1]));
+            else ctx.lineTo(toX(pt[0]), toY(pt[1]));
+          });
+          ctx.stroke();
+        });
+      }
+      ctx.lineWidth = 1;
+      if (outing) {
+        var placedLabels = [];
+        outing.destinations().forEach(function (t) {
+          if (!t.city || t.transport) return;
+          var px = toX(t.x), py = toY(t.z);
+          var selected = mapSelectedPin && mapSelectedPin.id === t.id;
+          mapPins.push({ id: t.id, name: t.name, px: px, py: py, city: true });
+          ctx.fillStyle = selected ? '#ffffff' : '#111912';
+          ctx.beginPath(); ctx.arc(px, py, selected ? 7.5 : 5.5, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = selected ? '#ff9d5c' : (t.color || '#f5bd77');
+          ctx.beginPath(); ctx.arc(px, py, 3.8, 0, Math.PI * 2); ctx.fill();
+          ctx.font = '10.5px ui-monospace, Menlo, monospace';
+          var lw = ctx.measureText(t.name).width;
+          var lx = px + 8, ly = py + 3;
+          if (lx + lw > W - 8) lx = px - lw - 8;
+          var box = [lx - 2, ly - 10, lx + lw + 2, ly + 3];
+          var overlaps = !selected && placedLabels.some(function (r) {
+            return box[0] < r[2] && box[2] > r[0] && box[1] < r[3] && box[3] > r[1];
+          });
+          if (!overlaps) {
+            placedLabels.push(box);
+            ctx.fillStyle = '#090e0a'; ctx.fillText(t.name, lx + 1, ly + 1);
+            ctx.fillStyle = selected ? '#ffffff' : '#f5eedc'; ctx.fillText(t.name, lx, ly);
+          }
+        });
+      }
+    } else {
+      var worldW = park.w * park.mpp, worldH = park.h * park.mpp;
+      scale = Math.min((W - 20) / worldW, (H - 20) / worldH);
+      var ox = (W - worldW * scale) / 2, oy = (H - worldH * scale) / 2;
+      toX = function (x) { return ox + (x - park.x0) * scale; };
+      toY = function (z) { return oy + (z - park.z0) * scale; };
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(mapCanvas, ox, oy, worldW * scale, worldH * scale);
+      if (outing) {
+        outing.destinations().forEach(function (t) {
+          if (t.venue || t.city) return;
+          var px = toX(t.x), py = toY(t.z);
+          mapPins.push({ id: t.id, name: t.name, px: px, py: py, city: false });
+          ctx.fillStyle = '#111912'; ctx.beginPath(); ctx.arc(px, py, 6.5, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = t.color || '#f4d082'; ctx.beginPath(); ctx.arc(px, py, 4.5, 0, Math.PI * 2); ctx.fill();
+          ctx.font = '11px ui-monospace, Menlo, monospace';
+          ctx.fillStyle = '#0a0f0a'; ctx.fillText(t.name, px + 9, py + 4);
+          ctx.fillStyle = '#f5eedc'; ctx.fillText(t.name, px + 8, py + 3);
+        });
+      }
     }
     var ux = toX(car.x), uy = toY(car.z);
     ctx.fillStyle = '#ff5040'; ctx.beginPath(); ctx.arc(ux, uy, 6, 0, Math.PI * 2); ctx.fill();
@@ -5751,15 +5870,27 @@
     if (dlg.open) { dlg.close(); return; }
     if (!inPark() || game.mode === 'survival') return;
     clearKeys();
-    drawParkMapModal();
+    setMapView(city && !city.isPark(car.x, car.z) ? 'city' : 'park');
     dlg.showModal();
   }
+  if ($('mapViewPark')) $('mapViewPark').addEventListener('click', function () { setMapView('park'); });
+  if ($('mapViewCity')) $('mapViewCity').addEventListener('click', function () { setMapView('city'); });
   if ($('mini')) $('mini').addEventListener('click', toggleParkMap);
+  if ($('parkMapTravel')) $('parkMapTravel').addEventListener('click', function () {
+    if (!mapSelectedPin) return;
+    var targetId = mapSelectedPin.id;
+    $('parkMapDialog').close();
+    if (game.mode === 'walk' && tourStop(targetId)) start('walk', targetId);
+  });
   if ($('parkMapCanvas')) $('parkMapCanvas').addEventListener('click', function (e) {
     var cv = $('parkMapCanvas'), rect = cv.getBoundingClientRect();
     var sx = (e.clientX - rect.left) * (cv.width / rect.width);
     var sy = (e.clientY - rect.top) * (cv.height / rect.height);
-    var hit = mapPins.find(function (p) { return Math.hypot(p.px - sx, p.py - sy) < 22; });
+    var hit = null, best = 24;
+    for (var i = 0; i < mapPins.length; i++) {
+      var d = Math.hypot(mapPins[i].px - sx, mapPins[i].py - sy);
+      if (d < best) { best = d; hit = mapPins[i]; }
+    }
     if (!hit) return;
     var sel = $('outingPlaces');
     if (sel) {
@@ -5769,6 +5900,18 @@
     if (outing) {
       outing.state.message = 'Маршрут: ' + hit.name;
       outing.state.messageTime = 2.4;
+    }
+    if (hit.city && game.mode === 'walk' && tourStop(hit.id)) {
+      if (mapSelectedPin && mapSelectedPin.id === hit.id) {
+        $('parkMapDialog').close();
+        start('walk', hit.id);
+        return;
+      }
+      mapSelectedPin = hit;
+      if ($('parkMapHint')) $('parkMapHint').textContent = 'Маршрут: ' + hit.name + ' (нажми ещё раз или кнопку для перехода)';
+      if ($('parkMapTravel')) $('parkMapTravel').hidden = false;
+      drawParkMapModal();
+      return;
     }
     $('parkMapDialog').close();
   });
@@ -6387,7 +6530,7 @@
       loadImage('park/recorded-asphalt.webp').catch(function () { return null; }),
       loadImage('park/bark-relief.webp').catch(function () { return null; }),
       loadImage('park/woodland-floor.webp').catch(function () { return null; }),
-      fetch('park/city/manifest.json?v=23').then(r=>r.ok ? r.json() : null).catch(()=>null),
+      fetch('park/city/manifest.json?v=24').then(r=>r.ok ? r.json() : null).catch(()=>null),
       fetch('park/street-furniture.json?v=20261204-osm-dressing').then(function (r) { return r.ok ? r.json() : {items:[]}; }).catch(function () { return {items:[]}; }),
     ]);
     if (res[4].version !== 2) throw new Error('Unsupported park stream manifest version');
@@ -6398,6 +6541,7 @@
       catch (error) { console.warn('City preview unavailable',error); }
     }
     if (city) {
+      cityMapData={tramRoutes:res[8].tramRoutes||[],districts:res[8].districts||{}};
       cityLife=ParkCityLife.create(res[8].districts,city.starts,res[8].tramRoutes);
       const models=ParkCityLife.build(ParkMeshes.Geometry);
       cityVehicles={trams:models.trams.map(uploadMeshData),cars:models.cars.map(uploadMeshData)};
@@ -6848,6 +6992,9 @@
       }
       if (city.startFor('city-kubanskaya-lexica')) {
         cityPlaces.push({id:'city-kubanskaya-lexica',name:'Кубанская у Lexica'});
+      }
+      if (city.startFor('city-bulgaria')) {
+        cityPlaces.push({id:'city-bulgaria',name:'Кинотеатр «Болгария»'});
       }
       cityPlaces.forEach(({id,name})=>{
         const [x,z]=city.startFor(id);

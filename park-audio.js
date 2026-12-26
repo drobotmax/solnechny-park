@@ -38,7 +38,7 @@
 
   function create(music, zoo) {
     let ctx=null, master=null, world=null, wildlife=null, fx=null, media=null, indoorFilter=null;
-    let synthRain=null, synthNight=null, synthSuspense=null;
+    let synthRain=null, synthNight=null, synthSuspense=null, lastTramBell=0;
     let resuming=null;
     let enabled=true, audible=false, visible=true, volume=.82, ambience=.72, indoor=false;
     let ear={x:0,y:1.6,z:0,yaw:0}, epoch=0;
@@ -390,7 +390,34 @@
       }
     }
 
-    return {configure,unlock,ready,prime,shot,layer,listener,zooVoice,ambienceState,
+    function tramBell(at) {
+      if (!ready() || !ctx || !ctx.createOscillator || ambience <= 0) return;
+      const tNow = now();
+      if (tNow - lastTramBell < 4500) return;
+      const sp = at ? spatial(at, ear, 55) : { volume: .4, pan: 0 };
+      if (sp.volume < .03) return;
+      lastTramBell = tNow;
+      const t = ctx.currentTime;
+      const panner = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+      if (panner) { panner.pan.value = sp.pan; panner.connect(world); }
+      const dest = panner || world;
+      for (const [offset, freqs] of [[0, [710, 1425, 2140]], [.18, [710, 1425, 2140]]]) {
+        for (const [idx, freq] of freqs.entries()) {
+          const osc = ctx.createOscillator(), g = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.value = freq;
+          const amp = sp.volume * (.14 / (idx + 1));
+          g.gain.setValueAtTime(.0001, t + offset);
+          g.gain.linearRampToValueAtTime(amp, t + offset + .008);
+          g.gain.exponentialRampToValueAtTime(.0001, t + offset + .46);
+          osc.connect(g); g.connect(dest);
+          osc.start(t + offset);
+          osc.stop(t + offset + .48);
+        }
+      }
+    }
+
+    return {configure,unlock,ready,prime,shot,layer,listener,zooVoice,ambienceState,tramBell,
       stats:()=>({voices:voices.size,loops:[...playing.keys()],decoded:[...library.values()].filter(v=>v.buffer).length})};
   }
 

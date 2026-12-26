@@ -46,10 +46,15 @@
   }
   #parkMapDialog { margin: auto; padding: 14px; background: #141915; color: #ece6d8; border: 1px solid #485447; border-radius: 8px; max-width: calc(100vw - 24px); max-height: calc(100vh - 24px); }
   #parkMapDialog::backdrop { background: rgba(0,0,0,.68); }
-  #parkMapDialog header { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 8px; }
+  #parkMapDialog header { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; flex-wrap: wrap; }
   #parkMapDialog h2 { font-size: 15px; }
-  #parkMapCanvas { display: block; width: min(520px, calc(100vw - 56px)); height: min(520px, calc(100vh - 140px)); border: 1px solid #394438; cursor: crosshair; background: #0c120e; }
-  #parkMapHint { margin-top: 6px; color: #aeb6a8; font-size: 12px; }
+  .map-tabs { display: inline-flex; gap: 4px; }
+  .map-tabs button { padding: 4px 10px; border-radius: 5px; border: 1px solid #485447; background: #1d251f; color: #c7cfc2; cursor: pointer; font-size: 12px; }
+  .map-tabs button[aria-pressed="true"] { background: #36503b; color: #f6f1e2; border-color: #7da67f; }
+  #parkMapFoot { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 6px; }
+  #parkMapCanvas { display: block; width: min(520px, calc(100vw - 56px)); height: min(520px, calc(100vh - 150px)); border: 1px solid #394438; cursor: crosshair; background: #0c120e; }
+  #parkMapHint { color: #aeb6a8; font-size: 12px; margin: 0; }
+  #parkMapTravel { padding: 4px 10px; border-radius: 5px; border: 1px solid #7da67f; background: #2d4632; color: #f6f1e2; cursor: pointer; font-size: 12px; }
   #panel { position: fixed; left: 12px; bottom: 12px; width: 236px; padding: 10px 12px; z-index: 5; }
   #panel.hidden > :not(.head) { display: none; }
   #panel .head { display: flex; justify-content: space-between; align-items: center; color: #ececec; }
@@ -187,9 +192,19 @@
   <canvas id="mini" class="box" aria-label="Карта парка" title="Открыть карту (M)"></canvas>
 </div>
 <dialog id="parkMapDialog" aria-labelledby="parkMapTitle">
-  <header><h2 id="parkMapTitle">Карта «Солнечного острова»</h2><form method="dialog"><button type="submit">Закрыть</button></form></header>
+  <header>
+    <h2 id="parkMapTitle">Карта «Солнечного острова»</h2>
+    <div class="map-tabs" role="group" aria-label="Масштаб карты">
+      <button type="button" id="mapViewPark" aria-pressed="true">Парк</button>
+      <button type="button" id="mapViewCity" aria-pressed="false" hidden>Город</button>
+    </div>
+    <form method="dialog"><button type="submit">Закрыть</button></form>
+  </header>
   <canvas id="parkMapCanvas" width="520" height="520"></canvas>
-  <p id="parkMapHint">Нажми на метку на карте, чтобы проложить маршрут</p>
+  <div id="parkMapFoot">
+    <p id="parkMapHint">Нажми на метку на карте, чтобы проложить маршрут</p>
+    <button type="button" id="parkMapTravel" hidden>Перейти сюда</button>
+  </div>
 </dialog>
 <div id="outingPrompt" hidden>
   <p id="outingMessage" role="status" hidden></p>
@@ -377,6 +392,7 @@
             <button type="button" id="cityTour" data-city-tour data-start-tour="city" data-route-tags="places" data-route-terms="город трамвайная ставропольская селезнёва выезд кварталы" data-game-start disabled hidden><strong>Из парка в город</strong><span>К Трамвайной улице от моста</span></button>
             <button type="button" data-city-tour data-start-tour="transport" data-route-tags="activity places" data-route-terms="самокат машина авто транспорт прокат мост въезд город" data-game-start disabled hidden><strong>Транспорт у моста</strong><span>Самокат и машина для поездки в город</span></button>
             <button type="button" data-city-tour data-start-tour="city-aivazovsky" data-route-tags="places" data-route-terms="город айвазовского ставропольская квартал ролики" data-game-start disabled hidden><strong>Айвазовского</strong><span>Старт у Ставропольской</span></button>
+            <button type="button" data-city-tour data-start-tour="city-bulgaria" data-route-tags="places" data-route-terms="город болгария бургас кинотеатр ставропольская сквер тануки" data-game-start disabled hidden><strong>Кинотеатр «Болгария»</strong><span>Площадь и сквер на Ставропольской</span></button>
             <button type="button" data-city-tour data-start-tour="city-selezneva" data-route-tags="places" data-route-terms="город селезнёва селезнева стасова квартал ролики" data-game-start disabled hidden><strong>Селезнёва</strong><span>Старт у перехода возле Стасова</span></button>
             <button type="button" data-city-tour data-start-tour="city-selezneva-beetle" data-route-tags="places" data-route-terms="селезнёва селезнева 130 двор фольксваген жук beetle" data-game-start disabled hidden><strong>Селезнёва, 130</strong><span>Двор с красным «Жуком»</span></button>
             <button type="button" data-city-tour data-start-tour="city-market" data-route-tags="places" data-route-terms="восточный рынок стасова торговые ряды трамвай" data-game-start disabled hidden><strong>Восточный рынок</strong><span>Крытые ряды на Стасова</span></button>
@@ -500,6 +516,6 @@
   </div>
 </div>
 <div id="streamNotice" hidden role="status" style="position:fixed;top:65px;left:50%;transform:translateX(-50%);background:#232b29;color:#fff;padding:8px 12px;border-radius:8px;z-index:25"></div>
-<script src="park.bundle.js?v=4905fba62b"></script>
+<script src="park.bundle.js?v=854efbd703"></script>
 </body>
 </html>

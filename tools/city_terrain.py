@@ -1,9 +1,14 @@
 """Fit the open ground-elevation crop to the park's existing height datum."""
 
 import math
+import re
 import numpy as np
-import rasterio
 from shapely import distance, points
+try:
+    import rasterio
+except ImportError:
+    rasterio = None
+from PIL import Image
 
 
 STEP = 8
@@ -17,12 +22,8 @@ def ease(t):
     return p*p*(3-2*p)
 
 
-class Terrain:
-    def __init__(self, path, projector, world, park, water, park_cut=None):
-        x0, z0, x1, z1 = world.bounds
-        self.x0, self.z0 = x0, z0
-        cols, rows = round((x1-x0)/STEP)+1, round((z1-z0)/STEP)+1
-        x, z = np.meshgrid(x0+STEP*np.arange(cols), z0+STEP*np.arange(rows))
+def read_geotiff(path):
+    if rasterio is not None:
         with rasterio.open(path) as src:
             if src.crs.to_epsg() != 4326:
                 raise ValueError("City elevation must be in WGS84")
@@ -31,9 +32,34 @@ class Terrain:
                 raise ValueError("Fill voids in the city elevation crop before baking")
             ground = np.asarray(ground)*src.scales[0]+src.offsets[0]
             transform = ~src.transform
+            return ground, lambda lon, lat: transform*(lon, lat)
+    with Image.open(path) as im:
+        tags = im.tag_v2
+        sx, sy = tags[33550][:2]
+        west, north = tags[33922][3], tags[33922][4]
+        meta = tags.get(42112, "")
+        scale_m = re.search(r'role="scale">([^<]+)<', meta)
+        offset_m = re.search(r'role="offset">([^<]+)<', meta)
+        scale = float(scale_m.group(1)) if scale_m else 1.0
+        offset = float(offset_m.group(1)) if offset_m else 0.0
+        nodata = float(tags[42113]) if 42113 in tags else None
+        raw = np.asarray(im, dtype=float)
+        if nodata is not None and np.any(raw == nodata):
+            raise ValueError("Fill voids in the city elevation crop before baking")
+        ground = raw * scale + offset
+        return ground, lambda lon, lat: ((lon - west) / sx, (north - lat) / sy)
+
+
+class Terrain:
+    def __init__(self, path, projector, world, park, water, park_cut=None):
+        x0, z0, x1, z1 = world.bounds
+        self.x0, self.z0 = x0, z0
+        cols, rows = round((x1-x0)/STEP)+1, round((z1-z0)/STEP)+1
+        x, z = np.meshgrid(x0+STEP*np.arange(cols), z0+STEP*np.arange(rows))
+        ground, to_pixel = read_geotiff(path)
 
         def measure(px,pz):
-            col,row = transform*(projector.lon+px/projector.kx, projector.lat-pz/projector.kz)
+            col,row = to_pixel(projector.lon+px/projector.kx, projector.lat-pz/projector.kz)
             col,row = np.asarray(col)-.5,np.asarray(row)-.5
             i,j = np.floor(col).astype(int),np.floor(row).astype(int)
             if np.any(i<0) or np.any(j<0) or np.any(i+1>=ground.shape[1]) or np.any(j+1>=ground.shape[0]):
