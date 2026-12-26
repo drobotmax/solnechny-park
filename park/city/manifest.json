@@ -812,6 +812,236 @@
       "kind": "jewelry"
     },
     {
+      "name": "РИГЛА",
+      "crossStreet": "АПТЕКА",
+      "kind": "pharmacy-green"
+    },
+    {
+      "name": "УНИ ПИЦЦА",
+      "crossStreet": "ПИЦЦЕРИЯ",
+      "kind": "fastfood"
+    },
+    {
+      "name": "ТАБРИС",
+      "crossStreet": "СУПЕРМАРКЕТ",
+      "kind": "tabris"
+    },
+    {
+      "name": "БИЛАЙН",
+      "crossStreet": "САЛОН СВЯЗИ",
+      "kind": "beeline"
+    },
+    {
+      "name": "THE КУХНЯ",
+      "crossStreet": "КАФЕ",
+      "kind": "coffee"
+    },
+    {
+      "name": "ДОДО ПИЦЦА",
+      "crossStreet": "ПИЦЦЕРИЯ",
+      "kind": "dodo"
+    },
+    {
+      "name": "КУБАНЬ КРЕДИТ",
+      "crossStreet": "БАНК",
+      "kind": "sber"
+    },
+    {
+      "name": "DNS",
+      "crossStreet": "ЭЛЕКТРОНИКА",
+      "kind": "dodo"
+    },
+    {
+      "name": "ФАРМСЕРВИС",
+      "crossStreet": "АПТЕКА",
+      "kind": "pharmacy-green"
+    },
+    {
+      "name": "КОФЕ МУЗ",
+      "crossStreet": "КОФЕЙНЯ",
+      "kind": "coffee"
+    },
+    {
+      "name": "СПЕКТР ЛИНЗ",
+      "crossStreet": "ОПТИКА",
+      "kind": "optics"
+    },
+    {
+      "name": "СУШИ WOK",
+      "crossStreet": "ЯПОНСКАЯ КУХНЯ",
+      "kind": "fastfood"
+    },
+    {
+      "name": "РОЗАЛИЙ",
+      "crossStreet": "ЦВЕТЫ",
+      "kind": "florist"
+    },
+    {
+      "name": "LA SANTE",
+      "crossStreet": "САЛОН КРАСОТЫ",
+      "kind": "beauty"
+    },
+    {
+      "name": "ВТБ",
+      "crossStreet": "БАНК",
+      "kind": "vtb"
+    },
+    {
+      "name": "ЛАКИ ФАРМА",
+      "crossStreet": "АПТЕКА",
+      "kind": "pharmacy-green"
+    },
+    {
+      "name": "ПЕКАРНЯ",
+      "crossStreet": "СВЕЖАЯ ВЫПЕЧКА",
+      "kind": "bakery-warm"
+    },
+    {
+      "name": "РАЙФФАЙЗЕН",
+      "crossStreet": "БАНК",
+      "kind": "beeline"
+    },
+    {
+      "name": "PRO SUSHI",
+      "crossStreet": "РЕСТОРАН",
+      "kind": "restaurant"
+    },
+    {
+      "name": "ПЯТЁРОЧКА",
+      "crossStreet": "СУПЕРМАРКЕТ",
+      "kind": "magnit-red"
+    },
+    {
+      "name": "АПТЕКА",
+      "crossStreet": "СОЦИАЛЬНАЯ",
+      "kind": "pharmacy-green"
+    },
+    {
+      "name": "АПРЕЛЬ",
+      "crossStreet": "АПТЕКА",
+      "kind": "pharmacy-green"
+    },
+    {
+      "name": "KFC",
+      "crossStreet": "РЕСТОРАН",
+      "kind": "magnit-red"
+    },
+    {
+      "name": "МАГНИТ",
+      "crossStreet": "У ДОМА",
+      "kind": "magnit-red"
+    },
+    {
+      "name": "OZON",
+      "crossStreet": "ПУНКТ ВЫДАЧИ",
+      "kind": "ozon"
+    },
+    {
+      "name": "ВЕНЕЦИЯ",
+      "crossStreet": "РЕСТОРАН",
+      "kind": "restaurant"
+    },
+    {
+      "name": "МТС",
+      "crossStreet": "САЛОН СВЯЗИ",
+      "kind": "magnit-red"
+    },
+    {
+      "name": "АПТЕКА № 3",
+      "crossStreet": "КРУГЛОСУТОЧНО",
+      "kind": "pharmacy-green"
+    },
+    {
+      "name": "ПОЛИКЛИНИКА № 3",
+      "crossStreet": "ГОРОДСКАЯ",
+      "kind": "optics"
+    },
+    {
+      "name": "DIM COFFEE",
+      "crossStreet": "КОФЕЙНЯ",
+      "kind": "coffee"
+    },
+    {
+      "name": "МТС",
+      "crossStreet": "САЛОН СВЯЗИ",
+      "kind": "magnit-red"
+    },
+    {
+      "name": "МАГНИТ",
+      "crossStreet": "СУПЕРМАРКЕТ",
+      "kind": "magnit-red"
+    },
+    {
+      "name": "НОВЫЙ ТЕАТР КУКОЛ",
+      "crossStreet": "ТЕАТР",
+      "kind": "theatre"
+    },
+    {
+      "name": "585 ЗОЛОТОЙ",
+      "crossStreet": "ЮВЕЛИРНЫЙ",
+      "kind": "jewelry"
+    },
+    {
+      "name": "OZON",
+      "crossStreet": "ПУНКТ ВЫДАЧИ",
+      "kind": "ozon"
+    },
+    {
+      "name": "ВТБ",
+      "crossStreet": "БАНК",
+      "kind": "vtb"
+    },
+    {
+      "name": "СДЭК",
+      "crossStreet": "ПУНКТ ВЫДАЧИ",
+      "kind": "sber"
+    },
+    {
+      "name": "ROYAL CITY MALL",
+      "crossStreet": "ТОРГОВЫЙ ЦЕНТР",
+      "kind": "mall"
+    },
+    {
+      "name": "KFC",
+      "crossStreet": "РЕСТОРАН",
+      "kind": "magnit-red"
+    },
+    {
+      "name": "ВКУСНОЛЮБОВ",
+      "crossStreet": "БЛИННАЯ",
+      "kind": "fastfood"
+    },
+    {
+      "name": "СОВКОМБАНК",
+      "crossStreet": "ОТДЕЛЕНИЕ",
+      "kind": "vtb"
+    },
+    {
+      "name": "СБЕРБАНК",
+      "crossStreet": "ОТДЕЛЕНИЕ",
+      "kind": "sber"
+    },
+    {
+      "name": "МАГНИТ КОСМЕТИК",
+      "crossStreet": "КОСМЕТИКА",
+      "kind": "magnit"
+    },
+    {
+      "name": "АГРОКОМПЛЕКС",
+      "crossStreet": "ВЫСЕЛКОВСКИЙ",
+      "kind": "agrokompleks"
+    },
+    {
+      "name": "DIM COFFEE",
+      "crossStreet": "ПРИВОКЗАЛЬНАЯ",
+      "kind": "coffee"
+    },
+    {
+      "name": "ЛАКИ ФАРМА",
+      "crossStreet": "АПТЕКА",
+      "kind": "pharmacy-green"
+    },
+    {
       "name": "СТАРАЯ КУБАНЬ",
       "crossStreet": "",
       "kind": "square"
@@ -3486,8 +3716,8 @@
     {
       "ix": -2,
       "iz": -4,
-      "src": "tile--2_-4-5cbeb0479bd1.bin.gz",
-      "bytes": 1022748
+      "src": "tile--2_-4-c3048ebaca05.bin.gz",
+      "bytes": 1022747
     },
     {
       "ix": -1,
@@ -3504,62 +3734,62 @@
     {
       "ix": -11,
       "iz": -3,
-      "src": "tile--11_-3-6417a0738922.bin.gz",
-      "bytes": 852814
+      "src": "tile--11_-3-c1abcbe80bc1.bin.gz",
+      "bytes": 854507
     },
     {
       "ix": -10,
       "iz": -3,
-      "src": "tile--10_-3-aa8f3ccb2fcb.bin.gz",
-      "bytes": 672009
+      "src": "tile--10_-3-08e2c8e6f6e1.bin.gz",
+      "bytes": 673713
     },
     {
       "ix": -9,
       "iz": -3,
-      "src": "tile--9_-3-a68693dac5b5.bin.gz",
-      "bytes": 675102
+      "src": "tile--9_-3-fd5fcace559d.bin.gz",
+      "bytes": 689551
     },
     {
       "ix": -8,
       "iz": -3,
-      "src": "tile--8_-3-465c87e7e12a.bin.gz",
-      "bytes": 800762
+      "src": "tile--8_-3-9db9b5502e13.bin.gz",
+      "bytes": 810002
     },
     {
       "ix": -7,
       "iz": -3,
-      "src": "tile--7_-3-3bac3ec2b570.bin.gz",
-      "bytes": 1186538
+      "src": "tile--7_-3-2b8f7301acc7.bin.gz",
+      "bytes": 1202220
     },
     {
       "ix": -6,
       "iz": -3,
-      "src": "tile--6_-3-a6b268df98c4.bin.gz",
-      "bytes": 729045
+      "src": "tile--6_-3-2f9c2bf45339.bin.gz",
+      "bytes": 740475
     },
     {
       "ix": -5,
       "iz": -3,
-      "src": "tile--5_-3-377c6b6eb827.bin.gz",
-      "bytes": 929892
+      "src": "tile--5_-3-188b2f4ee196.bin.gz",
+      "bytes": 941451
     },
     {
       "ix": -4,
       "iz": -3,
-      "src": "tile--4_-3-227072598abd.bin.gz",
-      "bytes": 1125653
+      "src": "tile--4_-3-5a8e548d2e58.bin.gz",
+      "bytes": 1128672
     },
     {
       "ix": -3,
       "iz": -3,
-      "src": "tile--3_-3-45f5fb2ef2ed.bin.gz",
+      "src": "tile--3_-3-e0cba158ce7f.bin.gz",
       "bytes": 967420
     },
     {
       "ix": -2,
       "iz": -3,
-      "src": "tile--2_-3-15cb71cd6b9d.bin.gz",
-      "bytes": 2238610
+      "src": "tile--2_-3-f45934693a52.bin.gz",
+      "bytes": 2238613
     },
     {
       "ix": -1,
@@ -3576,14 +3806,14 @@
     {
       "ix": -11,
       "iz": -2,
-      "src": "tile--11_-2-f0b16e0f9142.bin.gz",
+      "src": "tile--11_-2-78f5a2444bc7.bin.gz",
       "bytes": 531539
     },
     {
       "ix": -10,
       "iz": -2,
-      "src": "tile--10_-2-31ef896ca411.bin.gz",
-      "bytes": 901998
+      "src": "tile--10_-2-6ab1aa0c2f65.bin.gz",
+      "bytes": 903634
     },
     {
       "ix": -9,
@@ -3618,20 +3848,20 @@
     {
       "ix": -4,
       "iz": -2,
-      "src": "tile--4_-2-b2f51d837537.bin.gz",
-      "bytes": 1348170
+      "src": "tile--4_-2-5c68db8a062a.bin.gz",
+      "bytes": 1351279
     },
     {
       "ix": -3,
       "iz": -2,
-      "src": "tile--3_-2-055068fe49c6.bin.gz",
-      "bytes": 1763656
+      "src": "tile--3_-2-dcd30d4ef963.bin.gz",
+      "bytes": 1763658
     },
     {
       "ix": -2,
       "iz": -2,
-      "src": "tile--2_-2-7ea72fa19ef1.bin.gz",
-      "bytes": 2025241
+      "src": "tile--2_-2-f4a6fd87d4af.bin.gz",
+      "bytes": 2025242
     },
     {
       "ix": -1,
@@ -3702,14 +3932,14 @@
     {
       "ix": -2,
       "iz": -1,
-      "src": "tile--2_-1-4f6b1176a30b.bin.gz",
-      "bytes": 3080786
+      "src": "tile--2_-1-fbc2d843d9e9.bin.gz",
+      "bytes": 3080787
     },
     {
       "ix": -1,
       "iz": -1,
-      "src": "tile--1_-1-a5ba44e72b55.bin.gz",
-      "bytes": 4867497
+      "src": "tile--1_-1-9416c942e091.bin.gz",
+      "bytes": 4867504
     },
     {
       "ix": 0,

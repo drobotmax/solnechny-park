@@ -121,7 +121,7 @@
         throw new Error('Invalid city street signs');
       }
       const placards=manifest.placards ?? [];
-      if (!Array.isArray(placards) || placards.length>180 ||
+      if (!Array.isArray(placards) || placards.length>240 ||
           placards.some(sign=>!sign || typeof sign.name!=='string' || typeof sign.crossStreet!=='string')) {
         throw new Error('Invalid city placards');
       }
@@ -251,7 +251,7 @@
       cinema:'#1d2c3f',restaurant:'#4a2824',university:'#1c395e',junction:'#1d4b6e',station:'#23354c',
       sber:'#1e823e','magnit-red':'#b8222a',ozon:'#1858c6',beeline:'#222220',coffee:'#2d2521',
       'bakery-warm':'#8c482a','pharmacy-green':'#1f7a4e',optics:'#23486a',jewelry:'#94242e',
-      florist:'#9c3654',fastfood:'#b04422',tech:'#283444'};
+      florist:'#9c3654',fastfood:'#b04422',tech:'#283444',tabris:'#1f5c44',dodo:'#d45e1a',vtb:'#164498'};
     const inks={facade:'#514c3e',arena:'#234a74',grocery:'#f2ce49',childcare:'#f6d63d',
       aquamarine:'#176b83',flowers:'#913849',beauty:'#96264e',culinary:'#efc646','corner-grocery':'#efc646',
       beeline:'#f5c72c',jewelry:'#f4d26a'};
