@@ -23,6 +23,7 @@ from city_aquamarine import (BUILDING as AQUAMARINE_BUILDING, SIGNS as AQUAMARIN
                              Aquamarine, aquamarine_style)
 from city_beetle import bake_body, bake_wheel
 from city_bulgaria import SIGNS as BULGARIA_SIGNS, START as BULGARIA_START, BulgariaCinema, bulgaria_style
+from city_kubsu import SIGNS as KUBSU_SIGNS, START as KUBSU_START, KubSUPlaza
 from city_courtyard import CourtyardDressing
 from city_facades import Mesh, bake_building, entrance_sites, number, parts, style_for
 from city_frontages import (FRONTAGE_SIGNS, KUBANSKAYA_47, PAIR_ROW, bake_frontage, frontage_entrances,
@@ -351,6 +352,7 @@ def make_tiles(source, park_path, dem, out):
     stop_bounds = [Point(stop["at"]).buffer(2.35) for stop,_ in scenes.stops]
     market = EastMarket(buildings,city,road_areas,tram_bounds)
     bulgaria = BulgariaCinema(buildings,city,road_areas)
+    kubsu = KubSUPlaza(buildings,city,road_areas)
     podium = KubanskayaPodium(buildings,city,road_areas,marked)
     podium.grade(terrain)
     corner = KubanskayaCorner(buildings,city,road_areas,kuban,marked,podium)
@@ -377,6 +379,9 @@ def make_tiles(source, park_path, dem, out):
     for walk in bulgaria.walks:
         ground.append((2.58,PATH,walk))
         finishes[id(walk)] = CONCRETE_PATH
+    for walk in kubsu.walks:
+        ground.append((2.58,PATH,walk))
+        finishes[id(walk)] = CONCRETE_PATH
     ground.append((2.47,PARKING,market.parking))
     marked_index = STRtree(marked)
     lane_dashes = list(lane_markings(road_axes,[*painted_axes,*aquamarine.lane_axes()],marked))
@@ -389,7 +394,7 @@ def make_tiles(source, park_path, dem, out):
         ground.append((2.46,PATH,apron))
         finishes[id(apron)] = CONCRETE_PATH
     obstructions.extend([*kuban_details.fixed,*aquamarine.obstacles(),*podium.solids,*corner.solids,
-                         *west_entrance.solids,*bulgaria.solids])
+                         *west_entrance.solids,*bulgaria.solids,*kubsu.solids])
     greens = [geometry for _,category,geometry in ground if category in (WOOD,LAWN)]
     barriers = STRtree(obstructions)
     trees = list(tree_sites(city,greens,barriers))
@@ -398,6 +403,7 @@ def make_tiles(source, park_path, dem, out):
     corner.vegetation(trees)
     west_entrance.vegetation(trees,kuban.axis)
     bulgaria.vegetation(trees)
+    kubsu.vegetation(trees)
     _,context = get_elements(source,"context")
     square = next((projection.area(item) for item in context if item["id"]==scenes.square_id),None)
     scenes.vegetation(square,STRtree([*obstructions,*tram_bounds,*stop_bounds]),trees,city)
@@ -414,7 +420,7 @@ def make_tiles(source, park_path, dem, out):
     signs = list(sign_sites({key:STARTS[key] for key in STREET_NAMES},lamps,city,
                             STRtree([*obstructions,*tree_trunks])))
     placards = [*PLACARDS,MARKET_SIGN,*FRONTAGE_SIGNS,*AQUAMARINE_SIGNS,*PODIUM_SIGNS,*CORNER_SIGNS,*WEST_SIGNS,
-                *BULGARIA_SIGNS,dict(name="СТАРАЯ КУБАНЬ",crossStreet="",kind="square")]
+                *BULGARIA_SIGNS,*KUBSU_SIGNS,dict(name="СТАРАЯ КУБАНЬ",crossStreet="",kind="square")]
     sign_rows = len(STREET_NAMES)+len(placards)
     market_row = len(STREET_NAMES)+len(PLACARDS)
     frontage_row_base = market_row+1
@@ -423,6 +429,7 @@ def make_tiles(source, park_path, dem, out):
     corner_row = podium_row+len(PODIUM_SIGNS)
     west_row = corner_row+len(CORNER_SIGNS)
     bulgaria_row = west_row+len(WEST_SIGNS)
+    kubsu_row = bulgaria_row+len(BULGARIA_SIGNS)
     street_fixtures = [*(Point(site[:2]).buffer(.28) for site in lamps),
                 *(Point(sign[:2]).buffer(.27) for sign in signs),*tram_bounds,
                 *stop_bounds,*market.obstacles()]
@@ -454,6 +461,7 @@ def make_tiles(source, park_path, dem, out):
     ground.extend((6.2,FENCE,shape) for shape in corner.solids)
     ground.extend((6.2,FENCE,shape) for shape in west_entrance.solids if not shape.is_empty)
     ground.extend((6.2,FENCE,shape) for shape in bulgaria.solids if not shape.is_empty)
+    ground.extend((6.2,FENCE,shape) for shape in kubsu.solids if not shape.is_empty)
     ground.extend((3.5,FENCE,Point(site[:2]).buffer(.22)) for site in lamps)
     ground.extend((3.5,FENCE,Point(sign[:2]).buffer(.19)) for sign in signs if sign[-1])
     tree_index = STRtree([Point(site[:2]) for site in trees])
@@ -540,6 +548,7 @@ def make_tiles(source, park_path, dem, out):
                 corner.bake(mesh,area,terrain,corner_row,frontage_row_base+PAIR_ROW,sign_rows)
                 west_entrance.bake(mesh,area,terrain,west_row,sign_rows)
                 bulgaria.bake(mesh,area,terrain,bulgaria_row,sign_rows)
+                kubsu.bake(mesh,area,terrain,kubsu_row,sign_rows)
                 greenery.bake(mesh,area,terrain)
                 realm.bake(mesh,area,terrain,driveway_gaps)
                 courts.bake(mesh,area,terrain)
@@ -591,10 +600,11 @@ def make_tiles(source, park_path, dem, out):
     districts["city-market"] = market.traffic()
     districts["city-aquamarine"] = aquamarine.traffic()
     districts["city-bulgaria"] = bulgaria.traffic()
+    districts["city-kubsu"] = kubsu.traffic()
     starts = {**STARTS, "city-selezneva-beetle": BEETLE_START, "city-kubanskaya-shore": SHORE_START,
               "city-aquamarine": AQUAMARINE_START, "city-kubanskaya-shops": PODIUM_START,
               "city-kubanskaya-corner": CORNER_START, "city-kubanskaya-lexica": WEST_START,
-              "city-bulgaria": BULGARIA_START}
+              "city-bulgaria": BULGARIA_START, "city-kubsu": KUBSU_START}
     manifest = dict(version=2, size=SIZE, pixels=PIXELS, origin=GRID, limits=LIMITS,
                     start=[4.5,-451,-0.22], starts=starts, streets=streets, parkCut=PARK_CUT,
                     parkFacadeCut=facade_cuts[0], parkFacadeCuts=facade_cuts,

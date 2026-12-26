@@ -180,7 +180,8 @@
     let startTime,previousTime;
     return {
       frame(time,x,z,probes=[],ready) {
-        const nearby=scenes.filter(scene=>Math.hypot(x-scene.x,z-scene.z)<250);
+        const nearby=scenes.filter(scene=>Math.hypot(x-scene.x,z-scene.z)<250)
+          .sort((a,b)=>Math.hypot(x-a.x,z-a.z)-Math.hypot(x-b.x,z-b.z));
         const district=nearby[0]?.id ?? null, actors=[];
         startTime ??= time;
         const dt=Math.max(0,time-(previousTime??time));

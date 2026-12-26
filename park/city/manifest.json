@@ -72,6 +72,11 @@
       -1338.5,
       -1163.5,
       0.43
+    ],
+    "city-kubsu": [
+      -1841.3,
+      -1320.9,
+      0.24
     ]
   },
   "streets": [
@@ -530,6 +535,16 @@
       "name": "ТАНУКИ",
       "crossStreet": "РЕСТОРАН",
       "kind": "restaurant"
+    },
+    {
+      "name": "СКВЕР КУБГУ",
+      "crossStreet": "ул. Ставропольская, 149",
+      "kind": "square"
+    },
+    {
+      "name": "КУБГУ · 1920",
+      "crossStreet": "ГЛАВНЫЙ КОРПУС",
+      "kind": "university"
     },
     {
       "name": "СТАРАЯ КУБАНЬ",
@@ -1764,6 +1779,39 @@
           ]
         ]
       ]
+    },
+    "city-kubsu": {
+      "roads": [],
+      "walks": [
+        [
+          [
+            -1853.5,
+            -1312.5
+          ],
+          [
+            -1846.8,
+            -1334.5
+          ],
+          [
+            -1841.0,
+            -1351.0
+          ]
+        ],
+        [
+          [
+            -1833.5,
+            -1306.5
+          ],
+          [
+            -1828.0,
+            -1329.0
+          ],
+          [
+            -1822.5,
+            -1345.5
+          ]
+        ]
+      ]
     }
   },
   "tramRoutes": [
@@ -2669,14 +2717,14 @@
     {
       "ix": -3,
       "iz": -4,
-      "src": "tile--3_-4-31e7ff7b5565.bin.gz",
-      "bytes": 1082364
+      "src": "tile--3_-4-8181a3f11fc0.bin.gz",
+      "bytes": 1085380
     },
     {
       "ix": -2,
       "iz": -4,
-      "src": "tile--2_-4-2610a0afbe55.bin.gz",
-      "bytes": 981072
+      "src": "tile--2_-4-9bac6534565f.bin.gz",
+      "bytes": 977820
     },
     {
       "ix": -1,
@@ -2699,20 +2747,20 @@
     {
       "ix": -4,
       "iz": -3,
-      "src": "tile--4_-3-e5ca4c1ea962.bin.gz",
-      "bytes": 1043128
+      "src": "tile--4_-3-9ca60dfcff1a.bin.gz",
+      "bytes": 1105440
     },
     {
       "ix": -3,
       "iz": -3,
-      "src": "tile--3_-3-61682c48285d.bin.gz",
-      "bytes": 967898
+      "src": "tile--3_-3-1218fcce4ffe.bin.gz",
+      "bytes": 967897
     },
     {
       "ix": -2,
       "iz": -3,
-      "src": "tile--2_-3-328aff7717ba.bin.gz",
-      "bytes": 2223310
+      "src": "tile--2_-3-6e2b4761c501.bin.gz",
+      "bytes": 2227678
     },
     {
       "ix": -1,
@@ -2729,32 +2777,32 @@
     {
       "ix": -5,
       "iz": -2,
-      "src": "tile--5_-2-4823c3377fca.bin.gz",
-      "bytes": 903526
+      "src": "tile--5_-2-da44e814da40.bin.gz",
+      "bytes": 903717
     },
     {
       "ix": -4,
       "iz": -2,
-      "src": "tile--4_-2-0ce1681bb0d1.bin.gz",
-      "bytes": 1326783
+      "src": "tile--4_-2-21ebbdeb1a4e.bin.gz",
+      "bytes": 1327568
     },
     {
       "ix": -3,
       "iz": -2,
-      "src": "tile--3_-2-80f552e071c7.bin.gz",
-      "bytes": 1666205
+      "src": "tile--3_-2-59635d21602a.bin.gz",
+      "bytes": 1678296
     },
     {
       "ix": -2,
       "iz": -2,
-      "src": "tile--2_-2-cb63291c01e8.bin.gz",
-      "bytes": 2014408
+      "src": "tile--2_-2-043fd3d1e2fc.bin.gz",
+      "bytes": 1996524
     },
     {
       "ix": -1,
       "iz": -2,
-      "src": "tile--1_-2-441fc60d2255.bin.gz",
-      "bytes": 781421
+      "src": "tile--1_-2-151e494e59a6.bin.gz",
+      "bytes": 786720
     },
     {
       "ix": 0,
@@ -2783,20 +2831,20 @@
     {
       "ix": -2,
       "iz": -1,
-      "src": "tile--2_-1-5edb5f650190.bin.gz",
-      "bytes": 3065858
+      "src": "tile--2_-1-18d99aed5e08.bin.gz",
+      "bytes": 3066370
     },
     {
       "ix": -1,
       "iz": -1,
-      "src": "tile--1_-1-039bbe3e7940.bin.gz",
-      "bytes": 4850515
+      "src": "tile--1_-1-a9c296c5ad2d.bin.gz",
+      "bytes": 4851625
     },
     {
       "ix": 0,
       "iz": -1,
-      "src": "tile-0_-1-0c17d5a3dc21.bin.gz",
-      "bytes": 316764
+      "src": "tile-0_-1-b14a75d54a3a.bin.gz",
+      "bytes": 313946
     },
     {
       "ix": -5,

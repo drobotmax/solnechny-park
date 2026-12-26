@@ -248,7 +248,7 @@
       liquor:'#282322','club-window':'#182c49',aquamarine:'#e5e3d8',flowers:'#e5ded2',beauty:'#e9dadf',
       cosmetics:'#a91e4f',culinary:'#242c3a',dental:'#414a52','pharmacy-front':'#2c3d49',
       'clinic-front':'#454e56',magnit:'#a52b63','corner-grocery':'#3e4b31',lexica:'#28313c','water-kiosk':'#296894',
-      cinema:'#1d2c3f',restaurant:'#4a2824'};
+      cinema:'#1d2c3f',restaurant:'#4a2824',university:'#1c395e'};
     const inks={facade:'#514c3e',arena:'#234a74',grocery:'#f2ce49',childcare:'#f6d63d',
       aquamarine:'#176b83',flowers:'#913849',beauty:'#96264e',culinary:'#efc646','corner-grocery':'#efc646'};
     const plain=new Set(['facade','wildberries','liquor','club-window','aquamarine','flowers','beauty',
