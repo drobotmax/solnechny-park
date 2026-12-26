@@ -121,7 +121,7 @@
         throw new Error('Invalid city street signs');
       }
       const placards=manifest.placards ?? [];
-      if (!Array.isArray(placards) || placards.length>88 ||
+      if (!Array.isArray(placards) || placards.length>120 ||
           placards.some(sign=>!sign || typeof sign.name!=='string' || typeof sign.crossStreet!=='string')) {
         throw new Error('Invalid city placards');
       }
