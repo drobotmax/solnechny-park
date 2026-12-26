@@ -2636,7 +2636,7 @@
     if (cityArrival?.key===key) return false;
     const request={key,revision:++menuRevision};
     cityArrival=request;
-    const current=()=>cityArrival===request && game.mode==='menu' && menuRevision===request.revision && stillWanted();
+    const current=()=>cityArrival===request && (game.mode==='menu' || game.mode==='walk') && menuRevision===request.revision && stillWanted();
     statusEl.textContent=message;
     statusEl.style.display='';
     $('cancelCityLoad').hidden=false;
@@ -5880,7 +5880,7 @@
     if (!mapSelectedPin) return;
     var targetId = mapSelectedPin.id;
     $('parkMapDialog').close();
-    if (game.mode === 'walk' && tourStop(targetId)) start('walk', targetId);
+    if (game.mode === 'walk' && walkTour(targetId)) beginWalkTour(targetId);
   });
   if ($('parkMapCanvas')) $('parkMapCanvas').addEventListener('click', function (e) {
     var cv = $('parkMapCanvas'), rect = cv.getBoundingClientRect();
@@ -5901,10 +5901,10 @@
       outing.state.message = 'Маршрут: ' + hit.name;
       outing.state.messageTime = 2.4;
     }
-    if (hit.city && game.mode === 'walk' && tourStop(hit.id)) {
+    if (hit.city && game.mode === 'walk' && walkTour(hit.id)) {
       if (mapSelectedPin && mapSelectedPin.id === hit.id) {
         $('parkMapDialog').close();
-        start('walk', hit.id);
+        beginWalkTour(hit.id);
         return;
       }
       mapSelectedPin = hit;
@@ -6765,7 +6765,7 @@
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.generateMipmap(gl.TEXTURE_2D);
     if (city?.placards.length) {
-      citySignsTex=texture(4,gl.RGBA8,gl.RGBA,0,0,null,ParkCity.signAtlas(city.placards));
+      citySignsTex=texture(4,gl.RGBA8,gl.RGBA,0,0,null,ParkCity.signAtlas(city.placards, gl.getParameter(gl.MAX_TEXTURE_SIZE)));
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.generateMipmap(gl.TEXTURE_2D);
     }

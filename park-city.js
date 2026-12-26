@@ -238,9 +238,10 @@
     }
   }
 
-  function signAtlas(streets) {
+  function signAtlas(streets, maxHeight) {
     const canvas=document.createElement('canvas'), ctx=canvas.getContext('2d');
-    const rowHeight=Math.min(120,Math.floor(8192/Math.max(1,streets.length)));
+    const cap=Math.min(8192, Math.max(1024, maxHeight || 4096));
+    const rowHeight=Math.min(120,Math.floor(cap/Math.max(1,streets.length)));
     const colors={stop:'#275067',square:'#364a3c',facade:'#cecdbc',theatre:'#233342',
       cafe:'#424b3d',bakery:'#8e5662',pharmacy:'#286b4d',food:'#874731',shop:'#33465c',
       institution:'#9c8b65',mall:'#2a617a',address:'#28506b',entrance:'#25485a',clinic:'#346d77',pawn:'#8e3039',bank:'#304d76',
