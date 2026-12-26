@@ -32,7 +32,8 @@ from city_stavropolskaya import SIGNS as STAV_SIGNS, StavropolskayaStorefronts
 from city_center import SIGNS as CENTER_SIGNS, START as CENTER_START, KrasnodarCenter
 from city_krasnaya_north import (ALEXANDROVSKY_START, SIGNS as KRASNAYA_NORTH_SIGNS,
                                  TEATRALNAYA_START, KrasnayaNorth)
-from city_galitsky import (GALITSKY_START, JAPANESE_START, SIGNS as GALITSKY_SIGNS, GalitskyPark)
+from city_galitsky import (CLOUD_PARK_START, GALITSKY_START, JAPANESE_START,
+                           SIGNS as GALITSKY_SIGNS, GalitskyPark)
 from city_chistyakovskaya import (CHISTYAKOVSKAYA_START, SEVERNAYA_START,
                                   SIGNS as CHIST_SIGNS, ChistyakovskayaAndSevernaya)
 from city_courtyard import CourtyardDressing
@@ -686,6 +687,7 @@ def make_tiles(source, park_path, dem, out):
     districts["city-alexandrovsky"] = krasnaya_north.alexandrovsky_traffic()
     districts["city-galitsky"] = galitsky.galitsky_traffic()
     districts["city-japanese-garden"] = galitsky.japanese_traffic()
+    districts["city-cloud-park"] = galitsky.cloud_traffic()
     districts["city-chistyakovskaya"] = chist.chistyakovskaya_traffic()
     districts["city-severnaya"] = chist.severnaya_traffic()
     starts = {**STARTS, "city-selezneva-beetle": BEETLE_START, "city-kubanskaya-shore": SHORE_START,
@@ -696,7 +698,8 @@ def make_tiles(source, park_path, dem, out):
               "city-vishnyakovsky": VISHNYAKOVSKY_START, "city-krasnodar-one": KRASNODAR1_START,
               "city-krasnaya": CENTER_START, "city-teatralnaya": TEATRALNAYA_START,
               "city-alexandrovsky": ALEXANDROVSKY_START, "city-galitsky": GALITSKY_START,
-              "city-japanese-garden": JAPANESE_START, "city-chistyakovskaya": CHISTYAKOVSKAYA_START,
+              "city-japanese-garden": JAPANESE_START, "city-cloud-park": CLOUD_PARK_START,
+              "city-chistyakovskaya": CHISTYAKOVSKAYA_START,
               "city-severnaya": SEVERNAYA_START}
     manifest = dict(version=2, size=SIZE, pixels=PIXELS, origin=GRID, limits=LIMITS,
                     start=[4.5,-451,-0.22], starts=starts, streets=streets, parkCut=PARK_CUT,
