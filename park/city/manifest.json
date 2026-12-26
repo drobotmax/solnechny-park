@@ -8,7 +8,7 @@
   ],
   "limits": [
     -14,
-    -4,
+    -9,
     1,
     2
   ],
@@ -102,6 +102,16 @@
       -6518.0,
       -1832.0,
       0.1
+    ],
+    "city-teatralnaya": [
+      -6275.0,
+      -3120.0,
+      1.45
+    ],
+    "city-alexandrovsky": [
+      -6010.0,
+      -4256.0,
+      0.23
     ]
   },
   "streets": [
@@ -1080,6 +1090,301 @@
       "name": "УЛИЦА КРАСНАЯ",
       "crossStreet": "ЦЕНТР",
       "kind": "stop"
+    },
+    {
+      "name": "ТЕАТРАЛЬНАЯ ПЛОЩАДЬ",
+      "crossStreet": "ул. Красная",
+      "kind": "square"
+    },
+    {
+      "name": "ТЕАТР ДРАМЫ",
+      "crossStreet": "им. М. Горького",
+      "kind": "theatre"
+    },
+    {
+      "name": "ГАЛЕРЕЯ КРАСНОДАР",
+      "crossStreet": "ТОРГОВЫЙ ЦЕНТР",
+      "kind": "mall"
+    },
+    {
+      "name": "АЛЕКСАНДРОВСКИЙ БУЛЬВАР",
+      "crossStreet": "Триумфальная арка",
+      "kind": "square"
+    },
+    {
+      "name": "УНИВЕРМАГ КРАСНОДАР",
+      "crossStreet": "Красная, 157",
+      "kind": "mall"
+    },
+    {
+      "name": "ДОМ КНИГИ",
+      "crossStreet": "Красная, 43",
+      "kind": "institution"
+    },
+    {
+      "name": "ТЕАТРАЛЬНАЯ ПЛОЩАДЬ",
+      "crossStreet": "ОСТАНОВКА",
+      "kind": "stop"
+    },
+    {
+      "name": "ГАЛЕРЕЯ КРАСНОДАР",
+      "crossStreet": "ОСТАНОВКА",
+      "kind": "stop"
+    },
+    {
+      "name": "АЛЕКСАНДРОВСКИЙ БУЛЬВАР",
+      "crossStreet": "ОСТАНОВКА",
+      "kind": "stop"
+    },
+    {
+      "name": "СЫРОВАРНЯ",
+      "crossStreet": "РЕСТОРАН",
+      "kind": "restaurant"
+    },
+    {
+      "name": "МОСКВА",
+      "crossStreet": "РЕСТОРАН",
+      "kind": "restaurant"
+    },
+    {
+      "name": "585 ЗОЛОТОЙ",
+      "crossStreet": "ЮВЕЛИРНЫЙ",
+      "kind": "jewelry"
+    },
+    {
+      "name": "Я ТЕБЯ ЛЮБЛЮ",
+      "crossStreet": "КОФЕЙНЯ",
+      "kind": "coffee"
+    },
+    {
+      "name": "ДОМ.РФ",
+      "crossStreet": "БАНК",
+      "kind": "sber"
+    },
+    {
+      "name": "LUBO COFFEE",
+      "crossStreet": "КОФЕЙНЯ",
+      "kind": "coffee"
+    },
+    {
+      "name": "INCITY",
+      "crossStreet": "ОДЕЖДА",
+      "kind": "beauty"
+    },
+    {
+      "name": "FRANK BY БАСТА",
+      "crossStreet": "РЕБЕРНАЯ",
+      "kind": "restaurant"
+    },
+    {
+      "name": "БАРМУЗЕЙ",
+      "crossStreet": "ВАСИ ЛОЖКИНА",
+      "kind": "restaurant"
+    },
+    {
+      "name": "ONE PRICE COFFEE",
+      "crossStreet": "КОФЕЙНЯ",
+      "kind": "coffee"
+    },
+    {
+      "name": "ROSTIC'S",
+      "crossStreet": "РЕСТОРАН",
+      "kind": "magnit-red"
+    },
+    {
+      "name": "KANTATA",
+      "crossStreet": "ЧАЙ И КОФЕ",
+      "kind": "bakery-warm"
+    },
+    {
+      "name": "ЗОЛОТАЯ АНТИЛОПА",
+      "crossStreet": "ЮВЕЛИРНЫЙ",
+      "kind": "jewelry"
+    },
+    {
+      "name": "ТЕРЕМОК",
+      "crossStreet": "БЛИННАЯ",
+      "kind": "fastfood"
+    },
+    {
+      "name": "RAMEN BY ROBO",
+      "crossStreet": "РАМЕННАЯ",
+      "kind": "restaurant"
+    },
+    {
+      "name": "ТАЙДАЙ",
+      "crossStreet": "РЕСТОРАН",
+      "kind": "cafe"
+    },
+    {
+      "name": "KUCHENLAND",
+      "crossStreet": "ТОВАРЫ ДЛЯ ДОМА",
+      "kind": "shop"
+    },
+    {
+      "name": "SOBRANIE",
+      "crossStreet": "БУТИК",
+      "kind": "beauty"
+    },
+    {
+      "name": "CAMORRA PIZZA",
+      "crossStreet": "ПИЦЦЕРИЯ",
+      "kind": "fastfood"
+    },
+    {
+      "name": "ПЛЕЗИР",
+      "crossStreet": "КОНДИТЕРСКАЯ",
+      "kind": "bakery-warm"
+    },
+    {
+      "name": "FANCY DIAMOND",
+      "crossStreet": "ЮВЕЛИРНЫЙ",
+      "kind": "jewelry"
+    },
+    {
+      "name": "ЛОКО БАНК",
+      "crossStreet": "ОТДЕЛЕНИЕ",
+      "kind": "vtb"
+    },
+    {
+      "name": "РИВ ГОШ",
+      "crossStreet": "КОСМЕТИКА",
+      "kind": "magnit"
+    },
+    {
+      "name": "ВОЛШЕБНАЯ ЛАВКА",
+      "crossStreet": "КНИГИ И ПОДАРКИ",
+      "kind": "shop"
+    },
+    {
+      "name": "УРАЛСИБ",
+      "crossStreet": "БАНК",
+      "kind": "vtb"
+    },
+    {
+      "name": "СИЦИЛИЯ",
+      "crossStreet": "ПИЦЦЕРИЯ",
+      "kind": "fastfood"
+    },
+    {
+      "name": "МЯСОLOVE",
+      "crossStreet": "СТЕЙК-ХАУС",
+      "kind": "restaurant"
+    },
+    {
+      "name": "ПЕТРУШКА",
+      "crossStreet": "КАФЕ",
+      "kind": "cafe"
+    },
+    {
+      "name": "IL ПАТИО",
+      "crossStreet": "РЕСТОРАН",
+      "kind": "restaurant"
+    },
+    {
+      "name": "ПРОСУШИ",
+      "crossStreet": "ЯПОНСКАЯ КУХНЯ",
+      "kind": "fastfood"
+    },
+    {
+      "name": "ЮГ-ИНВЕСТБАНК",
+      "crossStreet": "БАНК",
+      "kind": "bank"
+    },
+    {
+      "name": "БУЛАНЖИР",
+      "crossStreet": "ПЕКАРНЯ",
+      "kind": "bakery-warm"
+    },
+    {
+      "name": "СЧАСТЛИВЫЙ ВЗГЛЯД",
+      "crossStreet": "ОПТИКА",
+      "kind": "optics"
+    },
+    {
+      "name": "NIKE",
+      "crossStreet": "СПОРТ",
+      "kind": "beeline"
+    },
+    {
+      "name": "ЛАЗЕР КЛИНИК",
+      "crossStreet": "КОСМЕТОЛОГИЯ",
+      "kind": "beauty"
+    },
+    {
+      "name": "ОЧКАРИК",
+      "crossStreet": "ОПТИКА",
+      "kind": "optics"
+    },
+    {
+      "name": "МТС",
+      "crossStreet": "САЛОН СВЯЗИ",
+      "kind": "magnit-red"
+    },
+    {
+      "name": "ВКУСНО И ТОЧКА",
+      "crossStreet": "РЕСТОРАН",
+      "kind": "dodo"
+    },
+    {
+      "name": "КУБАНЬ КРЕДИТ",
+      "crossStreet": "БАНК",
+      "kind": "sber"
+    },
+    {
+      "name": "ПТИЧКА-НЕВЕЛИЧКА",
+      "crossStreet": "РЕСТОРАН",
+      "kind": "restaurant"
+    },
+    {
+      "name": "ЛЕДИ МАРМЕЛАД",
+      "crossStreet": "КОНДИТЕРСКАЯ",
+      "kind": "bakery-warm"
+    },
+    {
+      "name": "CHOP CHOP",
+      "crossStreet": "БАРБЕРШОП",
+      "kind": "beeline"
+    },
+    {
+      "name": "СОВКОМБАНК",
+      "crossStreet": "ОТДЕЛЕНИЕ",
+      "kind": "vtb"
+    },
+    {
+      "name": "БУМБАРАШ",
+      "crossStreet": "РЕСТОРАН",
+      "kind": "restaurant"
+    },
+    {
+      "name": "АПТЕЧНЫЙ СКЛАД",
+      "crossStreet": "АПТЕКА",
+      "kind": "pharmacy-green"
+    },
+    {
+      "name": "SOKOLOV",
+      "crossStreet": "ЮВЕЛИРНЫЙ",
+      "kind": "jewelry"
+    },
+    {
+      "name": "СБЕРБАНК",
+      "crossStreet": "ОТДЕЛЕНИЕ",
+      "kind": "sber"
+    },
+    {
+      "name": "ASKONA",
+      "crossStreet": "МЕБЕЛЬ",
+      "kind": "shop"
+    },
+    {
+      "name": "КУБАНОЧКА",
+      "crossStreet": "КАФЕ",
+      "kind": "cafe"
+    },
+    {
+      "name": "ПАТРИК & МАРИ",
+      "crossStreet": "КУЛИНАРИЯ",
+      "kind": "bakery-warm"
     },
     {
       "name": "СТАРАЯ КУБАНЬ",
@@ -2749,6 +3054,90 @@
           ]
         ]
       ]
+    },
+    "city-teatralnaya": {
+      "roads": [
+        [
+          [
+            -6390.2,
+            -2761.8
+          ],
+          [
+            -6325.2,
+            -3041.8
+          ],
+          [
+            -6290.2,
+            -3221.8
+          ],
+          [
+            -6245.2,
+            -3421.8
+          ]
+        ]
+      ],
+      "walks": [
+        [
+          [
+            -6290.2,
+            -3071.8
+          ],
+          [
+            -6265.2,
+            -3126.8
+          ],
+          [
+            -6215.2,
+            -3126.8
+          ],
+          [
+            -6180.2,
+            -3081.8
+          ]
+        ]
+      ]
+    },
+    "city-alexandrovsky": {
+      "roads": [
+        [
+          [
+            -6120.2,
+            -3901.8
+          ],
+          [
+            -6050.2,
+            -4141.8
+          ],
+          [
+            -5980.2,
+            -4391.8
+          ],
+          [
+            -5920.2,
+            -4661.8
+          ]
+        ]
+      ],
+      "walks": [
+        [
+          [
+            -6065.2,
+            -4061.8
+          ],
+          [
+            -6027.2,
+            -4201.8
+          ],
+          [
+            -5987.2,
+            -4351.8
+          ],
+          [
+            -5947.2,
+            -4521.8
+          ]
+        ]
+      ]
     }
   },
   "tramRoutes": [
@@ -3753,183 +4142,303 @@
       "seed": 2386.7
     }
   ],
-  "timestamp": "2026-12-26T16:54:05Z",
+  "timestamp": "2026-12-26T17:12:21Z",
   "elevation": {
     "step": 8,
     "cols": 961,
-    "rows": 385,
-    "src": "elevation-9e170b514ebe.bin.gz",
-    "bytes": 361032,
+    "rows": 705,
+    "src": "elevation-f3d9508e2abf.bin.gz",
+    "bytes": 625137,
     "datum": 20.534
   },
   "tiles": [
     {
       "ix": -14,
+      "iz": -9,
+      "src": "tile--14_-9-d4f151d7fd41.bin.gz",
+      "bytes": 1538511
+    },
+    {
+      "ix": -13,
+      "iz": -9,
+      "src": "tile--13_-9-dda884d41fc2.bin.gz",
+      "bytes": 1578299
+    },
+    {
+      "ix": -12,
+      "iz": -9,
+      "src": "tile--12_-9-50bdc4ee681f.bin.gz",
+      "bytes": 1279431
+    },
+    {
+      "ix": -11,
+      "iz": -9,
+      "src": "tile--11_-9-b486ed6cad1d.bin.gz",
+      "bytes": 885120
+    },
+    {
+      "ix": -14,
+      "iz": -8,
+      "src": "tile--14_-8-69b7262a7a20.bin.gz",
+      "bytes": 1300557
+    },
+    {
+      "ix": -13,
+      "iz": -8,
+      "src": "tile--13_-8-6ea7960ae7ff.bin.gz",
+      "bytes": 1119089
+    },
+    {
+      "ix": -12,
+      "iz": -8,
+      "src": "tile--12_-8-a3b76b8bd7d3.bin.gz",
+      "bytes": 1117991
+    },
+    {
+      "ix": -11,
+      "iz": -8,
+      "src": "tile--11_-8-c3bc69401161.bin.gz",
+      "bytes": 1103194
+    },
+    {
+      "ix": -14,
+      "iz": -7,
+      "src": "tile--14_-7-af26a705501a.bin.gz",
+      "bytes": 1294393
+    },
+    {
+      "ix": -13,
+      "iz": -7,
+      "src": "tile--13_-7-2c54674c34df.bin.gz",
+      "bytes": 982413
+    },
+    {
+      "ix": -12,
+      "iz": -7,
+      "src": "tile--12_-7-441be4d1f68e.bin.gz",
+      "bytes": 1477592
+    },
+    {
+      "ix": -11,
+      "iz": -7,
+      "src": "tile--11_-7-c3f2e4c558e2.bin.gz",
+      "bytes": 1561426
+    },
+    {
+      "ix": -14,
+      "iz": -6,
+      "src": "tile--14_-6-55d713ef718d.bin.gz",
+      "bytes": 1502317
+    },
+    {
+      "ix": -13,
+      "iz": -6,
+      "src": "tile--13_-6-cef9f151a6cc.bin.gz",
+      "bytes": 1257616
+    },
+    {
+      "ix": -12,
+      "iz": -6,
+      "src": "tile--12_-6-96429c26cb5f.bin.gz",
+      "bytes": 1412367
+    },
+    {
+      "ix": -11,
+      "iz": -6,
+      "src": "tile--11_-6-6dcd4b99a612.bin.gz",
+      "bytes": 1526271
+    },
+    {
+      "ix": -14,
+      "iz": -5,
+      "src": "tile--14_-5-e5da2f750d76.bin.gz",
+      "bytes": 1501620
+    },
+    {
+      "ix": -13,
+      "iz": -5,
+      "src": "tile--13_-5-75e22e456068.bin.gz",
+      "bytes": 1469615
+    },
+    {
+      "ix": -12,
+      "iz": -5,
+      "src": "tile--12_-5-9929b2988b08.bin.gz",
+      "bytes": 1495769
+    },
+    {
+      "ix": -11,
+      "iz": -5,
+      "src": "tile--11_-5-399fa4b96e59.bin.gz",
+      "bytes": 1499165
+    },
+    {
+      "ix": -14,
       "iz": -4,
-      "src": "tile--14_-4-97842bdece17.bin.gz",
-      "bytes": 1063911
+      "src": "tile--14_-4-c18dc635c07c.bin.gz",
+      "bytes": 1546081
     },
     {
       "ix": -13,
       "iz": -4,
-      "src": "tile--13_-4-fea9a1062ce1.bin.gz",
-      "bytes": 999821
+      "src": "tile--13_-4-455aabab4f26.bin.gz",
+      "bytes": 1382748
     },
     {
       "ix": -12,
       "iz": -4,
-      "src": "tile--12_-4-b2b4b07c735c.bin.gz",
-      "bytes": 912012
+      "src": "tile--12_-4-4b7950a67cd4.bin.gz",
+      "bytes": 1504948
     },
     {
       "ix": -11,
       "iz": -4,
-      "src": "tile--11_-4-22c6e111866b.bin.gz",
-      "bytes": 815048
+      "src": "tile--11_-4-09da5c972547.bin.gz",
+      "bytes": 1348009
     },
     {
       "ix": -10,
       "iz": -4,
-      "src": "tile--10_-4-f81cfd89cd15.bin.gz",
-      "bytes": 634372
+      "src": "tile--10_-4-cd3880c36eae.bin.gz",
+      "bytes": 694212
     },
     {
       "ix": -9,
       "iz": -4,
-      "src": "tile--9_-4-2dd9d6be433d.bin.gz",
-      "bytes": 482783
+      "src": "tile--9_-4-399e075308c0.bin.gz",
+      "bytes": 482887
     },
     {
       "ix": -8,
       "iz": -4,
-      "src": "tile--8_-4-14ebc3c47026.bin.gz",
-      "bytes": 455574
+      "src": "tile--8_-4-b45d7aef39a8.bin.gz",
+      "bytes": 455648
     },
     {
       "ix": -7,
       "iz": -4,
-      "src": "tile--7_-4-ac4f0985f5e7.bin.gz",
-      "bytes": 466601
+      "src": "tile--7_-4-b260066c581b.bin.gz",
+      "bytes": 466927
     },
     {
       "ix": -6,
       "iz": -4,
-      "src": "tile--6_-4-074b5aa842be.bin.gz",
-      "bytes": 830360
+      "src": "tile--6_-4-4f74eae90228.bin.gz",
+      "bytes": 830436
     },
     {
       "ix": -5,
       "iz": -4,
-      "src": "tile--5_-4-74d9a375d2b8.bin.gz",
-      "bytes": 591439
+      "src": "tile--5_-4-69c8c62c1568.bin.gz",
+      "bytes": 591453
     },
     {
       "ix": -4,
       "iz": -4,
-      "src": "tile--4_-4-43ed8b87c625.bin.gz",
-      "bytes": 802388
+      "src": "tile--4_-4-2c3c0f2f04b9.bin.gz",
+      "bytes": 802166
     },
     {
       "ix": -3,
       "iz": -4,
-      "src": "tile--3_-4-d7480846cf5d.bin.gz",
-      "bytes": 1103137
+      "src": "tile--3_-4-8495b8218425.bin.gz",
+      "bytes": 1103169
     },
     {
       "ix": -2,
       "iz": -4,
-      "src": "tile--2_-4-779b41d06f6b.bin.gz",
-      "bytes": 1022748
+      "src": "tile--2_-4-1d08efc9b673.bin.gz",
+      "bytes": 1014286
     },
     {
       "ix": -1,
       "iz": -4,
-      "src": "tile--1_-4-5746d6218f6f.bin.gz",
-      "bytes": 538764
+      "src": "tile--1_-4-f643ceb1f722.bin.gz",
+      "bytes": 538726
     },
     {
       "ix": 0,
       "iz": -4,
-      "src": "tile-0_-4-fe0c60ab1b4e.bin.gz",
-      "bytes": 229249
+      "src": "tile-0_-4-53d4fe504545.bin.gz",
+      "bytes": 229247
     },
     {
       "ix": -14,
       "iz": -3,
-      "src": "tile--14_-3-a2499747a088.bin.gz",
-      "bytes": 828230
+      "src": "tile--14_-3-deb02a810c45.bin.gz",
+      "bytes": 1272285
     },
     {
       "ix": -13,
       "iz": -3,
-      "src": "tile--13_-3-351e1de161e8.bin.gz",
-      "bytes": 1007021
+      "src": "tile--13_-3-4c432f0d8444.bin.gz",
+      "bytes": 1543093
     },
     {
       "ix": -12,
       "iz": -3,
-      "src": "tile--12_-3-15be7e8233a9.bin.gz",
-      "bytes": 735444
+      "src": "tile--12_-3-b0ec8d91050b.bin.gz",
+      "bytes": 1245736
     },
     {
       "ix": -11,
       "iz": -3,
-      "src": "tile--11_-3-114d0bdb908f.bin.gz",
-      "bytes": 862755
+      "src": "tile--11_-3-2fd6c311adeb.bin.gz",
+      "bytes": 951469
     },
     {
       "ix": -10,
       "iz": -3,
-      "src": "tile--10_-3-b70cc825b20e.bin.gz",
-      "bytes": 673713
+      "src": "tile--10_-3-a1321abf7d25.bin.gz",
+      "bytes": 823409
     },
     {
       "ix": -9,
       "iz": -3,
-      "src": "tile--9_-3-e86adbd9a7be.bin.gz",
-      "bytes": 691653
+      "src": "tile--9_-3-285651bdf8c5.bin.gz",
+      "bytes": 706577
     },
     {
       "ix": -8,
       "iz": -3,
-      "src": "tile--8_-3-b644ecf476b7.bin.gz",
+      "src": "tile--8_-3-9d7edf4ae64a.bin.gz",
       "bytes": 809999
     },
     {
       "ix": -7,
       "iz": -3,
-      "src": "tile--7_-3-e0bb70a5d3bf.bin.gz",
+      "src": "tile--7_-3-a130727bcfa0.bin.gz",
       "bytes": 1202221
     },
     {
       "ix": -6,
       "iz": -3,
-      "src": "tile--6_-3-898bc21b2a0a.bin.gz",
-      "bytes": 745048
+      "src": "tile--6_-3-7155854c17f1.bin.gz",
+      "bytes": 745049
     },
     {
       "ix": -5,
       "iz": -3,
-      "src": "tile--5_-3-ed1580a6fd33.bin.gz",
+      "src": "tile--5_-3-132cfc8e6b94.bin.gz",
       "bytes": 941451
     },
     {
       "ix": -4,
       "iz": -3,
-      "src": "tile--4_-3-16f9b6ab4231.bin.gz",
-      "bytes": 1128670
+      "src": "tile--4_-3-1e301d4e2f28.bin.gz",
+      "bytes": 1128671
     },
     {
       "ix": -3,
       "iz": -3,
-      "src": "tile--3_-3-8188eb53ce97.bin.gz",
-      "bytes": 967418
+      "src": "tile--3_-3-d9177fd2e0ff.bin.gz",
+      "bytes": 967419
     },
     {
       "ix": -2,
       "iz": -3,
-      "src": "tile--2_-3-bcbc9685224a.bin.gz",
-      "bytes": 2238608
+      "src": "tile--2_-3-ecf63b0c43ed.bin.gz",
+      "bytes": 2238607
     },
     {
       "ix": -1,
@@ -3946,32 +4455,32 @@
     {
       "ix": -14,
       "iz": -2,
-      "src": "tile--14_-2-a5395a693398.bin.gz",
-      "bytes": 946944
+      "src": "tile--14_-2-dc8445628e59.bin.gz",
+      "bytes": 969300
     },
     {
       "ix": -13,
       "iz": -2,
-      "src": "tile--13_-2-a0c40fe3f014.bin.gz",
-      "bytes": 761231
+      "src": "tile--13_-2-00db97b09b56.bin.gz",
+      "bytes": 1176411
     },
     {
       "ix": -12,
       "iz": -2,
-      "src": "tile--12_-2-d8be19a379b0.bin.gz",
-      "bytes": 607771
+      "src": "tile--12_-2-925dd810fe19.bin.gz",
+      "bytes": 937070
     },
     {
       "ix": -11,
       "iz": -2,
-      "src": "tile--11_-2-6776b8ce7368.bin.gz",
-      "bytes": 532067
+      "src": "tile--11_-2-ab367f076557.bin.gz",
+      "bytes": 532068
     },
     {
       "ix": -10,
       "iz": -2,
-      "src": "tile--10_-2-12cccc7f5326.bin.gz",
-      "bytes": 903635
+      "src": "tile--10_-2-3e0d4ff28121.bin.gz",
+      "bytes": 903634
     },
     {
       "ix": -9,
@@ -4006,20 +4515,20 @@
     {
       "ix": -4,
       "iz": -2,
-      "src": "tile--4_-2-9f1a14c3b129.bin.gz",
-      "bytes": 1351283
+      "src": "tile--4_-2-57d4d3459c25.bin.gz",
+      "bytes": 1351281
     },
     {
       "ix": -3,
       "iz": -2,
-      "src": "tile--3_-2-80e3f19ce297.bin.gz",
+      "src": "tile--3_-2-4f01c7797b19.bin.gz",
       "bytes": 1763658
     },
     {
       "ix": -2,
       "iz": -2,
-      "src": "tile--2_-2-ac8662a83d2d.bin.gz",
-      "bytes": 2025243
+      "src": "tile--2_-2-ad6ac536c36a.bin.gz",
+      "bytes": 2025242
     },
     {
       "ix": -1,
@@ -4036,20 +4545,20 @@
     {
       "ix": -14,
       "iz": -1,
-      "src": "tile--14_-1-46848c70ad4c.bin.gz",
-      "bytes": 894251
+      "src": "tile--14_-1-b508edd438ba.bin.gz",
+      "bytes": 895694
     },
     {
       "ix": -13,
       "iz": -1,
-      "src": "tile--13_-1-86d89d197c25.bin.gz",
-      "bytes": 617856
+      "src": "tile--13_-1-706d024a34d5.bin.gz",
+      "bytes": 649119
     },
     {
       "ix": -12,
       "iz": -1,
-      "src": "tile--12_-1-8713ad46006e.bin.gz",
-      "bytes": 257882
+      "src": "tile--12_-1-9de1b6559b2f.bin.gz",
+      "bytes": 258044
     },
     {
       "ix": -11,
@@ -4108,20 +4617,20 @@
     {
       "ix": -2,
       "iz": -1,
-      "src": "tile--2_-1-deecd1eecab4.bin.gz",
-      "bytes": 3080785
+      "src": "tile--2_-1-d4df2351b124.bin.gz",
+      "bytes": 3080786
     },
     {
       "ix": -1,
       "iz": -1,
-      "src": "tile--1_-1-44064617126e.bin.gz",
-      "bytes": 4867500
+      "src": "tile--1_-1-4679e720a440.bin.gz",
+      "bytes": 4867475
     },
     {
       "ix": 0,
       "iz": -1,
-      "src": "tile-0_-1-65d340be3c4b.bin.gz",
-      "bytes": 313879
+      "src": "tile-0_-1-f8f5ed78176b.bin.gz",
+      "bytes": 313894
     },
     {
       "ix": -14,
@@ -4210,7 +4719,7 @@
     {
       "ix": -14,
       "iz": 1,
-      "src": "tile--14_1-191afeaa9b79.bin.gz",
+      "src": "tile--14_1-f32aabf7e691.bin.gz",
       "bytes": 356971
     },
     {

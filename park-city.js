@@ -121,7 +121,7 @@
         throw new Error('Invalid city street signs');
       }
       const placards=manifest.placards ?? [];
-      if (!Array.isArray(placards) || placards.length>240 ||
+      if (!Array.isArray(placards) || placards.length>360 ||
           placards.some(sign=>!sign || typeof sign.name!=='string' || typeof sign.crossStreet!=='string')) {
         throw new Error('Invalid city placards');
       }
@@ -240,7 +240,7 @@
 
   function signAtlas(streets) {
     const canvas=document.createElement('canvas'), ctx=canvas.getContext('2d');
-    const rowHeight=Math.min(120,Math.floor(4096/Math.max(1,streets.length)));
+    const rowHeight=Math.min(120,Math.floor(8192/Math.max(1,streets.length)));
     const colors={stop:'#275067',square:'#364a3c',facade:'#cecdbc',theatre:'#233342',
       cafe:'#424b3d',bakery:'#8e5662',pharmacy:'#286b4d',food:'#874731',shop:'#33465c',
       institution:'#9c8b65',mall:'#2a617a',address:'#28506b',entrance:'#25485a',clinic:'#346d77',pawn:'#8e3039',bank:'#304d76',
