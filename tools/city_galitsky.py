@@ -1,13 +1,16 @@
 """Stadium Krasnodar, Park Krasnodar (Galitsky Park), Cloud Park, Japanese Garden, and Vostochno-Kruglikovskaya storefronts."""
 
+from dataclasses import replace
 import math
 
 from shapely.geometry import LineString, Point
 from shapely.ops import unary_union
 
-from city_center import (DARK_STEEL, GOLD, GRANITE, LAMP_GLOBE, SPRUCE, STONE, WARM_WOOD, WATER_BLUE,
+from city_center import (CATHEDRAL, DARK_STEEL, GOLD, GRANITE, LAMP_GLOBE, MUSICAL_THEATRE, SPRUCE, STONE, WARM_WOOD, WATER_BLUE,
                          bench, litter_bin, park_lamp, spruce_tree, stop_shelter)
+from city_facades import SHOP
 from city_greenery import PLANE_TREE
+from city_krasnaya_north import DRAMA_THEATRE, GALEREYA
 from city_public_realm import footprint
 from city_scenes import box_part, frame
 from city_streets import sign_panel
@@ -23,9 +26,29 @@ KISSATEN = 1183448661
 TEA_HOUSE = 1168004511
 NOH_THEATRE = 1183448646
 
-GALITSKY_START = [-1826.0, -3978.0, 1.38]
-JAPANESE_START = [-1410.0, -4016.0, -1.55]
-CLOUD_PARK_START = [-1085.0, -4275.0, 1.40]
+GALITSKY_START = [-1826.0, -3978.0, -0.45]
+JAPANESE_START = [-1408.0, -4018.0, 1.48]
+CLOUD_PARK_START = [-1092.0, -4280.0, 1.52]
+
+
+def galitsky_style(identity, style):
+    """Architectural heights & materials for Krasnodar's signature civic landmarks."""
+    if identity == STADIUM:
+        return replace(style, material=SHOP, height=22.0, floors=6,
+                       wall=(214, 204, 188), roof=(186, 178, 166), pitched=False, bare=True)
+    if identity == DRAMA_THEATRE:
+        return replace(style, material=SHOP, height=15.0, floors=4,
+                       wall=(226, 222, 212), roof=(132, 136, 138), pitched=False, bare=True)
+    if identity == GALEREYA:
+        return replace(style, material=SHOP, height=16.0, floors=4,
+                       wall=(204, 208, 212), roof=(116, 122, 126), pitched=False, bare=True)
+    if identity == MUSICAL_THEATRE:
+        return replace(style, material=SHOP, height=17.0, floors=5,
+                       wall=(218, 212, 198), roof=(126, 130, 134), pitched=False, bare=True)
+    if identity == CATHEDRAL:
+        return replace(style, material=SHOP, height=16.5, floors=4,
+                       wall=(178, 86, 68), roof=(72, 108, 84), pitched=False, bare=True)
+    return style
 
 TRAVERTINE = (222, 212, 192)
 TRAVERTINE_DARK = (176, 166, 148)
@@ -93,10 +116,10 @@ GALITSKY_WALK = [
     [-1900.0, -3960.0], [-1825.0, -3975.0], [-1765.0, -3960.0], [-1710.0, -3910.0], [-1665.0, -3845.0],
 ]
 JAPANESE_WALK = [
-    [-1470.0, -4025.0], [-1420.0, -4020.0], [-1365.0, -4010.0], [-1310.0, -4035.0], [-1255.0, -4065.0],
+    [-1404.0, -4020.0], [-1385.0, -4022.0], [-1360.0, -4018.0], [-1315.0, -4035.0],
 ]
 CLOUD_WALK = [
-    [-1080.0, -4284.0], [-1052.0, -4284.0], [-1020.0, -4310.0], [-1005.0, -4385.0],
+    [-1095.0, -4320.0], [-1092.0, -4280.0], [-1072.0, -4255.0], [-1032.0, -4254.0],
 ]
 
 
@@ -169,15 +192,15 @@ def stadium_lighting(mesh, poly, area, terrain):
         heading = math.atan2(nx, nz)
         at = frame(mx + nx * 0.18, y, mz + nz * 0.18, heading)
         hw = length * 0.49
-        # Warm glowing upper fascia crown ribbon + mid-tier architectural light band.
-        box_part(mesh, at, -hw, hw, 18.2, 19.0, -0.05, 0.28, LAMP_GLOBE, 77)
-        box_part(mesh, at, -hw, hw, 10.2, 10.6, -0.05, 0.22, TRAVERTINE)
+        # Warm glowing upper fascia crown ribbon + mid-tier architectural light band matching 22m travertine wall.
+        box_part(mesh, at, -hw, hw, 21.3, 22.1, -0.05, 0.30, LAMP_GLOBE, 77)
+        box_part(mesh, at, -hw, hw, 11.0, 11.5, -0.05, 0.24, TRAVERTINE)
         # Travertine colonnade vertical pilasters every ~9m.
         steps = max(1, int(length // 9.0))
         for k in range(steps):
             u = -hw + (k + 0.5) * (length / steps)
-            box_part(mesh, at, u - 0.28, u + 0.28, 0.0, 18.2, -0.04, 0.34, TRAVERTINE)
-            box_part(mesh, at, u - 0.16, u + 0.16, 1.2, 3.6, 0.28, 0.38, LAMP_GLOBE, 77)
+            box_part(mesh, at, u - 0.30, u + 0.30, 0.0, 21.3, -0.04, 0.36, TRAVERTINE)
+            box_part(mesh, at, u - 0.16, u + 0.16, 1.2, 4.2, 0.30, 0.40, LAMP_GLOBE, 77)
 
 
 def infinity_fountain(mesh, fx, fz, terrain):
@@ -399,7 +422,7 @@ def stone_lantern(mesh, x, z, terrain):
 
 
 class GalitskyPark:
-    def __init__(self, buildings, city, roads, rails):
+    def __init__(self, buildings, city, roads, rails, water=None):
         by_id = {identity: shape for identity, _, shape in buildings}
         self.stadium = by_id.get(STADIUM)
         self.cafe_162 = by_id.get(CAFE_162)
@@ -440,7 +463,8 @@ class GalitskyPark:
 
         zone_bldg = unary_union([s for _, _, s in buildings if -2400 < s.bounds[0] < -850 and s.bounds[1] < -3200])
         zone_road = unary_union([s for s in roads if -2400 < s.bounds[0] < -850 and s.bounds[1] < -3200])
-        forbid = zone_bldg.union(zone_road)
+        zone_water = water.buffer(1.4) if water is not None and not water.is_empty else Point(0, 0).buffer(0)
+        forbid = zone_bldg.union(zone_road).union(zone_water)
 
         g_start = Point(GALITSKY_START[:2])
         j_start = Point(JAPANESE_START[:2])
@@ -461,21 +485,21 @@ class GalitskyPark:
             placed.append((sx, sz))
             self.items.append((sx, sz, nx, nz, width, len(LANDMARK_SIGNS) + idx, awning))
 
-        # 1. Travertine promenades connecting Stadium, Infinity, Amphitheatre, Japanese Garden, and Cloud Park.
+        # 1. Travertine promenades connecting Stadium, Infinity, Amphitheatre, Japanese Garden, and Cloud Park (never overwriting water).
         prom = LineString([
             (-1965.0, -3920.0), (-1830.0, -3975.0), (-1730.6, -3981.7),
             (-1733.1, -3894.6), (-1786.1, -3713.8),
         ]).buffer(6.5, cap_style="flat")
         j_path = LineString([
-            (-1560.0, -4020.0), (-1450.0, -4024.0), (-1365.0, -4015.0), (-1260.0, -4065.0),
-        ]).buffer(4.2, cap_style="flat")
+            (-1408.0, -4018.0), (-1360.0, -4018.0), (-1315.0, -4035.0),
+        ]).buffer(3.8, cap_style="flat")
         cloud_path = LineString([
-            (-1160.0, -4284.0), (-1034.9, -4284.2), (-980.0, -4433.6), (-1107.8, -4480.1),
-        ]).buffer(5.0, cap_style="flat")
+            (-1096.0, -4320.0), (-1092.0, -4280.0), (-1072.0, -4255.0), (-1025.0, -4255.0),
+        ]).buffer(4.2, cap_style="flat")
         plaza = (Point(-1730.6, -3981.7).buffer(24.0)
-                 .union(Point(-1034.9, -4284.2).buffer(22.0))
+                 .union(Point(-1034.9, -4284.2).buffer(16.0))
                  .union(prom).union(j_path).union(cloud_path))
-        paved = plaza.intersection(city).difference(zone_bldg)
+        paved = plaza.intersection(city).difference(zone_bldg).difference(zone_water)
         if not paved.is_empty:
             self.walks.append(paved)
 
@@ -552,29 +576,29 @@ class GalitskyPark:
                 self.sculptures.append((sx, sz, tint))
                 self.solids.append(sb)
 
-        # 4. Japanese Garden Karamon Gate & stone lanterns.
-        kg_box = footprint(-1428.0, -4018.0, 1.35, 3.4, 1.3)
-        if not kg_box.intersects(zone_bldg) and kg_box.distance(j_start) > 4.0:
-            self.karamon = (-1428.0, -4018.0, 1.35)
+        # 4. Japanese Garden Karamon Gate & stone lanterns (strictly on dry ground).
+        kg_box = footprint(-1395.0, -4020.0, 1.48, 3.4, 1.3)
+        if not kg_box.intersects(forbid) and kg_box.distance(j_start) > 4.0:
+            self.karamon = (-1395.0, -4020.0, 1.48)
             for side in (-2.4, 2.4):
-                px = -1428.0 + math.cos(1.35) * side
-                pz = -4018.0 + math.sin(1.35) * side
+                px = -1395.0 + math.cos(1.48) * side
+                pz = -4020.0 + math.sin(1.48) * side
                 self.solids.append(Point(px, pz).buffer(0.45))
 
         for lx, lz in (
-            (-1442.0, -4014.0), (-1440.0, -4030.0), (-1398.0, -4012.0), (-1362.0, -4016.0),
-            (-1324.0, -4038.0), (-1282.0, -4055.0), (-1248.0, -4085.0),
+            (-1402.0, -4013.0), (-1402.0, -4026.0), (-1382.0, -4015.0), (-1362.0, -4016.0),
+            (-1342.0, -4022.0), (-1322.0, -4032.0), (-1282.0, -4055.0),
         ):
             lp = Point(lx, lz).buffer(0.35)
-            if not lp.intersects(zone_bldg) and lp.distance(j_start) > 2.5:
+            if not lp.intersects(forbid) and lp.distance(j_start) > 2.5:
                 self.lanterns.append((lx, lz))
                 self.solids.append(lp)
 
-        # 5. Park Steles ("ПАРК КРАСНОДАР", "ЯПОНСКИЙ САД", "ПАРК ОБЛАКОВ").
+        # 5. Park Steles ("ПАРК КРАСНОДАР", "ЯПОНСКИЙ САД", "ПАРК ОБЛАКОВ") strictly on dry land.
         for sx, sz, rot, off, st_ref in (
             (-1846.0, -3966.0, 0.45, 0, g_start),
-            (-1444.0, -4008.0, 0.25, 2, j_start),
-            (-1056.0, -4270.0, 0.35, 11, c_start),
+            (-1400.0, -4008.0, 0.25, 2, j_start),
+            (-1090.0, -4268.0, 0.35, 11, c_start),
         ):
             sb = footprint(sx, sz, rot, 2.2, 0.45)
             if not sb.intersects(forbid) and sb.distance(st_ref) > 2.5:

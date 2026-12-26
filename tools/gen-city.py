@@ -33,7 +33,7 @@ from city_center import SIGNS as CENTER_SIGNS, START as CENTER_START, KrasnodarC
 from city_krasnaya_north import (ALEXANDROVSKY_START, SIGNS as KRASNAYA_NORTH_SIGNS,
                                  TEATRALNAYA_START, KrasnayaNorth)
 from city_galitsky import (CLOUD_PARK_START, GALITSKY_START, JAPANESE_START,
-                           SIGNS as GALITSKY_SIGNS, GalitskyPark)
+                           SIGNS as GALITSKY_SIGNS, GalitskyPark, galitsky_style)
 from city_chistyakovskaya import (CHISTYAKOVSKAYA_START, SEVERNAYA_START,
                                   SIGNS as CHIST_SIGNS, ChistyakovskayaAndSevernaya)
 from city_courtyard import CourtyardDressing
@@ -371,7 +371,7 @@ def make_tiles(source, park_path, dem, out):
     stav_shops = StavropolskayaStorefronts(buildings)
     center = KrasnodarCenter(buildings,city,road_areas,tram_bounds)
     krasnaya_north = KrasnayaNorth(buildings,city,road_areas,tram_bounds)
-    galitsky = GalitskyPark(buildings,city,road_areas,tram_bounds)
+    galitsky = GalitskyPark(buildings,city,road_areas,tram_bounds,water)
     chist = ChistyakovskayaAndSevernaya(buildings,city,road_areas,tram_bounds)
     podium = KubanskayaPodium(buildings,city,road_areas,marked)
     podium.grade(terrain)
@@ -574,7 +574,7 @@ def make_tiles(source, park_path, dem, out):
                     for polygon in parts(clipped, "Polygon"):
                         paint(image, polygon, BUILDING, mask_pixels)
                     if index not in inherited:
-                        style = krasnodar1_style(identity,bulgaria_style(identity,aquamarine_style(identity,market_style(identity,frontage_style(identity,tags,geometry.area)))))
+                        style = galitsky_style(identity,krasnodar1_style(identity,bulgaria_style(identity,aquamarine_style(identity,market_style(identity,frontage_style(identity,tags,geometry.area))))))
                         doors = ({} if identity==AQUAMARINE_BUILDING else
                                  frontage_entrances(identity,geometry,style,sites[index]))
                         if identity==AQUAMARINE_BUILDING:
