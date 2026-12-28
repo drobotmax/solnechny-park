@@ -3782,6 +3782,20 @@
       }
       gl.uniformMatrix4fv(mirrorMesh.uModel, false, IDENT);
     }
+    if (outing && outing.state && outing.state.roadCars && cityVehicles && cityVehicles.cars) {
+      for (var ri = 0; ri < outing.state.roadCars.length; ri++) {
+        var rc = outing.state.roadCars[ri];
+        var rcy = terrainHeight(rc.x, rc.z);
+        if (!ParkPerformance.visible(mirrored, rc.x, rcy + 1.0, rc.z, 2.5, fov, aspect, far)) continue;
+        var rcm = rc.model === 'beetle' && cityVehicles.beetle ? cityVehicles.beetle.body : cityVehicles.cars[rc.color];
+        if (!rcm) continue;
+        gl.uniformMatrix4fv(mirrorMesh.uModel, false, yawMat(rc.heading, rc.x, rcy, rc.z));
+        gl.bindVertexArray(rcm.vao);
+        drawMesh(rcm);
+        calls++;
+      }
+      gl.uniformMatrix4fv(mirrorMesh.uModel, false, IDENT);
+    }
     calls += drawKrasnayaParkedCars(mirrorMesh, mirrored, fov, aspect, far);
     gl.frontFace(gl.CCW);
     calls += drawKrasnayaLights(mirrored, projection, target.height / (2 * Math.tan(fov / 2)), time, nightGlow, planeY - .05);
@@ -4876,6 +4890,8 @@
     gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
     if (!calibrationMode && walkingMode) {
       gl.useProgram(M.prog);
+      gl.activeTexture(gl.TEXTURE3);
+      gl.bindTexture(gl.TEXTURE_2D, sunPass ? sunPass.target.depth : dummyShadowTex);
       var drawn = drawOuting(time, groundY, seated, view, fov, fogFar, playerCoverage,infectedWorld);
       calls += drawn.calls;
       window.__stats.mesh.triangles += drawn.triangles;
@@ -4887,6 +4903,8 @@
     }
     if (!calibrationMode && !takingPhoto && !walkingMode && stroller.solid) {
       gl.useProgram(M.prog);
+      gl.activeTexture(gl.TEXTURE3);
+      gl.bindTexture(gl.TEXTURE_2D, sunPass ? sunPass.target.depth : dummyShadowTex);
       function drawPram(part,transform){gl.uniformMatrix4fv(M.uModel,false,transform);gl.bindVertexArray(part.vao);drawMesh(part);calls++;}
       drawPram(stroller.body,model);
       stroller.wheels.forEach(function(wheel){[-1,1].forEach(function(side){
