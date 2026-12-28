@@ -14,7 +14,7 @@ import { buildDistrictBuildings } from './facades.js';
 import { buildKrasnayaStorefronts } from './storefronts.js';
 import { buildBoulevardAndArch } from './boulevard.js';
 import { spawnCityTraffic, spawnParkedCars, samplePolylineOffset } from './vehicles.js';
-import { buildBoulevardTreesAndBenches } from './living-street.js';
+import { buildBoulevardTreesAndBenches, spawnGlbPedestrians, updateGlbPedestrians } from './living-street.js';
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setSize(window.innerWidth, window.innerHeight);
@@ -243,6 +243,7 @@ hero.rotation.y = START_POS.yaw;
 scene.add(hero);
 let heroWheels = [], heroFrontWheels = [];
 let traffic = [];
+let pedestrians = [];
 let bBoxes = [];
 
 function makeCarInstance(template, bodyHex, isHero) {
@@ -378,6 +379,7 @@ Promise.all([
   traffic = spawnCityTraffic(scene, osm.roads);
   spawnParkedCars(scene, osm.roads, osm.junctions, osm.crossings);
   buildBoulevardTreesAndBenches(scene, osm.parks);
+  spawnGlbPedestrians(scene, gltfLoader).then(list => { pedestrians = list; }).catch(() => {});
 
   document.getElementById('loading').classList.add('hide');
   window.__demoReady = true;
@@ -509,6 +511,7 @@ function animate() {
     tr.mesh.rotation.y = p.yaw + (tr.dir < 0 ? Math.PI : 0);
     for (const w of tr.wheels) w.rotation.x -= tr.speed * dt * 2.8;
   }
+  updateGlbPedestrians(pedestrians, dt);
 
   if (osmData && streetAcc > 0.4) {
     streetAcc = 0;

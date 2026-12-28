@@ -188,3 +188,89 @@ export function buildBoulevardTreesAndBenches(scene, osmParks = []) {
     ));
   }
 }
+
+const PED_TINTS = [0x38465a, 0x6e322e, 0x3b4a38, 0x7c6248, 0x2e323c, 0x563c58, 0x4a5868];
+
+/**
+ * Real rigged GLB pedestrians (CesiumMan.glb) with skeletal walk animation
+ * strolling along the wide Alexandrovsky Boulevard sidewalk & Arch plaza.
+ */
+export async function spawnGlbPedestrians(scene, gltfLoader) {
+  const buf = await fetch('./assets/pedestrian.glb').then(r => r.arrayBuffer());
+  const axCos = Math.cos(0.23), axSin = Math.sin(0.23);
+
+  // Strolling lanes on the wide Alexandrovsky Boulevard sidewalk
+  const specs = [
+    { lat:  4.2, s: -28, dir:  1, sp: 1.25 },
+    { lat:  5.0, s: -12, dir: -1, sp: 1.18 },
+    { lat:  3.2, s:  14, dir:  1, sp: 1.32 },
+    { lat:  5.4, s:  36, dir: -1, sp: 1.20 },
+    { lat:  1.8, s: -52, dir:  1, sp: 1.28 },
+    { lat: -3.4, s: -38, dir: -1, sp: 1.22 },
+    { lat: -4.8, s:  -8, dir:  1, sp: 1.30 },
+    { lat: -2.6, s:  24, dir: -1, sp: 1.15 },
+    { lat:  4.6, s: -78, dir:  1, sp: 1.24 },
+    { lat: -4.2, s: -68, dir: -1, sp: 1.26 },
+    { lat:  3.8, s:  64, dir:  1, sp: 1.18 },
+    { lat: -3.8, s:  56, dir: -1, sp: 1.28 },
+    { lat: 12.2, s: -18, dir:  1, sp: 1.22 },
+    { lat: 12.6, s:  22, dir: -1, sp: 1.16 },
+    { lat: 12.0, s: -54, dir:  1, sp: 1.30 },
+    { lat: -12.0, s: 10, dir: -1, sp: 1.20 },
+  ];
+
+  const peds = [];
+  for (let i = 0; i < specs.length; i++) {
+    const sp = specs[i];
+    const gltf = await new Promise((res, rej) => gltfLoader.parse(buf.slice(0), '', res, rej));
+    const root = gltf.scene;
+    const scale = 1.0 + (i % 3 - 1) * 0.045;
+    root.scale.setScalar(scale);
+
+    // Natural night-lit clothing material (avoid ghostly bright HDRI reflection)
+    const tint = new THREE.Color(PED_TINTS[i % PED_TINTS.length]);
+    root.traverse(obj => {
+      if (obj.isMesh && obj.material) {
+        obj.material = obj.material.clone();
+        if (obj.material.color) obj.material.color.multiply(tint);
+        if ('roughness' in obj.material) obj.material.roughness = 0.88;
+        if ('metalness' in obj.material) obj.material.metalness = 0.02;
+        if ('envMapIntensity' in obj.material) obj.material.envMapIntensity = 0.32;
+      }
+    });
+
+    const mixer = new THREE.AnimationMixer(root);
+    if (gltf.animations && gltf.animations.length) {
+      const action = mixer.clipAction(gltf.animations[0]);
+      action.timeScale = sp.sp / 1.2;
+      action.play();
+      mixer.setTime((i * 0.37) % 1.2);
+    }
+
+    const x = -sp.s * axSin + sp.lat * axCos;
+    const z = sp.s * axCos + sp.lat * axSin;
+    root.position.set(x, 0.06, z);
+    root.rotation.y = sp.dir > 0 ? -0.23 : (-0.23 + Math.PI);
+    scene.add(root);
+
+    peds.push({
+      root, mixer, lat: sp.lat, s: sp.s, dir: sp.dir, sp: sp.sp, axCos, axSin,
+    });
+  }
+  return peds;
+}
+
+export function updateGlbPedestrians(peds, dt) {
+  for (const p of peds) {
+    p.s += p.dir * p.sp * dt;
+    if (p.s > 130) { p.s = 130; p.dir = -1; }
+    else if (p.s < -130) { p.s = -130; p.dir = 1; }
+    p.root.position.set(
+      -p.s * p.axSin + p.lat * p.axCos,
+      0.06,
+      p.s * p.axCos + p.lat * p.axSin
+    );
+    p.root.rotation.y = p.dir > 0 ? -0.23 : (-0.23 + Math.PI);
+    p.mixer.update(dt);
+  }
+}
