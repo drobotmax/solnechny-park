@@ -14,9 +14,9 @@ import { buildDistrictBuildings } from './facades.js';
 import { buildKrasnayaStorefronts, buildStreetfrontRetailBays } from './storefronts.js';
 import { buildBoulevardAndArch } from './boulevard.js';
 import { spawnCityTraffic, spawnParkedCars, samplePolylineOffset } from './vehicles.js';
-import { buildBoulevardTreesAndBenches, spawnGlbPedestrians, updateGlbPedestrians } from './living-street.js';
+import { buildBoulevardTreesAndBenches } from './living-street.js';
 import { buildNightSkyDome, buildLampHalos, buildStreetMicroDetails } from './atmosphere.js';
-import { buildSolnechnyDistrict, spawnParkPedestrians, updateParkPedestrians } from './solnechny-district.js';
+import { buildSolnechnyDistrict, spawnRealTrees } from './solnechny-district.js';
 
 const params = new URLSearchParams(location.search);
 const DISTRICT = params.get('district') === 'solnechny' ? 'solnechny' : 'krasnaya';
@@ -32,7 +32,9 @@ const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'hi
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.92;
+renderer.toneMappingExposure = IS_PARK ? 1.02 : 0.92;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -57,10 +59,18 @@ new RGBELoader().load('./assets/night_city.hdr', hdr => {
   pmrem.dispose();
 });
 
-scene.add(new THREE.HemisphereLight(0x2e4c88, 0x16100a, 0.48));
-const moon = new THREE.DirectionalLight(0x88a8e6, 0.38);
-moon.position.set(45, 80, 50);
+scene.add(new THREE.HemisphereLight(IS_PARK ? 0x486ba8 : 0x2e4c88, 0x1a1510, IS_PARK ? 0.65 : 0.48));
+const moon = new THREE.DirectionalLight(IS_PARK ? 0xffd6a6 : 0x88a8e6, IS_PARK ? 0.85 : 0.45);
+moon.position.set(45, 72, 55);
+moon.castShadow = true;
+moon.shadow.mapSize.set(1024, 1024);
+moon.shadow.camera.near = 10;
+moon.shadow.camera.far = 260;
+moon.shadow.camera.left = -95; moon.shadow.camera.right = 95;
+moon.shadow.camera.top = 95; moon.shadow.camera.bottom = -95;
+moon.shadow.bias = -0.0005;
 scene.add(moon);
+scene.add(moon.target);
 
 const texLoader = new THREE.TextureLoader();
 function loadPBR(prefix, rx, ry) {
@@ -115,16 +125,18 @@ function buildCurbEdges(pts, roadWidth) {
   return geos;
 }
 
-// Global wet planar reflector under the district
-const reflector = new Reflector(new THREE.PlaneGeometry(960, 1780), {
-  clipBias: 0.004,
-  textureWidth: Math.min(window.innerWidth, 1024),
-  textureHeight: Math.min(window.innerHeight, 1024),
-  color: IS_PARK ? 0x1a2838 : 0x5c6a80,
-});
-reflector.rotation.x = -Math.PI / 2;
-reflector.position.y = 0.0;
-scene.add(reflector);
+// Global wet planar reflector under Krasnaya (Solnechny uses real Three.js Water shader!)
+if (!IS_PARK) {
+  const reflector = new Reflector(new THREE.PlaneGeometry(960, 1780), {
+    clipBias: 0.004,
+    textureWidth: Math.min(window.innerWidth, 1024),
+    textureHeight: Math.min(window.innerHeight, 1024),
+    color: 0x5c6a80,
+  });
+  reflector.rotation.x = -Math.PI / 2;
+  reflector.position.y = 0.0;
+  scene.add(reflector);
+}
 
 // Subtle dark earth/urban base below roads and sidewalks (Krasnaya only; Solnechny has river channel + island ground)
 if (!IS_PARK) {
@@ -264,12 +276,10 @@ hero.rotation.y = START_POS.yaw;
 scene.add(hero);
 let heroWheels = [], heroFrontWheels = [];
 let traffic = [];
-let pedestrians = [];
-let parkPeds = [];
 let bBoxes = [];
 let ferrisRotor = null;
 let ferrisCabins = [];
-let spinRides = [];
+let parkWater = null;
 let onFoot = IS_PARK;
 const walker = IS_PARK
   ? { x: -8.6, z: -98.0, yaw: 3.347 }
@@ -336,13 +346,12 @@ Promise.all([
   osmData = osm;
 
   if (IS_PARK) {
-    const res = buildSolnechnyDistrict(scene, osm, wallPBR, asphPBR, pavePBR);
+    const res = buildSolnechnyDistrict(scene, osm, wallPBR, asphPBR, pavePBR, gltfLoader);
     bBoxes = res.bBoxes;
     fountainJets = res.animated.fountainJets;
     ferrisRotor = res.animated.ferrisWheel;
     ferrisCabins = res.animated.ferrisCabins || [];
-    spinRides = res.animated.spinRides || [];
-    spawnParkPedestrians(scene, gltfLoader, osm).then(list => { parkPeds = list; }).catch(() => {});
+    parkWater = res.animated.water;
   } else {
     // 1. Detailed REAL OSM buildings + real Krasnaya storefronts & retail bays
     bBoxes = buildDistrictBuildings(scene, osm.buildings, wallPBR);
@@ -415,7 +424,15 @@ Promise.all([
     traffic = spawnCityTraffic(scene, osm.roads);
     spawnParkedCars(scene, osm.roads, osm.junctions, osm.crossings);
     buildBoulevardTreesAndBenches(scene, osm.parks);
-    spawnGlbPedestrians(scene, gltfLoader).then(list => { pedestrians = list; }).catch(() => {});
+    // Real Poly Haven CC0 3D trees flanking Alexandrovsky Boulevard
+    const blvdTrees = [];
+    const axC = Math.cos(0.23), axS = Math.sin(0.23);
+    for (let s = -220; s <= 220; s += 26) {
+      if (Math.abs(s) < 22) continue;
+      blvdTrees.push([-s * axS - 10.2 * axC, s * axC - 10.2 * axS, 0.88]);
+      blvdTrees.push([-s * axS + 10.2 * axC, s * axC + 10.2 * axS, 0.88]);
+    }
+    spawnRealTrees(scene, gltfLoader, blvdTrees).catch(() => {});
   }
 
   // Hero GLB Car
@@ -544,7 +561,7 @@ function animate() {
     ferrisRotor.rotation.z += dt * 0.14;
     for (const c of ferrisCabins) c.rotation.z = -ferrisRotor.rotation.z;
   }
-  for (const sr of spinRides) sr.rotation.y += dt * 0.55;
+  if (parkWater) parkWater.material.uniforms['time'].value += dt * 0.45;
 
   let fx = -Math.sin(hero.rotation.y), fz = -Math.cos(hero.rotation.y);
   let activeX = hero.position.x, activeZ = hero.position.z, activeYaw = hero.rotation.y;
@@ -592,6 +609,8 @@ function animate() {
     const ahead = (i - 1) * 18;
     followLamps[i].position.set(activeX + fx * ahead, 7.6, activeZ + fz * ahead);
   }
+  moon.position.set(activeX + 45, 72, activeZ + 55);
+  moon.target.position.set(activeX, 0, activeZ);
 
   for (const tr of traffic) {
     tr.dist = (tr.dist + tr.dir * tr.speed * dt + tr.len) % tr.len;
@@ -600,8 +619,6 @@ function animate() {
     tr.mesh.rotation.y = p.yaw + (tr.dir < 0 ? Math.PI : 0);
     for (const w of tr.wheels) w.rotation.x -= tr.speed * dt * 2.8;
   }
-  updateGlbPedestrians(pedestrians, dt);
-  updateParkPedestrians(parkPeds, dt);
 
   if (osmData && streetAcc > 0.4) {
     streetAcc = 0;

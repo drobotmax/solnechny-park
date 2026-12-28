@@ -115,15 +115,10 @@ export function buildBoulevardTreesAndBenches(scene, osmParks = []) {
   const axCos = Math.cos(0.23), axSin = Math.sin(0.23);
   let seed = 1;
 
-  // 1. Organic branching trees + classical benches along the 16m Alexandrovsky Boulevard
+  // 1. Classical benches along the 28m Alexandrovsky Boulevard (real 3D trees are instanced via spawnRealTrees)
   for (let s = -320; s <= 320; s += 24) {
     if (Math.abs(s) < 22) continue;
     const cx = -s * axSin, cz = s * axCos;
-
-    [-10.2, 10.2].forEach(lat => {
-      const tx = cx + lat * axCos, tz = cz + lat * axSin;
-      addOrganicTree(tx, tz, 1.05 + (seed % 3) * 0.10, seed++, trunkGeos, leafPos, leafNorm, leafUv);
-    });
 
     if (Math.abs(s) % 48 === 0) {
       [-6.2, 6.2].forEach(lat => {

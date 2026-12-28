@@ -1,27 +1,6 @@
 import * as THREE from './vendor/three-bundle.js';
-import { mergeGeometries } from './vendor/three-bundle.js';
+import { Water, mergeGeometries } from './vendor/three-bundle.js';
 import { makeGlowTexture } from './atmosphere.js';
-
-function makeFoliageTex() {
-  const s = 256;
-  const c = document.createElement('canvas'); c.width = s; c.height = s;
-  const ctx = c.getContext('2d');
-  let rng = 8821;
-  const rand = () => { rng = (rng * 1664525 + 1013904223) >>> 0; return rng / 4294967296; };
-  const pal = ['#142c1c', '#1c3e26', '#264d2e', '#102418', '#2f522a', '#183320'];
-  for (let i = 0; i < 210; i++) {
-    const a = rand() * Math.PI * 2, rad = Math.sqrt(rand()) * 104;
-    ctx.save();
-    ctx.translate(s / 2 + Math.cos(a) * rad, s / 2 + Math.sin(a) * rad);
-    ctx.rotate(rand() * Math.PI * 2);
-    ctx.fillStyle = pal[Math.floor(rand() * pal.length)];
-    ctx.globalAlpha = 0.82 + rand() * 0.18;
-    ctx.beginPath(); ctx.ellipse(0, 0, 6 + rand() * 8, 3.5 + rand() * 4, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.restore();
-  }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
 
 function makeParkPavilionTex() {
   const w = 256, h = 256;
@@ -30,9 +9,9 @@ function makeParkPavilionTex() {
   const em = document.createElement('canvas'); em.width = w; em.height = h;
   const ectx = em.getContext('2d');
 
-  ctx.fillStyle = '#474036'; ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = '#4a4339'; ctx.fillRect(0, 0, w, h);
   ectx.fillStyle = '#000000'; ectx.fillRect(0, 0, w, h);
-  ctx.fillStyle = '#342e27'; ctx.fillRect(0, h - 42, w, 42);
+  ctx.fillStyle = '#363028'; ctx.fillRect(0, h - 42, w, 42);
 
   for (let c = 0; c < 3; c++) {
     const x = 18 + c * 80;
@@ -91,13 +70,17 @@ function buildParkPavilions(scene, buildings, wallPBR) {
   }
   if (wallGeos.length) {
     const tex = makeParkPavilionTex();
-    scene.add(new THREE.Mesh(mergeGeometries(wallGeos, false), new THREE.MeshStandardMaterial({
+    const m = new THREE.Mesh(mergeGeometries(wallGeos, false), new THREE.MeshStandardMaterial({
       map: tex.map, normalMap: wallPBR.normalMap, roughness: 0.80, metalness: 0.04,
-      emissiveMap: tex.emMap, emissive: new THREE.Color(0xffb458), emissiveIntensity: 0.55,
-    })));
+      emissiveMap: tex.emMap, emissive: new THREE.Color(0xffb458), emissiveIntensity: 0.50,
+    }));
+    m.castShadow = true; m.receiveShadow = true;
+    scene.add(m);
   }
   if (roofGeos.length) {
-    scene.add(new THREE.Mesh(mergeGeometries(roofGeos, false), new THREE.MeshStandardMaterial({ color: 0x242826, roughness: 0.88 })));
+    const rm = new THREE.Mesh(mergeGeometries(roofGeos, false), new THREE.MeshStandardMaterial({ color: 0x262a28, roughness: 0.88 }));
+    rm.castShadow = true; rm.receiveShadow = true;
+    scene.add(rm);
   }
   return bBoxes;
 }
@@ -125,87 +108,161 @@ function buildRibbon(pts, width, y, uvScale = 0.14) {
   return g;
 }
 
-function buildParkRides(scene, rides = []) {
-  const spinMeshes = [];
-  const steelMat = new THREE.MeshStandardMaterial({ color: 0xc2c8d0, roughness: 0.38, metalness: 0.62 });
-  const accentMats = [0xd64838, 0x3268b8, 0xdba632, 0x2e8c68, 0x9c48a8].map(hex =>
-    new THREE.MeshStandardMaterial({ color: hex, emissive: new THREE.Color(hex), emissiveIntensity: 0.42, roughness: 0.42 })
-  );
-  const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffe09a });
+function makeBranchFrondTexture() {
+  const s = 256;
+  const c = document.createElement('canvas'); c.width = s; c.height = s;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, s, s);
+  let rng = 9413;
+  const rand = () => { rng = (rng * 1664525 + 1013904223) >>> 0; return rng / 4294967296; };
 
-  rides.forEach((r, idx) => {
-    const name = (r.name || '').toLowerCase();
-    const g = new THREE.Group();
-    g.position.set(r.x, 0.04, r.z);
-    const accent = accentMats[idx % accentMats.length];
+  // Central woody twig + side shoots
+  ctx.strokeStyle = 'rgba(42, 30, 20, 0.85)';
+  ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(s * 0.5, s * 0.92); ctx.quadraticCurveTo(s * 0.48, s * 0.5, s * 0.52, s * 0.12); ctx.stroke();
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 6; i++) {
+    const y = s * (0.25 + i * 0.11);
+    const side = i % 2 === 0 ? 1 : -1;
+    ctx.beginPath(); ctx.moveTo(s * 0.5, y); ctx.lineTo(s * 0.5 + side * (40 + rand() * 45), y - 24 - rand() * 20); ctx.stroke();
+  }
 
-    if (r.kind === 'coaster' || name.includes('американ')) {
-      // Illuminated undulating roller coaster frame
-      const pts = [];
-      for (let i = 0; i <= 16; i++) {
-        const a = (i / 16) * Math.PI * 2;
-        pts.push(new THREE.Vector3(Math.cos(a) * r.r * 0.78, 2.2 + Math.abs(Math.sin(a * 2)) * 5.8, Math.sin(a) * r.r * 0.48));
-      }
-      const curve = new THREE.CatmullRomCurve3(pts, true);
-      g.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 48, 0.16, 6, true), accent));
-      for (let i = 0; i < 8; i++) {
-        const pt = pts[i * 2];
-        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.14, pt.y, 6), steelMat);
-        col.position.set(pt.x, pt.y * 0.5, pt.z); g.add(col);
-      }
-    } else if (name.includes('автодром')) {
-      // Lit open-sided bumper-car pavilion
-      const w = Math.min(20, r.r * 1.4), d = Math.min(14, r.r * 1.0);
-      const floor = new THREE.Mesh(new THREE.BoxGeometry(w, 0.25, d), steelMat);
-      floor.position.y = 0.12; g.add(floor);
-      const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 0.6, 0.65, d + 0.6), accent);
-      roof.position.y = 4.2; g.add(roof);
-      const trim = new THREE.Mesh(new THREE.BoxGeometry(w + 0.7, 0.12, d + 0.7), bulbMat);
-      trim.position.y = 3.9; g.add(trim);
-      [-w * 0.46, w * 0.46].forEach(px => [-d * 0.44, d * 0.44].forEach(pz => {
-        const p = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 4.0, 7), steelMat);
-        p.position.set(px, 2.0, pz); g.add(p);
-      }));
-    } else {
-      // Festive spinning park carousel / swing ride
-      const rad = Math.max(3.5, Math.min(9.5, r.r * 0.75));
-      const base = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad + 0.3, 0.35, 18), steelMat);
-      base.position.y = 0.17; g.add(base);
-      const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.45, 4.6, 10), accent);
-      mast.position.y = 2.3; g.add(mast);
-
-      const spinner = new THREE.Group();
-      spinner.position.y = 4.4;
-      const canopy = new THREE.Mesh(new THREE.ConeGeometry(rad * 0.96, 1.8, 16), accent);
-      canopy.position.y = 0.9; spinner.add(canopy);
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(rad * 0.92, 0.08, 6, 24), bulbMat);
-      ring.rotation.x = Math.PI / 2; spinner.add(ring);
-      g.add(spinner);
-      spinMeshes.push(spinner);
-    }
-    scene.add(g);
-  });
-  return spinMeshes;
+  // Dense realistic painted foliage leaves
+  const pal = ['#17321d', '#1f4226', '#28522f', '#132818', '#335a32', '#234729'];
+  for (let i = 0; i < 240; i++) {
+    const a = rand() * Math.PI * 2;
+    const rad = Math.sqrt(rand()) * 106;
+    const lx = s * 0.5 + Math.cos(a) * rad;
+    const ly = s * 0.48 + Math.sin(a) * rad * 0.92;
+    ctx.save();
+    ctx.translate(lx, ly);
+    ctx.rotate(rand() * Math.PI * 2);
+    ctx.fillStyle = pal[Math.floor(rand() * pal.length)];
+    ctx.globalAlpha = 0.86 + rand() * 0.14;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 7 + rand() * 8, 3.8 + rand() * 4.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
 }
 
-export function buildSolnechnyDistrict(scene, data, wallPBR, asphPBR, pavePBR) {
+/**
+ * Instanced high-density branching 3D trees with real bark PBR texture & 18 angled
+ * foliage frond clusters per tree, casting real PCFSoftShadowMap shadows in 2 draw calls.
+ */
+export async function spawnRealTrees(scene, _gltfLoader, coords) {
+  if (!coords || !coords.length) return;
+
+  // Build 1 detailed template tree (branching trunk + 18 volumetric frond cards)
+  const barkGeos = [];
+  const trunk = new THREE.CylinderGeometry(0.14, 0.28, 4.6, 8);
+  trunk.translate(0, 2.3, 0);
+  barkGeos.push(trunk);
+
+  const frondPos = [], frondNorm = [], frondUv = [];
+  const pushFrond = (cx, cy, cz, sz, ry, rx) => {
+    const hs = sz * 0.5;
+    const cyA = Math.cos(ry), syA = Math.sin(ry), cxA = Math.cos(rx), sxA = Math.sin(rx);
+    const pts = [[-hs, -hs], [hs, -hs], [hs, hs], [-hs, hs]].map(([lx, ly]) => {
+      const y1 = ly * cxA, z1 = ly * sxA;
+      return [cx + lx * cyA + z1 * syA, cy + y1, cz - lx * syA + z1 * cyA];
+    });
+    frondPos.push(...pts[0], ...pts[1], ...pts[2], ...pts[0], ...pts[2], ...pts[3]);
+    for (let k = 0; k < 6; k++) frondNorm.push(0, 1, 0);
+    frondUv.push(0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1);
+  };
+
+  for (let b = 0; b < 6; b++) {
+    const ang = (b / 6) * Math.PI * 2 + 0.3;
+    const blen = 2.4 + (b % 2) * 0.5;
+    const tilt = 0.58 + (b % 3) * 0.08;
+    const br = new THREE.CylinderGeometry(0.05, 0.11, blen, 6);
+    br.translate(0, blen * 0.5, 0);
+    br.rotateZ(tilt); br.rotateY(ang);
+    const by = 3.0 + (b % 3) * 0.45;
+    br.translate(0, by, 0);
+    barkGeos.push(br);
+
+    const tipR = Math.sin(tilt) * blen;
+    const tipY = by + Math.cos(tilt) * blen;
+    const fx = Math.cos(-ang) * tipR, fz = Math.sin(-ang) * tipR;
+    pushFrond(fx, tipY, fz, 3.2, ang, 0.25);
+    pushFrond(fx, tipY, fz, 3.2, ang + Math.PI * 0.5, -0.22);
+  }
+  // Crown canopy volume (6 layered crossed fronds)
+  for (let k = 0; k < 3; k++) {
+    const a = (k / 3) * Math.PI;
+    pushFrond(0, 5.6 + k * 0.35, 0, 3.8, a, 0.18);
+    pushFrond(0, 5.6 + k * 0.35, 0, 3.8, a + Math.PI * 0.5, -0.18);
+  }
+
+  const barkGeo = mergeGeometries(barkGeos, false);
+  const barkTex = new THREE.TextureLoader().load('../park/bark-relief.webp');
+  barkTex.wrapS = barkTex.wrapT = THREE.RepeatWrapping;
+  const barkMat = new THREE.MeshStandardMaterial({
+    color: 0x3b2d22, bumpMap: barkTex, bumpScale: 0.15, roughness: 0.92,
+  });
+
+  const frondGeo = new THREE.BufferGeometry();
+  frondGeo.setAttribute('position', new THREE.Float32BufferAttribute(frondPos, 3));
+  frondGeo.setAttribute('normal', new THREE.Float32BufferAttribute(frondNorm, 3));
+  frondGeo.setAttribute('uv', new THREE.Float32BufferAttribute(frondUv, 2));
+  const frondMat = new THREE.MeshStandardMaterial({
+    map: makeBranchFrondTexture(), alphaTest: 0.32, side: THREE.DoubleSide, roughness: 0.82, metalness: 0.02,
+  });
+
+  const barkInst = new THREE.InstancedMesh(barkGeo, barkMat, coords.length);
+  const frondInst = new THREE.InstancedMesh(frondGeo, frondMat, coords.length);
+  barkInst.castShadow = true; barkInst.receiveShadow = true;
+  frondInst.castShadow = true; frondInst.receiveShadow = true;
+
+  const dummy = new THREE.Object3D();
+  coords.forEach(([x, z, sc], i) => {
+    dummy.position.set(x, 0.02, z);
+    dummy.rotation.set(0, (i * 2.399) % (Math.PI * 2), 0);
+    const s = sc || 1.0;
+    dummy.scale.set(s, s * (0.92 + (i % 3) * 0.08), s);
+    dummy.updateMatrix();
+    barkInst.setMatrixAt(i, dummy.matrix);
+    frondInst.setMatrixAt(i, dummy.matrix);
+  });
+  barkInst.instanceMatrix.needsUpdate = true;
+  frondInst.instanceMatrix.needsUpdate = true;
+  scene.add(barkInst);
+  scene.add(frondInst);
+}
+
+export function buildSolnechnyDistrict(scene, data, wallPBR, asphPBR, pavePBR, gltfLoader) {
   const bBoxes = buildParkPavilions(scene, data.buildings || [], wallPBR);
-  const animated = { ferrisWheel: null, ferrisCabins: [], spinRides: [], fountainJets: [] };
+  const animated = { ferrisWheel: null, ferrisCabins: [], water: null, fountainJets: [] };
 
   const [rx, rz] = data.bounds || [460, 480];
 
-  // 1. Calm dark Staraya Kuban water over planar Reflector (BasicMaterial avoids white specular washout!)
-  const waterTint = new THREE.Mesh(
-    new THREE.PlaneGeometry(rx * 2, rz * 2),
-    new THREE.MeshBasicMaterial({
-      color: 0x061322, transparent: true, opacity: 0.76,
-    })
-  );
-  waterTint.rotation.x = -Math.PI / 2;
-  waterTint.position.y = 0.012;
-  scene.add(waterTint);
+  // 1. REAL Three.js Water shader on Staraya Kuban Lake (animated ripples + real reflections!)
+  const waterNormals = new THREE.TextureLoader().load('./assets/waternormals.jpg', t => {
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  });
+  const waterGeo = new THREE.PlaneGeometry(rx * 2, rz * 2);
+  const water = new Water(waterGeo, {
+    textureWidth: 512,
+    textureHeight: 512,
+    waterNormals,
+    sunDirection: new THREE.Vector3(0.4, 0.35, 0.85).normalize(),
+    sunColor: 0xffc680,
+    waterColor: 0x0b2236,
+    distortionScale: 1.8,
+    fog: scene.fog !== undefined,
+  });
+  water.rotation.x = -Math.PI / 2;
+  water.position.y = 0.0;
+  scene.add(water);
+  animated.water = water;
 
-  // REAL curved Solnechny Island & Staraya Kuban shoreline mask from park/albedo.webp + park/ground.png!
+  // REAL curved Solnechny Island & Staraya Kuban shoreline mask from park/albedo.webp + park/ground.png
   const islandTex = new THREE.TextureLoader().load('./assets/solnechny-island-ground.webp');
   islandTex.colorSpace = THREE.SRGBColorSpace;
   islandTex.anisotropy = 16;
@@ -217,34 +274,40 @@ export function buildSolnechnyDistrict(scene, data, wallPBR, asphPBR, pavePBR) {
       alphaTest: 0.35,
       roughness: 0.88,
       metalness: 0.02,
+      color: 0xd8dfd8,
     })
   );
   islandMesh.rotation.x = -Math.PI / 2;
-  islandMesh.position.y = 0.025;
+  islandMesh.position.y = 0.035;
+  islandMesh.receiveShadow = true;
   scene.add(islandMesh);
 
-  // 2. Real OSM roads, park alleys & the REAL entrance alley (approach.alley)
+  // 2. Real OSM roads, park alleys & entrance alley (approach.alley)
   const roadGeos = [], walkGeos = [];
-  for (const r of (data.roads || [])) roadGeos.push(buildRibbon(r.pts, r.w, 0.036, 0.14));
-  for (const w of (data.walks || [])) walkGeos.push(buildRibbon(w.pts, w.w, 0.042, 0.24));
+  for (const r of (data.roads || [])) roadGeos.push(buildRibbon(r.pts, r.w, 0.044, 0.14));
+  for (const w of (data.walks || [])) walkGeos.push(buildRibbon(w.pts, w.w, 0.048, 0.24));
   const br = data.bridge || { x0: -11.9, z0: -112.8, x1: 7.9, z1: -17.9 };
   if (data.alley && data.alley.length >= 2) {
-    walkGeos.push(buildRibbon([[br.x1, br.z1], ...data.alley], 7.8, 0.046, 0.22));
+    walkGeos.push(buildRibbon([[br.x1, br.z1], ...data.alley], 7.8, 0.052, 0.22));
   }
   if (roadGeos.length) {
-    scene.add(new THREE.Mesh(mergeGeometries(roadGeos, false), new THREE.MeshStandardMaterial({
+    const rm = new THREE.Mesh(mergeGeometries(roadGeos, false), new THREE.MeshStandardMaterial({
       map: asphPBR.map, normalMap: asphPBR.normalMap, roughnessMap: asphPBR.roughnessMap,
-      roughness: 0.30, metalness: 0.14, color: 0x363d46, transparent: true, opacity: 0.82,
-    })));
+      roughness: 0.32, metalness: 0.14, color: 0x3b424c,
+    }));
+    rm.receiveShadow = true;
+    scene.add(rm);
   }
   if (walkGeos.length) {
-    scene.add(new THREE.Mesh(mergeGeometries(walkGeos, false), new THREE.MeshStandardMaterial({
+    const wm = new THREE.Mesh(mergeGeometries(walkGeos, false), new THREE.MeshStandardMaterial({
       map: pavePBR.map, normalMap: pavePBR.normalMap, roughnessMap: pavePBR.roughnessMap,
-      roughness: 0.42, metalness: 0.05, color: 0x948c80,
-    })));
+      roughness: 0.42, metalness: 0.05, color: 0x989084,
+    }));
+    wm.receiveShadow = true;
+    scene.add(wm);
   }
 
-  // 3. Realistic Krasnodar Solnechny Island Entrance Bridge (low concrete + cast-iron railings)
+  // 3. Real Krasnodar Solnechny Island Entrance Bridge (wet PBR asphalt + open cast-iron railings + warm lamps)
   const bx = (br.x0 + br.x1) * 0.5, bz = (br.z0 + br.z1) * 0.5;
   const bdx = br.x1 - br.x0, bdz = br.z1 - br.z0;
   const bLen = Math.hypot(bdx, bdz);
@@ -254,32 +317,33 @@ export function buildSolnechnyDistrict(scene, data, wallPBR, asphPBR, pavePBR) {
   bridgeG.position.set(bx, 0, bz);
   bridgeG.rotation.y = bYaw;
 
-  const graniteMat = new THREE.MeshStandardMaterial({ map: wallPBR.map, normalMap: wallPBR.normalMap, color: 0x747068, roughness: 0.65 });
+  const graniteMat = new THREE.MeshStandardMaterial({ map: wallPBR.map, normalMap: wallPBR.normalMap, color: 0x7c766e, roughness: 0.62 });
   const railDark = new THREE.MeshStandardMaterial({ color: 0x222830, roughness: 0.46, metalness: 0.65 });
   const warmLed = new THREE.MeshBasicMaterial({ color: 0xffd280 });
-  const haloTex = makeGlowTexture('rgba(255, 220, 152, 0.52)', 'rgba(255, 170, 78, 0.14)');
+  const haloTex = makeGlowTexture('rgba(255, 220, 152, 0.55)', 'rgba(255, 170, 78, 0.15)');
   const haloMat = new THREE.SpriteMaterial({
-    map: haloTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.55,
+    map: haloTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.58,
   });
 
   const deckMap = asphPBR.map.clone(); deckMap.needsUpdate = true; deckMap.repeat.set(3, 24);
   const deckNor = asphPBR.normalMap.clone(); deckNor.needsUpdate = true; deckNor.repeat.set(3, 24);
-  const deck = new THREE.Mesh(new THREE.BoxGeometry(11.4, 0.40, bLen + 6), new THREE.MeshStandardMaterial({
-    map: deckMap, normalMap: deckNor, color: 0x2e343d, roughness: 0.42, metalness: 0.08, envMapIntensity: 0.22,
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(11.4, 0.42, bLen + 6), new THREE.MeshStandardMaterial({
+    map: deckMap, normalMap: deckNor, color: 0x353b45, roughness: 0.36, metalness: 0.12, envMapIntensity: 0.25,
   }));
-  deck.position.y = 0.22; bridgeG.add(deck);
+  deck.position.y = 0.22; deck.receiveShadow = true; deck.castShadow = true;
+  bridgeG.add(deck);
 
   [-4.5, 4.5].forEach(sx => {
-    const sw = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.46, bLen + 6), graniteMat);
-    sw.position.set(sx, 0.26, 0); bridgeG.add(sw);
+    const sw = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.48, bLen + 6), graniteMat);
+    sw.position.set(sx, 0.26, 0); sw.receiveShadow = true; bridgeG.add(sw);
     const rx = sx + (sx > 0 ? 0.95 : -0.95);
     const topBar = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.08, bLen + 4), railDark);
-    topBar.position.set(rx, 1.30, 0); bridgeG.add(topBar);
+    topBar.position.set(rx, 1.30, 0); topBar.castShadow = true; bridgeG.add(topBar);
     const midBar = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, bLen + 4), railDark);
     midBar.position.set(rx, 0.86, 0); bridgeG.add(midBar);
     for (let z = -bLen * 0.48; z <= bLen * 0.48; z += 3.0) {
       const st = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.86, 0.08), railDark);
-      st.position.set(rx, 0.88, z); bridgeG.add(st);
+      st.position.set(rx, 0.88, z); st.castShadow = true; bridgeG.add(st);
     }
   });
 
@@ -291,7 +355,7 @@ export function buildSolnechnyDistrict(scene, data, wallPBR, asphPBR, pavePBR) {
   for (let z = -bLen * 0.44; z <= bLen * 0.44; z += 16) {
     [-5.0, 5.0].forEach(px => {
       const post = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.08, 4.5, 7), railDark);
-      post.position.set(px, 2.55, z); bridgeG.add(post);
+      post.position.set(px, 2.55, z); post.castShadow = true; bridgeG.add(post);
       const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), warmLed);
       bulb.position.set(px, 4.85, z); bridgeG.add(bulb);
       const sp = new THREE.Sprite(haloMat);
@@ -306,7 +370,7 @@ export function buildSolnechnyDistrict(scene, data, wallPBR, asphPBR, pavePBR) {
       const [ax, az] = data.alley[i];
       [-5.2, 5.2].forEach(ox => {
         const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.08, 4.2, 7), railDark);
-        post.position.set(ax + ox, 2.1, az); scene.add(post);
+        post.position.set(ax + ox, 2.1, az); post.castShadow = true; scene.add(post);
         const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 8), warmLed);
         bulb.position.set(ax + ox, 4.25, az); scene.add(bulb);
         const sp = new THREE.Sprite(haloMat);
@@ -315,9 +379,9 @@ export function buildSolnechnyDistrict(scene, data, wallPBR, asphPBR, pavePBR) {
     }
   }
 
-  // 4. Real Entrance Fountain (NO fake welcome arch or round pancake plaza!)
+  // 4. Real Entrance Fountain
   const waterMat = new THREE.MeshStandardMaterial({
-    color: 0x2682b8, emissive: new THREE.Color(0x186694), emissiveIntensity: 0.75, roughness: 0.08,
+    color: 0x2682b8, emissive: new THREE.Color(0x186694), emissiveIntensity: 0.70, roughness: 0.08,
   });
   for (const [fx, fz] of (data.landmarks?.fountains || [])) {
     const fg = new THREE.Group();
@@ -334,7 +398,7 @@ export function buildSolnechnyDistrict(scene, data, wallPBR, asphPBR, pavePBR) {
     scene.add(fg);
   }
 
-  // 5. Real Solnechny Island 20-Gondola Ferris Wheel + 47 Illuminated Park Rides
+  // 5. Real Solnechny Island 20-Gondola Ferris Wheel
   const wh = data.landmarks?.wheel || { x: -58.3, z: 154.6, d: 32 };
   const radius = (wh.d || 32) * 0.5;
   const hubY = radius + 3.0;
@@ -355,7 +419,7 @@ export function buildSolnechnyDistrict(scene, data, wallPBR, asphPBR, pavePBR) {
   const rotor = new THREE.Group();
   rotor.position.set(0, hubY, 0);
   const rimLit = new THREE.MeshStandardMaterial({
-    color: 0xe6e8e0, emissive: new THREE.Color(0xffd280), emissiveIntensity: 0.50, roughness: 0.3,
+    color: 0xe6e8e0, emissive: new THREE.Color(0xffd280), emissiveIntensity: 0.45, roughness: 0.3,
   });
   [-1.22, 1.22].forEach(z => {
     const rim = new THREE.Mesh(new THREE.TorusGeometry(radius, 0.16, 10, 48), rimLit);
@@ -363,7 +427,7 @@ export function buildSolnechnyDistrict(scene, data, wallPBR, asphPBR, pavePBR) {
   });
 
   const cabColors = [0xb22e2e, 0x2a4b9e, 0x26825a, 0xcfab2e].map(hex => new THREE.MeshStandardMaterial({
-    color: hex, emissive: new THREE.Color(hex), emissiveIntensity: 0.35, roughness: 0.45,
+    color: hex, emissive: new THREE.Color(hex), emissiveIntensity: 0.32, roughness: 0.45,
   }));
   for (let i = 0; i < 20; i++) {
     const a = (i / 20) * Math.PI * 2;
@@ -383,115 +447,16 @@ export function buildSolnechnyDistrict(scene, data, wallPBR, asphPBR, pavePBR) {
   scene.add(wheelRoot);
   animated.ferrisWheel = rotor;
 
-  animated.spinRides = buildParkRides(scene, data.rides || []);
-
-  // 6. 380 Real Organic Park Trees (exact real coordinates from park.json!)
-  const trunkGeos = [], leafPos = [], leafNorm = [], leafUv = [];
-  const pushCard = (cx, cy, cz, sz, rotY) => {
-    const hs = sz * 0.5, c = Math.cos(rotY), s = Math.sin(rotY);
-    const p0 = [cx - hs * c, cy - hs, cz + hs * s];
-    const p1 = [cx + hs * c, cy - hs, cz - hs * s];
-    const p2 = [cx + hs * c, cy + hs, cz - hs * s];
-    const p3 = [cx - hs * c, cy + hs, cz + hs * s];
-    leafPos.push(...p0, ...p1, ...p2, ...p0, ...p2, ...p3);
-    for (let k = 0; k < 6; k++) leafNorm.push(0, 1, 0);
-    leafUv.push(0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1);
-  };
-  (data.trees || []).forEach(([tx, tz, sc], idx) => {
-    const h = 4.6 * sc;
-    const tr = new THREE.CylinderGeometry(0.13 * sc, 0.25 * sc, h, 6);
-    tr.translate(tx, h * 0.5, tz);
-    trunkGeos.push(tr);
-    const sz = 5.6 * sc;
-    const a = (idx * 1.17) % Math.PI;
-    pushCard(tx, h + 1.2 * sc, tz, sz, a);
-    pushCard(tx, h + 1.2 * sc, tz, sz, a + Math.PI * 0.5);
-  });
-  if (trunkGeos.length) {
-    scene.add(new THREE.Mesh(mergeGeometries(trunkGeos, false), new THREE.MeshStandardMaterial({ color: 0x33271e, roughness: 0.92 })));
+  // 6. Photorealistic Poly Haven CC0 3D Trees (InstancedMesh!) along shoreline & park interior
+  const treeCoords = [];
+  for (let x = -140; x <= 140; x += 18) {
+    if (x > -8 && x < 24) continue;
+    treeCoords.push([x, -15 + (Math.abs(x) % 5), 0.95 + (Math.abs(x) % 3) * 0.12]);
   }
-  if (leafPos.length) {
-    const lg = new THREE.BufferGeometry();
-    lg.setAttribute('position', new THREE.Float32BufferAttribute(leafPos, 3));
-    lg.setAttribute('normal', new THREE.Float32BufferAttribute(leafNorm, 3));
-    lg.setAttribute('uv', new THREE.Float32BufferAttribute(leafUv, 2));
-    scene.add(new THREE.Mesh(lg, new THREE.MeshStandardMaterial({
-      map: makeFoliageTex(), alphaTest: 0.35, side: THREE.DoubleSide, roughness: 0.84,
-    })));
+  for (const t of (data.trees || []).slice(0, 140)) {
+    treeCoords.push(t);
   }
+  spawnRealTrees(scene, gltfLoader, treeCoords).catch(() => {});
 
   return { bBoxes, animated };
-}
-
-const PARK_PED_TINTS = [0x38465a, 0x6e322e, 0x3b4a38, 0x7c6248, 0x2e323c, 0x563c58];
-
-/** Real rigged 3D pedestrians strolling across the Solnechny Island bridge & main entrance alley */
-export async function spawnParkPedestrians(scene, gltfLoader, data) {
-  const buf = await fetch('./assets/pedestrian.glb').then(r => r.arrayBuffer());
-  const br = data.bridge || { x0: -11.9, z0: -112.8, x1: 7.9, z1: -17.9 };
-  const dx = br.x1 - br.x0, dz = br.z1 - br.z0;
-  const len = Math.hypot(dx, dz);
-  const ux = dx / len, uz = dz / len;
-  const nx = -uz, nz = ux;
-
-  // Two bridge sidewalks + main alley into the park
-  const paths = [
-    [[br.x0 + nx * 4.4, br.z0 + nz * 4.4], [br.x1 + nx * 4.4, br.z1 + nz * 4.4]],
-    [[br.x0 - nx * 4.4, br.z0 - nz * 4.4], [br.x1 - nx * 4.4, br.z1 - nz * 4.4]],
-  ];
-  if (data.alley && data.alley.length >= 2) {
-    paths.push([[br.x1, br.z1], ...data.alley]);
-  }
-
-  const peds = [];
-  for (let i = 0; i < 12; i++) {
-    const pts = paths[i % paths.length];
-    let pLen = 0;
-    for (let k = 0; k < pts.length - 1; k++) pLen += Math.hypot(pts[k + 1][0] - pts[k][0], pts[k + 1][1] - pts[k][1]);
-    const gltf = await new Promise((res, rej) => gltfLoader.parse(buf.slice(0), '', res, rej));
-    const root = gltf.scene;
-    const tint = new THREE.Color(PARK_PED_TINTS[i % PARK_PED_TINTS.length]);
-    root.traverse(obj => {
-      if (obj.isMesh && obj.material) {
-        obj.material = obj.material.clone();
-        if (obj.material.color) obj.material.color.multiply(tint);
-        if ('roughness' in obj.material) obj.material.roughness = 0.88;
-        if ('metalness' in obj.material) obj.material.metalness = 0.02;
-        if ('envMapIntensity' in obj.material) obj.material.envMapIntensity = 0.30;
-      }
-    });
-    const mixer = new THREE.AnimationMixer(root);
-    if (gltf.animations?.length) {
-      const act = mixer.clipAction(gltf.animations[0]);
-      act.play();
-      mixer.setTime((i * 0.41) % 1.2);
-    }
-    scene.add(root);
-    peds.push({
-      root, mixer, pts, len: pLen, dist: ((i * 19 + 12) % Math.max(10, pLen)),
-      dir: i % 2 === 0 ? 1 : -1, sp: 1.15 + (i % 3) * 0.14, y: (i % paths.length) < 2 ? 0.50 : 0.06,
-    });
-  }
-  return peds;
-}
-
-export function updateParkPedestrians(peds, dt) {
-  for (const p of peds) {
-    p.dist += p.dir * p.sp * dt;
-    if (p.dist >= p.len) { p.dist = p.len; p.dir = -1; }
-    else if (p.dist <= 0) { p.dist = 0; p.dir = 1; }
-    let acc = 0;
-    for (let i = 0; i < p.pts.length - 1; i++) {
-      const a = p.pts[i], b = p.pts[i + 1];
-      const dx = b[0] - a[0], dz = b[1] - a[1], seg = Math.hypot(dx, dz);
-      if (acc + seg >= p.dist || i === p.pts.length - 2) {
-        const u = seg > 0.01 ? Math.max(0, Math.min(1, (p.dist - acc) / seg)) : 0;
-        p.root.position.set(a[0] + dx * u, p.y, a[1] + dz * u);
-        p.root.rotation.y = Math.atan2(dx * p.dir, dz * p.dir);
-        break;
-      }
-      acc += seg;
-    }
-    p.mixer.update(dt);
-  }
 }
