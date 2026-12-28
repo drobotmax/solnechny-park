@@ -4,6 +4,8 @@
 import json
 import math
 from pathlib import Path
+from PIL import Image
+import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
 PARK_DIR = ROOT / "park"
@@ -95,41 +97,86 @@ def main():
         elif k == "pier":
             landmarks.setdefault("piers", []).append(at)
 
-    # 4. Well-spaced real park trees (grid-thinned from 16,250 trees to ~320 lush organic trees)
+    # 4. Real amusement rides from park.json inside our box
+    rides = []
+    for r in pj.get("rides", []):
+        pts = [shift(p) for p in r.get("pts", [])]
+        if len(pts) < 3 or not in_box(pts):
+            continue
+        cx_r = round(sum(p[0] for p in pts) / len(pts), 2)
+        cz_r = round(sum(p[1] for p in pts) / len(pts), 2)
+        rad = round(max(math.hypot(p[0] - cx_r, p[1] - cz_r) for p in pts), 2)
+        rides.append({
+            "x": cx_r, "z": cz_r, "r": max(3.5, min(22.0, rad)),
+            "name": r.get("name", ""), "kind": r.get("kind", "ride"), "pts": pts,
+        })
+
+    # Real entrance alley from park.json
+    alley = [shift(p) for p in pj.get("approach", {}).get("alley", [])]
+
+    # 5. Bake exact curved island shoreline & terrain texture from park/albedo.webp + park/ground.png
+    x0, z0, mpp = pj["x0"], pj["z0"], pj["mpp"]
+    gw, gh = pj["w"], pj["h"]
+    g_img = np.array(Image.open(PARK_DIR / "ground.png"))
+    a_img = Image.open(PARK_DIR / "albedo.webp").convert("RGB").resize((gw, gh), Image.BILINEAR)
+    a_arr = np.array(a_img)
+
+    # World bounds of our exported Solnechny box in park coords:
+    # x in [CX - RX, CX + RX], z in [CZ - RZ, CZ + RZ]
+    out_sz = 1024
+    xs = np.linspace(CX - RX, CX + RX, out_sz)
+    zs = np.linspace(CZ - RZ, CZ + RZ, out_sz)
+    ix = np.clip(((xs - x0) / mpp).astype(np.int32), 0, gw - 1)
+    iz = np.clip(((zs - z0) / mpp).astype(np.int32), 0, gh - 1)
+    gx, gz = np.meshgrid(ix, iz)
+
+    rgb = a_arr[gz, gx].copy()
+    cats = g_img[gz, gx] & 31
+    # Category 4 is Staraya Kuban water -> alpha=0 so planar Reflector shows real curved water!
+    alpha = np.where(cats == 4, 0, 255).astype(np.uint8)
+    # Slightly darken albedo for natural night-time lighting harmony
+    rgb = (rgb.astype(np.float32) * 0.58).clip(0, 255).astype(np.uint8)
+    rgba = np.dstack([rgb, alpha])
+    ground_out = ROOT / "krasnaya3d/assets/solnechny-island-ground.webp"
+    Image.fromarray(rgba, "RGBA").save(ground_out, "WEBP", quality=82)
+
+    # 6. Well-spaced real park trees (grid-thinned from 16,250 trees to ~360 lush organic trees)
     trees = []
     cells = set()
     for t in pj.get("trees", []):
         tx, tz = round(t[0] - CX, 1), round(t[1] - CZ, 1)
-        if abs(tx) > 360 or abs(tz) > 380:
+        if abs(tx) > 380 or abs(tz) > 400:
             continue
-        # Keep the main bridge corridor & entrance plaza clear
-        if -26 <= tx <= 28 and -135 <= tz <= 18:
+        # Keep the main bridge corridor clear
+        if -22 <= tx <= 22 and -125 <= tz <= -12:
             continue
-        key = (int(tx // 14), int(tz // 14))
+        key = (int(tx // 13), int(tz // 13))
         if key in cells:
             continue
         cells.add(key)
         scale = round(max(0.85, min(1.45, float(t[2]) / 14.0)), 2)
         trees.append([tx, tz, scale])
-        if len(trees) >= 340:
+        if len(trees) >= 380:
             break
 
     payload = {
         "name": "Парк «Солнечный остров»",
-        "start": {"x": -4.0, "z": -100.0, "yaw": 3.35},
+        "bounds": [RX, RZ],
+        "start": {"x": -9.8, "z": -104.0, "yaw": 3.347},
         "bridge": {"x0": -11.9, "z0": -112.8, "x1": 7.9, "z1": -17.9},
+        "alley": alley,
         "landmarks": landmarks,
+        "rides": rides,
         "buildings": buildings,
         "roads": roads,
         "walks": walks,
         "bridges": bridges,
-        "waters": waters,
         "trees": trees,
     }
     OUT_PATH.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")))
     print(
-        f"Exported {OUT_PATH.name}: {len(buildings)} buildings, {len(roads)} roads, "
-        f"{len(walks)} walks, {len(waters)} water polys, {len(trees)} trees -> {OUT_PATH.stat().st_size // 1024} KB"
+        f"Exported {OUT_PATH.name} ({OUT_PATH.stat().st_size // 1024} KB) + {ground_out.name} ({ground_out.stat().st_size // 1024} KB): "
+        f"{len(buildings)} buildings, {len(rides)} rides, {len(alley)} alley pts, {len(trees)} trees"
     )
 
 

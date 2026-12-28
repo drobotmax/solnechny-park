@@ -16,7 +16,7 @@ import { buildBoulevardAndArch } from './boulevard.js';
 import { spawnCityTraffic, spawnParkedCars, samplePolylineOffset } from './vehicles.js';
 import { buildBoulevardTreesAndBenches, spawnGlbPedestrians, updateGlbPedestrians } from './living-street.js';
 import { buildNightSkyDome, buildLampHalos, buildStreetMicroDetails } from './atmosphere.js';
-import { buildSolnechnyDistrict } from './solnechny-district.js';
+import { buildSolnechnyDistrict, spawnParkPedestrians, updateParkPedestrians } from './solnechny-district.js';
 
 const params = new URLSearchParams(location.search);
 const DISTRICT = params.get('district') === 'solnechny' ? 'solnechny' : 'krasnaya';
@@ -44,7 +44,7 @@ const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerH
 
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.36, 0.44, 0.85);
+const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), IS_PARK ? 0.22 : 0.36, 0.44, 0.88);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
 
@@ -120,7 +120,7 @@ const reflector = new Reflector(new THREE.PlaneGeometry(960, 1780), {
   clipBias: 0.004,
   textureWidth: Math.min(window.innerWidth, 1024),
   textureHeight: Math.min(window.innerHeight, 1024),
-  color: 0x5c6a80,
+  color: IS_PARK ? 0x1a2838 : 0x5c6a80,
 });
 reflector.rotation.x = -Math.PI / 2;
 reflector.position.y = 0.0;
@@ -202,7 +202,7 @@ scene.add(new THREE.Points(sprayGeo, new THREE.PointsMaterial({ color: 0xd0dce8,
 
 const followLamps = [];
 for (let i = 0; i < 6; i++) {
-  const pl = new THREE.PointLight(0xffb454, 24, 34, 1.6);
+  const pl = new THREE.PointLight(0xffb454, IS_PARK ? 6 : 24, 34, 1.6);
   pl.position.set(0, 7.6, 0);
   scene.add(pl);
   followLamps.push(pl);
@@ -255,8 +255,9 @@ function buildBusStop(x, z, yaw) {
 
 let osmData = null;
 const hero = new THREE.Group();
+// On Solnechny Island: car is parked before the bridge (Tramvaynaya), player starts on foot strolling across the bridge!
 const START_POS = IS_PARK
-  ? { x: -8.8, z: -98.0, yaw: 3.347 }
+  ? { x: -14.2, z: -120.0, yaw: 3.347 }
   : { x: 18.0, z: 36.0, yaw: -0.23 };
 hero.position.set(START_POS.x, 0, START_POS.z);
 hero.rotation.y = START_POS.yaw;
@@ -264,11 +265,19 @@ scene.add(hero);
 let heroWheels = [], heroFrontWheels = [];
 let traffic = [];
 let pedestrians = [];
+let parkPeds = [];
 let bBoxes = [];
 let ferrisRotor = null;
 let ferrisCabins = [];
-let onFoot = false;
-const walker = { x: START_POS.x, z: START_POS.z, yaw: START_POS.yaw };
+let spinRides = [];
+let onFoot = IS_PARK;
+const walker = IS_PARK
+  ? { x: -8.6, z: -98.0, yaw: 3.347 }
+  : { x: START_POS.x, z: START_POS.z, yaw: START_POS.yaw };
+if (IS_PARK) {
+  const btn = document.getElementById('modeBtn');
+  if (btn) btn.textContent = 'E · В машину';
+}
 
 function makeCarInstance(template, bodyHex, isHero) {
   const car = template.clone(true);
@@ -332,6 +341,8 @@ Promise.all([
     fountainJets = res.animated.fountainJets;
     ferrisRotor = res.animated.ferrisWheel;
     ferrisCabins = res.animated.ferrisCabins || [];
+    spinRides = res.animated.spinRides || [];
+    spawnParkPedestrians(scene, gltfLoader, osm).then(list => { parkPeds = list; }).catch(() => {});
   } else {
     // 1. Detailed REAL OSM buildings + real Krasnaya storefronts & retail bays
     bBoxes = buildDistrictBuildings(scene, osm.buildings, wallPBR);
@@ -533,6 +544,7 @@ function animate() {
     ferrisRotor.rotation.z += dt * 0.14;
     for (const c of ferrisCabins) c.rotation.z = -ferrisRotor.rotation.z;
   }
+  for (const sr of spinRides) sr.rotation.y += dt * 0.55;
 
   let fx = -Math.sin(hero.rotation.y), fz = -Math.cos(hero.rotation.y);
   let activeX = hero.position.x, activeZ = hero.position.z, activeYaw = hero.rotation.y;
@@ -589,6 +601,7 @@ function animate() {
     for (const w of tr.wheels) w.rotation.x -= tr.speed * dt * 2.8;
   }
   updateGlbPedestrians(pedestrians, dt);
+  updateParkPedestrians(parkPeds, dt);
 
   if (osmData && streetAcc > 0.4) {
     streetAcc = 0;
@@ -627,8 +640,9 @@ function animate() {
   if (onFoot) {
     const cyaw = activeYaw + camOrbit;
     const bob = Math.abs(speed) > 0.2 ? Math.sin(t * 9) * 0.05 : 0;
-    camera.position.set(activeX, 1.72 + bob, activeZ);
-    camera.lookAt(activeX - Math.sin(cyaw) * 14, 1.62, activeZ - Math.cos(cyaw) * 14);
+    const baseEye = (IS_PARK && activeZ > -115 && activeZ < -16 && Math.abs(activeX) < 16) ? 2.15 : 1.72;
+    camera.position.set(activeX, baseEye + bob, activeZ);
+    camera.lookAt(activeX - Math.sin(cyaw) * 14, baseEye - 0.10, activeZ - Math.cos(cyaw) * 14);
   } else {
     const dist = 6.2;
     const cyaw = activeYaw + camOrbit;

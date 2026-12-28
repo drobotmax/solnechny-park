@@ -2,21 +2,6 @@ import * as THREE from './vendor/three-bundle.js';
 import { mergeGeometries } from './vendor/three-bundle.js';
 import { makeGlowTexture } from './atmosphere.js';
 
-function makeParkSignTex(text) {
-  const w = 512, h = 112;
-  const c = document.createElement('canvas'); c.width = w; c.height = h;
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = '#142622'; ctx.fillRect(0, 0, w, h);
-  ctx.strokeStyle = '#d8b46c'; ctx.lineWidth = 5; ctx.strokeRect(5, 5, w - 10, h - 10);
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.font = '700 38px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
-  ctx.fillStyle = '#f8eed6';
-  ctx.fillText(text, w / 2, h / 2);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-
 function makeFoliageTex() {
   const s = 256;
   const c = document.createElement('canvas'); c.width = s; c.height = s;
@@ -45,20 +30,18 @@ function makeParkPavilionTex() {
   const em = document.createElement('canvas'); em.width = w; em.height = h;
   const ectx = em.getContext('2d');
 
-  // Quiet natural park wood/stucco walls instead of bright city retail walls
-  ctx.fillStyle = '#4a4339'; ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = '#474036'; ctx.fillRect(0, 0, w, h);
   ectx.fillStyle = '#000000'; ectx.fillRect(0, 0, w, h);
-  ctx.fillStyle = '#38322a'; ctx.fillRect(0, h - 42, w, 42);
+  ctx.fillStyle = '#342e27'; ctx.fillRect(0, h - 42, w, 42);
 
-  // Small cozy warm cafe windows (low brightness, natural night park mood)
   for (let c = 0; c < 3; c++) {
     const x = 18 + c * 80;
-    ctx.fillStyle = '#241f1a'; ctx.fillRect(x - 4, 88, 56, 76);
+    ctx.fillStyle = '#221d18'; ctx.fillRect(x - 4, 92, 54, 72);
     if (c !== 1) {
-      ctx.fillStyle = '#8c6b42'; ctx.fillRect(x, 92, 48, 68);
-      ectx.fillStyle = '#7a5426'; ectx.fillRect(x, 92, 48, 68);
+      ctx.fillStyle = '#84643c'; ctx.fillRect(x, 96, 46, 64);
+      ectx.fillStyle = '#6c481e'; ectx.fillRect(x, 96, 46, 64);
     } else {
-      ctx.fillStyle = '#182028'; ctx.fillRect(x, 92, 48, 68);
+      ctx.fillStyle = '#182028'; ctx.fillRect(x, 96, 46, 64);
     }
   }
   const map = new THREE.CanvasTexture(col); map.wrapS = map.wrapT = THREE.RepeatWrapping; map.colorSpace = THREE.SRGBColorSpace;
@@ -109,12 +92,12 @@ function buildParkPavilions(scene, buildings, wallPBR) {
   if (wallGeos.length) {
     const tex = makeParkPavilionTex();
     scene.add(new THREE.Mesh(mergeGeometries(wallGeos, false), new THREE.MeshStandardMaterial({
-      map: tex.map, normalMap: wallPBR.normalMap, roughness: 0.78, metalness: 0.04,
-      emissiveMap: tex.emMap, emissive: new THREE.Color(0xffb458), emissiveIntensity: 0.65,
+      map: tex.map, normalMap: wallPBR.normalMap, roughness: 0.80, metalness: 0.04,
+      emissiveMap: tex.emMap, emissive: new THREE.Color(0xffb458), emissiveIntensity: 0.55,
     })));
   }
   if (roofGeos.length) {
-    scene.add(new THREE.Mesh(mergeGeometries(roofGeos, false), new THREE.MeshStandardMaterial({ color: 0x262a28, roughness: 0.85 })));
+    scene.add(new THREE.Mesh(mergeGeometries(roofGeos, false), new THREE.MeshStandardMaterial({ color: 0x242826, roughness: 0.88 })));
   }
   return bBoxes;
 }
@@ -142,56 +125,126 @@ function buildRibbon(pts, width, y, uvScale = 0.14) {
   return g;
 }
 
+function buildParkRides(scene, rides = []) {
+  const spinMeshes = [];
+  const steelMat = new THREE.MeshStandardMaterial({ color: 0xc2c8d0, roughness: 0.38, metalness: 0.62 });
+  const accentMats = [0xd64838, 0x3268b8, 0xdba632, 0x2e8c68, 0x9c48a8].map(hex =>
+    new THREE.MeshStandardMaterial({ color: hex, emissive: new THREE.Color(hex), emissiveIntensity: 0.42, roughness: 0.42 })
+  );
+  const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffe09a });
+
+  rides.forEach((r, idx) => {
+    const name = (r.name || '').toLowerCase();
+    const g = new THREE.Group();
+    g.position.set(r.x, 0.04, r.z);
+    const accent = accentMats[idx % accentMats.length];
+
+    if (r.kind === 'coaster' || name.includes('американ')) {
+      // Illuminated undulating roller coaster frame
+      const pts = [];
+      for (let i = 0; i <= 16; i++) {
+        const a = (i / 16) * Math.PI * 2;
+        pts.push(new THREE.Vector3(Math.cos(a) * r.r * 0.78, 2.2 + Math.abs(Math.sin(a * 2)) * 5.8, Math.sin(a) * r.r * 0.48));
+      }
+      const curve = new THREE.CatmullRomCurve3(pts, true);
+      g.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 48, 0.16, 6, true), accent));
+      for (let i = 0; i < 8; i++) {
+        const pt = pts[i * 2];
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.14, pt.y, 6), steelMat);
+        col.position.set(pt.x, pt.y * 0.5, pt.z); g.add(col);
+      }
+    } else if (name.includes('автодром')) {
+      // Lit open-sided bumper-car pavilion
+      const w = Math.min(20, r.r * 1.4), d = Math.min(14, r.r * 1.0);
+      const floor = new THREE.Mesh(new THREE.BoxGeometry(w, 0.25, d), steelMat);
+      floor.position.y = 0.12; g.add(floor);
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 0.6, 0.65, d + 0.6), accent);
+      roof.position.y = 4.2; g.add(roof);
+      const trim = new THREE.Mesh(new THREE.BoxGeometry(w + 0.7, 0.12, d + 0.7), bulbMat);
+      trim.position.y = 3.9; g.add(trim);
+      [-w * 0.46, w * 0.46].forEach(px => [-d * 0.44, d * 0.44].forEach(pz => {
+        const p = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 4.0, 7), steelMat);
+        p.position.set(px, 2.0, pz); g.add(p);
+      }));
+    } else {
+      // Festive spinning park carousel / swing ride
+      const rad = Math.max(3.5, Math.min(9.5, r.r * 0.75));
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad + 0.3, 0.35, 18), steelMat);
+      base.position.y = 0.17; g.add(base);
+      const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.45, 4.6, 10), accent);
+      mast.position.y = 2.3; g.add(mast);
+
+      const spinner = new THREE.Group();
+      spinner.position.y = 4.4;
+      const canopy = new THREE.Mesh(new THREE.ConeGeometry(rad * 0.96, 1.8, 16), accent);
+      canopy.position.y = 0.9; spinner.add(canopy);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(rad * 0.92, 0.08, 6, 24), bulbMat);
+      ring.rotation.x = Math.PI / 2; spinner.add(ring);
+      g.add(spinner);
+      spinMeshes.push(spinner);
+    }
+    scene.add(g);
+  });
+  return spinMeshes;
+}
+
 export function buildSolnechnyDistrict(scene, data, wallPBR, asphPBR, pavePBR) {
   const bBoxes = buildParkPavilions(scene, data.buildings || [], wallPBR);
-  const animated = { ferrisWheel: null, ferrisCabins: [], fountainJets: [] };
+  const animated = { ferrisWheel: null, ferrisCabins: [], spinRides: [], fountainJets: [] };
 
-  // 1. Calm Staraya Kuban Lake channel (z = -106 .. -24) with real night reflections
-  const waterOverlay = new THREE.Mesh(
-    new THREE.PlaneGeometry(920, 86),
-    new THREE.MeshStandardMaterial({
-      color: 0x0a1c2e, roughness: 0.10, metalness: 0.30, transparent: true, opacity: 0.68,
+  const [rx, rz] = data.bounds || [460, 480];
+
+  // 1. Calm dark Staraya Kuban water over planar Reflector (BasicMaterial avoids white specular washout!)
+  const waterTint = new THREE.Mesh(
+    new THREE.PlaneGeometry(rx * 2, rz * 2),
+    new THREE.MeshBasicMaterial({
+      color: 0x061322, transparent: true, opacity: 0.76,
     })
   );
-  waterOverlay.rotation.x = -Math.PI / 2;
-  waterOverlay.position.set(0, 0.015, -65);
-  scene.add(waterOverlay);
+  waterTint.rotation.x = -Math.PI / 2;
+  waterTint.position.y = 0.012;
+  scene.add(waterTint);
 
-  // Lush dark-emerald island & north bank ground
-  const grassMat = new THREE.MeshStandardMaterial({ color: 0x15271a, roughness: 0.92, metalness: 0.02 });
-  const northBank = new THREE.Mesh(new THREE.PlaneGeometry(920, 420), grassMat);
-  northBank.rotation.x = -Math.PI / 2; northBank.position.set(0, 0.022, -318); scene.add(northBank);
-  const islandGround = new THREE.Mesh(new THREE.PlaneGeometry(920, 560), grassMat);
-  islandGround.rotation.x = -Math.PI / 2; islandGround.position.set(0, 0.022, 258); scene.add(islandGround);
+  // REAL curved Solnechny Island & Staraya Kuban shoreline mask from park/albedo.webp + park/ground.png!
+  const islandTex = new THREE.TextureLoader().load('./assets/solnechny-island-ground.webp');
+  islandTex.colorSpace = THREE.SRGBColorSpace;
+  islandTex.anisotropy = 16;
+  const islandMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(rx * 2, rz * 2),
+    new THREE.MeshStandardMaterial({
+      map: islandTex,
+      transparent: true,
+      alphaTest: 0.35,
+      roughness: 0.88,
+      metalness: 0.02,
+    })
+  );
+  islandMesh.rotation.x = -Math.PI / 2;
+  islandMesh.position.y = 0.025;
+  scene.add(islandMesh);
 
-  // Sloped stone/earth riverbanks
-  const graniteMat = new THREE.MeshStandardMaterial({
-    map: wallPBR.map, normalMap: wallPBR.normalMap, color: 0x7c7870, roughness: 0.62,
-  });
-  [-108, -22].forEach(z => {
-    const emb = new THREE.Mesh(new THREE.BoxGeometry(920, 0.38, 1.4), graniteMat);
-    emb.position.set(0, 0.14, z); scene.add(emb);
-  });
-
-  // 2. Real OSM roads & paved park alleys
+  // 2. Real OSM roads, park alleys & the REAL entrance alley (approach.alley)
   const roadGeos = [], walkGeos = [];
   for (const r of (data.roads || [])) roadGeos.push(buildRibbon(r.pts, r.w, 0.036, 0.14));
-  for (const w of (data.walks || [])) walkGeos.push(buildRibbon(w.pts, w.w, 0.040, 0.24));
+  for (const w of (data.walks || [])) walkGeos.push(buildRibbon(w.pts, w.w, 0.042, 0.24));
+  const br = data.bridge || { x0: -11.9, z0: -112.8, x1: 7.9, z1: -17.9 };
+  if (data.alley && data.alley.length >= 2) {
+    walkGeos.push(buildRibbon([[br.x1, br.z1], ...data.alley], 7.8, 0.046, 0.22));
+  }
   if (roadGeos.length) {
     scene.add(new THREE.Mesh(mergeGeometries(roadGeos, false), new THREE.MeshStandardMaterial({
       map: asphPBR.map, normalMap: asphPBR.normalMap, roughnessMap: asphPBR.roughnessMap,
-      roughness: 0.24, metalness: 0.18, color: 0x3b424c, transparent: true, opacity: 0.80,
+      roughness: 0.30, metalness: 0.14, color: 0x363d46, transparent: true, opacity: 0.82,
     })));
   }
   if (walkGeos.length) {
     scene.add(new THREE.Mesh(mergeGeometries(walkGeos, false), new THREE.MeshStandardMaterial({
       map: pavePBR.map, normalMap: pavePBR.normalMap, roughnessMap: pavePBR.roughnessMap,
-      roughness: 0.38, metalness: 0.06, color: 0x9c9488,
+      roughness: 0.42, metalness: 0.05, color: 0x948c80,
     })));
   }
 
-  // 3. Realistic Krasnodar Solnechny Island Entrance Bridge (low concrete road+footpath bridge, NO fake skyscrapers/towers)
-  const br = data.bridge || { x0: -11.9, z0: -112.8, x1: 7.9, z1: -17.9 };
+  // 3. Realistic Krasnodar Solnechny Island Entrance Bridge (low concrete + cast-iron railings)
   const bx = (br.x0 + br.x1) * 0.5, bz = (br.z0 + br.z1) * 0.5;
   const bdx = br.x1 - br.x0, bdz = br.z1 - br.z0;
   const bLen = Math.hypot(bdx, bdz);
@@ -201,81 +254,74 @@ export function buildSolnechnyDistrict(scene, data, wallPBR, asphPBR, pavePBR) {
   bridgeG.position.set(bx, 0, bz);
   bridgeG.rotation.y = bYaw;
 
-  const railDark = new THREE.MeshStandardMaterial({ color: 0x222830, roughness: 0.45, metalness: 0.68 });
-  const warmLed = new THREE.MeshBasicMaterial({ color: 0xffd688 });
-  const haloTex = makeGlowTexture('rgba(255, 224, 160, 0.65)', 'rgba(255, 174, 82, 0.18)');
+  const graniteMat = new THREE.MeshStandardMaterial({ map: wallPBR.map, normalMap: wallPBR.normalMap, color: 0x747068, roughness: 0.65 });
+  const railDark = new THREE.MeshStandardMaterial({ color: 0x222830, roughness: 0.46, metalness: 0.65 });
+  const warmLed = new THREE.MeshBasicMaterial({ color: 0xffd280 });
+  const haloTex = makeGlowTexture('rgba(255, 220, 152, 0.52)', 'rgba(255, 170, 78, 0.14)');
   const haloMat = new THREE.SpriteMaterial({
-    map: haloTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.65,
+    map: haloTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.55,
   });
 
-  // Wet PBR asphalt roadway deck + flanking pedestrian sidewalks
   const deckMap = asphPBR.map.clone(); deckMap.needsUpdate = true; deckMap.repeat.set(3, 24);
   const deckNor = asphPBR.normalMap.clone(); deckNor.needsUpdate = true; deckNor.repeat.set(3, 24);
-  const deck = new THREE.Mesh(new THREE.BoxGeometry(11.6, 0.42, bLen + 6), new THREE.MeshStandardMaterial({
-    map: deckMap, normalMap: deckNor, color: 0x383f4a, roughness: 0.28, metalness: 0.16,
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(11.4, 0.40, bLen + 6), new THREE.MeshStandardMaterial({
+    map: deckMap, normalMap: deckNor, color: 0x2e343d, roughness: 0.42, metalness: 0.08, envMapIntensity: 0.22,
   }));
   deck.position.y = 0.22; bridgeG.add(deck);
 
-  [-4.6, 4.6].forEach(sx => {
-    const sw = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.48, bLen + 6), graniteMat);
+  [-4.5, 4.5].forEach(sx => {
+    const sw = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.46, bLen + 6), graniteMat);
     sw.position.set(sx, 0.26, 0); bridgeG.add(sw);
-    // Open cast-iron bridge railing (top rail + bottom rail + posts every 2.5m)
-    const rx = sx + (sx > 0 ? 1.0 : -1.0);
+    const rx = sx + (sx > 0 ? 0.95 : -0.95);
     const topBar = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.08, bLen + 4), railDark);
-    topBar.position.set(rx, 1.32, 0); bridgeG.add(topBar);
+    topBar.position.set(rx, 1.30, 0); bridgeG.add(topBar);
     const midBar = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, bLen + 4), railDark);
-    midBar.position.set(rx, 0.88, 0); bridgeG.add(midBar);
+    midBar.position.set(rx, 0.86, 0); bridgeG.add(midBar);
     for (let z = -bLen * 0.48; z <= bLen * 0.48; z += 3.0) {
-      const st = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.88, 0.08), railDark);
-      st.position.set(rx, 0.90, z); bridgeG.add(st);
+      const st = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.86, 0.08), railDark);
+      st.position.set(rx, 0.88, z); bridgeG.add(st);
     }
   });
 
-  // Concrete bridge support piers in the water
   for (let z = -bLen * 0.34; z <= bLen * 0.34; z += bLen * 0.34) {
-    const pier = new THREE.Mesh(new THREE.BoxGeometry(10.8, 1.4, 1.4), graniteMat);
+    const pier = new THREE.Mesh(new THREE.BoxGeometry(10.6, 1.4, 1.3), graniteMat);
     pier.position.set(0, -0.45, z); bridgeG.add(pier);
   }
 
-  // Classical park lampposts along the bridge
-  for (let z = -bLen * 0.44; z <= bLen * 0.44; z += 15) {
-    [-5.1, 5.1].forEach(px => {
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.08, 4.6, 7), railDark);
-      post.position.set(px, 2.6, z); bridgeG.add(post);
-      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.17, 8, 8), warmLed);
-      bulb.position.set(px, 4.95, z); bridgeG.add(bulb);
+  for (let z = -bLen * 0.44; z <= bLen * 0.44; z += 16) {
+    [-5.0, 5.0].forEach(px => {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.08, 4.5, 7), railDark);
+      post.position.set(px, 2.55, z); bridgeG.add(post);
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), warmLed);
+      bulb.position.set(px, 4.85, z); bridgeG.add(bulb);
       const sp = new THREE.Sprite(haloMat);
-      sp.position.set(px, 4.95, z); sp.scale.set(2.8, 2.8, 1); bridgeG.add(sp);
+      sp.position.set(px, 4.85, z); sp.scale.set(2.4, 2.4, 1); bridgeG.add(sp);
     });
   }
   scene.add(bridgeG);
 
-  // 4. Park Entrance Plaza + Modest Welcome Sign + Fountain
-  const plaza = new THREE.Mesh(new THREE.CylinderGeometry(22, 22.5, 0.14, 48), new THREE.MeshStandardMaterial({
-    map: pavePBR.map, normalMap: pavePBR.normalMap, color: 0x9e968a, roughness: 0.40,
-  }));
-  plaza.position.set(10, 0.07, 4); scene.add(plaza);
+  // Warm lanterns lining the real main alley into the park
+  if (data.alley && data.alley.length >= 2) {
+    for (let i = 0; i < data.alley.length; i++) {
+      const [ax, az] = data.alley[i];
+      [-5.2, 5.2].forEach(ox => {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.08, 4.2, 7), railDark);
+        post.position.set(ax + ox, 2.1, az); scene.add(post);
+        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 8), warmLed);
+        bulb.position.set(ax + ox, 4.25, az); scene.add(bulb);
+        const sp = new THREE.Sprite(haloMat);
+        sp.position.set(ax + ox, 4.25, az); sp.scale.set(2.4, 2.4, 1); scene.add(sp);
+      });
+    }
+  }
 
-  const archSignG = new THREE.Group();
-  archSignG.position.set(8.5, 0, -14.5);
-  archSignG.rotation.y = bYaw;
-  [-5.2, 5.2].forEach(px => {
-    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.30, 5.4, 10), railDark);
-    col.position.set(px, 2.7, 0); archSignG.add(col);
-  });
-  const signTex = makeParkSignTex('СОЛНЕЧНЫЙ ОСТРОВ');
-  const signBoard = new THREE.Mesh(new THREE.BoxGeometry(11.0, 1.25, 0.34), new THREE.MeshStandardMaterial({
-    map: signTex, emissiveMap: signTex, emissive: new THREE.Color(0xffffff), emissiveIntensity: 0.72, roughness: 0.32,
-  }));
-  signBoard.position.set(0, 5.3, 0); archSignG.add(signBoard);
-  scene.add(archSignG);
-
+  // 4. Real Entrance Fountain (NO fake welcome arch or round pancake plaza!)
   const waterMat = new THREE.MeshStandardMaterial({
-    color: 0x2682b8, emissive: new THREE.Color(0x186694), emissiveIntensity: 0.85, roughness: 0.08,
+    color: 0x2682b8, emissive: new THREE.Color(0x186694), emissiveIntensity: 0.75, roughness: 0.08,
   });
   for (const [fx, fz] of (data.landmarks?.fountains || [])) {
     const fg = new THREE.Group();
-    fg.position.set(fx, 0.12, fz);
+    fg.position.set(fx, 0.08, fz);
     fg.add(new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.5, 0.65, 24), graniteMat));
     const w = new THREE.Mesh(new THREE.CylinderGeometry(2.9, 2.9, 0.08, 24), waterMat);
     w.position.y = 0.32; fg.add(w);
@@ -288,7 +334,7 @@ export function buildSolnechnyDistrict(scene, data, wallPBR, asphPBR, pavePBR) {
     scene.add(fg);
   }
 
-  // 5. Real Solnechny Island 20-Gondola Ferris Wheel (matching park-ferris.js: red/blue/green/yellow upright gondolas)
+  // 5. Real Solnechny Island 20-Gondola Ferris Wheel + 47 Illuminated Park Rides
   const wh = data.landmarks?.wheel || { x: -58.3, z: 154.6, d: 32 };
   const radius = (wh.d || 32) * 0.5;
   const hubY = radius + 3.0;
@@ -309,7 +355,7 @@ export function buildSolnechnyDistrict(scene, data, wallPBR, asphPBR, pavePBR) {
   const rotor = new THREE.Group();
   rotor.position.set(0, hubY, 0);
   const rimLit = new THREE.MeshStandardMaterial({
-    color: 0xe6e8e0, emissive: new THREE.Color(0xffd280), emissiveIntensity: 0.55, roughness: 0.3,
+    color: 0xe6e8e0, emissive: new THREE.Color(0xffd280), emissiveIntensity: 0.50, roughness: 0.3,
   });
   [-1.22, 1.22].forEach(z => {
     const rim = new THREE.Mesh(new THREE.TorusGeometry(radius, 0.16, 10, 48), rimLit);
@@ -322,8 +368,7 @@ export function buildSolnechnyDistrict(scene, data, wallPBR, asphPBR, pavePBR) {
   for (let i = 0; i < 20; i++) {
     const a = (i / 20) * Math.PI * 2;
     const spoke = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, radius * 2, 6), steelMat);
-    spoke.rotation.z = a;
-    rotor.add(spoke);
+    spoke.rotation.z = a; rotor.add(spoke);
 
     const cab = new THREE.Group();
     cab.position.set(Math.cos(a) * radius, Math.sin(a) * radius, 0);
@@ -338,7 +383,9 @@ export function buildSolnechnyDistrict(scene, data, wallPBR, asphPBR, pavePBR) {
   scene.add(wheelRoot);
   animated.ferrisWheel = rotor;
 
-  // 6. Lush Green Shoreline + 340 Real Park Trees (so the island reads as a real green forest park!)
+  animated.spinRides = buildParkRides(scene, data.rides || []);
+
+  // 6. 380 Real Organic Park Trees (exact real coordinates from park.json!)
   const trunkGeos = [], leafPos = [], leafNorm = [], leafUv = [];
   const pushCard = (cx, cy, cz, sz, rotY) => {
     const hs = sz * 0.5, c = Math.cos(rotY), s = Math.sin(rotY);
@@ -350,19 +397,12 @@ export function buildSolnechnyDistrict(scene, data, wallPBR, asphPBR, pavePBR) {
     for (let k = 0; k < 6; k++) leafNorm.push(0, 1, 0);
     leafUv.push(0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1);
   };
-  const allTrees = [...(data.trees || [])];
-  // Add lush trees right along the island riverfront on both sides of the bridgehead
-  for (let x = -160; x <= 160; x += 13) {
-    if (x > -10 && x < 28) continue; // keep bridge landing open
-    allTrees.push([x, -16 + (Math.abs(x) % 5), 1.15 + (Math.abs(x) % 3) * 0.12]);
-    allTrees.push([x + 6, -4 + (Math.abs(x) % 7), 1.25]);
-  }
-  allTrees.forEach(([tx, tz, sc], idx) => {
+  (data.trees || []).forEach(([tx, tz, sc], idx) => {
     const h = 4.6 * sc;
     const tr = new THREE.CylinderGeometry(0.13 * sc, 0.25 * sc, h, 6);
     tr.translate(tx, h * 0.5, tz);
     trunkGeos.push(tr);
-    const sz = 5.4 * sc;
+    const sz = 5.6 * sc;
     const a = (idx * 1.17) % Math.PI;
     pushCard(tx, h + 1.2 * sc, tz, sz, a);
     pushCard(tx, h + 1.2 * sc, tz, sz, a + Math.PI * 0.5);
@@ -381,4 +421,77 @@ export function buildSolnechnyDistrict(scene, data, wallPBR, asphPBR, pavePBR) {
   }
 
   return { bBoxes, animated };
+}
+
+const PARK_PED_TINTS = [0x38465a, 0x6e322e, 0x3b4a38, 0x7c6248, 0x2e323c, 0x563c58];
+
+/** Real rigged 3D pedestrians strolling across the Solnechny Island bridge & main entrance alley */
+export async function spawnParkPedestrians(scene, gltfLoader, data) {
+  const buf = await fetch('./assets/pedestrian.glb').then(r => r.arrayBuffer());
+  const br = data.bridge || { x0: -11.9, z0: -112.8, x1: 7.9, z1: -17.9 };
+  const dx = br.x1 - br.x0, dz = br.z1 - br.z0;
+  const len = Math.hypot(dx, dz);
+  const ux = dx / len, uz = dz / len;
+  const nx = -uz, nz = ux;
+
+  // Two bridge sidewalks + main alley into the park
+  const paths = [
+    [[br.x0 + nx * 4.4, br.z0 + nz * 4.4], [br.x1 + nx * 4.4, br.z1 + nz * 4.4]],
+    [[br.x0 - nx * 4.4, br.z0 - nz * 4.4], [br.x1 - nx * 4.4, br.z1 - nz * 4.4]],
+  ];
+  if (data.alley && data.alley.length >= 2) {
+    paths.push([[br.x1, br.z1], ...data.alley]);
+  }
+
+  const peds = [];
+  for (let i = 0; i < 12; i++) {
+    const pts = paths[i % paths.length];
+    let pLen = 0;
+    for (let k = 0; k < pts.length - 1; k++) pLen += Math.hypot(pts[k + 1][0] - pts[k][0], pts[k + 1][1] - pts[k][1]);
+    const gltf = await new Promise((res, rej) => gltfLoader.parse(buf.slice(0), '', res, rej));
+    const root = gltf.scene;
+    const tint = new THREE.Color(PARK_PED_TINTS[i % PARK_PED_TINTS.length]);
+    root.traverse(obj => {
+      if (obj.isMesh && obj.material) {
+        obj.material = obj.material.clone();
+        if (obj.material.color) obj.material.color.multiply(tint);
+        if ('roughness' in obj.material) obj.material.roughness = 0.88;
+        if ('metalness' in obj.material) obj.material.metalness = 0.02;
+        if ('envMapIntensity' in obj.material) obj.material.envMapIntensity = 0.30;
+      }
+    });
+    const mixer = new THREE.AnimationMixer(root);
+    if (gltf.animations?.length) {
+      const act = mixer.clipAction(gltf.animations[0]);
+      act.play();
+      mixer.setTime((i * 0.41) % 1.2);
+    }
+    scene.add(root);
+    peds.push({
+      root, mixer, pts, len: pLen, dist: ((i * 19 + 12) % Math.max(10, pLen)),
+      dir: i % 2 === 0 ? 1 : -1, sp: 1.15 + (i % 3) * 0.14, y: (i % paths.length) < 2 ? 0.50 : 0.06,
+    });
+  }
+  return peds;
+}
+
+export function updateParkPedestrians(peds, dt) {
+  for (const p of peds) {
+    p.dist += p.dir * p.sp * dt;
+    if (p.dist >= p.len) { p.dist = p.len; p.dir = -1; }
+    else if (p.dist <= 0) { p.dist = 0; p.dir = 1; }
+    let acc = 0;
+    for (let i = 0; i < p.pts.length - 1; i++) {
+      const a = p.pts[i], b = p.pts[i + 1];
+      const dx = b[0] - a[0], dz = b[1] - a[1], seg = Math.hypot(dx, dz);
+      if (acc + seg >= p.dist || i === p.pts.length - 2) {
+        const u = seg > 0.01 ? Math.max(0, Math.min(1, (p.dist - acc) / seg)) : 0;
+        p.root.position.set(a[0] + dx * u, p.y, a[1] + dz * u);
+        p.root.rotation.y = Math.atan2(dx * p.dir, dz * p.dir);
+        break;
+      }
+      acc += seg;
+    }
+    p.mixer.update(dt);
+  }
 }
