@@ -961,10 +961,26 @@
         float winDetail=1.-smoothstep(140.,260.,vDistance);
         c+=cityFacadeEmission(vColor,vLocal.xy,entranceWall?vMaterial-8.:vMaterial,winDetail,entranceWall,uEvening.z);
       }
-      if(vMaterial==77.)c+=vec3(1.52,1.04,.46)*smoothstep(.34,.72,uEvening.z);
-      if(vMaterial==81.)c+=vec3(1.85,1.72,1.32)*smoothstep(.28,.66,uEvening.z);
-      if(vMaterial==82.)c+=vec3(1.55,.18,.10)*smoothstep(.30,.68,uEvening.z);
-      if(vMaterial==83.)c+=vec3(.92,.64,.32)*smoothstep(.36,.74,uEvening.z);
+      if(uEvening.z>.34&&uNatural>.5){
+        float kGlow=smoothstep(.34,.74,uEvening.z);
+        vec2 kA=vec2(-6625.,-1842.), kB=vec2(-5891.,-4842.), kAB=kB-kA;
+        float kT=clamp(dot(vPos.xz-kA,kAB)/dot(kAB,kAB),0.,1.);
+        float kDist=length(vPos.xz-(kA+kAB*kT));
+        float kCorr=(1.-smoothstep(24.,76.,kDist))*step(.01,kT)*step(kT,.99);
+        float wallFace=1.-smoothstep(.35,.72,abs(n.y));
+        float archDist=length(vPos.xz-vec2(-6002.,-4286.));
+        float archMask=1.-smoothstep(11.,20.,archDist);
+        if((kCorr>.01||archMask>.01)&&wallFace>.05){
+          float hFade=smoothstep(24.,4.,vPos.y)*smoothstep(2.,7.,vPos.y);
+          float pilaster=.74+.26*cos((vPos.x*.85+vPos.z*.35)*1.15);
+          float upStr=max(kCorr*.52*pilaster,archMask*1.05)*hFade*wallFace*kGlow;
+          c+=vColor*vec3(1.18,.74,.34)*upStr;
+        }
+      }
+      if(vMaterial==77.)c+=vec3(1.85,1.28,.58)*smoothstep(.30,.70,uEvening.z);
+      if(vMaterial==81.)c+=vec3(2.15,2.00,1.58)*smoothstep(.26,.64,uEvening.z);
+      if(vMaterial==82.)c+=vec3(1.95,.22,.12)*smoothstep(.28,.66,uEvening.z);
+      if(vMaterial==83.)c+=vec3(1.18,.82,.42)*smoothstep(.34,.72,uEvening.z);
       vec3 viewRay=normalize(vPos-uEye);
       float fog=uNatural>.5?aerialFogFactor(vDistance,uFogNear,uFogFar):smoothstep(uFogNear,uFogFar,vDistance);
       vec3 fogCol=aerialFogColor(viewRay,uDay,uBg);
@@ -994,17 +1010,42 @@
 
   var MIRROR_MESH_FS = `#version 300 es
     precision highp float;
-    in vec3 vPos,vNormal,vColor;
+    in vec3 vPos,vNormal,vColor,vLocal;
     flat in float vMaterial;
-    uniform float uLight,uWaterLevel;
-    ${ParkAtmosphere.lighting}
+    in float vDistance,vAO;
+    uniform float uLight,uWaterLevel,uNatural;
+    ${ParkAtmosphere.glsl}
+    ${ParkCity.facadeGLSL}
     out vec4 o;
     void main(){
       if(vPos.y<uWaterLevel)discard;
       vec3 n=normalize(vNormal);
       if(!gl_FrontFacing)n=-n;
       float shade=.65+.35*max(0.,dot(n,uSunDirection));
-      o=vec4(vColor*shade*uLight*eveningTint()+eveningEmission(vPos,vMaterial,vColor),1.);
+      vec3 c=vColor*shade*uLight*eveningTint()+eveningEmission(vPos,vMaterial,vColor);
+      bool entranceWall=vMaterial>=72.&&vMaterial<=75.;
+      if((vMaterial>=64.&&vMaterial<=68.)||vMaterial==80.||entranceWall){
+        float winDetail=1.-smoothstep(110.,210.,vDistance);
+        c+=cityFacadeEmission(vColor,vLocal.xy,entranceWall?vMaterial-8.:vMaterial,winDetail,entranceWall,uEvening.z);
+      }
+      if(uEvening.z>.34){
+        float kGlow=smoothstep(.34,.74,uEvening.z);
+        vec2 kA=vec2(-6625.,-1842.), kB=vec2(-5891.,-4842.), kAB=kB-kA;
+        float kT=clamp(dot(vPos.xz-kA,kAB)/dot(kAB,kAB),0.,1.);
+        float kDist=length(vPos.xz-(kA+kAB*kT));
+        float kCorr=(1.-smoothstep(24.,76.,kDist))*step(.01,kT)*step(kT,.99);
+        float wallFace=1.-smoothstep(.35,.72,abs(n.y));
+        float archMask=1.-smoothstep(11.,20.,length(vPos.xz-vec2(-6002.,-4286.)));
+        if((kCorr>.01||archMask>.01)&&wallFace>.05){
+          float hFade=smoothstep(24.,4.,vPos.y)*smoothstep(2.,7.,vPos.y);
+          c+=vColor*vec3(1.18,.74,.34)*max(kCorr*.52,archMask*1.05)*hFade*wallFace*kGlow;
+        }
+      }
+      if(vMaterial==77.)c+=vec3(1.85,1.28,.58)*smoothstep(.30,.70,uEvening.z);
+      if(vMaterial==81.)c+=vec3(2.15,2.00,1.58)*smoothstep(.26,.64,uEvening.z);
+      if(vMaterial==82.)c+=vec3(1.95,.22,.12)*smoothstep(.28,.66,uEvening.z);
+      if(vMaterial==83.)c+=vec3(1.18,.82,.42)*smoothstep(.34,.72,uEvening.z);
+      o=vec4(c,1.);
     }
   `;
 
@@ -1176,6 +1217,50 @@
     }
   `;
   var rainProg = program(RAIN_VS, RAIN_FS, ['uEye']);
+  var FESTIVE_VS = `#version 300 es
+    layout(location=0) in vec3 aPos;
+    layout(location=1) in vec3 aColor;
+    layout(location=2) in float aSize;
+    layout(location=3) in float aPhase;
+    uniform mat4 uView,uProj;
+    uniform float uFocal,uTime,uGlow,uMirrorPlane;
+    out vec3 vColor;
+    out float vAlpha;
+    void main(){
+      if(uMirrorPlane>-1e4 && aPos.y<uMirrorPlane){
+        gl_Position=vec4(0.,0.,2.,1.);
+        gl_PointSize=0.;
+        vColor=vec3(0.);
+        vAlpha=0.;
+        return;
+      }
+      vec4 v=uView*vec4(aPos,1.);
+      gl_Position=uProj*v;
+      float d=-v.z;
+      float twinkle=.82+.18*sin(uTime*2.6+aPhase);
+      gl_PointSize=clamp(aSize*uFocal/max(d,.6),1.6,28.);
+      float fade=1.-smoothstep(140.,235.,d);
+      vColor=aColor*twinkle*uGlow;
+      vAlpha=fade*uGlow;
+    }
+  `;
+  var FESTIVE_FS = `#version 300 es
+    precision highp float;
+    in vec3 vColor;
+    in float vAlpha;
+    out vec4 o;
+    void main(){
+      vec2 p=gl_PointCoord*2.-1.;
+      float r2=dot(p,p);
+      if(r2>1.||vAlpha<.01)discard;
+      float core=exp(-r2*7.5);
+      float halo=exp(-r2*2.2)*.55;
+      vec3 col=vColor*(core*1.6+halo)+vec3(1.,.96,.88)*core*.55;
+      o=vec4(col,clamp((core+halo)*vAlpha,0.,1.));
+    }
+  `;
+  var festiveProg = program(FESTIVE_VS, FESTIVE_FS, ['uFocal','uGlow','uMirrorPlane']);
+  var krasnayaLightsGPU = null, krasnayaStreetLamps = [];
   var V = program(ParkGroundcover.vertex, ParkGroundcover.fragment(COLOR), ['uEye','uShadeFrame','uShade','uRadius']);
   var coverField, coverMeshes;
   var skyVAO=gl.createVertexArray();
@@ -3242,7 +3327,8 @@
   function bgColor() {
     if (doomMode) return [.09,.004,.003];
     if (outbreakScene()) return [.17,.16,.25];
-    return state.night || state.palette==='accent' ? [10/255,10/255,10/255] : state.natural ? sceneEvening.background : [.61,.74,.86];
+    if (state.night) return state.natural && state.palette==='source' ? [.032,.048,.095] : [10/255,10/255,10/255];
+    return state.palette==='accent' ? [10/255,10/255,10/255] : state.natural ? sceneEvening.background : [.61,.74,.86];
   }
   function clearColor() {
     var c = bgColor();
@@ -3389,6 +3475,202 @@
     return { calls: calls, triangles: triangles, points: points, size: [target.width, target.height] };
   }
 
+  var KRASNAYA_AXIS = [
+    [-6624.6, -1841.8], [-6547.9, -2141.8], [-6487.6, -2441.8], [-6392.9, -2741.8],
+    [-6326.0, -3041.8], [-6273.5, -3341.8], [-6175.0, -3641.8], [-6116.7, -3941.8],
+    [-6009.3, -4241.8], [-5928.7, -4541.8], [-5891.5, -4841.8]
+  ];
+  function ensureKrasnayaLights() {
+    if (krasnayaLightsGPU || !city || !city.elevation) return krasnayaLightsGPU;
+    var pts = [];
+    krasnayaStreetLamps.length = 0;
+    function pushLight(x, y, z, r, g, b, sz, phase) {
+      pts.push(x, y, z, r, g, b, sz, phase);
+    }
+    var hAt = function (x, z) { return city.elevation.height(x, z); };
+    var distAcc = 0, nextSpan = 6, nextArch = 10, nextTree = 8, nextLamp = 4;
+    for (var s = 0; s < KRASNAYA_AXIS.length - 1; s++) {
+      var a = KRASNAYA_AXIS[s], b = KRASNAYA_AXIS[s + 1];
+      var dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
+      var ux = dx / len, uz = dz / len, rx = -uz, rz = ux;
+      for (var t = 0; t < len; t += 2) {
+        var cx = a[0] + ux * t, cz = a[1] + uz * t, d = distAcc + t;
+        var gy = hAt(cx, cz);
+        var isBoulevard = cz < -3550 && cz > -4720;
+        // Street lamps for dynamic point lights on wet asphalt
+        if (d >= nextLamp) {
+          nextLamp = d + 24;
+          [-12.5, 12.5].forEach(function (side) {
+            var lx = cx + rx * side, lz = cz + rz * side;
+            krasnayaStreetLamps.push({ x: lx, y: hAt(lx, lz) + 5.6, z: lz, r: 26, col: [1.48, .92, .42] });
+          });
+        }
+        // Overhead festive catenary garlands ("starry sky") across Krasnaya
+        if (d >= nextSpan) {
+          nextSpan = d + (isBoulevard ? 14 : 20);
+          var halfSpan = isBoulevard ? 13.5 : 12.5;
+          var count = isBoulevard ? 19 : 15;
+          for (var i = 0; i < count; i++) {
+            var f = i / (count - 1), u = (f - .5) * 2;
+            var sag = (1 - u * u) * 1.15;
+            var px = cx + rx * (u * halfSpan), pz = cz + rz * (u * halfSpan);
+            var py = gy + 7.6 - sag;
+            var warm = (i % 3 === 0) ? [1.75, 1.48, 1.05] : [1.85, 1.24, .52];
+            pushLight(px, py, pz, warm[0], warm[1], warm[2], i === Math.floor(count / 2) ? .34 : .20, d * .37 + i * 1.3);
+          }
+          // Glowing central star emblem hanging from the span
+          if (isBoulevard && Math.abs(cz + 4286) > 28) {
+            var sy = gy + 6.45;
+            pushLight(cx, sy, cz, 2.2, 1.85, 1.15, .52, d * .21);
+            for (var k = 0; k < 6; k++) {
+              var ang = k * Math.PI / 3;
+              pushLight(cx + rx * Math.cos(ang) * .65, sy + Math.sin(ang) * .65, cz + rz * Math.cos(ang) * .65,
+                1.95, 1.52, .78, .22, d + k);
+            }
+          }
+        }
+        // Iconic Alexandrovsky Boulevard light arches over the central promenade
+        if (isBoulevard && d >= nextArch && Math.abs(cz + 4286) > 26) {
+          nextArch = d + 26;
+          var archW = 4.6, archH = 5.4, steps = 21;
+          for (var ai = 0; ai < steps; ai++) {
+            var theta = Math.PI * ai / (steps - 1);
+            var off = Math.cos(theta) * archW;
+            var ay = gy + 1.2 + Math.sin(theta) * archH;
+            var ax = cx + rx * off, az = cz + rz * off;
+            pushLight(ax, ay, az, 1.95, 1.38, .62, .25, d * .19 + ai * .7);
+          }
+        }
+        // LED-wrapped trees along both sides of the promenade
+        if (d >= nextTree && Math.abs(cz + 4286) > 22) {
+          nextTree = d + (isBoulevard ? 18 : 26);
+          [-1, 1].forEach(function (side) {
+            var tx = cx + rx * side * (isBoulevard ? 6.8 : 9.8);
+            var tz = cz + rz * side * (isBoulevard ? 6.8 : 9.8);
+            var ty = hAt(tx, tz);
+            for (var ti = 0; ti < 14; ti++) {
+              var frac = ti / 13;
+              var ang = ti * 1.45 + side * 2.1;
+              var rad = .22 + Math.pow(frac, 1.3) * 1.35;
+              var py = ty + 1.3 + frac * 4.2;
+              pushLight(tx + Math.cos(ang) * rad, py, tz + Math.sin(ang) * rad,
+                1.72, 1.18, .48, .19, tx * .13 + ti);
+            }
+          });
+        }
+      }
+      distAcc += len;
+    }
+    // Contour lights on the Triumphal Arch at Krasnaya / Babushkina
+    var archX = -6002.0, archZ = -4286.0, archY = hAt(archX, archZ);
+    var archYaw = 0.23, ac = Math.cos(archYaw), as = Math.sin(archYaw);
+    function archPt(lx, ly, lz, r, g, b, sz, ph) {
+      pushLight(archX + lx * ac - lz * as, archY + ly, archZ + lx * as + lz * ac, r, g, b, sz, ph);
+    }
+    for (var bx = -5.8; bx <= 5.81; bx += .95) {
+      archPt(bx, 8.65, 1.65, 2.0, 1.45, .65, .28, bx);
+      archPt(bx, 8.65, -1.65, 2.0, 1.45, .65, .28, bx + 3);
+      archPt(bx, 6.42, 1.60, 1.8, 1.25, .52, .22, bx + 6);
+      archPt(bx, 6.42, -1.60, 1.8, 1.25, .52, .22, bx + 9);
+    }
+    for (var ay = 1.6; ay <= 6.2; ay += 1.1) {
+      [-5.6, -2.9, 2.9, 5.6].forEach(function (px, idx) {
+        archPt(px, ay, 1.55, 1.75, 1.22, .50, .20, ay + idx);
+        archPt(px, ay, -1.55, 1.75, 1.22, .50, .20, ay + idx + 4);
+      });
+    }
+    archPt(0, 11.9, 0, 2.3, 1.9, 1.0, .55, 0);
+    var data = new Float32Array(pts);
+    var vao = gl.createVertexArray(), buf = gl.createBuffer();
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 32, 0);
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 32, 12);
+    gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 32, 24);
+    gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 1, gl.FLOAT, false, 32, 28);
+    gl.bindVertexArray(null);
+    krasnayaLightsGPU = { vao: vao, buf: buf, count: data.length / 8 };
+    return krasnayaLightsGPU;
+  }
+
+  function drawKrasnayaLights(view, proj, focal, time, nightGlow, mirrorPlane) {
+    if (nightGlow < .12 || !city) return 0;
+    if (Math.abs(car.x + 6250) > 650 || car.z > -1550 || car.z < -5100) return 0;
+    var gpu = ensureKrasnayaLights();
+    if (!gpu || !gpu.count) return 0;
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+    gl.depthMask(false);
+    gl.useProgram(festiveProg.prog);
+    gl.uniformMatrix4fv(festiveProg.uView, false, view);
+    gl.uniformMatrix4fv(festiveProg.uProj, false, proj);
+    gl.uniform1f(festiveProg.uFocal, focal);
+    gl.uniform1f(festiveProg.uTime, time);
+    gl.uniform1f(festiveProg.uGlow, nightGlow);
+    gl.uniform1f(festiveProg.uMirrorPlane, mirrorPlane);
+    gl.bindVertexArray(gpu.vao);
+    gl.drawArrays(gl.POINTS, 0, gpu.count);
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
+    return 1;
+  }
+
+  function drawCityReflection(view, fov, aspect, time, planeY, far, nightGlow) {
+    var target = shoreMirrorTarget();
+    if (!target || !city) return null;
+    var mirrored = view.slice();
+    for (var column = 4; column < 8; column++) mirrored[column] = -mirrored[column];
+    for (var column = 12; column < 16; column++) mirrored[column] = view[column] + 2 * planeY * view[column - 8];
+    var projection = perspective(fov, aspect, .30, far);
+    var light = state.night ? .5 : sceneEvening.light, calls = 0, triangles = 0;
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
+    gl.viewport(0, 0, target.width, target.height);
+    gl.clearColor(0, 0, 0, 0);
+    gl.enable(gl.DEPTH_TEST);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.frontFace(gl.CW);
+    gl.useProgram(mirrorMesh.prog);
+    gl.uniformMatrix4fv(mirrorMesh.uView, false, mirrored);
+    gl.uniformMatrix4fv(mirrorMesh.uProj, false, projection);
+    gl.uniformMatrix4fv(mirrorMesh.uModel, false, IDENT);
+    gl.uniform1f(mirrorMesh.uTime, time);
+    gl.uniform1f(mirrorMesh.uLight, light);
+    gl.uniform1f(mirrorMesh.uWaterLevel, planeY - .15);
+    gl.uniform1i(mirrorMesh.uVisitorRig, 0);
+    atmosphereUniforms(mirrorMesh);
+
+    for (var pair of city.stream.resident.values()) {
+      var mesh = pair.value.mesh;
+      if (!mesh || !ParkPerformance.visible(mirrored, mesh.center[0], mesh.center[1], mesh.center[2], mesh.radius, fov, aspect, far)) continue;
+      gl.bindVertexArray(mesh.vao);
+      drawMesh(mesh);
+      calls++;
+      triangles += mesh.n / 3;
+    }
+    if (cityTraffic && cityTraffic.actors.length) {
+      for (var ai = 0; ai < cityTraffic.actors.length; ai++) {
+        var actor = cityTraffic.actors[ai];
+        if (actor.type === 'person' || actor.opacity <= .1) continue;
+        var ay = city.elevation.height(actor.x, actor.z);
+        if (!ParkPerformance.visible(mirrored, actor.x, ay + 1.5, actor.z, actor.type === 'tram' ? 7.2 : 2.4, fov, aspect, far)) continue;
+        var vmesh = actor.type === 'tram' ? cityVehicles.trams[actor.variant] : cityVehicles.cars[actor.color];
+        gl.uniformMatrix4fv(mirrorMesh.uModel, false, yawMat(actor.heading, actor.x, ay + (actor.type === 'tram' ? .065 : 0), actor.z));
+        gl.bindVertexArray(vmesh.vao);
+        drawMesh(vmesh);
+        calls++;
+        triangles += vmesh.n / 3;
+      }
+      gl.uniformMatrix4fv(mirrorMesh.uModel, false, IDENT);
+    }
+    gl.frontFace(gl.CCW);
+    calls += drawKrasnayaLights(mirrored, projection, target.height / (2 * Math.tan(fov / 2)), time, nightGlow, planeY - .05);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    return { calls: calls, triangles: triangles, points: 0, size: [target.width, target.height] };
+  }
+
   function drawGroundcover(eye, view, proj, fogNear, fogFar, time, enabled) {
     var result = {instances:0, triangles:0, calls:0};
     if (!enabled) return result;
@@ -3418,6 +3700,19 @@
   }
 
   var sunShadow = null, sunShadowsEnabled = true;
+  var dummyShadowTex = (function () {
+    var t = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE3);
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, 1, 1, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL);
+    return t;
+  })();
   function sunShadowTarget() {
     if (!sunShadowsEnabled) return null;
     if (sunShadow) return sunShadow;
@@ -3593,12 +3888,27 @@
         dynLightCount++;
       });
     }
-    if (nightGlow > .02 && worldLamps.length) {
+    if (nightGlow > .02) {
+      var inCity = city && !city.isPark(eye[0], eye[2]);
+      if (inCity) ensureKrasnayaLights();
+      var lampSource = inCity && krasnayaStreetLamps.length ? krasnayaStreetLamps : worldLamps;
       var best = [];
-      for (var i = 0; i < worldLamps.length; i++) {
-        var lp = worldLamps[i];
+      if (inCity && cityTraffic && cityTraffic.actors.length) {
+        for (var ci = 0; ci < cityTraffic.actors.length; ci++) {
+          var act = cityTraffic.actors[ci];
+          if (act.type === 'person' || act.opacity <= .2) continue;
+          var cdx = act.x - focusX, cdz = act.z - focusZ, cd2 = cdx * cdx + cdz * cdz;
+          if (cd2 > 52 * 52) continue;
+          var ay = city.elevation.height(act.x, act.z);
+          var fx = Math.sin(act.heading), fz = -Math.cos(act.heading);
+          best.push({ lp: { x: act.x + fx * 2.6, y: ay + .85, z: act.z + fz * 2.6, r: 17, col: [1.55, 1.42, 1.12] }, d2: cd2 * .7 });
+          best.push({ lp: { x: act.x - fx * 2.4, y: ay + .85, z: act.z - fz * 2.4, r: 14, col: [1.65, .18, .10] }, d2: cd2 * .75 });
+        }
+      }
+      for (var i = 0; i < lampSource.length; i++) {
+        var lp = lampSource[i];
         var dx = lp.x - focusX, dz = lp.z - focusZ, d2 = dx * dx + dz * dz;
-        if (d2 > 58 * 58) continue;
+        if (d2 > 64 * 64) continue;
         best.push({ lp: lp, d2: d2 });
       }
       best.sort(function (a, b) { return a.d2 - b.d2; });
@@ -3608,7 +3918,7 @@
         var flicker = .96 + .04 * Math.sin(time * 2.3 + b.x * .7 + b.z * .5);
         dynLightsPos[idx] = b.x; dynLightsPos[idx + 1] = b.y; dynLightsPos[idx + 2] = b.z; dynLightsPos[idx + 3] = b.r;
         dynLightsCol[idx] = b.col[0]; dynLightsCol[idx + 1] = b.col[1]; dynLightsCol[idx + 2] = b.col[2];
-        dynLightsCol[idx + 3] = nightGlow * flicker * .88;
+        dynLightsCol[idx + 3] = nightGlow * flicker * .95;
         dynLightCount++;
       }
     }
@@ -3705,24 +4015,25 @@
     gl.useProgram(bloomExtractProg.prog);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, target.sceneTex);
     gl.uniform1i(bloomExtractProg.uScene, 0);
-    gl.uniform1f(bloomExtractProg.uThreshold, 0.82 - nightGlow * 0.24);
+    gl.uniform1f(bloomExtractProg.uThreshold, 0.80 - nightGlow * 0.28);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
-    // 2. Separable horizontal blur bloomA -> bloomB
-    gl.bindFramebuffer(gl.FRAMEBUFFER, target.bloomBFBO);
+    // 2. Two-pass separable blur (tight + wide halo) for crisp festive glows
     gl.useProgram(bloomBlurProg.prog);
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, target.bloomATex);
     gl.uniform1i(bloomBlurProg.uSrc, 0);
-    gl.uniform2f(bloomBlurProg.uDir, 1.4 / target.bw, 0);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    var radii = [1.35, 2.75];
+    for (var bi = 0; bi < radii.length; bi++) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, target.bloomBFBO);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, target.bloomATex);
+      gl.uniform2f(bloomBlurProg.uDir, radii[bi] / target.bw, 0);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, target.bloomAFBO);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, target.bloomBTex);
+      gl.uniform2f(bloomBlurProg.uDir, 0, radii[bi] / target.bh);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
 
-    // 3. Separable vertical blur bloomB -> bloomA
-    gl.bindFramebuffer(gl.FRAMEBUFFER, target.bloomAFBO);
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, target.bloomBTex);
-    gl.uniform2f(bloomBlurProg.uDir, 0, 1.4 / target.bh);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-
-    // 4. Composite scene + bloom + optional GLSL grain/vignette to screen
+    // 3. Composite scene + bloom + optional GLSL grain/vignette to screen
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, target.w, target.h);
     gl.useProgram(postCompositeProg.prog);
@@ -3730,7 +4041,7 @@
     gl.uniform1i(postCompositeProg.uScene, 0);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, target.bloomATex);
     gl.uniform1i(postCompositeProg.uBloom, 1);
-    gl.uniform1f(postCompositeProg.uBloomStrength, 0.26 + nightGlow * 0.42);
+    gl.uniform1f(postCompositeProg.uBloomStrength, 0.26 + nightGlow * 0.56);
     gl.uniform1f(postCompositeProg.uGrainStrength, state.grain ? 0.055 : 0);
     gl.uniform1f(postCompositeProg.uTime, time);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -3802,8 +4113,16 @@
     }
     var view = lookAt(eye, tgt);
     var wv = weatherVec();
-    var localFog = infectedWorld ? 104 : state.night ? 70 : (170-36*sceneEvening.dusk)*(1-wv[0]*.32-wv[1]*.42);
-    var fogNear = infectedWorld ? 29 : state.night ? 10 : (60-20*sceneEvening.dusk)*(1-wv[0]*.45-wv[1]*.62);
+    var cityView = 0;
+    const parkCut=(!infectedWorld && city?.parkCut) || NO_PARK_CUT;
+    if (city && !infectedWorld && !topView && city.contains(car.x,car.z)) {
+      const {minX,minZ,maxX,maxZ}=city.park;
+      const cornerDepth=city.replacesPark(car.x,car.z) ? Math.min(parkCut[2]-car.x,parkCut[3]-car.z) : 0;
+      const outside=Math.max(minX-car.x,car.x-maxX,minZ-car.z,car.z-maxZ,cornerDepth);
+      cityView=Math.max(0,Math.min(1,(outside-12)/88));
+    }
+    var localFog = infectedWorld ? 104 : state.night ? (70 + 85 * cityView) : (170-36*sceneEvening.dusk)*(1-wv[0]*.32-wv[1]*.42);
+    var fogNear = infectedWorld ? 29 : state.night ? (10 + 28 * cityView) : (60-20*sceneEvening.dusk)*(1-wv[0]*.45-wv[1]*.62);
     // A longer view over open water reveals the opposite bank while the park
     // continues to stream at its usual distance.
     var supView = Math.max(0, Math.min(1, (car.x - 199) / 16)) *
@@ -3812,14 +4131,6 @@
       Math.max(0, Math.min(1, (95 - Math.abs(car.z)) / 30)) *
       Math.max(0, Math.min(1, (cfx - .42) / .42));
     var shoreView = state.night || infectedWorld ? 0 : Math.max(supView,eastView);
-    var cityView = 0;
-    const parkCut=(!infectedWorld && city?.parkCut) || NO_PARK_CUT;
-    if (city && !state.night && !infectedWorld && !topView && city.contains(car.x,car.z)) {
-      const {minX,minZ,maxX,maxZ}=city.park;
-      const cornerDepth=city.replacesPark(car.x,car.z) ? Math.min(parkCut[2]-car.x,parkCut[3]-car.z) : 0;
-      const outside=Math.max(minX-car.x,car.x-maxX,minZ-car.z,car.z-maxZ,cornerDepth);
-      cityView=Math.max(0,Math.min(1,(outside-12)/88));
-    }
     var fogFar = localFog + 385 * shoreView + 65 * cityView;
     fogNear += 175 * shoreView + 39 * cityView;
     if (topView) { localFog *= 2; fogFar *= 2; fogNear *= 2; }
@@ -3856,6 +4167,15 @@
       if (sunPass) calls += sunPass.calls;
     }
     var nightGlow = updateDynamicLights(eye, tgt, cfx, cfz, time, walkingMode, infectedWorld);
+    var cityMirrorStrength = 0;
+    if (!reflection && shoreReflections && state.natural && !topView && !calibrationMode && !doomMode && !infectedWorld && cityView > .1 && wv[0] > .02) {
+      reflection = drawCityReflection(view, fov, aspect, time, groundY, Math.min(fogFar, 155), nightGlow);
+      if (reflection) {
+        cityMirrorStrength = .86 * cityView;
+        calls += reflection.calls;
+        window.__stats.reflection = reflection;
+      }
+    }
     var activePost = state.natural && !calibrationMode && state.palette === 'source' ? postTarget(canvas.width, canvas.height) : null;
     var grainEl = $('grain');
     if (grainEl) grainEl.classList.toggle('off', !state.grain || !!activePost);
@@ -3870,8 +4190,10 @@
     colorUniforms(G);
     applyDynamicLights(G);
     gl.uniform1f(G.uSunShadowStrength, sunPass ? sceneEvening.daylight * .92 : 0);
+    gl.activeTexture(gl.TEXTURE9);
+    gl.bindTexture(gl.TEXTURE_2D, sunPass ? sunPass.target.depth : dummyShadowTex);
+    gl.uniform1i(G.uSunShadow, 9);
     if (sunPass) {
-      gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D, sunPass.target.depth); gl.uniform1i(G.uSunShadow, 9);
       gl.uniformMatrix4fv(G.uSunMatrix, false, sunPass.target.matrix);
       gl.uniform1f(G.uSunTexel, 1 / sunPass.target.size);
     }
@@ -3922,7 +4244,7 @@
 
     if (city && !infectedWorld) {
       if (!city.preparing) updateStream(city.stream,car.x,car.z,city.radius,now);
-      calls+=drawCityGround(view,proj,fogNear,fogFar,time);
+      calls+=drawCityGround(view,proj,fogNear,fogFar,time,eye,cityMirrorStrength);
     }
     if (city) window.__stats.city=city.stats();
     updateStream(meshes,eye[0],eye[2],localFog+96,now);
@@ -3930,16 +4252,18 @@
     applyDynamicLights(M);
     gl.uniform1f(M.uTime,time);
     gl.uniform1f(M.uSunShadowStrength, sunPass ? sceneEvening.daylight * .92 : 0);
+    gl.activeTexture(gl.TEXTURE3);
+    gl.bindTexture(gl.TEXTURE_2D, sunPass ? sunPass.target.depth : dummyShadowTex);
+    gl.uniform1i(M.uSunShadow, 3);
     if (sunPass) {
-      gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, sunPass.target.depth); gl.uniform1i(M.uSunShadow, 3);
       gl.uniformMatrix4fv(M.uSunMatrix, false, sunPass.target.matrix);
       gl.uniform1f(M.uSunTexel, 1 / sunPass.target.size);
     }
     gl.useProgram(I.prog);
     applyDynamicLights(I);
     gl.uniform1f(I.uSunShadowStrength, sunPass ? sceneEvening.daylight * .92 : 0);
+    gl.uniform1i(I.uSunShadow, 3);
     if (sunPass) {
-      gl.uniform1i(I.uSunShadow, 3);
       gl.uniformMatrix4fv(I.uSunMatrix, false, sunPass.target.matrix);
       gl.uniform1f(I.uSunTexel, 1 / sunPass.target.size);
     }
@@ -4462,6 +4786,9 @@
       var gear=drawCombatGear(aspect);
       calls+=gear.calls;
       window.__stats.mesh.triangles+=gear.triangles;
+    }
+    if (city && !infectedWorld && state.natural) {
+      calls += drawKrasnayaLights(view, proj, focal, time, nightGlow, -1e5);
     }
     if (wv[0] > .02 && state.natural && !topView) {
       gl.enable(gl.BLEND);
@@ -6440,9 +6767,9 @@
       if (value.mesh) releaseMesh(value.mesh);
       value.map.width=value.map.height=1;
     });
-    cityGround=program(ParkCity.groundVS,ParkCity.groundFS(COLOR,ParkAtmosphere.glsl),
+    cityGround=program(ParkCity.groundVS,ParkCity.groundFS(COLOR,ParkAtmosphere.glsl+ParkAtmosphere.pointLightGLSL),
       ['uTile','uLakeLevel','uGrid','uParkRect','uParkCut','uSurface','uGrain','uWater','uPaving','uHasPaving','uEarth',
-        'uCityAppearance','uBeetleShadow']);
+        'uCityAppearance','uBeetleShadow','uEye','uCityMirror','uScenePixel','uMirrorStrength'].concat(dynLightUniforms));
     cityGround.vao=gl.createVertexArray();
     const indices=ParkCity.terrainIndices(layer.terrainSide);
     cityGround.count=indices.length;
@@ -6454,11 +6781,20 @@
     return layer;
   }
 
-  function drawCityGround(view,proj,fogNear,fogFar,time) {
+  function drawCityGround(view,proj,fogNear,fogFar,time,eye,cityMirrorStrength) {
     const shader=cityGround, rect=city.park;
     gl.useProgram(shader.prog);colorUniforms(shader);
+    applyDynamicLights(shader);
     gl.uniformMatrix4fv(shader.uView,false,view);gl.uniformMatrix4fv(shader.uProj,false,proj);
     gl.uniform1f(shader.uFogNear,fogNear);gl.uniform1f(shader.uFogFar,fogFar);gl.uniform1f(shader.uTime,time);
+    gl.uniform3fv(shader.uEye,eye);
+    gl.uniform1f(shader.uMirrorStrength,cityMirrorStrength||0);
+    if (cityMirrorStrength > 0 && shoreMirror) {
+      gl.activeTexture(gl.TEXTURE8);
+      gl.bindTexture(gl.TEXTURE_2D,shoreMirror.color);
+      gl.uniform1i(shader.uCityMirror,8);
+      gl.uniform2f(shader.uScenePixel,1/canvas.width,1/canvas.height);
+    }
     gl.uniform4f(shader.uParkRect,rect.minX,rect.minZ,rect.maxX,rect.maxZ);
     gl.uniform4fv(shader.uParkCut,city.parkCut||NO_PARK_CUT);
     const beetle=outing?.state.roadCars.find(vehicle=>vehicle.model==='beetle');

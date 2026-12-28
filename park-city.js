@@ -348,12 +348,33 @@
       in float vDepth;
       uniform vec4 uParkRect;
       uniform vec4 uBeetleShadow;
-      uniform sampler2D uSurface,uGrain,uPaving,uEarth,uCityAppearance;
+      uniform vec3 uEye;
+      uniform sampler2D uSurface,uGrain,uPaving,uEarth,uCityAppearance,uCityMirror;
+      uniform vec2 uScenePixel;
+      uniform float uMirrorStrength;
       uniform bool uHasPaving;
       uniform int uWater;
       uniform float uFogNear,uFogFar,uTime,uLight;
     `+color+atmosphere+appearanceGLSL+parkCutGLSL+`
       out vec4 o;
+      vec3 evalWetSpecular(vec3 pos, vec3 n, vec3 viewDir, float gloss) {
+        vec3 acc = vec3(0.);
+        for (int i = 0; i < 8; i++) {
+          if (i >= uPointLightCount) break;
+          vec4 lp = uPointLights[i];
+          vec3 delta = lp.xyz - pos;
+          float dist2 = dot(delta, delta);
+          float r = lp.w * 1.45;
+          if (dist2 >= r * r) continue;
+          float dist = sqrt(dist2);
+          vec3 ldir = delta / max(dist, .001);
+          vec3 h = normalize(ldir + viewDir);
+          float fade = 1. - smoothstep(r * .18, r, dist);
+          float spec = pow(max(0., dot(n, h)), mix(28., 96., gloss));
+          acc += uPointColors[i].rgb * (uPointColors[i].a * fade * fade * spec * (1.2 + gloss * 2.2));
+        }
+        return acc;
+      }
       vec3 landColor(int cell, vec2 p,vec4 grad) {
         if(cell==2){
           vec2 scale=vec2(1./.38,1./.24);
@@ -453,6 +474,60 @@
             }
             c*=1.-contact*.10*(1.-smoothstep(27.,48.,vDepth));
           }
+          float pavedMask=0., roadMask=0.;
+          if(uHasPaving){
+            vec2 extent=vec2(textureSize(uSurface,0));
+            vec2 cov=texture(uPaving,(vUV*extent+1.)/(extent+2.)).rg;
+            vec2 w=smoothstep(vec2(.32),vec2(.68),cov);
+            pavedMask=clamp(w.x+w.y,0.,1.);
+            roadMask=w.y;
+          }else{
+            pavedMask=(cell==2||cell==3||cell==9)?1.:0.;
+            roadMask=(cell==3||cell==9)?1.:0.;
+          }
+          float wet=uNatural>.5?uWeather.x:0.;
+          if(wet>.02){
+            c*=mix(1.,mix(.82,mix(.56,.38,roadMask),pavedMask),wet);
+          }
+          vec3 litC=c*eveningTint()*uLight;
+          vec3 worldPos=vec3(vXZ.x,vWorld.y+.06,vXZ.y);
+          if(uNatural>.5&&(uPointLightCount>0||uFlashDir.w>.001)){
+            litC+=c*evalDynamicLights(worldPos,n);
+          }
+          if(wet>.02&&pavedMask>.05&&vDepth<145.){
+            vec3 viewDir=normalize(uEye-vWorld);
+            float distFade=1.-smoothstep(75.,145.,vDepth);
+            float macroPuddle=smoothstep(.24,.66,skyNoise(vXZ*.14+vec2(2.3,1.1))*.65+skyNoise(vXZ*.41)*.35);
+            float gloss=mix(.36,.92,macroPuddle)*mix(.72,1.,roadMask)*wet*pavedMask*distFade;
+            vec2 rc=floor(vXZ*1.7), rf=fract(vXZ*1.7)-.5;
+            float rt=fract(uTime*1.6+skyHash(rc)*6.1);
+            float ring=(1.-smoothstep(.02,.06,abs(length(rf)-rt*.40)))*(1.-rt)*(1.-smoothstep(22.,55.,vDepth));
+            vec2 micro=vec2(skyNoise(vXZ*2.3)-.5,skyNoise(vXZ*2.3+vec2(7.1,3.4))-.5)*.032*(1.-macroPuddle*.6);
+            vec3 pn=normalize(vec3(n.x+micro.x+rf.x*ring*.14,n.y,n.z+micro.y+rf.y*ring*.14));
+            vec3 skyRefl=mix(nightSky(reflect(-viewDir,pn),uTime),daylightSky(reflect(-viewDir,pn),uTime),uDay);
+            vec3 refl=skyRefl;
+            if(uMirrorStrength>.01){
+              vec2 mUV=gl_FragCoord.xy*uScenePixel+pn.xz*vec2(.045,.075);
+              vec2 blur=uScenePixel*(2.2+(1.-macroPuddle)*4.2);
+              vec4 m0=texture(uCityMirror,clamp(mUV,vec2(.002),vec2(.998)));
+              vec4 m1=texture(uCityMirror,clamp(mUV+vec2(blur.x,0.),vec2(.002),vec2(.998)));
+              vec4 m2=texture(uCityMirror,clamp(mUV-vec2(blur.x,0.),vec2(.002),vec2(.998)));
+              vec4 m3=texture(uCityMirror,clamp(mUV+vec2(0.,blur.y),vec2(.002),vec2(.998)));
+              vec4 m4=texture(uCityMirror,clamp(mUV-vec2(0.,blur.y),vec2(.002),vec2(.998)));
+              vec4 mirror=(m0*.36+(m1+m2+m3+m4)*.16);
+              refl=mix(skyRefl,mirror.rgb,clamp(mirror.a*uMirrorStrength,0.,1.));
+            }
+            float fresnel=.18+.78*pow(1.-max(0.,dot(pn,viewDir)),3.5);
+            litC=mix(litC,refl,clamp(gloss*fresnel*.92,0.,.88));
+            if(uPointLightCount>0){
+              litC+=evalWetSpecular(worldPos,pn,viewDir,gloss)*gloss;
+            }
+          }
+          vec3 viewRay=normalize(vWorld-uEye);
+          float fog=uNatural>.5?aerialFogFactor(vDepth,uFogNear,uFogFar):smoothstep(uFogNear,uFogFar,vDepth);
+          vec3 fogCol=aerialFogColor(viewRay,uDay,uBg);
+          o=vec4(colorizeFog(litC,fog,fogCol),1.);
+          return;
         }
         o=vec4(colorize(c*eveningTint()*uLight,smoothstep(uFogNear,uFogFar,vDepth)),1.);
       }`;
@@ -534,16 +609,16 @@
       float glass=cityBox(local,size-vec2(.037,.035),aa);
       if(glass<=.001)return vec3(0.);
       float seed=skyNoise(bay*3.17+floor(wall.rg*255.)*1.31);
-      float lit=step(shop?.22:.52,seed);
+      float lit=step(shop?.16:.42,seed);
       if(lit<.5)return vec3(0.);
       float start=.34+.36*fract(seed*17.3);
       float on=smoothstep(start,start+.09,progress);
       float warmMix=fract(seed*31.7);
       vec3 glow=shop
-        ? mix(vec3(1.18,.88,.54),vec3(1.06,.92,.72),warmMix)
+        ? mix(vec3(1.48,1.06,.60),vec3(1.26,1.08,.82),warmMix)
         : warmMix>.86
-          ? vec3(.56,.74,.96)
-          : mix(vec3(1.16,.70,.29),vec3(1.04,.84,.54),warmMix/.86);
+          ? vec3(.62,.80,1.06)
+          : mix(vec3(1.36,.82,.34),vec3(1.18,.94,.58),warmMix/.86);
       float interior=.66+.34*smoothstep(.15,.85,cell.y);
       return glow*glass*interior*on*detail*smoothstep(-.05,.14,uv.y);
     }`;
