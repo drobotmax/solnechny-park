@@ -266,6 +266,7 @@ let traffic = [];
 let pedestrians = [];
 let bBoxes = [];
 let ferrisRotor = null;
+let ferrisCabins = [];
 let onFoot = false;
 const walker = { x: START_POS.x, z: START_POS.z, yaw: START_POS.yaw };
 
@@ -330,6 +331,7 @@ Promise.all([
     bBoxes = res.bBoxes;
     fountainJets = res.animated.fountainJets;
     ferrisRotor = res.animated.ferrisWheel;
+    ferrisCabins = res.animated.ferrisCabins || [];
   } else {
     // 1. Detailed REAL OSM buildings + real Krasnaya storefronts & retail bays
     bBoxes = buildDistrictBuildings(scene, osm.buildings, wallPBR);
@@ -527,7 +529,10 @@ function animate() {
     fj.geo.attributes.position.needsUpdate = true;
   }
 
-  if (ferrisRotor) ferrisRotor.rotation.z += dt * 0.14;
+  if (ferrisRotor) {
+    ferrisRotor.rotation.z += dt * 0.14;
+    for (const c of ferrisCabins) c.rotation.z = -ferrisRotor.rotation.z;
+  }
 
   let fx = -Math.sin(hero.rotation.y), fz = -Math.cos(hero.rotation.y);
   let activeX = hero.position.x, activeZ = hero.position.z, activeYaw = hero.rotation.y;
