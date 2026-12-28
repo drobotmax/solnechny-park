@@ -240,7 +240,17 @@ export async function spawnRealTrees(scene, _gltfLoader, coords) {
 }
 
 export function buildSolnechnyDistrict(scene, data, wallPBR, asphPBR, pavePBR, _gltfLoader) {
+  // Real building collision boxes from park.json so players cannot walk/drive through venues
   const bBoxes = [];
+  for (const b of (data.buildings || [])) {
+    if (!b.pts || b.pts.length < 3) continue;
+    let minX = 1e9, maxX = -1e9, minZ = 1e9, maxZ = -1e9;
+    for (const [x, z] of b.pts) {
+      if (x < minX) minX = x; if (x > maxX) maxX = x;
+      if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+    }
+    bBoxes.push({ minX: minX - 0.8, maxX: maxX + 0.8, minZ: minZ - 0.8, maxZ: maxZ + 0.8 });
+  }
   const animated = { ferrisWheel: null, ferrisCabins: [], water: null, fountainJets: [], parkStream: null, parkActors: null };
 
   // Stream ALL 905 real detailed Solnechny Island meshes (Veranda, Khutorok, Yesenin, Zoo, rides, 16k trees, furniture!)

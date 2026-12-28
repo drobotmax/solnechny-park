@@ -17,6 +17,7 @@ import { spawnCityTraffic, spawnParkedCars, samplePolylineOffset } from './vehic
 import { buildBoulevardTreesAndBenches } from './living-street.js';
 import { buildNightSkyDome, makeSkyTexture, buildLampHalos, buildStreetMicroDetails } from './atmosphere.js';
 import { buildSolnechnyDistrict, spawnRealTrees } from './solnechny-district.js';
+import { createAudioSystem, bindTouchControls } from './audio-mobile.js';
 
 const params = new URLSearchParams(location.search);
 const DISTRICT = params.get('district') === 'solnechny' ? 'solnechny' : 'krasnaya';
@@ -548,11 +549,23 @@ document.getElementById('timeBtn')?.addEventListener('click', () => {
 applyTimeOfDay(timeMode);
 
 const keys = {};
+const audioSys = createAudioSystem();
+bindTouchControls(keys);
+document.getElementById('muteBtn')?.addEventListener('click', () => {
+  const m = audioSys.toggleMute();
+  const el = document.getElementById('muteBtn');
+  if (el) el.textContent = m ? 'M · Без звука' : 'M · Звук';
+});
 let camOrbit = 0, speed = 0, steer = 0, autoCruise = true;
 window.addEventListener('keydown', e => {
   keys[e.code] = true;
   if (['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)) autoCruise = false;
   if (e.code === 'KeyE') toggleWalkMode();
+  if (e.code === 'KeyM') {
+    const m = audioSys.toggleMute();
+    const el = document.getElementById('muteBtn');
+    if (el) el.textContent = m ? 'M · Без звука' : 'M · Звук';
+  }
   if (e.code === 'KeyT') applyTimeOfDay(TIME_MODES[(TIME_MODES.indexOf(timeMode) + 1) % TIME_MODES.length]);
   if (IS_PARK && e.code.startsWith('Digit')) {
     const n = Number(e.code.slice(5)) - 1;
@@ -655,6 +668,7 @@ function animate() {
   }
   if (parkWater) parkWater.material.uniforms['time'].value += dt * 0.45;
   if (parkActors) parkActors.update(dt, t);
+  audioSys.update(dt, { onFoot, speed, isPark: IS_PARK, timeMode });
 
   let fx = -Math.sin(hero.rotation.y), fz = -Math.cos(hero.rotation.y);
   let activeX = hero.position.x, activeZ = hero.position.z, activeYaw = hero.rotation.y;
@@ -667,7 +681,7 @@ function animate() {
     fx = -Math.sin(walker.yaw); fz = -Math.cos(walker.yaw);
     const nx = walker.x + fx * move * walkSp * dt, nz = walker.z + fz * move * walkSp * dt;
     const hit = bBoxes.some(b => nx > b.minX && nx < b.maxX && nz > b.minZ && nz < b.maxZ);
-    if (!hit && Math.abs(nx) < 430 && Math.abs(nz) < 820) { walker.x = nx; walker.z = nz; }
+    if (!hit && Math.abs(nx) < 6200 && Math.abs(nz) < 4600) { walker.x = nx; walker.z = nz; }
     speed = move * walkSp;
     activeX = walker.x; activeZ = walker.z; activeYaw = walker.yaw;
   } else {
@@ -685,7 +699,7 @@ function animate() {
     fx = -Math.sin(hero.rotation.y); fz = -Math.cos(hero.rotation.y);
     const nx = hero.position.x + fx * speed * dt, nz = hero.position.z + fz * speed * dt;
     const hit = bBoxes.some(b => nx > b.minX && nx < b.maxX && nz > b.minZ && nz < b.maxZ);
-    if (!hit && Math.abs(nx) < 430 && Math.abs(nz) < 820) {
+    if (!hit && Math.abs(nx) < 6200 && Math.abs(nz) < 4600) {
       hero.position.x = nx; hero.position.z = nz;
     } else {
       speed *= -0.25;
