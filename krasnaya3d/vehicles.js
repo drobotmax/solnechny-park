@@ -1,4 +1,18 @@
 import * as THREE from './vendor/three-bundle.js';
+import { makeGlowTexture } from './atmosphere.js';
+
+const HEAD_POOL_MAT = new THREE.MeshBasicMaterial({
+  map: makeGlowTexture('rgba(255, 242, 206, 0.55)', 'rgba(255, 224, 165, 0.16)'),
+  transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+});
+const TAIL_POOL_MAT = new THREE.MeshBasicMaterial({
+  map: makeGlowTexture('rgba(255, 36, 22, 0.52)', 'rgba(220, 20, 14, 0.14)'),
+  transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+});
+const HEAD_POOL_GEO = new THREE.PlaneGeometry(3.4, 8.8);
+HEAD_POOL_GEO.rotateX(-Math.PI / 2);
+const TAIL_POOL_GEO = new THREE.PlaneGeometry(2.8, 4.4);
+TAIL_POOL_GEO.rotateX(-Math.PI / 2);
 
 const SHARED_GLASS = new THREE.MeshPhysicalMaterial({
   color: 0x09131f, metalness: 0.22, roughness: 0.04, clearcoat: 1.0, clearcoatRoughness: 0.04, transparent: true, opacity: 0.92,
@@ -198,6 +212,17 @@ export function buildVehicle(kind, bodyHex, lightsOn = true) {
       bar.position.set(0, 0.78, 2.24); g.add(bar);
     }
     wheels = addWheels(g, [-0.87, 0.87], [-1.38, 1.40], 0.34);
+  }
+
+  if (lightsOn) {
+    const zF = kind === 'bus' ? -8.8 : -6.0;
+    const zR = kind === 'bus' ? 6.6 : 3.7;
+    const hPool = new THREE.Mesh(HEAD_POOL_GEO, HEAD_POOL_MAT);
+    hPool.position.set(0, 0.045, zF);
+    g.add(hPool);
+    const tPool = new THREE.Mesh(TAIL_POOL_GEO, TAIL_POOL_MAT);
+    tPool.position.set(0, 0.045, zR);
+    g.add(tPool);
   }
 
   return { car: g, wheels };

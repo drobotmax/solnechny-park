@@ -11,10 +11,11 @@ import {
   OutputPass,
 } from './vendor/three-bundle.js';
 import { buildDistrictBuildings } from './facades.js';
-import { buildKrasnayaStorefronts } from './storefronts.js';
+import { buildKrasnayaStorefronts, buildStreetfrontRetailBays } from './storefronts.js';
 import { buildBoulevardAndArch } from './boulevard.js';
 import { spawnCityTraffic, spawnParkedCars, samplePolylineOffset } from './vehicles.js';
 import { buildBoulevardTreesAndBenches, spawnGlbPedestrians, updateGlbPedestrians } from './living-street.js';
+import { buildNightSkyDome, buildLampHalos, buildStreetMicroDetails } from './atmosphere.js';
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setSize(window.innerWidth, window.innerHeight);
@@ -24,8 +25,9 @@ renderer.toneMappingExposure = 0.92;
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x050914);
-scene.fog = new THREE.FogExp2(0x070d1d, 0.0050);
+scene.background = new THREE.Color(0x071022);
+scene.fog = new THREE.FogExp2(0x0b1529, 0.0042);
+const skyDome = buildNightSkyDome(scene);
 
 const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.15, 420);
 
@@ -300,9 +302,10 @@ Promise.all([
 ]).then(([osm, gltf]) => {
   osmData = osm;
 
-  // 1. Detailed REAL OSM buildings (5 architectural styles + 3D cornices, pilasters, balconies, plinths) + real Krasnaya storefronts
+  // 1. Detailed REAL OSM buildings (5 architectural styles + 3D cornices, pilasters, balconies, plinths) + real Krasnaya storefronts & retail bays
   bBoxes = buildDistrictBuildings(scene, osm.buildings, wallPBR);
   buildKrasnayaStorefronts(scene, osm.storefronts);
+  buildStreetfrontRetailBays(scene, osm.buildings, osm.storefronts);
 
   // 2. Separate REAL OSM surfaces: Wet PBR Asphalt (roads) vs PBR Cobblestone (walks/boulevard) + Curbs + Markings + Crossings
   const asph = loadPBR('asphalt', 1, 1);
@@ -368,6 +371,10 @@ Promise.all([
   });
   (osm.stops || []).forEach(st => buildBusStop(st.x, st.z, st.yaw));
   fountainJets = buildBoulevardAndArch(scene, wallPBR, pavePBR, osm.fountains || []);
+  buildLampHalos(scene);
+  buildStreetMicroDetails(scene, osm.crossings || [], osm.junctions || [], {
+    red: tlRedMeshes, yellow: tlYellowMeshes, green: tlGreenMeshes,
+  });
 
   // 4. Real GLB Hero Car + Multi-class AI Traffic + Curbside Parked Cars + Organic Boulevard Trees
   const carTemplate = gltf.scene.children[0];
@@ -556,6 +563,7 @@ function animate() {
   document.getElementById('spVal').textContent = kmh;
   document.getElementById('spBar').style.width = Math.min(100, Math.round(kmh / 90 * 100)) + '%';
   drawMM();
+  skyDome.rotation.y += dt * 0.0025;
   composer.render();
 }
 animate();

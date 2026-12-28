@@ -1,0 +1,269 @@
+import * as THREE from './vendor/three-bundle.js';
+import { mergeGeometries } from './vendor/three-bundle.js';
+
+/**
+ * Procedural night sky dome with deep navy zenith, Krasnodar warm city light-pollution
+ * horizon glow, and soft layered night clouds.
+ */
+export function buildNightSkyDome(scene) {
+  const w = 1024, h = 512;
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const ctx = c.getContext('2d');
+
+  // Vertical sky gradient (top = zenith, mid = horizon, bottom = dark reflection floor)
+  const g = ctx.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0.00, '#040916');
+  g.addColorStop(0.24, '#09152c');
+  g.addColorStop(0.40, '#14233f');
+  g.addColorStop(0.47, '#28263b');
+  g.addColorStop(0.505, '#46312d'); // warm urban light-pollution horizon glow
+  g.addColorStop(0.54, '#1b161c');
+  g.addColorStop(1.00, '#050810');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, w, h);
+
+  // Subtle deterministic clouds illuminated from below by city lights
+  let s = 13379;
+  const rand = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+
+  for (let i = 0; i < 65; i++) {
+    const cx = rand() * w;
+    const cy = h * (0.18 + rand() * 0.29);
+    const rx = 55 + rand() * 145;
+    const ry = 10 + rand() * 26;
+    const warm = (cy / h) > 0.36;
+    const cg = ctx.createRadialGradient(cx, cy, 4, cx, cy, rx);
+    if (warm) {
+      cg.addColorStop(0, 'rgba(116, 86, 78, 0.22)');
+      cg.addColorStop(0.55, 'rgba(54, 58, 84, 0.12)');
+      cg.addColorStop(1, 'rgba(20, 26, 48, 0.0)');
+    } else {
+      cg.addColorStop(0, 'rgba(42, 62, 98, 0.20)');
+      cg.addColorStop(0.6, 'rgba(22, 36, 66, 0.08)');
+      cg.addColorStop(1, 'rgba(10, 18, 36, 0.0)');
+    }
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(1, ry / rx);
+    ctx.fillStyle = cg;
+    ctx.beginPath();
+    ctx.arc(0, 0, rx, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Faint stars near zenith
+  for (let i = 0; i < 120; i++) {
+    const sx = rand() * w;
+    const sy = rand() * h * 0.28;
+    const a = 0.15 + rand() * 0.45;
+    ctx.fillStyle = `rgba(215, 228, 255, ${a.toFixed(2)})`;
+    ctx.fillRect(sx, sy, 1.4, 1.4);
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+
+  const dome = new THREE.Mesh(
+    new THREE.SphereGeometry(390, 32, 20),
+    new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, fog: false, depthWrite: false })
+  );
+  dome.renderOrder = -10;
+  scene.add(dome);
+  return dome;
+}
+
+/** Soft radial glow texture for streetlights, headlights & taillights */
+export function makeGlowTexture(innerRgba, midRgba) {
+  const s = 128;
+  const c = document.createElement('canvas');
+  c.width = s; c.height = s;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(s / 2, s / 2, 2, s / 2, s / 2, s / 2);
+  g.addColorStop(0.0, innerRgba);
+  g.addColorStop(0.35, midRgba);
+  g.addColorStop(1.0, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, s, s);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/** Add soft atmospheric halos to Krasnaya streetlamps */
+export function buildLampHalos(scene) {
+  const haloTex = makeGlowTexture('rgba(255, 232, 175, 0.72)', 'rgba(255, 186, 92, 0.24)');
+  const mat = new THREE.SpriteMaterial({
+    map: haloTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.78,
+  });
+  const axCos = Math.cos(0.23), axSin = Math.sin(0.23);
+  for (let s = -320; s <= 320; s += 20) {
+    const cx = -s * axSin, cz = s * axCos;
+    [-15.5, 15.5].forEach(lat => {
+      const sp = new THREE.Sprite(mat);
+      sp.position.set(cx + lat * axCos, 8.1, cz + lat * axSin);
+      sp.scale.set(4.2, 4.2, 1);
+      scene.add(sp);
+    });
+    if (Math.abs(s) >= 22 && Math.abs(s) % 24 === 0) {
+      [-6.6, 6.6].forEach(lat => {
+        const sp = new THREE.Sprite(mat);
+        sp.position.set(cx + lat * axCos, 4.35, cz + lat * axSin);
+        sp.scale.set(2.8, 2.8, 1);
+        scene.add(sp);
+      });
+    }
+  }
+}
+
+function makeRoadSignTexture(kind) {
+  const s = 128;
+  const c = document.createElement('canvas');
+  c.width = s; c.height = s;
+  const ctx = c.getContext('2d');
+
+  if (kind === 'crosswalk') {
+    // Russian 5.19.1 pedestrian crossing sign with fluorescent yellow-green border
+    ctx.fillStyle = '#d4ef24';
+    ctx.fillRect(0, 0, s, s);
+    ctx.fillStyle = '#1256b8';
+    ctx.fillRect(10, 10, s - 20, s - 20);
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(s / 2, 22);
+    ctx.lineTo(s - 20, s - 22);
+    ctx.lineTo(20, s - 22);
+    ctx.closePath();
+    ctx.fill();
+    // Simple zebra stripes & walker silhouette
+    ctx.fillStyle = '#14181e';
+    for (let i = 0; i < 4; i++) ctx.fillRect(34 + i * 16, s - 32, 10, 8);
+    ctx.beginPath(); ctx.arc(64, 52, 7, 0, Math.PI * 2); ctx.fill();
+    ctx.fillRect(59, 60, 10, 22);
+    ctx.lineWidth = 5; ctx.strokeStyle = '#14181e';
+    ctx.beginPath(); ctx.moveTo(62, 80); ctx.lineTo(52, 95); ctx.moveTo(66, 80); ctx.lineTo(76, 95); ctx.stroke();
+  } else {
+    // Russian 2.1 main road yellow diamond sign
+    ctx.clearRect(0, 0, s, s);
+    ctx.save();
+    ctx.translate(s / 2, s / 2);
+    ctx.rotate(Math.PI / 4);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(-42, -42, 84, 84);
+    ctx.strokeStyle = '#14181e';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(-40, -40, 80, 80);
+    ctx.fillStyle = '#f6b818';
+    ctx.fillRect(-28, -28, 56, 56);
+    ctx.restore();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/**
+ * Street micro-details: cantilevered overhead traffic lights, Russian road signs
+ * at crosswalks/junctions, cast-iron boulevard bollards, and litter bins.
+ */
+export function buildStreetMicroDetails(scene, crossings = [], junctions = [], tlRefs = null) {
+  const poleMat = new THREE.MeshStandardMaterial({ color: 0x262d36, metalness: 0.78, roughness: 0.30 });
+  const crossTex = makeRoadSignTexture('crosswalk');
+  const mainRoadTex = makeRoadSignTexture('main');
+  const crossMat = new THREE.MeshStandardMaterial({
+    map: crossTex, emissiveMap: crossTex, emissive: new THREE.Color(0xffffff), emissiveIntensity: 0.28, roughness: 0.35,
+  });
+  const mainMat = new THREE.MeshStandardMaterial({
+    map: mainRoadTex, emissiveMap: mainRoadTex, emissive: new THREE.Color(0xffffff), emissiveIntensity: 0.25, roughness: 0.35, transparent: true,
+  });
+
+  // 1. Pedestrian crossing signs at real OSM crossings near central district
+  let signCount = 0;
+  for (const cr of crossings) {
+    if (!cr.pts || cr.pts.length < 2 || signCount >= 22) continue;
+    const p0 = cr.pts[0];
+    if (Math.abs(p0[0]) > 260 || Math.abs(p0[1]) > 420) continue;
+    const g = new THREE.Group();
+    g.position.set(p0[0], 0, p0[1]);
+    const dx = cr.pts[1][0] - p0[0], dz = cr.pts[1][1] - p0[1];
+    g.rotation.y = Math.atan2(dx, dz) + Math.PI * 0.5;
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.045, 3.2, 6), poleMat);
+    pole.position.y = 1.6; g.add(pole);
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.72, 0.04), crossMat);
+    plate.position.y = 2.85; g.add(plate);
+    scene.add(g);
+    signCount++;
+  }
+
+  // 2. Cantilevered overhead traffic-light arms + main-road signs at junctions
+  (junctions || []).forEach(([jx, jz], idx) => {
+    if (Math.abs(jx) > 320 || Math.abs(jz) > 480) return;
+    const g = new THREE.Group();
+    g.position.set(jx + 8.5, 0, jz + 8.5);
+    g.rotation.y = -0.23;
+
+    // Tall vertical mast + horizontal cantilever arm spanning over the carriageway
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.14, 6.2, 8), poleMat);
+    mast.position.y = 3.1; g.add(mast);
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 5.2, 7), poleMat);
+    arm.rotation.z = Math.PI / 2;
+    arm.position.set(-2.5, 5.85, 0); g.add(arm);
+
+    // Overhead traffic light box hanging over the lane
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.38, 1.05, 0.34), poleMat);
+    head.position.set(-4.2, 5.45, 0); g.add(head);
+    const rMat = new THREE.MeshBasicMaterial({ color: 0xff2418 });
+    const yMat = new THREE.MeshBasicMaterial({ color: 0x332200 });
+    const gMat = new THREE.MeshBasicMaterial({ color: 0x003318 });
+    const mkLens = (yOff, mat) => {
+      const m = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), mat);
+      m.position.set(-4.2, 5.45 + yOff, 0.17);
+      g.add(m);
+    };
+    mkLens(0.30, rMat); mkLens(0.0, yMat); mkLens(-0.30, gMat);
+    if (tlRefs) {
+      tlRefs.red.push({ mat: rMat, phase: idx % 2 });
+      tlRefs.yellow.push({ mat: yMat, phase: idx % 2 });
+      tlRefs.green.push({ mat: gMat, phase: idx % 2 });
+    }
+
+    // Main-road diamond sign mounted on mast
+    const mSign = new THREE.Mesh(new THREE.PlaneGeometry(0.68, 0.68), mainMat);
+    mSign.position.set(0, 3.6, 0.16); g.add(mSign);
+    scene.add(g);
+  });
+
+  // 3. Batched cast-iron bollards & boulevard litter bins along the 28m central sidewalk curbs
+  const bollardGeos = [];
+  const binGeos = [];
+  const axCos = Math.cos(0.23), axSin = Math.sin(0.23);
+  for (let s = -260; s <= 260; s += 8) {
+    if (Math.abs(s) < 18) continue;
+    const cx = -s * axSin, cz = s * axCos;
+    [-13.5, 13.9].forEach(lat => {
+      const bx = cx + lat * axCos, bz = cz + lat * axSin;
+      const b = new THREE.CylinderGeometry(0.065, 0.085, 0.82, 7);
+      b.translate(bx, 0.46, bz);
+      bollardGeos.push(b);
+    });
+    if (Math.abs(s) % 32 === 0) {
+      [-6.2, 6.2].forEach(lat => {
+        const ux = cx + lat * axCos, uz = cz + lat * axSin;
+        const bin = new THREE.CylinderGeometry(0.22, 0.18, 0.72, 8);
+        bin.translate(ux, 0.40, uz);
+        binGeos.push(bin);
+      });
+    }
+  }
+  if (bollardGeos.length) {
+    scene.add(new THREE.Mesh(mergeGeometries(bollardGeos, false), poleMat));
+  }
+  if (binGeos.length) {
+    scene.add(new THREE.Mesh(
+      mergeGeometries(binGeos, false),
+      new THREE.MeshStandardMaterial({ color: 0x25382e, metalness: 0.45, roughness: 0.55 })
+    ));
+  }
+}

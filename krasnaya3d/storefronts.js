@@ -114,3 +114,84 @@ export function buildKrasnayaStorefronts(scene, storefronts) {
     scene.add(g);
   }
 }
+
+const BAY_AWNINGS = [0x2b3e54, 0x6c2e2c, 0x264a3a, 0x4c3a2e, 0x323846, 0x72482c];
+
+/**
+ * Populate remaining street-facing ground-floor walls along Krasnaya Street
+ * with warm framed shopfront bays, awnings, and entrance doors.
+ */
+export function buildStreetfrontRetailBays(scene, buildings = [], existingStorefronts = []) {
+  const frameMat = new THREE.MeshStandardMaterial({ color: 0x1b2028, roughness: 0.36, metalness: 0.72 });
+  const graniteMat = new THREE.MeshStandardMaterial({ color: 0x3e4248, roughness: 0.50, metalness: 0.12 });
+  const glassMat = new THREE.MeshStandardMaterial({
+    color: 0xffe2b0, emissive: new THREE.Color(0xffb454), emissiveIntensity: 0.72, roughness: 0.14, metalness: 0.25,
+  });
+  const doorMat = new THREE.MeshStandardMaterial({
+    color: 0x162230, emissive: new THREE.Color(0x523c24), emissiveIntensity: 0.35, roughness: 0.18, metalness: 0.45,
+  });
+  const ledMat = new THREE.MeshBasicMaterial({ color: 0xffe4b6 });
+  const awningMats = BAY_AWNINGS.map(hex => new THREE.MeshStandardMaterial({ color: hex, roughness: 0.65, metalness: 0.12 }));
+
+  const axCos = Math.cos(0.23), axSin = Math.sin(0.23);
+  const distToAxis = (x, z) => Math.abs(x * axCos + z * axSin);
+
+  let bayIdx = 0;
+  for (const b of buildings) {
+    if (!b.near || !b.pts || b.pts.length < 3) continue;
+    // Check CCW orientation
+    let signed = 0;
+    for (let i = 0; i < b.pts.length; i++) {
+      const p1 = b.pts[i], p2 = b.pts[(i + 1) % b.pts.length];
+      signed += p1[0] * p2[1] - p2[0] * p1[1];
+    }
+    const ring = signed > 0 ? [...b.pts].reverse() : b.pts;
+
+    for (let i = 0; i < ring.length; i++) {
+      const a = ring[i], c = ring[(i + 1) % ring.length];
+      const dx = c[0] - a[0], dz = c[1] - a[1], len = Math.hypot(dx, dz);
+      if (len < 6.0) continue;
+      const nx = dz / len, nz = -dx / len;
+      const mx = (a[0] + c[0]) * 0.5, mz = (a[1] + c[1]) * 0.5;
+      if (Math.abs(mz) > 320 || distToAxis(mx, mz) > 58) continue;
+      // Only street-facing walls pointing toward Krasnaya
+      if (distToAxis(mx + nx * 2.5, mz + nz * 2.5) >= distToAxis(mx, mz) - 0.5) continue;
+
+      const bayCount = Math.min(5, Math.floor((len - 1.2) / 6.2));
+      for (let k = 0; k < bayCount && bayIdx < 68; k++) {
+        const frac = (k + 0.5) / bayCount;
+        const bx = a[0] + dx * frac, bz = a[1] + dz * frac;
+        // Skip if a named storefront is already nearby
+        if (existingStorefronts.some(sf => Math.hypot(sf.x - bx, sf.z - bz) < 6.2)) continue;
+
+        const g = new THREE.Group();
+        g.position.set(bx, 0, bz);
+        g.rotation.y = Math.atan2(nx, nz);
+
+        const bw = 4.8;
+        const base = new THREE.Mesh(new THREE.BoxGeometry(bw, 0.42, 0.24), graniteMat);
+        base.position.set(0, 0.21, 0.12); g.add(base);
+
+        const win = new THREE.Mesh(new THREE.BoxGeometry(bw - 1.35, 2.05, 0.12), glassMat);
+        win.position.set(-0.48, 1.48, 0.10); g.add(win);
+
+        const door = new THREE.Mesh(new THREE.BoxGeometry(1.02, 2.25, 0.14), doorMat);
+        door.position.set(bw * 0.5 - 0.62, 1.15, 0.11); g.add(door);
+
+        [-bw * 0.48, -0.48, bw * 0.5 - 1.18, bw * 0.48].forEach(ux => {
+          const mul = new THREE.Mesh(new THREE.BoxGeometry(0.09, 2.22, 0.20), frameMat);
+          mul.position.set(ux, 1.50, 0.13); g.add(mul);
+        });
+
+        const aw = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.14, 0.24, 0.82), awningMats[bayIdx % awningMats.length]);
+        aw.position.set(0, 2.68, 0.42); aw.rotation.x = 0.15; g.add(aw);
+
+        const led = new THREE.Mesh(new THREE.BoxGeometry(bw - 0.3, 0.04, 0.08), ledMat);
+        led.position.set(0, 2.52, 0.48); g.add(led);
+
+        scene.add(g);
+        bayIdx++;
+      }
+    }
+  }
+}
