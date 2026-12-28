@@ -214,7 +214,8 @@ test('city districts have bounded moving traffic and pedestrians on their mapped
     const [x,z]=starts.get(id);
     const first=life.frame(0,x,z), later=life.frame(1,x,z);
     assert.equal(first.district,id);
-    assert.ok(first.actors.length<=20);
+    const maxActors=(id==='city-krasnaya'||id==='city-teatralnaya'||id==='city-alexandrovsky') ? 40 : 20;
+    assert.ok(first.actors.length<=maxActors,`${id} actors=${first.actors.length}`);
     const types=data.roads.length ? ['car','person'] : ['person'];
     for (const type of types) {
       const before=first.actors.find(actor=>actor.type===type);

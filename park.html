@@ -14,6 +14,16 @@
   #stage { position: fixed; inset: 0; cursor: grab; touch-action: none; }
   #stage.drag { cursor: grabbing; }
   canvas#c { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 0.8s ease-out; }
+  #driveHud { position: fixed; right: 18px; bottom: 138px; z-index: 6; pointer-events: none;
+    background: rgba(10, 14, 22, 0.72); border: 1px solid rgba(255, 210, 130, 0.28);
+    border-radius: 12px; padding: 10px 14px; min-width: 112px; text-align: right;
+    backdrop-filter: blur(8px); color: #f6efe2; font-variant-numeric: tabular-nums;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.45); }
+  #driveHud .drv-num { font-size: 32px; font-weight: 800; line-height: 1; letter-spacing: -0.02em; }
+  #driveHud .drv-unit { font-size: 11px; letter-spacing: 0.12em; color: rgba(246,239,226,0.68); margin-left: 4px; }
+  #driveHud .drv-bar { height: 4px; background: rgba(255,255,255,0.14); border-radius: 2px; margin-top: 6px; overflow: hidden; }
+  #driveHud .drv-bar i { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, #f3b552, #ff5e3a); transition: width 60ms linear; }
+  #driveHud .drv-hint { font-size: 10px; color: rgba(246,239,226,0.58); margin-top: 5px; }
   #grain { position: absolute; inset: 0; pointer-events: none;
     background: radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.5) 100%), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
     opacity: 0.18; }
@@ -186,6 +196,11 @@
 <div id="place"></div>
 <div id="roomNames" aria-hidden="true"></div>
 <div id="modeToast" aria-live="polite"></div>
+<div id="driveHud" hidden>
+  <div><span class="drv-num" id="driveSpeedVal">0</span><span class="drv-unit">КМ/Ч</span></div>
+  <div class="drv-bar"><i id="driveSpeedBar"></i></div>
+  <div class="drv-hint">WASD · Shift · E выйти</div>
+</div>
 <div id="pop">+60 с</div>
 <div id="gameCorner">
   <button id="menu" type="button" title="Esc" aria-haspopup="dialog">Пауза</button>
@@ -529,6 +544,6 @@
   </div>
 </div>
 <div id="streamNotice" hidden role="status" style="position:fixed;top:65px;left:50%;transform:translateX(-50%);background:#232b29;color:#fff;padding:8px 12px;border-radius:8px;z-index:25"></div>
-<script src="park.bundle.js?v=7852113a22"></script>
+<script src="park.bundle.js?v=1f0cda366c"></script>
 </body>
 </html>

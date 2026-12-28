@@ -50,7 +50,9 @@
     cars:[
       {id:'bridge',x:15.7,z:-421,heading:-.34,color:1,name:'Машина у моста'},
       {id:'aivazovsky',x:-1744.8,z:-1200.1,heading:1.85,color:2,name:'Машина у Айвазовского'},
-      {id:'selezneva',x:-768.9,z:-1811,heading:-Math.PI/2,color:0,name:'Машина у «МедиаПлазы»'}
+      {id:'selezneva',x:-768.9,z:-1811,heading:-Math.PI/2,color:0,name:'Машина у «МедиаПлазы»'},
+      {id:'alexandrovsky',x:-5984.5,z:-4256.0,heading:.23,color:2,name:'Машина на Красной (Арка)'},
+      {id:'krasnaya',x:-6624.0,z:-1832.0,heading:.14,color:1,name:'Машина на Красной (Жукова)'}
     ],
     // The park access road turns onto Tramvaynaya's south carriageway.
     road:[[11,-423],[8.2,-434],[6.2,-442],[-11.7,-527],[-10.4,-539],[-9.8,-553],

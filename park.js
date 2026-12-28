@@ -1260,7 +1260,45 @@
     }
   `;
   var festiveProg = program(FESTIVE_VS, FESTIVE_FS, ['uFocal','uGlow','uMirrorPlane']);
-  var krasnayaLightsGPU = null, krasnayaStreetLamps = [];
+  var SPRAY_VS = `#version 300 es
+    uniform mat4 uView,uProj;
+    uniform vec4 uCar;
+    uniform float uTime,uFocal,uSpeed,uGroundY;
+    out float vAlpha;
+    float spHash(float n){return fract(sin(n)*43758.5453123);}
+    void main(){
+      float fid=float(gl_VertexID);
+      float side=(gl_VertexID&1)==0?-1.:1.;
+      float life=fract(uTime*3.6+spHash(fid*1.73));
+      float spread=(spHash(fid*3.17)-.5)*2.;
+      float lift=spHash(fid*5.41);
+      float c=cos(uCar.z), s=sin(uCar.z);
+      float back=1.35+life*(1.8+uSpeed*.28);
+      float right=side*(.74+life*.55)+spread*life*.48;
+      float up=.12+life*(.55+lift*.65)-life*life*.62;
+      vec3 pos=vec3(uCar.x+c*right-s*back, uGroundY+max(.04,up), uCar.y+s*right+c*back);
+      vec4 v=uView*vec4(pos,1.);
+      gl_Position=uProj*v;
+      float d=-v.z;
+      gl_PointSize=clamp((.08+life*.22)*uFocal/max(d,.6),2.,22.);
+      vAlpha=(1.-life)*smoothstep(.6,2.5,d)*min(1.,uSpeed/6.)*.36;
+    }
+  `;
+  var SPRAY_FS = `#version 300 es
+    precision lowp float;
+    in float vAlpha;
+    uniform float uDay;
+    out vec4 o;
+    void main(){
+      vec2 p=gl_PointCoord*2.-1.;
+      float r2=dot(p,p);
+      if(r2>1.)discard;
+      vec3 col=mix(vec3(.78,.56,.52),vec3(.88,.92,.95),uDay);
+      o=vec4(col,exp(-r2*2.6)*vAlpha);
+    }
+  `;
+  var sprayProg = program(SPRAY_VS, SPRAY_FS, ['uCar','uFocal','uSpeed','uGroundY']);
+  var krasnayaLightsGPU = null, krasnayaStreetLamps = [], krasnayaParkedCars = null;
   var V = program(ParkGroundcover.vertex, ParkGroundcover.fragment(COLOR), ['uEye','uShadeFrame','uShade','uRadius']);
   var coverField, coverMeshes;
   var skyVAO=gl.createVertexArray();
@@ -2865,6 +2903,18 @@
     }
     startGame('walk');
     positionWalkTour(stop,id);
+    if (new URLSearchParams(location.search).get('drive') === '1' && outing.state.roadCars.length) {
+      let nearest = null, bestD = 90;
+      for (const rc of outing.state.roadCars) {
+        const d = Math.hypot(rc.x - car.x, rc.z - car.z);
+        if (d < bestD) { bestD = d; nearest = rc; }
+      }
+      if (nearest) {
+        car.x = nearest.x; car.z = nearest.z; car.heading = nearest.heading; car.v = 0;
+        outing.act();
+        cam.yaw = car.heading; cam.orbit = 0;
+      }
+    }
     if (document.activeElement && document.activeElement !== stage) document.activeElement.blur?.();
     stage.focus({preventScroll:true});
   }
@@ -3594,6 +3644,74 @@
     return krasnayaLightsGPU;
   }
 
+  function ensureKrasnayaParkedCars() {
+    if (krasnayaParkedCars || !city || !city.elevation) return krasnayaParkedCars;
+    var list = [];
+    var avoid = [
+      [-6010, -4256], [-5984.5, -4256], [-6002, -4286],
+      [-6518, -1832], [-6624, -1832], [-6275, -3120]
+    ];
+    function addRow(points, lateralOffset, step, flipHeading, seed) {
+      var dist = 0, next = 8 + (seed % 5);
+      for (var i = 0; i < points.length - 1; i++) {
+        var a = points[i], b = points[i + 1];
+        var dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
+        var ux = dx / len, uz = dz / len, rx = -uz, rz = ux;
+        var hdg = Math.atan2(dx, -dz) + (flipHeading ? Math.PI : 0);
+        for (var t = 0; t < len; t += 1) {
+          if (dist + t < next) continue;
+          var x = a[0] + ux * t + rx * lateralOffset;
+          var z = a[1] + uz * t + rz * lateralOffset;
+          next = dist + t + step + ((Math.abs(Math.floor(x * 7 + z * 3)) % 3) * 1.8);
+          var blocked = false;
+          for (var k = 0; k < avoid.length; k++) {
+            if (Math.hypot(x - avoid[k][0], z - avoid[k][1]) < 15) { blocked = true; break; }
+          }
+          if (blocked) continue;
+          var hash = Math.abs(Math.floor(x * 13 + z * 19 + seed * 31));
+          if (hash % 5 === 0) continue; // natural gaps between parked cars
+          list.push({
+            x: x, y: city.elevation.height(x, z), z: z,
+            heading: hdg + ((hash % 7) - 3) * .012,
+            color: hash % 6
+          });
+        }
+        dist += len;
+      }
+    }
+    var alexRoad = [[-6120.2, -3901.8], [-6050.2, -4141.8], [-5980.2, -4391.8], [-5920.2, -4661.8]];
+    var teatRoad = [[-6390.2, -2761.8], [-6325.2, -3041.8], [-6290.2, -3221.8], [-6245.2, -3421.8]];
+    var southRoad = [[-6575.0, -2140.0], [-6592.0, -1980.0], [-6608.0, -1860.0], [-6635.0, -1720.0], [-6662.0, -1580.0]];
+    // Curbside parked rows strictly on asphalt lanes of Alexandrovsky Blvd + Krasnaya St
+    addRow(alexRoad, -7.8, 8.5, true, 1);
+    addRow(alexRoad, 41.2, 8.5, false, 3);
+    addRow(teatRoad, -5.2, 9.0, true, 4);
+    addRow(teatRoad, 5.4, 9.2, false, 5);
+    addRow(southRoad, -5.0, 8.6, true, 6);
+    addRow(southRoad, 5.2, 9.0, false, 7);
+    krasnayaParkedCars = list;
+    return krasnayaParkedCars;
+  }
+
+  function drawKrasnayaParkedCars(shader, view, fov, aspect, far) {
+    if (!city || !cityVehicles || !cityVehicles.cars) return 0;
+    if (Math.abs(car.x + 6250) > 650 || car.z > -1500 || car.z < -4900) return 0;
+    var parked = ensureKrasnayaParkedCars();
+    if (!parked || !parked.length) return 0;
+    var calls = 0;
+    for (var i = 0; i < parked.length; i++) {
+      var pc = parked[i];
+      if (!ParkPerformance.visible(view, pc.x, pc.y + 1.1, pc.z, 2.5, fov, aspect, far)) continue;
+      var mesh = cityVehicles.cars[pc.color];
+      gl.uniformMatrix4fv(shader.uModel, false, yawMat(pc.heading, pc.x, pc.y, pc.z));
+      gl.bindVertexArray(mesh.vao);
+      drawMesh(mesh);
+      calls++;
+    }
+    if (calls) gl.uniformMatrix4fv(shader.uModel, false, IDENT);
+    return calls;
+  }
+
   function drawKrasnayaLights(view, proj, focal, time, nightGlow, mirrorPlane) {
     if (nightGlow < .12 || !city) return 0;
     if (Math.abs(car.x + 6250) > 650 || car.z > -1550 || car.z < -5100) return 0;
@@ -3664,6 +3782,7 @@
       }
       gl.uniformMatrix4fv(mirrorMesh.uModel, false, IDENT);
     }
+    calls += drawKrasnayaParkedCars(mirrorMesh, mirrored, fov, aspect, far);
     gl.frontFace(gl.CCW);
     calls += drawKrasnayaLights(mirrored, projection, target.height / (2 * Math.tan(fov / 2)), time, nightGlow, planeY - .05);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -3930,8 +4049,15 @@
     } else if (nightGlow > .25 && (!walkingMode || outing.state.mode === 'drive' || outing.state.mode === 'bike')) {
       var hx = Math.sin(car.heading), hz = -Math.cos(car.heading);
       var gy = terrainHeight(car.x, car.z);
-      flashPos.set([car.x + hx * .6, gy + .72, car.z + hz * .6, 26]);
-      flashDir.set([hx, -.14, hz, nightGlow * 1.15]);
+      var isDriving = outing && outing.state.mode === 'drive';
+      flashPos.set([car.x + hx * (isDriving ? 1.8 : .6), gy + .74, car.z + hz * (isDriving ? 1.8 : .6), isDriving ? 42 : 26]);
+      flashDir.set([hx, -.12, hz, nightGlow * (isDriving ? 1.75 : 1.15)]);
+      if (isDriving && dynLightCount < 8) {
+        var bIdx = dynLightCount * 4;
+        dynLightsPos[bIdx] = car.x - hx * 2.4; dynLightsPos[bIdx + 1] = gy + .75; dynLightsPos[bIdx + 2] = car.z - hz * 2.4; dynLightsPos[bIdx + 3] = 15;
+        dynLightsCol[bIdx] = 1.75; dynLightsCol[bIdx + 1] = .18; dynLightsCol[bIdx + 2] = .10; dynLightsCol[bIdx + 3] = nightGlow * (car.v < .3 ? 1.15 : .65);
+        dynLightCount++;
+      }
     }
     return nightGlow;
   }
@@ -4305,6 +4431,9 @@
       meshTriangles+=traffic.triangles;
       gl.uniformMatrix4fv(M.uModel,false,IDENT);
     } else window.__stats.cityLife=null;
+    if (city && !infectedWorld) {
+      calls += drawKrasnayaParkedCars(M, view, fov, aspect, Math.min(fogFar, 165));
+    }
     const [eastFacadeCut,westFacadeCut]=(!infectedWorld && city ? city.readyFacadeCuts() : []);
     const facadeCuts=eastFacadeCut || westFacadeCut ? [...(eastFacadeCut || NO_PARK_CUT),...(westFacadeCut || NO_PARK_CUT)] : null;
     gl.uniform4fv(M.uParkCut,parkCut);
@@ -4789,6 +4918,35 @@
     }
     if (city && !infectedWorld && state.natural) {
       calls += drawKrasnayaLights(view, proj, focal, time, nightGlow, -1e5);
+    }
+    if (wv[0] > .02 && state.natural && !topView && outing && outing.state.mode === 'drive' && Math.abs(car.v) > 1.2) {
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      gl.depthMask(false);
+      gl.useProgram(sprayProg.prog);
+      gl.uniformMatrix4fv(sprayProg.uView, false, view);
+      gl.uniformMatrix4fv(sprayProg.uProj, false, proj);
+      gl.uniform4f(sprayProg.uCar, car.x, car.z, car.heading, 0);
+      gl.uniform1f(sprayProg.uTime, time);
+      gl.uniform1f(sprayProg.uFocal, focal);
+      gl.uniform1f(sprayProg.uSpeed, Math.abs(car.v));
+      gl.uniform1f(sprayProg.uGroundY, groundY);
+      gl.uniform1f(sprayProg.uDay, doomMode || state.night ? 0 : infectedWorld ? .18 : sceneEvening.daylight);
+      gl.bindVertexArray(skyVAO);
+      gl.drawArrays(gl.POINTS, 0, 160);
+      gl.depthMask(true);
+      gl.disable(gl.BLEND);
+      calls++;
+    }
+    var driveHudEl = $('driveHud');
+    if (driveHudEl) {
+      var showDriveHud = walkingMode && !infectedWorld && !doomMode && outing && outing.state.mode === 'drive';
+      driveHudEl.hidden = !showDriveHud;
+      if (showDriveHud) {
+        var kmh = Math.round(Math.abs(car.v) * 3.6);
+        $('driveSpeedVal').textContent = kmh;
+        $('driveSpeedBar').style.width = Math.min(100, Math.round(kmh / 75 * 100)) + '%';
+      }
     }
     if (wv[0] > .02 && state.natural && !topView) {
       gl.enable(gl.BLEND);

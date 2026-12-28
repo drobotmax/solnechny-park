@@ -159,9 +159,30 @@
           }
         });
       }
+      const isKrasnaya = id==='city-krasnaya' || id==='city-teatralnaya' || id==='city-alexandrovsky';
+      function shiftRoute(points, offset, reverse) {
+        const shifted=points.map((pt,i)=>{
+          const prev=points[Math.max(0,i-1)], next=points[Math.min(points.length-1,i+1)];
+          const dx=next[0]-prev[0], dz=next[1]-prev[1], len=Math.hypot(dx,dz)||1;
+          return [pt[0]-dz/len*offset, pt[1]+dx/len*offset];
+        });
+        return reverse ? shifted.reverse() : shifted;
+      }
       if (!tramRoutes) populate(data.tracks,'tram',1,0,7.2,38);
-      populate(data.roads,'car',3,-45,10.4,28);
-      populate(data.walks,'person',3,-17,1.35,17);
+      const roadRoutes=Array.isArray(data.roads)?[...data.roads]:[];
+      if (isKrasnaya && roadRoutes.length) {
+        const base=roadRoutes[0];
+        if (id==='city-alexandrovsky') {
+          roadRoutes[0]=shiftRoute(base, -8.5, false);
+          roadRoutes.push(shiftRoute(base, -12.5, true));
+          roadRoutes.push(shiftRoute(base, 35.5, false));
+          roadRoutes.push(shiftRoute(base, 39.0, true));
+        } else {
+          roadRoutes.push(shiftRoute(base, 3.6, true));
+        }
+      }
+      populate(roadRoutes,'car',isKrasnaya?7:3,isKrasnaya?-28:-45,isKrasnaya?10.8:10.4,28);
+      populate(data.walks,'person',isKrasnaya?6:3,isKrasnaya?-13:-17,1.35,17);
       scenes.push({id,x,z,actors});
     }
     const lines=[];
@@ -300,36 +321,70 @@
     const cars=carSpecs.map((spec)=>{
       const {body,kind,w:width,h}=spec;
       const g=new Geometry(), isVan=kind==='van', isHatch=kind==='hatch'||kind==='suv';
-      g.box(0,.29,0,width,isVan?.56:.46,4.27,body,2);
-      g.box(0,.24,0,width*.99,.16,4.15,steel,1);
-      const low=width*.42, high=width*(isVan?.40:.35), roof=(isVan?.83:.73)+h;
-      const fBot=isVan?-1.62:-1.12, fTop=isVan?-1.34:-.65;
-      const rBot=isVan?1.98:isHatch?1.62:1.17, rTop=isVan?1.86:isHatch?1.35:.87;
-      g.quad([-low,isVan?.83:.73,fBot],[low,isVan?.83:.73,fBot],[high,roof,fTop],[-high,roof,fTop],dark,8);
-      g.quad([low,isVan?.83:.73,rBot],[-low,isVan?.83:.73,rBot],[-high,roof,rTop],[high,roof,rTop],dark,8);
-      g.box(0,roof,(fTop+rTop)/2,high*2+.06,.083,rTop-fTop+.06,body,2);
+      const chrome=[.78,.82,.85], trim=[.14,.16,.18], redLed=[.88,.11,.08], plate=[.92,.93,.89];
+      // Lower chassis, sills, and sculpted front/rear bumpers
+      g.box(0,.22,0,width*.98,.14,4.18,trim,1);
+      g.box(0,.33,0,width,isVan?.54:.44,4.24,body,2);
+      g.box(0,.26,-2.12,width*.98,.20,.16,trim,1);
+      g.box(0,.27,2.12,width*.98,.20,.16,trim,1);
+      // Hood contour and trunk lip
+      if(!isVan){
+        g.box(0,.76,-1.56,width*.86,.06,.98,body,2);
+        if(!isHatch) g.box(0,.77,1.62,width*.88,.06,.84,body,2);
+      }
+      // Front radiator grille with chrome surround + lower intake
+      g.box(0,.49,-2.155,width*.46,.17,.04,trim,1);
+      g.box(0,.575,-2.165,width*.48,.025,.03,chrome,2);
+      g.box(0,.405,-2.165,width*.48,.025,.03,chrome,2);
+      g.box(0,.30,-2.17,width*.56,.09,.03,[.07,.08,.09],1);
+      // Greenhouse (angled windshield, rear glass, tinted side windows, roof)
+      const low=width*.425, high=width*(isVan?.40:.345), belt=isVan?.83:.74, roof=belt+h;
+      const fBot=isVan?-1.62:-1.14, fTop=isVan?-1.34:-.64;
+      const rBot=isVan?1.98:isHatch?1.64:1.18, rTop=isVan?1.86:isHatch?1.36:.88;
+      g.quad([-low,belt,fBot],[low,belt,fBot],[high,roof,fTop],[-high,roof,fTop],dark,8);
+      g.quad([low,belt,rBot],[-low,belt,rBot],[-high,roof,rTop],[high,roof,rTop],dark,8);
+      g.box(0,roof,(fTop+rTop)/2,high*2+.06,.078,rTop-fTop+.08,body,2);
+      // Rear full-width LED accent strip (modern look) + third brake light
+      if(!isVan) g.box(0,.61,2.145,width*.72,.042,.038,redLed,82);
+      g.box(0,roof-.06,rTop+.04,.42,.036,.04,redLed,82);
       for(const x of [-1,1]){
-        g.quad([x*low,isVan?.83:.73,rBot],[x*low,isVan?.83:.73,fBot],[x*high,roof,fTop],[x*high,roof,rTop],dark,8);
-        g.box(x*width*.409,.75,.19,.07,h,.12,body,2);
-        if(isVan) g.box(x*width*.409,.82,1.12,.07,h*.95,.14,body,2);
-        g.box(x*width*.493,.86,isVan?-1.40:-.90,.24,.14,.29,body,2);
-        for(const z of [-1.25,1.21])wheel(g,x*width*.432,z,.305,.21);
-        g.box(x*.61,.53,-2.14,.33,.13,.048,bright,81);
-        g.box(x*.65,.55,2.14,.27,.15,.046,[.73,.14,.093],82);
+        // Side glass, A/B/C pillars, side mirrors, door handles, wheel arches
+        g.quad([x*low,belt,rBot],[x*low,belt,fBot],[x*high,roof,fTop],[x*high,roof,rTop],dark,8);
+        g.box(x*width*.412,belt+.02,.16,.065,h,.11,trim,1);
+        g.box(x*width*.415,belt+.02,fBot+.08,.055,h*.85,.08,body,2);
+        if(isVan) g.box(x*width*.412,belt+.02,1.12,.065,h*.92,.13,body,2);
+        // Side mirrors on stalks
+        g.box(x*width*.48,.81,isVan?-1.42:-.92,.14,.045,.06,trim,1);
+        g.box(x*width*.54,.84,isVan?-1.40:-.90,.16,.11,.22,body,2);
+        // Door handles & lower chrome trim
+        g.box(x*width*.506,.66,-.18,.025,.032,.14,chrome,2);
+        g.box(x*width*.506,.66,.68,.025,.032,.14,chrome,2);
+        g.box(x*width*.504,.34,0,.02,.03,2.15,trim,1);
+        for(const z of [-1.25,1.21]){
+          wheel(g,x*width*.435,z,.315,.22);
+          g.box(x*width*.485,.54,z,.05,.05,.72,trim,1);
+        }
+        // Main LED headlights + lower fog lamps
+        g.box(x*.61,.54,-2.145,.36,.12,.05,bright,81);
+        g.box(x*.67,.31,-2.165,.18,.065,.04,bright,81);
+        // Rear LED tail lights + twin exhaust pipes
+        g.box(x*.64,.59,2.145,.34,.13,.05,redLed,82);
+        g.box(x*.46,.22,2.15,.085,.065,.08,chrome,2);
       }
       if(kind==='taxi'){
         g.box(0,roof+.085,.02,.46,.13,.22,[.95,.82,.26],81);
-        for(const x of [-1,1]) g.box(x*width*.498,.54,.02,.022,.10,1.65,[.16,.17,.16],2);
+        for(const x of [-1,1]) g.box(x*width*.508,.54,.02,.022,.10,1.65,[.16,.17,.16],2);
       }
       if(kind==='suv'||kind==='hatch'){
         for(const x of [-.48,.48]) g.box(x,roof+.06,(fTop+rTop)/2,.045,.045,(rTop-fTop)*.82,steel,2);
       }
       if(isVan){
-        g.box(0,.52,-2.145,width*.72,.20,.03,[.18,.21,.22],1);
-        for(const x of [-1,1]) g.box(x*width*.496,.52,.04,.02,.18,3.6,[.22,.36,.52],2);
+        g.box(0,.52,-2.155,width*.72,.20,.03,[.18,.21,.22],1);
+        for(const x of [-1,1]) g.box(x*width*.506,.52,.04,.02,.18,3.6,[.22,.36,.52],2);
       }
-      g.box(0,.38,-2.159,.75,.16,.03,steel,1);
-      g.box(0,.38,2.159,.45,.116,.03,[.82,.81,.75]);
+      // Front and rear license plates
+      g.box(0,.37,-2.175,.52,.11,.025,plate,2);
+      g.box(0,.41,2.17,.52,.115,.025,plate,2);
       return pack(g);
     });
     return {trams:[pack(tram),pack(modern)],cars};
