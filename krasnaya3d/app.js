@@ -15,7 +15,7 @@ import { buildKrasnayaStorefronts, buildStreetfrontRetailBays } from './storefro
 import { buildBoulevardAndArch } from './boulevard.js';
 import { spawnCityTraffic, spawnParkedCars, samplePolylineOffset } from './vehicles.js';
 import { buildBoulevardTreesAndBenches } from './living-street.js';
-import { buildNightSkyDome, buildLampHalos, buildStreetMicroDetails } from './atmosphere.js';
+import { buildNightSkyDome, makeSkyTexture, buildLampHalos, buildStreetMicroDetails } from './atmosphere.js';
 import { buildSolnechnyDistrict, spawnRealTrees } from './solnechny-district.js';
 
 const params = new URLSearchParams(location.search);
@@ -37,10 +37,17 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.appendChild(renderer.domElement);
 
+const TIME_MODES = ['day', 'sunset', 'night'];
+const TIME_LABELS = { day: 'T · День', sunset: 'T · Закат', night: 'T · Ночь' };
+const paramTime = params.get('time');
+let timeMode = TIME_MODES.includes(paramTime) ? paramTime : (IS_PARK ? 'sunset' : 'night');
+const skyTextures = { day: null, sunset: null, night: null };
+
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x071022);
 scene.fog = new THREE.FogExp2(0x0b1529, 0.0042);
-const skyDome = buildNightSkyDome(scene);
+const skyDome = buildNightSkyDome(scene, timeMode);
+skyTextures[timeMode] = skyDome.material.map;
 
 const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.15, 420);
 
@@ -59,8 +66,9 @@ new RGBELoader().load('./assets/night_city.hdr', hdr => {
   pmrem.dispose();
 });
 
-scene.add(new THREE.HemisphereLight(IS_PARK ? 0x486ba8 : 0x2e4c88, 0x1a1510, IS_PARK ? 0.65 : 0.48));
-const moon = new THREE.DirectionalLight(IS_PARK ? 0xffd6a6 : 0x88a8e6, IS_PARK ? 0.85 : 0.45);
+const hemiLight = new THREE.HemisphereLight(0x486ba8, 0x1a1510, 0.65);
+scene.add(hemiLight);
+const moon = new THREE.DirectionalLight(0xffd6a6, 0.85);
 moon.position.set(45, 72, 55);
 moon.castShadow = true;
 moon.shadow.mapSize.set(1024, 1024);
@@ -355,6 +363,7 @@ Promise.all([
     ferrisCabins = res.animated.ferrisCabins || [];
     parkWater = res.animated.water;
     parkStream = res.animated.parkStream || null;
+    applyTimeOfDay(timeMode);
   } else {
     // 1. Detailed REAL OSM buildings + real Krasnaya storefronts & retail bays
     bBoxes = buildDistrictBuildings(scene, osm.buildings, wallPBR);
@@ -466,12 +475,57 @@ function toggleWalkMode() {
 }
 document.getElementById('modeBtn')?.addEventListener('click', toggleWalkMode);
 
+function applyTimeOfDay(mode) {
+  timeMode = mode;
+  if (!skyTextures[mode]) skyTextures[mode] = makeSkyTexture(mode);
+  skyDome.material.map = skyTextures[mode];
+  skyDome.material.needsUpdate = true;
+
+  if (mode === 'day') {
+    scene.fog.color.setHex(0xa8c8e8);
+    scene.fog.density = 0.0016;
+    hemiLight.color.setHex(0xb8dcff); hemiLight.groundColor.setHex(0x4c5844); hemiLight.intensity = 1.25;
+    moon.color.setHex(0xfff6e4); moon.intensity = 2.15;
+    renderer.toneMappingExposure = 1.04;
+    bloom.strength = 0.08;
+    rainLines.visible = false;
+  } else if (mode === 'sunset') {
+    scene.fog.color.setHex(0x523b44);
+    scene.fog.density = 0.0024;
+    hemiLight.color.setHex(0xffb484); hemiLight.groundColor.setHex(0x2e2624); hemiLight.intensity = 0.92;
+    moon.color.setHex(0xffb468); moon.intensity = 1.65;
+    renderer.toneMappingExposure = 1.02;
+    bloom.strength = 0.22;
+    rainLines.visible = false;
+  } else {
+    scene.fog.color.setHex(0x0b1529);
+    scene.fog.density = 0.0042;
+    hemiLight.color.setHex(0x2e4c88); hemiLight.groundColor.setHex(0x16100a); hemiLight.intensity = 0.48;
+    moon.color.setHex(0x88a8e6); moon.intensity = 0.48;
+    renderer.toneMappingExposure = 0.92;
+    bloom.strength = IS_PARK ? 0.22 : 0.36;
+    rainLines.visible = true;
+  }
+  if (parkWater) {
+    parkWater.material.uniforms['waterColor'].value.setHex(mode === 'day' ? 0x164a6c : mode === 'sunset' ? 0x162a3e : 0x0b2236);
+    parkWater.material.uniforms['sunColor'].value.setHex(mode === 'day' ? 0xffffff : mode === 'sunset' ? 0xffb86c : 0x88a8d8);
+  }
+  if (parkStream) parkStream.setTimeMode(mode);
+  const tBtn = document.getElementById('timeBtn');
+  if (tBtn) tBtn.textContent = TIME_LABELS[mode];
+}
+document.getElementById('timeBtn')?.addEventListener('click', () => {
+  applyTimeOfDay(TIME_MODES[(TIME_MODES.indexOf(timeMode) + 1) % TIME_MODES.length]);
+});
+applyTimeOfDay(timeMode);
+
 const keys = {};
 let camOrbit = 0, speed = 0, steer = 0, autoCruise = true;
 window.addEventListener('keydown', e => {
   keys[e.code] = true;
   if (['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)) autoCruise = false;
   if (e.code === 'KeyE') toggleWalkMode();
+  if (e.code === 'KeyT') applyTimeOfDay(TIME_MODES[(TIME_MODES.indexOf(timeMode) + 1) % TIME_MODES.length]);
   if (e.code === 'KeyR') {
     onFoot = false;
     const btn = document.getElementById('modeBtn');

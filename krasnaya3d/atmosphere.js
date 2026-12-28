@@ -5,36 +5,58 @@ import { mergeGeometries } from './vendor/three-bundle.js';
  * Procedural night sky dome with deep navy zenith, Krasnodar warm city light-pollution
  * horizon glow, and soft layered night clouds.
  */
-export function buildNightSkyDome(scene) {
+export function makeSkyTexture(mode = 'night') {
   const w = 1024, h = 512;
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
   const ctx = c.getContext('2d');
 
-  // Vertical sky gradient (top = zenith, mid = horizon, bottom = dark reflection floor)
   const g = ctx.createLinearGradient(0, 0, 0, h);
-  g.addColorStop(0.00, '#040916');
-  g.addColorStop(0.24, '#09152c');
-  g.addColorStop(0.40, '#14233f');
-  g.addColorStop(0.47, '#28263b');
-  g.addColorStop(0.505, '#46312d'); // warm urban light-pollution horizon glow
-  g.addColorStop(0.54, '#1b161c');
-  g.addColorStop(1.00, '#050810');
+  if (mode === 'day') {
+    g.addColorStop(0.00, '#2a62b8');
+    g.addColorStop(0.28, '#5898dc');
+    g.addColorStop(0.45, '#9ec9f2');
+    g.addColorStop(0.51, '#d8e9f8');
+    g.addColorStop(0.56, '#7a9ab8');
+    g.addColorStop(1.00, '#3a546c');
+  } else if (mode === 'sunset') {
+    g.addColorStop(0.00, '#142048');
+    g.addColorStop(0.24, '#363b6e');
+    g.addColorStop(0.41, '#9c5258');
+    g.addColorStop(0.48, '#e88b52');
+    g.addColorStop(0.515, '#ffbe6e');
+    g.addColorStop(0.56, '#5a3a3c');
+    g.addColorStop(1.00, '#16141e');
+  } else {
+    g.addColorStop(0.00, '#040916');
+    g.addColorStop(0.24, '#09152c');
+    g.addColorStop(0.40, '#14233f');
+    g.addColorStop(0.47, '#28263b');
+    g.addColorStop(0.505, '#46312d');
+    g.addColorStop(0.54, '#1b161c');
+    g.addColorStop(1.00, '#050810');
+  }
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, w, h);
 
-  // Subtle deterministic clouds illuminated from below by city lights
   let s = 13379;
   const rand = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
 
   for (let i = 0; i < 65; i++) {
     const cx = rand() * w;
-    const cy = h * (0.18 + rand() * 0.29);
+    const cy = h * (0.16 + rand() * 0.30);
     const rx = 55 + rand() * 145;
     const ry = 10 + rand() * 26;
-    const warm = (cy / h) > 0.36;
     const cg = ctx.createRadialGradient(cx, cy, 4, cx, cy, rx);
-    if (warm) {
+    if (mode === 'day') {
+      cg.addColorStop(0, 'rgba(255, 255, 255, 0.55)');
+      cg.addColorStop(0.55, 'rgba(235, 245, 255, 0.24)');
+      cg.addColorStop(1, 'rgba(200, 225, 255, 0.0)');
+    } else if (mode === 'sunset') {
+      cg.addColorStop(0, 'rgba(255, 186, 126, 0.42)');
+      cg.addColorStop(0.55, 'rgba(182, 92, 96, 0.20)');
+      cg.addColorStop(1, 'rgba(60, 42, 72, 0.0)');
+    } else if ((cy / h) > 0.36) {
       cg.addColorStop(0, 'rgba(116, 86, 78, 0.22)');
       cg.addColorStop(0.55, 'rgba(54, 58, 84, 0.12)');
       cg.addColorStop(1, 'rgba(20, 26, 48, 0.0)');
@@ -53,22 +75,26 @@ export function buildNightSkyDome(scene) {
     ctx.restore();
   }
 
-  // Faint stars near zenith
-  for (let i = 0; i < 120; i++) {
-    const sx = rand() * w;
-    const sy = rand() * h * 0.28;
-    const a = 0.15 + rand() * 0.45;
-    ctx.fillStyle = `rgba(215, 228, 255, ${a.toFixed(2)})`;
-    ctx.fillRect(sx, sy, 1.4, 1.4);
+  if (mode === 'night') {
+    for (let i = 0; i < 120; i++) {
+      const sx = rand() * w;
+      const sy = rand() * h * 0.28;
+      const a = 0.15 + rand() * 0.45;
+      ctx.fillStyle = `rgba(215, 228, 255, ${a.toFixed(2)})`;
+      ctx.fillRect(sx, sy, 1.4, 1.4);
+    }
   }
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
+  return tex;
+}
 
+export function buildNightSkyDome(scene, initialMode = 'night') {
   const dome = new THREE.Mesh(
     new THREE.SphereGeometry(390, 32, 20),
-    new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, fog: false, depthWrite: false })
+    new THREE.MeshBasicMaterial({ map: makeSkyTexture(initialMode), side: THREE.BackSide, fog: false, depthWrite: false })
   );
   dome.renderOrder = -10;
   scene.add(dome);

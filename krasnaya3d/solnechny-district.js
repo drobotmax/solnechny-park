@@ -2,6 +2,7 @@ import * as THREE from './vendor/three-bundle.js';
 import { Water, mergeGeometries } from './vendor/three-bundle.js';
 import { makeGlowTexture } from './atmosphere.js';
 import { ParkStreamLoader } from './park-stream-loader.js';
+import { buildSolnechnyTerrain } from './solnechny-terrain.js';
 
 function makeParkPavilionTex() {
   const w = 256, h = 256;
@@ -268,25 +269,8 @@ export function buildSolnechnyDistrict(scene, data, wallPBR, asphPBR, pavePBR, _
   scene.add(water);
   animated.water = water;
 
-  // REAL curved Solnechny Island & Staraya Kuban shoreline mask from park/albedo.webp + park/ground.png
-  const islandTex = new THREE.TextureLoader().load('./assets/solnechny-island-ground.webp');
-  islandTex.colorSpace = THREE.SRGBColorSpace;
-  islandTex.anisotropy = 16;
-  const islandMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(rx * 2, rz * 2),
-    new THREE.MeshStandardMaterial({
-      map: islandTex,
-      transparent: true,
-      alphaTest: 0.35,
-      roughness: 0.88,
-      metalness: 0.02,
-      color: 0xd8dfd8,
-    })
-  );
-  islandMesh.rotation.x = -Math.PI / 2;
-  islandMesh.position.y = 0.035;
-  islandMesh.receiveShadow = true;
-  scene.add(islandMesh);
+  // Crisp PBR multi-material terrain (tiled cobblestone, wet asphalt, woodland grass + exact curved shoreline)
+  buildSolnechnyTerrain(scene, rx, rz, asphPBR, pavePBR);
 
   // 2. Real OSM roads, park alleys & entrance alley (approach.alley)
   const roadGeos = [], walkGeos = [];

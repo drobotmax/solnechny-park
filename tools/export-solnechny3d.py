@@ -134,11 +134,19 @@ def main():
     cats = g_img[gz, gx] & 31
     # Category 4 is Staraya Kuban water -> alpha=0 so planar Reflector shows real curved water!
     alpha = np.where(cats == 4, 0, 255).astype(np.uint8)
-    # Slightly darken albedo for natural night-time lighting harmony
-    rgb = (rgb.astype(np.float32) * 0.58).clip(0, 255).astype(np.uint8)
+    # Slightly preserve natural brightness for day/sunset/night dynamic lighting
+    rgb = (rgb.astype(np.float32) * 0.88).clip(0, 255).astype(np.uint8)
     rgba = np.dstack([rgb, alpha])
     ground_out = ROOT / "krasnaya3d/assets/solnechny-island-ground.webp"
-    Image.fromarray(rgba, "RGBA").save(ground_out, "WEBP", quality=82)
+    Image.fromarray(rgba, "RGBA").save(ground_out, "WEBP", quality=84)
+
+    # Export RGBA splat map for razor-sharp close-up PBR ground tiling:
+    # R = paved cobblestone (2,9,11), G = asphalt (3,12), B = grass/woodland (1,7,8), A = land (!=4)
+    r_w = np.where(np.isin(cats, [2, 9, 11]), 255, 0).astype(np.uint8)
+    g_w = np.where(np.isin(cats, [3, 12]), 255, 0).astype(np.uint8)
+    b_w = np.where(np.isin(cats, [1, 7, 8]), 255, 0).astype(np.uint8)
+    splat_out = ROOT / "krasnaya3d/assets/solnechny-ground-splat.png"
+    Image.fromarray(np.dstack([r_w, g_w, b_w, alpha]), "RGBA").save(splat_out, "PNG", optimize=True)
 
     # 6. Well-spaced real park trees (grid-thinned from 16,250 trees to ~360 lush organic trees)
     trees = []

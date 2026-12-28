@@ -61,6 +61,7 @@ function createPbrMaterials(wallPBR) {
       size: 1.85,
       map: makeLeafSpriteTex(),
       vertexColors: true,
+      color: new THREE.Color(0xffffff),
       alphaTest: 0.28,
       transparent: false,
       sizeAttenuation: true,
@@ -82,10 +83,10 @@ function decodePcpToPoints(buf, foliageMat, offsetX, offsetZ) {
     pos[i * 3]     = rawPos[i * 3] + offsetX;
     pos[i * 3 + 1] = rawPos[i * 3 + 1];
     pos[i * 3 + 2] = rawPos[i * 3 + 2] + offsetZ;
-    // Slight night-time darkening so canopies harmonize with twilight lighting
-    col[i * 3]     = (rawCol[i * 4] / 255) * 0.52;
-    col[i * 3 + 1] = (rawCol[i * 4 + 1] / 255) * 0.56;
-    col[i * 3 + 2] = (rawCol[i * 4 + 2] / 255) * 0.50;
+    // Store full natural foliage color so foliageMat.color can tint cleanly for Day / Sunset / Night
+    col[i * 3]     = rawCol[i * 4] / 255;
+    col[i * 3 + 1] = rawCol[i * 4 + 1] / 255;
+    col[i * 3 + 2] = rawCol[i * 4 + 2] / 255;
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -186,6 +187,13 @@ export class ParkStreamLoader {
     this.failed = new Set();
     this.ready = false;
     this.loadedCount = 0;
+  }
+
+  setTimeMode(mode) {
+    if (!this.mats?.foliage) return;
+    if (mode === 'day') this.mats.foliage.color.setHex(0xffffff);
+    else if (mode === 'sunset') this.mats.foliage.color.setHex(0xffe0b8);
+    else this.mats.foliage.color.setHex(0x6e7a74);
   }
 
   async init() {
