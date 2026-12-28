@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Краснодар 1:1 · ул. Красная (Three.js PBR)</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%23ffbe55'/%3E%3C/svg%3E">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #04070f; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #f6efe2; }
+  canvas { display: block; width: 100%; height: 100%; }
+  .hud-top { position: fixed; top: 16px; left: 16px; background: rgba(7,11,20,.74); backdrop-filter: blur(10px);
+    border: 1px solid rgba(255,214,140,.28); border-radius: 14px; padding: 12px 16px; pointer-events: none; max-width: 360px; }
+  .hud-top h1 { font-size: 15px; font-weight: 700; color: #ffdca0; }
+  .hud-top .street { font-size: 13px; color: #fff; margin-top: 3px; font-weight: 600; }
+  .hud-top p { font-size: 11px; color: rgba(246,239,226,.68); margin-top: 4px; }
+  .speed { position: fixed; right: 20px; bottom: 20px; background: rgba(7,11,20,.76); backdrop-filter: blur(10px);
+    border: 1px solid rgba(255,214,140,.30); border-radius: 14px; padding: 12px 18px; text-align: right; pointer-events: none;
+    min-width: 132px; box-shadow: 0 10px 30px rgba(0,0,0,.55); font-variant-numeric: tabular-nums; }
+  .speed .v { font-size: 38px; font-weight: 800; line-height: 1; }
+  .speed .u { font-size: 11px; letter-spacing: .12em; color: rgba(246,239,226,.65); margin-left: 4px; }
+  .speed .bar { height: 4px; background: rgba(255,255,255,.12); border-radius: 2px; margin-top: 8px; overflow: hidden; }
+  .speed .bar i { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, #ffbe55, #ff4b3a); }
+  .minimap { position: fixed; left: 20px; bottom: 20px; width: 138px; height: 138px; border-radius: 50%;
+    border: 2px solid rgba(255,214,140,.5); background: rgba(8,14,26,.88); overflow: hidden;
+    box-shadow: 0 8px 28px rgba(0,0,0,.65); pointer-events: none; }
+  .minimap canvas { width: 100%; height: 100%; }
+  .badge { position: fixed; top: 16px; right: 16px; background: rgba(7,11,20,.74); border: 1px solid rgba(255,190,85,.42);
+    color: #ffe2a8; border-radius: 999px; padding: 6px 13px; font-size: 12px; font-weight: 600; pointer-events: none; }
+  .osm-attr { position: fixed; left: 170px; bottom: 24px; font-size: 11px; color: rgba(246,239,226,.52); pointer-events: none; }
+  #loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: #04070f; color: #ffdca0; font-size: 15px; z-index: 20; transition: opacity .35s; }
+  #loading.hide { opacity: 0; pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="loading">Загрузка района ул. Красной (513 зданий OSM + PBR + GLB)…</div>
+<div class="hud-top">
+  <h1>Краснодар 1:1 · ул. Красная</h1>
+  <div class="street" id="streetName">Красная улица · Триумфальная арка</div>
+  <p>WASD / стрелки – ехать · Shift – турбо · Мышь – обзор · R – к Арке</p>
+</div>
+<div class="badge" id="fpsBadge">513 зданий OSM · 60 FPS</div>
+<div class="minimap"><canvas id="mm" width="160" height="160"></canvas></div>
+<div class="osm-attr">карта © участники OpenStreetMap</div>
+<div class="speed">
+  <div><span class="v" id="spVal">0</span><span class="u">КМ/Ч</span></div>
+  <div class="bar"><i id="spBar"></i></div>
+</div>
+<script type="module" src="./app.js"></script>
+</body>
+</html>
