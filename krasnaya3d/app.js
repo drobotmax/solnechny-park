@@ -12,8 +12,9 @@ import {
 } from './vendor/three-bundle.js';
 import { buildDistrictBuildings } from './facades.js';
 import { buildKrasnayaStorefronts } from './storefronts.js';
+import { buildBoulevardAndArch } from './boulevard.js';
 import { spawnCityTraffic, spawnParkedCars, samplePolylineOffset } from './vehicles.js';
-import { buildBoulevardTreesAndBenches, spawnPedestrians, updatePedestrians } from './living-street.js';
+import { buildBoulevardTreesAndBenches } from './living-street.js';
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setSize(window.innerWidth, window.innerHeight);
@@ -122,43 +123,9 @@ baseGround.position.y = 0.006;
 scene.add(baseGround);
 
 const wallPBR = loadPBR('wall', 1, 1);
-const stoneMat = new THREE.MeshStandardMaterial({ map: wallPBR.map, normalMap: wallPBR.normalMap, color: 0xeee2cc, roughness: 0.52 });
+const pavePBR = loadPBR('pave', 1, 1);
 
-// Detailed Triumphal Arch at (0, 0) rotated along Krasnaya axis (0.23 rad)
-const archGroup = new THREE.Group();
-archGroup.rotation.y = -0.23;
-const archBrick = new THREE.MeshStandardMaterial({ map: wallPBR.map, normalMap: wallPBR.normalMap, color: 0xa43428, roughness: 0.58 });
-const archGold = new THREE.MeshStandardMaterial({ color: 0xffd26a, emissive: 0xffaa33, emissiveIntensity: 0.78, metalness: 0.85, roughness: 0.20 });
-[-4.6, 4.6].forEach(x => {
-  const base = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.1, 3.5), stoneMat);
-  base.position.set(x, 0.55, 0); archGroup.add(base);
-  const pier = new THREE.Mesh(new THREE.BoxGeometry(2.7, 6.6, 3.0), archBrick);
-  pier.position.set(x, 4.4, 0); archGroup.add(pier);
-  const band = new THREE.Mesh(new THREE.BoxGeometry(3.05, 0.42, 3.35), stoneMat);
-  band.position.set(x, 4.6, 0); archGroup.add(band);
-  const cap = new THREE.Mesh(new THREE.BoxGeometry(3.15, 0.55, 3.45), stoneMat);
-  cap.position.set(x, 7.6, 0); archGroup.add(cap);
-  // Decorative side turret
-  const tur = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.8, 1.1), stoneMat);
-  tur.position.set(x, 8.7, 0); archGroup.add(tur);
-  const turDome = new THREE.Mesh(new THREE.SphereGeometry(0.55, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), archGold);
-  turDome.position.set(x, 9.6, 0); archGroup.add(turDome);
-});
-const aBeam = new THREE.Mesh(new THREE.BoxGeometry(12.2, 2.5, 3.2), archBrick);
-aBeam.position.set(0, 8.9, 0); archGroup.add(aBeam);
-const aCornice = new THREE.Mesh(new THREE.BoxGeometry(12.8, 0.55, 3.6), stoneMat);
-aCornice.position.set(0, 10.3, 0); archGroup.add(aCornice);
-const aAttic = new THREE.Mesh(new THREE.BoxGeometry(6.2, 1.6, 2.4), stoneMat);
-aAttic.position.set(0, 11.2, 0); archGroup.add(aAttic);
-const aDome = new THREE.Mesh(new THREE.SphereGeometry(1.75, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2), archGold);
-aDome.position.set(0, 12.0, 0); archGroup.add(aDome);
-const aSpire = new THREE.Mesh(new THREE.ConeGeometry(0.18, 1.8, 8), archGold);
-aSpire.position.set(0, 14.3, 0); archGroup.add(aSpire);
-const aLight = new THREE.PointLight(0xffb452, 48, 40, 1.5);
-aLight.position.set(0, 6.2, 4.5); archGroup.add(aLight);
-scene.add(archGroup);
-
-// Festive lights & branching LED trees along Krasnaya axis
+// Festive lights along Krasnaya boulevard
 const poleMat = new THREE.MeshStandardMaterial({ color: 0x222830, metalness: 0.78, roughness: 0.30 });
 const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffe4a8 });
 const garlandPts = [];
@@ -225,7 +192,7 @@ for (let i = 0; i < 6; i++) {
 
 // Traffic light lenses to animate
 const tlRedMeshes = [], tlYellowMeshes = [], tlGreenMeshes = [];
-const fountainJets = [];
+let fountainJets = [];
 
 function buildTrafficLight(x, z, phase) {
   const g = new THREE.Group();
@@ -268,25 +235,6 @@ function buildBusStop(x, z, yaw) {
   scene.add(g);
 }
 
-function buildFountain(fx, fz) {
-  const g = new THREE.Group();
-  g.position.set(fx, 0, fz);
-  const basin = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.5, 0.62, 16), stoneMat);
-  basin.position.y = 0.31; g.add(basin);
-  const water = new THREE.Mesh(
-    new THREE.CylinderGeometry(1.95, 1.95, 0.08, 16),
-    new THREE.MeshStandardMaterial({ color: 0x2678a8, emissive: 0x165678, emissiveIntensity: 0.85, roughness: 0.1, metalness: 0.2 })
-  );
-  water.position.y = 0.60; g.add(water);
-  const jetN = 36, jetPos = new Float32Array(jetN * 3);
-  const jGeo = new THREE.BufferGeometry();
-  jGeo.setAttribute('position', new THREE.BufferAttribute(jetPos, 3));
-  const jPts = new THREE.Points(jGeo, new THREE.PointsMaterial({ color: 0xbce6ff, size: 0.22, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false }));
-  g.add(jPts);
-  fountainJets.push({ geo: jGeo, n: jetN });
-  scene.add(g);
-}
-
 let osmData = null;
 const hero = new THREE.Group();
 const START_POS = { x: 18.0, z: 36.0, yaw: -0.23 };
@@ -295,7 +243,6 @@ hero.rotation.y = START_POS.yaw;
 scene.add(hero);
 let heroWheels = [], heroFrontWheels = [];
 let traffic = [];
-let pedestrians = [];
 let bBoxes = [];
 
 function makeCarInstance(template, bodyHex, isHero) {
@@ -413,15 +360,15 @@ Promise.all([
     scene.add(new THREE.Mesh(mergeGeometries(parkGeos, false), new THREE.MeshStandardMaterial({ color: 0x162618, roughness: 0.86 })));
   }
 
-  // 3. Real junctions with animated traffic lights, bus stops & 4 Arch fountains
+  // 3. Real junctions with animated traffic lights, bus stops & Alexandrovsky Blvd + Triumphal Arch ensemble
   (osm.junctions || []).forEach(([jx, jz], idx) => {
     buildTrafficLight(jx + 7.5, jz + 7.5, idx % 2);
     buildTrafficLight(jx - 7.5, jz - 7.5, (idx + 1) % 2);
   });
   (osm.stops || []).forEach(st => buildBusStop(st.x, st.z, st.yaw));
-  (osm.fountains || []).forEach(([fx, fz]) => buildFountain(fx, fz));
+  fountainJets = buildBoulevardAndArch(scene, wallPBR, pavePBR, osm.fountains || []);
 
-  // 4. Real GLB Hero Car + Multi-class AI Traffic + Curbside Parked Cars + Living Boulevard
+  // 4. Real GLB Hero Car + Multi-class AI Traffic + Curbside Parked Cars + Organic Boulevard Trees
   const carTemplate = gltf.scene.children[0];
   const hInst = makeCarInstance(carTemplate, 0x16448a, true);
   hero.add(hInst.car);
@@ -431,7 +378,6 @@ Promise.all([
   traffic = spawnCityTraffic(scene, osm.roads);
   spawnParkedCars(scene, osm.roads, osm.junctions, osm.crossings);
   buildBoulevardTreesAndBenches(scene, osm.parks);
-  pedestrians = spawnPedestrians(scene, osm.walks);
 
   document.getElementById('loading').classList.add('hide');
   window.__demoReady = true;
@@ -563,7 +509,6 @@ function animate() {
     tr.mesh.rotation.y = p.yaw + (tr.dir < 0 ? Math.PI : 0);
     for (const w of tr.wheels) w.rotation.x -= tr.speed * dt * 2.8;
   }
-  updatePedestrians(pedestrians, dt, t);
 
   if (osmData && streetAcc > 0.4) {
     streetAcc = 0;

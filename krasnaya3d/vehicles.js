@@ -1,32 +1,110 @@
 import * as THREE from './vendor/three-bundle.js';
 
 const SHARED_GLASS = new THREE.MeshPhysicalMaterial({
-  color: 0x0b1522, metalness: 0.25, roughness: 0.06, clearcoat: 1.0, transparent: true, opacity: 0.90,
+  color: 0x09131f, metalness: 0.22, roughness: 0.04, clearcoat: 1.0, clearcoatRoughness: 0.04, transparent: true, opacity: 0.92,
 });
-const SHARED_TIRE = new THREE.MeshStandardMaterial({ color: 0x14171c, roughness: 0.85, metalness: 0.08 });
-const SHARED_RIM = new THREE.MeshStandardMaterial({ color: 0xc8d0da, roughness: 0.24, metalness: 0.88 });
-const SHARED_TRIM = new THREE.MeshStandardMaterial({ color: 0x1c2026, roughness: 0.45, metalness: 0.55 });
+const SHARED_TIRE = new THREE.MeshStandardMaterial({ color: 0x13161b, roughness: 0.84, metalness: 0.08 });
+const SHARED_RIM = new THREE.MeshStandardMaterial({ color: 0xd0d8e2, roughness: 0.20, metalness: 0.92 });
+const SHARED_TRIM = new THREE.MeshStandardMaterial({ color: 0x191d24, roughness: 0.42, metalness: 0.58 });
 const SHARED_HEAD = new THREE.MeshBasicMaterial({ color: 0xfff5dc });
 const SHARED_TAIL = new THREE.MeshBasicMaterial({ color: 0xff1e12 });
-const SHARED_TAIL_DIM = new THREE.MeshBasicMaterial({ color: 0x520a08 });
+const SHARED_TAIL_DIM = new THREE.MeshBasicMaterial({ color: 0x4a0907 });
 const SHARED_TAXI_SIGN = new THREE.MeshBasicMaterial({ color: 0xffc824 });
 const SHARED_BUS_WIN = new THREE.MeshStandardMaterial({
-  color: 0xffe4b0, emissive: new THREE.Color(0xffb858), emissiveIntensity: 1.05, roughness: 0.15, metalness: 0.2,
+  color: 0xffe4b0, emissive: new THREE.Color(0xffb858), emissiveIntensity: 1.05, roughness: 0.14, metalness: 0.22,
 });
 const SHARED_BUS_LED = new THREE.MeshBasicMaterial({ color: 0xff9220 });
 
-const WHEEL_GEO = new THREE.CylinderGeometry(0.34, 0.34, 0.24, 12);
+const WHEEL_GEO = new THREE.CylinderGeometry(0.34, 0.34, 0.25, 16);
 WHEEL_GEO.rotateZ(Math.PI / 2);
-const RIM_GEO = new THREE.CylinderGeometry(0.21, 0.21, 0.255, 10);
+const RIM_GEO = new THREE.CylinderGeometry(0.22, 0.22, 0.265, 12);
 RIM_GEO.rotateZ(Math.PI / 2);
-const BUS_WHEEL_GEO = new THREE.CylinderGeometry(0.48, 0.48, 0.30, 12);
+const BUS_WHEEL_GEO = new THREE.CylinderGeometry(0.48, 0.48, 0.30, 16);
 BUS_WHEEL_GEO.rotateZ(Math.PI / 2);
+
+// Build smooth beveled side-profile extruded bodies (cached once per vehicle class!)
+function makeProfileGeo(points, width, bevel = 0.13) {
+  const sh = new THREE.Shape();
+  sh.moveTo(points[0][0], points[0][1]);
+  for (let i = 1; i < points.length; i++) {
+    const p = points[i];
+    if (p.length === 4) sh.quadraticCurveTo(p[0], p[1], p[2], p[3]);
+    else sh.lineTo(p[0], p[1]);
+  }
+  sh.closePath();
+  const innerW = Math.max(0.4, width - bevel * 2);
+  const g = new THREE.ExtrudeGeometry(sh, {
+    depth: innerW,
+    bevelEnabled: true,
+    bevelThickness: bevel,
+    bevelSize: bevel * 0.85,
+    bevelSegments: 4,
+    curveSegments: 14,
+  });
+  // Extrude is in XY (+Z depth); rotate so profile X -> -Z (forward) and depth Z -> X (width)
+  g.translate(0, 0, -innerW * 0.5);
+  g.rotateY(Math.PI / 2);
+  g.computeVertexNormals();
+  return g;
+}
+
+// Smooth aerodynamic silhouettes (profile coords: x = z-along-car [-front..+back], y = height)
+const SEDAN_BODY_GEO = makeProfileGeo([
+  [-2.22, 0.36],
+  [-2.26, 0.68, -2.02, 0.82],   // curved front bumper & hood lip
+  [-1.45, 0.90, -1.06, 0.96],   // sleek sloped hood
+  [-0.78, 1.24, -0.45, 1.44],   // raked windshield
+  [0.10, 1.49, 0.62, 1.43],     // curved roofline
+  [1.06, 1.24, 1.48, 1.00],     // fastback rear glass
+  [1.92, 0.98, 2.18, 0.92],     // trunk deck
+  [2.26, 0.72, 2.20, 0.36],     // rear bumper
+], 1.84, 0.13);
+
+const SEDAN_GLASS_GEO = makeProfileGeo([
+  [-1.00, 0.97],
+  [-0.74, 1.22, -0.43, 1.40],
+  [0.10, 1.44, 0.58, 1.39],
+  [1.00, 1.20, 1.38, 0.99],
+], 1.56, 0.05);
+
+const SUV_BODY_GEO = makeProfileGeo([
+  [-2.28, 0.42],
+  [-2.32, 0.82, -2.10, 1.04],   // tall SUV nose
+  [-1.55, 1.12, -1.12, 1.15],   // hood
+  [-0.86, 1.48, -0.58, 1.72],   // windshield
+  [0.35, 1.76, 1.58, 1.72],     // long SUV roof
+  [1.92, 1.55, 2.16, 1.18],     // angled tailgate
+  [2.26, 0.82, 2.22, 0.42],     // rear bumper
+], 1.96, 0.14);
+
+const SUV_GLASS_GEO = makeProfileGeo([
+  [-1.04, 1.16],
+  [-0.80, 1.46, -0.54, 1.66],
+  [0.45, 1.69, 1.54, 1.65],
+  [1.82, 1.46, 2.02, 1.16],
+], 1.70, 0.05);
+
+const VAN_BODY_GEO = makeProfileGeo([
+  [-2.42, 0.40],
+  [-2.46, 0.82, -2.26, 1.06],
+  [-1.92, 1.15, -1.68, 1.22],
+  [-1.40, 1.76, -1.06, 2.14],
+  [0.65, 2.18, 2.28, 2.14],
+  [2.44, 1.98, 2.44, 0.40],
+], 2.02, 0.13);
+
+const BUS_BODY_GEO = makeProfileGeo([
+  [-5.05, 0.46],
+  [-5.12, 1.40, -4.96, 2.78],
+  [-4.80, 2.98, 4.88, 2.98],
+  [5.08, 2.86, 5.06, 0.46],
+], 2.48, 0.12);
 
 const PAINT_CACHE = new Map();
 function getPaintMat(hex) {
   if (!PAINT_CACHE.has(hex)) {
     PAINT_CACHE.set(hex, new THREE.MeshPhysicalMaterial({
-      color: hex, metalness: 0.72, roughness: 0.22, clearcoat: 0.95, clearcoatRoughness: 0.08,
+      color: hex, metalness: 0.76, roughness: 0.18, clearcoat: 1.0, clearcoatRoughness: 0.06,
     }));
   }
   return PAINT_CACHE.get(hex);
@@ -56,99 +134,70 @@ export function buildVehicle(kind, bodyHex, lightsOn = true) {
   let wheels = [];
 
   if (kind === 'bus') {
-    // Low-floor Krasnodar city bus (10.2m long)
-    const body = new THREE.Mesh(new THREE.BoxGeometry(2.45, 2.55, 10.2), getPaintMat(0xdde6ef));
-    body.position.set(0, 1.72, 0); g.add(body);
-    const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.49, 0.42, 10.22), getPaintMat(0x1f6b48));
+    g.add(new THREE.Mesh(BUS_BODY_GEO, getPaintMat(0xdde6ef)));
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.50, 0.42, 10.0), getPaintMat(0x1f6b48));
     stripe.position.set(0, 0.85, 0); g.add(stripe);
-    const sideWins = new THREE.Mesh(new THREE.BoxGeometry(2.48, 1.12, 8.6), SHARED_BUS_WIN);
-    sideWins.position.set(0, 2.02, 0.25); g.add(sideWins);
-    const frontWin = new THREE.Mesh(new THREE.BoxGeometry(2.22, 1.35, 0.12), SHARED_GLASS);
-    frontWin.position.set(0, 2.02, -5.08); g.add(frontWin);
-    // Glowing route LED board above windshield
+    const sideWins = new THREE.Mesh(new THREE.BoxGeometry(2.50, 1.12, 8.6), SHARED_BUS_WIN);
+    sideWins.position.set(0, 2.02, 0.20); g.add(sideWins);
+    const frontWin = new THREE.Mesh(new THREE.BoxGeometry(2.20, 1.38, 0.12), SHARED_GLASS);
+    frontWin.position.set(0, 2.02, -5.06); g.add(frontWin);
     const routeBoard = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.24, 0.08), SHARED_BUS_LED);
-    routeBoard.position.set(0, 2.82, -5.09); g.add(routeBoard);
-    const ac = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.28, 3.2), SHARED_TRIM);
-    ac.position.set(0, 3.12, -0.4); g.add(ac);
+    routeBoard.position.set(0, 2.76, -5.08); g.add(routeBoard);
     [-0.92, 0.92].forEach(x => {
       const hl = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.14, 0.08), headMat);
       hl.position.set(x, 0.85, -5.12); g.add(hl);
       const tl = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.34, 0.08), tailMat);
-      tl.position.set(x, 1.05, 5.12); g.add(tl);
+      tl.position.set(x, 1.05, 5.10); g.add(tl);
     });
     wheels = addWheels(g, [-1.14, 1.14], [-3.15, 2.95], 0.48, true);
   } else if (kind === 'van') {
-    const lower = new THREE.Mesh(new THREE.BoxGeometry(1.98, 1.02, 4.95), paint);
-    lower.position.set(0, 0.84, 0); g.add(lower);
-    const upper = new THREE.Mesh(new THREE.BoxGeometry(1.90, 0.92, 3.85), paint);
-    upper.position.set(0, 1.76, 0.42); g.add(upper);
-    const ws = new THREE.Mesh(new THREE.BoxGeometry(1.76, 0.78, 0.14), SHARED_GLASS);
-    ws.position.set(0, 1.70, -1.62); ws.rotation.x = -0.34; g.add(ws);
-    const sideGlass = new THREE.Mesh(new THREE.BoxGeometry(1.94, 0.62, 2.55), SHARED_GLASS);
-    sideGlass.position.set(0, 1.74, -0.10); g.add(sideGlass);
-    const bumperF = new THREE.Mesh(new THREE.BoxGeometry(2.02, 0.26, 0.24), SHARED_TRIM);
-    bumperF.position.set(0, 0.44, -2.42); g.add(bumperF);
+    g.add(new THREE.Mesh(VAN_BODY_GEO, paint));
+    const ws = new THREE.Mesh(new THREE.BoxGeometry(1.76, 0.86, 0.12), SHARED_GLASS);
+    ws.position.set(0, 1.66, -1.52); ws.rotation.x = -0.42; g.add(ws);
+    const sideGlass = new THREE.Mesh(new THREE.BoxGeometry(2.04, 0.62, 2.45), SHARED_GLASS);
+    sideGlass.position.set(0, 1.72, -0.05); g.add(sideGlass);
     [-0.72, 0.72].forEach(x => {
-      const hl = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.14, 0.08), headMat);
-      hl.position.set(x, 0.82, -2.48); g.add(hl);
+      const hl = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.13, 0.08), headMat);
+      hl.position.set(x, 0.82, -2.44); g.add(hl);
       const tl = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.42, 0.08), tailMat);
-      tl.position.set(x, 0.98, 2.48); g.add(tl);
+      tl.position.set(x, 1.02, 2.44); g.add(tl);
     });
-    wheels = addWheels(g, [-0.92, 0.92], [-1.52, 1.56], 0.34);
+    wheels = addWheels(g, [-0.94, 0.94], [-1.52, 1.56], 0.35);
   } else if (kind === 'suv') {
-    const lower = new THREE.Mesh(new THREE.BoxGeometry(1.94, 0.78, 4.65), paint);
-    lower.position.set(0, 0.76, 0); g.add(lower);
-    const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.76, 0.68, 2.62), paint);
-    cabin.position.set(0, 1.46, 0.26); g.add(cabin);
-    const glass = new THREE.Mesh(new THREE.BoxGeometry(1.80, 0.56, 2.38), SHARED_GLASS);
-    glass.position.set(0, 1.46, 0.24); g.add(glass);
-    const ws = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.68, 0.12), SHARED_GLASS);
-    ws.position.set(0, 1.42, -1.16); ws.rotation.x = -0.45; g.add(ws);
-    [-0.68, 0.68].forEach(x => {
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.07, 2.1), SHARED_TRIM);
-      rail.position.set(x, 1.83, 0.28); g.add(rail);
-      const hl = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.12, 0.08), headMat);
-      hl.position.set(x * 1.08, 0.84, -2.33); g.add(hl);
-      const tl = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.14, 0.08), tailMat);
-      tl.position.set(x * 1.06, 0.92, 2.33); g.add(tl);
+    g.add(new THREE.Mesh(SUV_BODY_GEO, paint));
+    const gl = new THREE.Mesh(SUV_GLASS_GEO, SHARED_GLASS);
+    gl.scale.set(1.16, 0.98, 1.01); g.add(gl);
+    [-0.70, 0.70].forEach(x => {
+      const hl = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.11, 0.08), headMat);
+      hl.position.set(x, 0.92, -2.30); g.add(hl);
+      const tl = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.13, 0.08), tailMat);
+      tl.position.set(x, 1.02, 2.26); g.add(tl);
     });
-    const grille = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.30, 0.08), SHARED_TRIM);
-    grille.position.set(0, 0.72, -2.33); g.add(grille);
-    wheels = addWheels(g, [-0.91, 0.91], [-1.42, 1.44], 0.36);
+    const grille = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.30, 0.08), SHARED_TRIM);
+    grille.position.set(0, 0.80, -2.31); g.add(grille);
+    wheels = addWheels(g, [-0.92, 0.92], [-1.42, 1.44], 0.36);
   } else {
-    // Modern sedan or Yandex-style Krasnodar taxi
     const isTaxi = kind === 'taxi';
-    const basePaint = isTaxi ? getPaintMat(0xf2f4f8) : paint;
-    const lower = new THREE.Mesh(new THREE.BoxGeometry(1.84, 0.62, 4.58), basePaint);
-    lower.position.set(0, 0.62, 0); g.add(lower);
+    g.add(new THREE.Mesh(SEDAN_BODY_GEO, isTaxi ? getPaintMat(0xf2f4f8) : paint));
+    const gl = new THREE.Mesh(SEDAN_GLASS_GEO, SHARED_GLASS);
+    gl.scale.set(1.16, 0.99, 1.01); g.add(gl);
     if (isTaxi) {
-      const stripe = new THREE.Mesh(new THREE.BoxGeometry(1.87, 0.22, 4.60), getPaintMat(0xf4b81a));
-      stripe.position.set(0, 0.56, 0); g.add(stripe);
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.20, 4.30), getPaintMat(0xf4b81a));
+      stripe.position.set(0, 0.58, 0); g.add(stripe);
+      const sign = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.17, 0.22), lightsOn ? SHARED_TAXI_SIGN : SHARED_TRIM);
+      sign.position.set(0, 1.56, 0.05); g.add(sign);
     }
-    const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.60, 0.56, 2.15), basePaint);
-    cabin.position.set(0, 1.18, 0.12); g.add(cabin);
-    const glass = new THREE.Mesh(new THREE.BoxGeometry(1.64, 0.44, 1.92), SHARED_GLASS);
-    glass.position.set(0, 1.17, 0.12); g.add(glass);
-    const ws = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.62, 0.10), SHARED_GLASS);
-    ws.position.set(0, 1.14, -1.06); ws.rotation.x = -0.58; g.add(ws);
-    const rw = new THREE.Mesh(new THREE.BoxGeometry(1.50, 0.58, 0.10), SHARED_GLASS);
-    rw.position.set(0, 1.14, 1.28); rw.rotation.x = 0.55; g.add(rw);
-    if (isTaxi) {
-      const sign = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.18, 0.22), lightsOn ? SHARED_TAXI_SIGN : SHARED_TRIM);
-      sign.position.set(0, 1.54, -0.05); g.add(sign);
-    }
-    [-0.66, 0.66].forEach(x => {
-      const hl = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.10, 0.08), headMat);
-      hl.position.set(x, 0.68, -2.30); g.add(hl);
-      const tl = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.10, 0.08), tailMat);
-      tl.position.set(x, 0.72, 2.30); g.add(tl);
+    [-0.64, 0.64].forEach(x => {
+      const hl = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.09, 0.08), headMat);
+      hl.position.set(x, 0.72, -2.24); g.add(hl);
+      const tl = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.09, 0.08), tailMat);
+      tl.position.set(x, 0.78, 2.24); g.add(tl);
     });
-    // Full-width subtle rear LED light bar on modern sedans
     if (!isTaxi && lightsOn) {
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.04, 0.06), tailMat);
-      bar.position.set(0, 0.72, 2.30); g.add(bar);
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(1.44, 0.035, 0.06), tailMat);
+      bar.position.set(0, 0.78, 2.24); g.add(bar);
     }
-    wheels = addWheels(g, [-0.86, 0.86], [-1.38, 1.40], 0.34);
+    wheels = addWheels(g, [-0.87, 0.87], [-1.38, 1.40], 0.34);
   }
 
   return { car: g, wheels };
@@ -191,8 +240,8 @@ export function spawnCityTraffic(scene, osmRoads) {
   const eastLane = [];
   const westLane = [];
   for (let s = 320; s >= -320; s -= 20) {
-    eastLane.push([-s * axSin + 19.2 * axCos, s * axCos + 19.2 * axSin]);
-    westLane.push([-s * axSin - 15.8 * axCos, s * axCos - 15.8 * axSin]);
+    eastLane.push([-s * axSin + 21.5 * axCos, s * axCos + 21.5 * axSin]);
+    westLane.push([-s * axSin - 19.5 * axCos, s * axCos - 19.5 * axSin]);
   }
   const eastLen = polylineLength(eastLane);
   const westLen = polylineLength(westLane);
@@ -223,8 +272,7 @@ export function spawnCityTraffic(scene, osmRoads) {
     if (r.w < 7.0 || !r.pts || r.pts.length < 2) continue;
     const len = polylineLength(r.pts);
     if (len < 65) continue;
-    const isKrasnaya = (r.name || '').includes('Красная');
-    if (isKrasnaya) continue;
+    if ((r.name || '').includes('Красная')) continue;
     candidates.push({ pts: r.pts, len, w: r.w, name: r.name || '' });
   }
   candidates.sort((a, b) => b.len - a.len);
@@ -240,11 +288,7 @@ export function spawnCityTraffic(scene, osmRoads) {
       const { car, wheels } = buildVehicle(kind, color, true);
       scene.add(car);
       traffic.push({
-        mesh: car,
-        wheels,
-        pts: mr.pts,
-        len: mr.len,
-        laneOff,
+        mesh: car, wheels, pts: mr.pts, len: mr.len, laneOff,
         dist: ((c + 0.35) / carsOnRoad) * mr.len,
         speed: kind === 'bus' ? 7.2 : (8.5 + (idx % 5) * 1.35),
         dir,
@@ -262,7 +306,6 @@ export function spawnParkedCars(scene, osmRoads, junctions = [], crossings = [])
   for (const cr of crossings) {
     if (cr.pts && cr.pts.length) blocked.push([cr.pts[0][0], cr.pts[0][1], 8.5]);
   }
-  // Keep start hero lane clear
   blocked.push([18.0, 36.0, 14.0]);
 
   let count = 0;
@@ -273,7 +316,7 @@ export function spawnParkedCars(scene, osmRoads, junctions = [], crossings = [])
   const axCos = Math.cos(0.23), axSin = Math.sin(0.23);
   for (let s = -220; s <= 220 && count < 34; s += 16) {
     if (Math.abs(s) < 16) continue;
-    for (const lat of [24.2, -21.8]) {
+    for (const lat of [27.5, -24.5]) {
       const px = -s * axSin + lat * axCos;
       const pz = s * axCos + lat * axSin;
       if (blocked.some(([bx, bz, rad]) => Math.hypot(px - bx, pz - bz) < rad)) continue;
@@ -297,8 +340,7 @@ export function spawnParkedCars(scene, osmRoads, junctions = [], crossings = [])
     const len = polylineLength(r.pts);
     if (len < 45) continue;
     const curbOff = r.w * 0.5 - 1.15;
-    const step = 17.5;
-    for (let d = 14; d < len - 14 && count < maxParked; d += step) {
+    for (let d = 14; d < len - 14 && count < maxParked; d += 17.5) {
       const side = (count % 2 === 0) ? 1 : -1;
       const p = samplePolylineOffset(r.pts, d, side * curbOff);
       if (Math.abs(p.x) > 260 || Math.abs(p.z) > 460) continue;
