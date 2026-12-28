@@ -280,9 +280,11 @@ let bBoxes = [];
 let ferrisRotor = null;
 let ferrisCabins = [];
 let parkWater = null;
+let parkStream = null;
 let onFoot = IS_PARK;
+// Start right on the island entrance plaza looking down the detailed park (Veranda, Fountain, Alley, Ferris Wheel!)
 const walker = IS_PARK
-  ? { x: -8.6, z: -98.0, yaw: 3.347 }
+  ? { x: 8.2, z: -2.0, yaw: 3.14 }
   : { x: START_POS.x, z: START_POS.z, yaw: START_POS.yaw };
 if (IS_PARK) {
   const btn = document.getElementById('modeBtn');
@@ -352,6 +354,7 @@ Promise.all([
     ferrisRotor = res.animated.ferrisWheel;
     ferrisCabins = res.animated.ferrisCabins || [];
     parkWater = res.animated.water;
+    parkStream = res.animated.parkStream || null;
   } else {
     // 1. Detailed REAL OSM buildings + real Krasnaya storefronts & retail bays
     bBoxes = buildDistrictBuildings(scene, osm.buildings, wallPBR);
@@ -531,7 +534,10 @@ function animate() {
   const t = clock.elapsedTime;
   frames++; fpsAcc += dt; streetAcc += dt;
   if (fpsAcc >= 0.5) {
-    document.getElementById('fpsBadge').textContent = `${osmData ? osmData.buildings.length : 933} зданий OSM · ${Math.round(frames / fpsAcc)} FPS`;
+    const label = IS_PARK && parkStream
+      ? `${parkStream.resident.size} мешей парка · ${Math.round(frames / fpsAcc)} FPS`
+      : `${osmData ? osmData.buildings.length : 933} зданий OSM · ${Math.round(frames / fpsAcc)} FPS`;
+    document.getElementById('fpsBadge').textContent = label;
     frames = 0; fpsAcc = 0;
   }
 
@@ -611,6 +617,7 @@ function animate() {
   }
   moon.position.set(activeX + 45, 72, activeZ + 55);
   moon.target.position.set(activeX, 0, activeZ);
+  if (parkStream) parkStream.update(activeX, activeZ);
 
   for (const tr of traffic) {
     tr.dist = (tr.dist + tr.dir * tr.speed * dt + tr.len) % tr.len;

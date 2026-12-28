@@ -1,6 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
 import { Water, mergeGeometries } from './vendor/three-bundle.js';
 import { makeGlowTexture } from './atmosphere.js';
+import { ParkStreamLoader } from './park-stream-loader.js';
 
 function makeParkPavilionTex() {
   const w = 256, h = 256;
@@ -236,9 +237,14 @@ export async function spawnRealTrees(scene, _gltfLoader, coords) {
   scene.add(frondInst);
 }
 
-export function buildSolnechnyDistrict(scene, data, wallPBR, asphPBR, pavePBR, gltfLoader) {
-  const bBoxes = buildParkPavilions(scene, data.buildings || [], wallPBR);
-  const animated = { ferrisWheel: null, ferrisCabins: [], water: null, fountainJets: [] };
+export function buildSolnechnyDistrict(scene, data, wallPBR, asphPBR, pavePBR, _gltfLoader) {
+  const bBoxes = [];
+  const animated = { ferrisWheel: null, ferrisCabins: [], water: null, fountainJets: [], parkStream: null };
+
+  // Stream ALL 905 real detailed Solnechny Island meshes (Veranda, Khutorok, Yesenin, Zoo, rides, 16k trees, furniture!)
+  const parkStream = new ParkStreamLoader(scene, wallPBR, { offsetX: 0, offsetZ: 415, radius: 280, concurrency: 10 });
+  parkStream.init().then(() => parkStream.update(8.0, 0.0)).catch(() => {});
+  animated.parkStream = parkStream;
 
   const [rx, rz] = data.bounds || [460, 480];
 
@@ -447,16 +453,6 @@ export function buildSolnechnyDistrict(scene, data, wallPBR, asphPBR, pavePBR, g
   scene.add(wheelRoot);
   animated.ferrisWheel = rotor;
 
-  // 6. Photorealistic Poly Haven CC0 3D Trees (InstancedMesh!) along shoreline & park interior
-  const treeCoords = [];
-  for (let x = -140; x <= 140; x += 18) {
-    if (x > -8 && x < 24) continue;
-    treeCoords.push([x, -15 + (Math.abs(x) % 5), 0.95 + (Math.abs(x) % 3) * 0.12]);
-  }
-  for (const t of (data.trees || []).slice(0, 140)) {
-    treeCoords.push(t);
-  }
-  spawnRealTrees(scene, gltfLoader, treeCoords).catch(() => {});
-
+  // Real detailed trees, venues, rides and street furniture now stream directly from park/stream-manifest.json via ParkStreamLoader!
   return { bBoxes, animated };
 }
