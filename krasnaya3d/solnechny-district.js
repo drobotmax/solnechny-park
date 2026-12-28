@@ -3,6 +3,7 @@ import { Water, mergeGeometries } from './vendor/three-bundle.js';
 import { makeGlowTexture } from './atmosphere.js';
 import { ParkStreamLoader } from './park-stream-loader.js';
 import { buildSolnechnyTerrain } from './solnechny-terrain.js';
+import { buildParkActors } from './park-actors.js';
 
 function makeParkPavilionTex() {
   const w = 256, h = 256;
@@ -240,12 +241,13 @@ export async function spawnRealTrees(scene, _gltfLoader, coords) {
 
 export function buildSolnechnyDistrict(scene, data, wallPBR, asphPBR, pavePBR, _gltfLoader) {
   const bBoxes = [];
-  const animated = { ferrisWheel: null, ferrisCabins: [], water: null, fountainJets: [], parkStream: null };
+  const animated = { ferrisWheel: null, ferrisCabins: [], water: null, fountainJets: [], parkStream: null, parkActors: null };
 
   // Stream ALL 905 real detailed Solnechny Island meshes (Veranda, Khutorok, Yesenin, Zoo, rides, 16k trees, furniture!)
   const parkStream = new ParkStreamLoader(scene, wallPBR, { offsetX: 0, offsetZ: 415, radius: 280, concurrency: 10 });
   parkStream.init().then(() => parkStream.update(8.0, 0.0)).catch(() => {});
   animated.parkStream = parkStream;
+  animated.parkActors = buildParkActors(scene);
 
   const [rx, rz] = data.bounds || [460, 480];
 
@@ -326,15 +328,6 @@ export function buildSolnechnyDistrict(scene, data, wallPBR, asphPBR, pavePBR, _
   [-4.5, 4.5].forEach(sx => {
     const sw = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.48, bLen + 6), graniteMat);
     sw.position.set(sx, 0.26, 0); sw.receiveShadow = true; bridgeG.add(sw);
-    const rx = sx + (sx > 0 ? 0.95 : -0.95);
-    const topBar = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.08, bLen + 4), railDark);
-    topBar.position.set(rx, 1.30, 0); topBar.castShadow = true; bridgeG.add(topBar);
-    const midBar = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, bLen + 4), railDark);
-    midBar.position.set(rx, 0.86, 0); bridgeG.add(midBar);
-    for (let z = -bLen * 0.48; z <= bLen * 0.48; z += 3.0) {
-      const st = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.86, 0.08), railDark);
-      st.position.set(rx, 0.88, z); st.castShadow = true; bridgeG.add(st);
-    }
   });
 
   for (let z = -bLen * 0.34; z <= bLen * 0.34; z += bLen * 0.34) {

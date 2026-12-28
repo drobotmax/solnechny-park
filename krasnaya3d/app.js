@@ -289,7 +289,34 @@ let ferrisRotor = null;
 let ferrisCabins = [];
 let parkWater = null;
 let parkStream = null;
+let parkActors = null;
 let onFoot = IS_PARK;
+
+const PARK_TELEPORTS = [
+  { x: 8.2,   z: -2.0,   yaw: 3.14,  name: 'Вход · Веранда и главная аллея' },
+  { x: -8.6,  z: -94.0,  yaw: 3.35,  name: 'Мост через Старую Кубань' },
+  { x: 24.0,  z: 74.0,   yaw: 3.30,  name: 'Аллея · Парковый паровозик' },
+  { x: -34.0, z: 112.0,  yaw: 2.65,  name: 'Колесо обозрения и аттракционы' },
+  { x: -78.0, z: 252.0,  yaw: 2.85,  name: 'Сафари-парк · Зоопарк' },
+];
+function teleportPark(idx) {
+  const tp = PARK_TELEPORTS[idx];
+  if (!tp || !IS_PARK) return;
+  onFoot = true;
+  walker.x = tp.x; walker.z = tp.z; walker.yaw = tp.yaw;
+  speed = 0; camOrbit = 0;
+  document.getElementById('streetName').textContent = tp.name;
+  const btn = document.getElementById('modeBtn');
+  if (btn) btn.textContent = 'E · В машину';
+  if (parkStream) parkStream.update(walker.x, walker.z);
+}
+if (IS_PARK) {
+  const bar = document.getElementById('tpBar');
+  bar?.classList.add('show');
+  bar?.querySelectorAll('button[data-tp]').forEach(b =>
+    b.addEventListener('click', () => teleportPark(Number(b.dataset.tp)))
+  );
+}
 // Start right on the island entrance plaza looking down the detailed park (Veranda, Fountain, Alley, Ferris Wheel!)
 const walker = IS_PARK
   ? { x: 8.2, z: -2.0, yaw: 3.14 }
@@ -363,6 +390,7 @@ Promise.all([
     ferrisCabins = res.animated.ferrisCabins || [];
     parkWater = res.animated.water;
     parkStream = res.animated.parkStream || null;
+    parkActors = res.animated.parkActors || null;
     applyTimeOfDay(timeMode);
   } else {
     // 1. Detailed REAL OSM buildings + real Krasnaya storefronts & retail bays
@@ -526,6 +554,10 @@ window.addEventListener('keydown', e => {
   if (['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)) autoCruise = false;
   if (e.code === 'KeyE') toggleWalkMode();
   if (e.code === 'KeyT') applyTimeOfDay(TIME_MODES[(TIME_MODES.indexOf(timeMode) + 1) % TIME_MODES.length]);
+  if (IS_PARK && e.code.startsWith('Digit')) {
+    const n = Number(e.code.slice(5)) - 1;
+    if (n >= 0 && n < PARK_TELEPORTS.length) teleportPark(n);
+  }
   if (e.code === 'KeyR') {
     onFoot = false;
     const btn = document.getElementById('modeBtn');
@@ -622,6 +654,7 @@ function animate() {
     for (const c of ferrisCabins) c.rotation.z = -ferrisRotor.rotation.z;
   }
   if (parkWater) parkWater.material.uniforms['time'].value += dt * 0.45;
+  if (parkActors) parkActors.update(dt, t);
 
   let fx = -Math.sin(hero.rotation.y), fz = -Math.cos(hero.rotation.y);
   let activeX = hero.position.x, activeZ = hero.position.z, activeYaw = hero.rotation.y;
