@@ -4,12 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Солнечный остров · Краснодар</title>
-<meta http-equiv="refresh" content="0; url=park.html">
+<meta http-equiv="refresh" content="0; url=krasnaya3d/?district=solnechny">
 <script>
   (function () {
     var q = location.search || '';
-    var target = /[?&]scene=/.test(q) ? 'scanner.html' : 'park.html';
-    location.replace(target + q + (location.hash || ''));
+    var target = /[?&]scene=/.test(q) ? 'scanner.html'
+      : /[?&]classic=1/.test(q) ? 'park.html'
+      : 'krasnaya3d/';
+    var nextQ = target === 'krasnaya3d/' && !/[?&]district=/.test(q)
+      ? (q ? q + '&district=solnechny' : '?district=solnechny')
+      : q;
+    location.replace(target + nextQ + (location.hash || ''));
   })();
 </script>
 <style>

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Краснодар 1:1 · ул. Красная (Three.js PBR)</title>
+<title>Краснодар 1:1 · Солнечный остров и ул. Красная</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%23ffbe55'/%3E%3C/svg%3E">
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -14,6 +14,16 @@
   .hud-top h1 { font-size: 15px; font-weight: 700; color: #ffdca0; }
   .hud-top .street { font-size: 13px; color: #fff; margin-top: 3px; font-weight: 600; }
   .hud-top p { font-size: 11px; color: rgba(246,239,226,.68); margin-top: 4px; }
+  .nav-bar { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; align-items: center;
+    background: rgba(7,11,20,.78); backdrop-filter: blur(10px); border: 1px solid rgba(255,214,140,.28);
+    border-radius: 999px; padding: 5px 7px; z-index: 10; }
+  .nav-bar a, .nav-bar button { appearance: none; border: 0; background: transparent; color: rgba(246,239,226,.82);
+    font: 600 12px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    padding: 7px 12px; border-radius: 999px; cursor: pointer; text-decoration: none; transition: background .15s, color .15s; white-space: nowrap; }
+  .nav-bar a:hover, .nav-bar button:hover { background: rgba(255,214,140,.14); color: #fff; }
+  .nav-bar a.active { background: rgba(255,190,85,.24); color: #ffe5b0; border: 1px solid rgba(255,190,85,.45); }
+  .nav-bar .sep { width: 1px; height: 16px; background: rgba(255,255,255,.16); margin: 0 2px; }
+  .nav-bar .classic { color: rgba(246,239,226,.52); font-weight: 500; }
   .speed { position: fixed; right: 20px; bottom: 20px; background: rgba(7,11,20,.76); backdrop-filter: blur(10px);
     border: 1px solid rgba(255,214,140,.30); border-radius: 14px; padding: 12px 18px; text-align: right; pointer-events: none;
     min-width: 132px; box-shadow: 0 10px 30px rgba(0,0,0,.55); font-variant-numeric: tabular-nums; }
@@ -34,17 +44,25 @@
 </style>
 </head>
 <body>
-<div id="loading">Загрузка района ул. Красной (933 здания OSM + PBR + GLB)…</div>
+<div id="loading">Загрузка Краснодара 1:1 (PBR + OSM + GLB)…</div>
 <div class="hud-top">
-  <h1>Краснодар 1:1 · ул. Красная</h1>
+  <h1 id="districtTitle">Краснодар 1:1 · ул. Красная</h1>
   <div class="street" id="streetName">Красная улица · Триумфальная арка</div>
-  <p>WASD / стрелки – ехать · Shift – турбо · Мышь – обзор · R – к Арке</p>
+  <p>WASD – движение · E – пешком/машина · Shift – быстрее · Мышь – обзор · R – старт</p>
 </div>
-<div class="badge" id="fpsBadge">933 здания OSM · 60 FPS</div>
+<nav class="nav-bar" aria-label="Районы Краснодара">
+  <a id="tabSolnechny" href="?district=solnechny">Солнечный остров</a>
+  <a id="tabKrasnaya" href="?district=krasnaya">ул. Красная</a>
+  <span class="sep"></span>
+  <button id="modeBtn" type="button">E · Пешком</button>
+  <span class="sep"></span>
+  <a class="classic" href="../park.html">Классика (WebGL2)</a>
+</nav>
+<div class="badge" id="fpsBadge">60 FPS</div>
 <div class="minimap"><canvas id="mm" width="160" height="160"></canvas></div>
 <div class="osm-attr">карта © участники OpenStreetMap</div>
 <div class="speed">
-  <div><span class="v" id="spVal">0</span><span class="u">КМ/Ч</span></div>
+  <div><span class="v" id="spVal">0</span><span class="u" id="spUnit">КМ/Ч</span></div>
   <div class="bar"><i id="spBar"></i></div>
 </div>
 <script type="module" src="./app.js"></script>

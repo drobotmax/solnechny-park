@@ -16,6 +16,17 @@ import { buildBoulevardAndArch } from './boulevard.js';
 import { spawnCityTraffic, spawnParkedCars, samplePolylineOffset } from './vehicles.js';
 import { buildBoulevardTreesAndBenches, spawnGlbPedestrians, updateGlbPedestrians } from './living-street.js';
 import { buildNightSkyDome, buildLampHalos, buildStreetMicroDetails } from './atmosphere.js';
+import { buildSolnechnyDistrict } from './solnechny-district.js';
+
+const params = new URLSearchParams(location.search);
+const DISTRICT = params.get('district') === 'solnechny' ? 'solnechny' : 'krasnaya';
+const IS_PARK = DISTRICT === 'solnechny';
+
+document.getElementById(IS_PARK ? 'tabSolnechny' : 'tabKrasnaya')?.classList.add('active');
+if (IS_PARK) {
+  document.getElementById('districtTitle').textContent = 'Краснодар 1:1 · Солнечный остров';
+  document.getElementById('streetName').textContent = 'Подвесной мост · Парк «Солнечный остров»';
+}
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setSize(window.innerWidth, window.innerHeight);
@@ -115,59 +126,64 @@ reflector.rotation.x = -Math.PI / 2;
 reflector.position.y = 0.0;
 scene.add(reflector);
 
-// Subtle dark earth/urban base below roads and sidewalks
-const baseGround = new THREE.Mesh(
-  new THREE.PlaneGeometry(1000, 1820),
-  new THREE.MeshStandardMaterial({ color: 0x161a20, roughness: 0.88, metalness: 0.05, transparent: true, opacity: 0.88 })
-);
-baseGround.rotation.x = -Math.PI / 2;
-baseGround.position.y = 0.006;
-scene.add(baseGround);
+// Subtle dark earth/urban base below roads and sidewalks (Krasnaya only; Solnechny has river channel + island ground)
+if (!IS_PARK) {
+  const baseGround = new THREE.Mesh(
+    new THREE.PlaneGeometry(1000, 1820),
+    new THREE.MeshStandardMaterial({ color: 0x161a20, roughness: 0.88, metalness: 0.05, transparent: true, opacity: 0.88 })
+  );
+  baseGround.rotation.x = -Math.PI / 2;
+  baseGround.position.y = 0.006;
+  scene.add(baseGround);
+}
 
 const wallPBR = loadPBR('wall', 1, 1);
 const pavePBR = loadPBR('pave', 1, 1);
+const asphPBR = loadPBR('asphalt', 1, 1);
 
 // Festive lights along Krasnaya boulevard
 const poleMat = new THREE.MeshStandardMaterial({ color: 0x222830, metalness: 0.78, roughness: 0.30 });
 const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffe4a8 });
-const garlandPts = [];
-const axCos = Math.cos(0.23), axSin = Math.sin(0.23);
-for (let s = -340; s <= 340; s += 20) {
-  const cx = -s * axSin, cz = s * axCos;
-  [-15.5, 15.5].forEach(lat => {
-    const px = cx + lat * axCos, pz = cz + lat * axSin;
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.13, 8.0, 7), poleMat);
-    pole.position.set(px, 4.0, pz); scene.add(pole);
-    const globe = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), bulbMat);
-    globe.position.set(px, 8.1, pz); scene.add(globe);
-  });
-  if (Math.abs(s) > 16) {
-    for (let i = 0; i <= 20; i++) {
-      const u = (i / 20) * 2 - 1;
-      const lat = u * 16.5;
-      garlandPts.push(cx + lat * axCos, 8.0 - (1 - u * u) * 1.15, cz + lat * axSin);
-    }
-    for (let k = 0; k < 6; k++) {
-      const a = k * Math.PI / 3;
-      for (let r = 0.25; r <= 1.1; r += 0.35) {
-        garlandPts.push(cx + Math.cos(a) * r * axCos, 6.85 + Math.sin(a) * r, cz + Math.cos(a) * r * axSin);
+if (!IS_PARK) {
+  const garlandPts = [];
+  const axCos = Math.cos(0.23), axSin = Math.sin(0.23);
+  for (let s = -340; s <= 340; s += 20) {
+    const cx = -s * axSin, cz = s * axCos;
+    [-15.5, 15.5].forEach(lat => {
+      const px = cx + lat * axCos, pz = cz + lat * axSin;
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.13, 8.0, 7), poleMat);
+      pole.position.set(px, 4.0, pz); scene.add(pole);
+      const globe = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), bulbMat);
+      globe.position.set(px, 8.1, pz); scene.add(globe);
+    });
+    if (Math.abs(s) > 16) {
+      for (let i = 0; i <= 20; i++) {
+        const u = (i / 20) * 2 - 1;
+        const lat = u * 16.5;
+        garlandPts.push(cx + lat * axCos, 8.0 - (1 - u * u) * 1.15, cz + lat * axSin);
       }
-    }
-    [-7.6, 7.6].forEach(lat => {
-      const tx = cx + lat * axCos, tz = cz + lat * axSin;
-      for (let b = 0; b < 5; b++) {
-        const ang = b * (Math.PI * 2 / 5) + s * 0.1;
-        const len = 1.8 + (b % 2) * 0.4;
-        for (let t = 0.2; t <= 1.0; t += 0.22) {
-          garlandPts.push(tx + Math.cos(ang) * len * 0.7 * t, 2.5 + len * 0.8 * t, tz + Math.sin(ang) * len * 0.7 * t);
+      for (let k = 0; k < 6; k++) {
+        const a = k * Math.PI / 3;
+        for (let r = 0.25; r <= 1.1; r += 0.35) {
+          garlandPts.push(cx + Math.cos(a) * r * axCos, 6.85 + Math.sin(a) * r, cz + Math.cos(a) * r * axSin);
         }
       }
-    });
+      [-7.6, 7.6].forEach(lat => {
+        const tx = cx + lat * axCos, tz = cz + lat * axSin;
+        for (let b = 0; b < 5; b++) {
+          const ang = b * (Math.PI * 2 / 5) + s * 0.1;
+          const len = 1.8 + (b % 2) * 0.4;
+          for (let t = 0.2; t <= 1.0; t += 0.22) {
+            garlandPts.push(tx + Math.cos(ang) * len * 0.7 * t, 2.5 + len * 0.8 * t, tz + Math.sin(ang) * len * 0.7 * t);
+          }
+        }
+      });
+    }
   }
+  const gGeo = new THREE.BufferGeometry();
+  gGeo.setAttribute('position', new THREE.Float32BufferAttribute(garlandPts, 3));
+  scene.add(new THREE.Points(gGeo, new THREE.PointsMaterial({ color: 0xffd27a, size: 0.24, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false })));
 }
-const gGeo = new THREE.BufferGeometry();
-gGeo.setAttribute('position', new THREE.Float32BufferAttribute(garlandPts, 3));
-scene.add(new THREE.Points(gGeo, new THREE.PointsMaterial({ color: 0xffd27a, size: 0.24, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false })));
 
 // Rain + tire spray + fountain jets
 const rainN = 2200, rainPos = new Float32Array(rainN * 6);
@@ -239,7 +255,9 @@ function buildBusStop(x, z, yaw) {
 
 let osmData = null;
 const hero = new THREE.Group();
-const START_POS = { x: 18.0, z: 36.0, yaw: -0.23 };
+const START_POS = IS_PARK
+  ? { x: -8.8, z: -98.0, yaw: 3.347 }
+  : { x: 18.0, z: 36.0, yaw: -0.23 };
 hero.position.set(START_POS.x, 0, START_POS.z);
 hero.rotation.y = START_POS.yaw;
 scene.add(hero);
@@ -247,6 +265,9 @@ let heroWheels = [], heroFrontWheels = [];
 let traffic = [];
 let pedestrians = [];
 let bBoxes = [];
+let ferrisRotor = null;
+let onFoot = false;
+const walker = { x: START_POS.x, z: START_POS.z, yaw: START_POS.yaw };
 
 function makeCarInstance(template, bodyHex, isHero) {
   const car = template.clone(true);
@@ -296,108 +317,134 @@ draco.setDecoderPath('./vendor/draco/');
 const gltfLoader = new GLTFLoader();
 gltfLoader.setDRACOLoader(draco);
 
+const DATA_URL = IS_PARK ? './assets/solnechny-real-osm.json' : './assets/krasnaya-real-osm.json';
+
 Promise.all([
-  fetch('./assets/krasnaya-real-osm.json').then(r => r.json()),
+  fetch(DATA_URL).then(r => r.json()),
   new Promise((res, rej) => gltfLoader.load('./assets/ferrari.glb', res, undefined, rej)),
 ]).then(([osm, gltf]) => {
   osmData = osm;
 
-  // 1. Detailed REAL OSM buildings (5 architectural styles + 3D cornices, pilasters, balconies, plinths) + real Krasnaya storefronts & retail bays
-  bBoxes = buildDistrictBuildings(scene, osm.buildings, wallPBR);
-  buildKrasnayaStorefronts(scene, osm.storefronts);
-  buildStreetfrontRetailBays(scene, osm.buildings, osm.storefronts);
+  if (IS_PARK) {
+    const res = buildSolnechnyDistrict(scene, osm, wallPBR, asphPBR, pavePBR);
+    bBoxes = res.bBoxes;
+    fountainJets = res.animated.fountainJets;
+    ferrisRotor = res.animated.ferrisWheel;
+  } else {
+    // 1. Detailed REAL OSM buildings + real Krasnaya storefronts & retail bays
+    bBoxes = buildDistrictBuildings(scene, osm.buildings, wallPBR);
+    buildKrasnayaStorefronts(scene, osm.storefronts);
+    buildStreetfrontRetailBays(scene, osm.buildings, osm.storefronts);
 
-  // 2. Separate REAL OSM surfaces: Wet PBR Asphalt (roads) vs PBR Cobblestone (walks/boulevard) + Curbs + Markings + Crossings
-  const asph = loadPBR('asphalt', 1, 1);
-  const pave = loadPBR('pave', 1, 1);
-  const roadGeos = [], curbGeos = [], markGeos = [], walkGeos = [], crossGeos = [], parkGeos = [];
-  const mainRoads = [];
-  for (const r of osm.roads) {
-    roadGeos.push(buildRibbon(r.pts, r.w, 0.024, 0.14));
-    if (r.w >= 7.5) {
-      markGeos.push(buildRibbon(r.pts, 0.18, 0.032, 0.1));
-      curbGeos.push(...buildCurbEdges(r.pts, r.w));
-      let totalLen = 0;
-      for (let i = 0; i < r.pts.length - 1; i++) totalLen += Math.hypot(r.pts[i+1][0]-r.pts[i][0], r.pts[i+1][1]-r.pts[i][1]);
-      if (totalLen > 65) mainRoads.push({ pts: r.pts, len: totalLen, name: r.name });
+    // 2. Separate REAL OSM surfaces
+    const asph = asphPBR;
+    const pave = pavePBR;
+    const roadGeos = [], curbGeos = [], markGeos = [], walkGeos = [], crossGeos = [], parkGeos = [];
+    for (const r of osm.roads) {
+      roadGeos.push(buildRibbon(r.pts, r.w, 0.024, 0.14));
+      if (r.w >= 7.5) {
+        markGeos.push(buildRibbon(r.pts, 0.18, 0.032, 0.1));
+        curbGeos.push(...buildCurbEdges(r.pts, r.w));
+      }
     }
-  }
-  if (roadGeos.length) {
-    const rMat = new THREE.MeshStandardMaterial({
-      map: asph.map, normalMap: asph.normalMap, normalScale: new THREE.Vector2(1.3, 1.3),
-      roughnessMap: asph.roughnessMap, roughness: 0.20, metalness: 0.22,
-      color: 0x3b424e, transparent: true, opacity: 0.68,
+    if (roadGeos.length) {
+      const rMat = new THREE.MeshStandardMaterial({
+        map: asph.map, normalMap: asph.normalMap, normalScale: new THREE.Vector2(1.3, 1.3),
+        roughnessMap: asph.roughnessMap, roughness: 0.20, metalness: 0.22,
+        color: 0x3b424e, transparent: true, opacity: 0.68,
+      });
+      scene.add(new THREE.Mesh(mergeGeometries(roadGeos, false), rMat));
+    }
+    if (curbGeos.length) {
+      scene.add(new THREE.Mesh(mergeGeometries(curbGeos, false), new THREE.MeshStandardMaterial({ color: 0x625e59, roughness: 0.52 })));
+    }
+    if (markGeos.length) {
+      scene.add(new THREE.Mesh(mergeGeometries(markGeos, false), new THREE.MeshStandardMaterial({ color: 0xe6ebf2, roughness: 0.34, transparent: true, opacity: 0.78 })));
+    }
+    for (const w of osm.walks) walkGeos.push(buildRibbon(w.pts, w.w, 0.030, 0.24));
+    if (walkGeos.length) {
+      const wMat = new THREE.MeshStandardMaterial({
+        map: pave.map, normalMap: pave.normalMap, normalScale: new THREE.Vector2(1.2, 1.2),
+        roughnessMap: pave.roughnessMap, roughness: 0.34, metalness: 0.10,
+        color: 0x686460, transparent: true, opacity: 0.84,
+      });
+      scene.add(new THREE.Mesh(mergeGeometries(walkGeos, false), wMat));
+    }
+    for (const cr of osm.crossings) crossGeos.push(buildRibbon(cr.pts, cr.w, 0.036, 0.25));
+    if (crossGeos.length) {
+      const zCan = document.createElement('canvas'); zCan.width = 64; zCan.height = 64;
+      const zCtx = zCan.getContext('2d');
+      zCtx.fillStyle = 'rgba(0,0,0,0)'; zCtx.fillRect(0, 0, 64, 64);
+      zCtx.fillStyle = '#edf1f7'; zCtx.fillRect(0, 0, 32, 64);
+      const zTex = new THREE.CanvasTexture(zCan); zTex.wrapS = zTex.wrapT = THREE.RepeatWrapping;
+      scene.add(new THREE.Mesh(mergeGeometries(crossGeos, false), new THREE.MeshStandardMaterial({ map: zTex, transparent: true, opacity: 0.86, roughness: 0.3 })));
+    }
+    for (const pts of osm.parks) {
+      if (pts.length < 3) continue;
+      const sh = new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, -z)));
+      const pg = new THREE.ShapeGeometry(sh); pg.rotateX(-Math.PI / 2); pg.translate(0, 0.016, 0);
+      parkGeos.push(pg);
+    }
+    if (parkGeos.length) {
+      scene.add(new THREE.Mesh(mergeGeometries(parkGeos, false), new THREE.MeshStandardMaterial({ color: 0x162618, roughness: 0.86 })));
+    }
+
+    (osm.junctions || []).forEach(([jx, jz], idx) => {
+      buildTrafficLight(jx + 7.5, jz + 7.5, idx % 2);
+      buildTrafficLight(jx - 7.5, jz - 7.5, (idx + 1) % 2);
     });
-    scene.add(new THREE.Mesh(mergeGeometries(roadGeos, false), rMat));
-  }
-  if (curbGeos.length) {
-    scene.add(new THREE.Mesh(mergeGeometries(curbGeos, false), new THREE.MeshStandardMaterial({ color: 0x625e59, roughness: 0.52 })));
-  }
-  if (markGeos.length) {
-    scene.add(new THREE.Mesh(mergeGeometries(markGeos, false), new THREE.MeshStandardMaterial({ color: 0xe6ebf2, roughness: 0.34, transparent: true, opacity: 0.78 })));
-  }
-  for (const w of osm.walks) walkGeos.push(buildRibbon(w.pts, w.w, 0.030, 0.24));
-  if (walkGeos.length) {
-    const wMat = new THREE.MeshStandardMaterial({
-      map: pave.map, normalMap: pave.normalMap, normalScale: new THREE.Vector2(1.2, 1.2),
-      roughnessMap: pave.roughnessMap, roughness: 0.34, metalness: 0.10,
-      color: 0x686460, transparent: true, opacity: 0.84,
+    (osm.stops || []).forEach(st => buildBusStop(st.x, st.z, st.yaw));
+    fountainJets = buildBoulevardAndArch(scene, wallPBR, pavePBR, osm.fountains || []);
+    buildLampHalos(scene);
+    buildStreetMicroDetails(scene, osm.crossings || [], osm.junctions || [], {
+      red: tlRedMeshes, yellow: tlYellowMeshes, green: tlGreenMeshes,
     });
-    scene.add(new THREE.Mesh(mergeGeometries(walkGeos, false), wMat));
-  }
-  for (const cr of osm.crossings) crossGeos.push(buildRibbon(cr.pts, cr.w, 0.036, 0.25));
-  if (crossGeos.length) {
-    const zCan = document.createElement('canvas'); zCan.width = 64; zCan.height = 64;
-    const zCtx = zCan.getContext('2d');
-    zCtx.fillStyle = 'rgba(0,0,0,0)'; zCtx.fillRect(0, 0, 64, 64);
-    zCtx.fillStyle = '#edf1f7'; zCtx.fillRect(0, 0, 32, 64);
-    const zTex = new THREE.CanvasTexture(zCan); zTex.wrapS = zTex.wrapT = THREE.RepeatWrapping;
-    scene.add(new THREE.Mesh(mergeGeometries(crossGeos, false), new THREE.MeshStandardMaterial({ map: zTex, transparent: true, opacity: 0.86, roughness: 0.3 })));
-  }
-  for (const pts of osm.parks) {
-    if (pts.length < 3) continue;
-    const sh = new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, -z)));
-    const pg = new THREE.ShapeGeometry(sh); pg.rotateX(-Math.PI / 2); pg.translate(0, 0.016, 0);
-    parkGeos.push(pg);
-  }
-  if (parkGeos.length) {
-    scene.add(new THREE.Mesh(mergeGeometries(parkGeos, false), new THREE.MeshStandardMaterial({ color: 0x162618, roughness: 0.86 })));
+    traffic = spawnCityTraffic(scene, osm.roads);
+    spawnParkedCars(scene, osm.roads, osm.junctions, osm.crossings);
+    buildBoulevardTreesAndBenches(scene, osm.parks);
+    spawnGlbPedestrians(scene, gltfLoader).then(list => { pedestrians = list; }).catch(() => {});
   }
 
-  // 3. Real junctions with animated traffic lights, bus stops & Alexandrovsky Blvd + Triumphal Arch ensemble
-  (osm.junctions || []).forEach(([jx, jz], idx) => {
-    buildTrafficLight(jx + 7.5, jz + 7.5, idx % 2);
-    buildTrafficLight(jx - 7.5, jz - 7.5, (idx + 1) % 2);
-  });
-  (osm.stops || []).forEach(st => buildBusStop(st.x, st.z, st.yaw));
-  fountainJets = buildBoulevardAndArch(scene, wallPBR, pavePBR, osm.fountains || []);
-  buildLampHalos(scene);
-  buildStreetMicroDetails(scene, osm.crossings || [], osm.junctions || [], {
-    red: tlRedMeshes, yellow: tlYellowMeshes, green: tlGreenMeshes,
-  });
-
-  // 4. Real GLB Hero Car + Multi-class AI Traffic + Curbside Parked Cars + Organic Boulevard Trees
+  // Hero GLB Car
   const carTemplate = gltf.scene.children[0];
   const hInst = makeCarInstance(carTemplate, 0x16448a, true);
   hero.add(hInst.car);
   heroWheels = hInst.wheels;
   heroFrontWheels = hInst.frontWheels;
 
-  traffic = spawnCityTraffic(scene, osm.roads);
-  spawnParkedCars(scene, osm.roads, osm.junctions, osm.crossings);
-  buildBoulevardTreesAndBenches(scene, osm.parks);
-  spawnGlbPedestrians(scene, gltfLoader).then(list => { pedestrians = list; }).catch(() => {});
-
   document.getElementById('loading').classList.add('hide');
   window.__demoReady = true;
 });
+
+function toggleWalkMode() {
+  autoCruise = false;
+  if (!onFoot) {
+    onFoot = true;
+    const rx = Math.cos(hero.rotation.y), rz = -Math.sin(hero.rotation.y);
+    walker.x = hero.position.x - rx * 2.2;
+    walker.z = hero.position.z - rz * 2.2;
+    walker.yaw = hero.rotation.y;
+    speed = 0;
+  } else {
+    onFoot = false;
+  }
+  const btn = document.getElementById('modeBtn');
+  if (btn) btn.textContent = onFoot ? 'E · В машину' : 'E · Пешком';
+}
+document.getElementById('modeBtn')?.addEventListener('click', toggleWalkMode);
 
 const keys = {};
 let camOrbit = 0, speed = 0, steer = 0, autoCruise = true;
 window.addEventListener('keydown', e => {
   keys[e.code] = true;
   if (['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)) autoCruise = false;
-  if (e.code === 'KeyR') { hero.position.set(START_POS.x, 0, START_POS.z); hero.rotation.y = START_POS.yaw; speed = 0; }
+  if (e.code === 'KeyE') toggleWalkMode();
+  if (e.code === 'KeyR') {
+    onFoot = false;
+    const btn = document.getElementById('modeBtn');
+    if (btn) btn.textContent = 'E · Пешком';
+    hero.position.set(START_POS.x, 0, START_POS.z); hero.rotation.y = START_POS.yaw; speed = 0;
+  }
 });
 window.addEventListener('keyup', e => keys[e.code] = false);
 let drag = false, lastX = 0;
@@ -480,35 +527,53 @@ function animate() {
     fj.geo.attributes.position.needsUpdate = true;
   }
 
-  const maxSp = keys.ShiftLeft || keys.ShiftRight ? 26 : 16;
-  if (keys.KeyW || keys.ArrowUp) speed = Math.min(maxSp, speed + dt * 11);
-  else if (keys.KeyS || keys.ArrowDown) speed = Math.max(-7, speed - dt * 15);
-  else if (autoCruise) speed += (8.8 - speed) * dt * 1.4;
-  else speed *= Math.max(0, 1 - dt * 1.8);
+  if (ferrisRotor) ferrisRotor.rotation.z += dt * 0.14;
 
-  const steerTarget = (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0);
-  steer += (steerTarget - steer) * Math.min(1, dt * 8);
-  if (Math.abs(speed) > 0.2) {
-    hero.rotation.y += steer * dt * 1.85 * (speed >= 0 ? 1 : -1) * Math.min(1, Math.abs(speed) / 4);
-  }
-  const fx = -Math.sin(hero.rotation.y), fz = -Math.cos(hero.rotation.y);
-  const nx = hero.position.x + fx * speed * dt, nz = hero.position.z + fz * speed * dt;
-  const hit = bBoxes.some(b => nx > b.minX && nx < b.maxX && nz > b.minZ && nz < b.maxZ);
-  if (!hit && Math.abs(nx) < 430 && Math.abs(nz) < 820) {
-    hero.position.x = nx; hero.position.z = nz;
+  let fx = -Math.sin(hero.rotation.y), fz = -Math.cos(hero.rotation.y);
+  let activeX = hero.position.x, activeZ = hero.position.z, activeYaw = hero.rotation.y;
+
+  if (onFoot) {
+    const turn = (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0);
+    walker.yaw += turn * dt * 2.1;
+    const walkSp = (keys.ShiftLeft || keys.ShiftRight ? 4.2 : 2.1);
+    const move = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
+    fx = -Math.sin(walker.yaw); fz = -Math.cos(walker.yaw);
+    const nx = walker.x + fx * move * walkSp * dt, nz = walker.z + fz * move * walkSp * dt;
+    const hit = bBoxes.some(b => nx > b.minX && nx < b.maxX && nz > b.minZ && nz < b.maxZ);
+    if (!hit && Math.abs(nx) < 430 && Math.abs(nz) < 820) { walker.x = nx; walker.z = nz; }
+    speed = move * walkSp;
+    activeX = walker.x; activeZ = walker.z; activeYaw = walker.yaw;
   } else {
-    speed *= -0.25;
-  }
-  if (autoCruise && hero.position.z < -160) {
-    hero.position.set(START_POS.x, 0, START_POS.z); hero.rotation.y = START_POS.yaw;
-  }
+    const maxSp = keys.ShiftLeft || keys.ShiftRight ? 26 : 16;
+    if (keys.KeyW || keys.ArrowUp) speed = Math.min(maxSp, speed + dt * 11);
+    else if (keys.KeyS || keys.ArrowDown) speed = Math.max(-7, speed - dt * 15);
+    else if (autoCruise) speed += ((IS_PARK ? 6.2 : 8.8) - speed) * dt * 1.4;
+    else speed *= Math.max(0, 1 - dt * 1.8);
 
-  for (const w of heroWheels) w.rotation.x -= speed * dt * 2.8;
-  for (const fw of heroFrontWheels) fw.rotation.y = steer * 0.35;
+    const steerTarget = (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0);
+    steer += (steerTarget - steer) * Math.min(1, dt * 8);
+    if (Math.abs(speed) > 0.2) {
+      hero.rotation.y += steer * dt * 1.85 * (speed >= 0 ? 1 : -1) * Math.min(1, Math.abs(speed) / 4);
+    }
+    fx = -Math.sin(hero.rotation.y); fz = -Math.cos(hero.rotation.y);
+    const nx = hero.position.x + fx * speed * dt, nz = hero.position.z + fz * speed * dt;
+    const hit = bBoxes.some(b => nx > b.minX && nx < b.maxX && nz > b.minZ && nz < b.maxZ);
+    if (!hit && Math.abs(nx) < 430 && Math.abs(nz) < 820) {
+      hero.position.x = nx; hero.position.z = nz;
+    } else {
+      speed *= -0.25;
+    }
+    if (autoCruise && ((!IS_PARK && hero.position.z < -160) || (IS_PARK && hero.position.z > 20))) {
+      hero.position.set(START_POS.x, 0, START_POS.z); hero.rotation.y = START_POS.yaw;
+    }
+    for (const w of heroWheels) w.rotation.x -= speed * dt * 2.8;
+    for (const fw of heroFrontWheels) fw.rotation.y = steer * 0.35;
+    activeX = hero.position.x; activeZ = hero.position.z; activeYaw = hero.rotation.y;
+  }
 
   for (let i = 0; i < followLamps.length; i++) {
     const ahead = (i - 1) * 18;
-    followLamps[i].position.set(hero.position.x + fx * ahead, 7.6, hero.position.z + fz * ahead);
+    followLamps[i].position.set(activeX + fx * ahead, 7.6, activeZ + fz * ahead);
   }
 
   for (const tr of traffic) {
@@ -554,15 +619,23 @@ function animate() {
   }
   sprayGeo.attributes.position.needsUpdate = true;
 
-  const dist = 6.2;
-  const cyaw = hero.rotation.y + camOrbit;
-  camera.position.set(hero.position.x + Math.sin(cyaw) * dist, 2.2, hero.position.z + Math.cos(cyaw) * dist);
-  camera.lookAt(hero.position.x + fx * 14, 1.2, hero.position.z + fz * 14);
+  if (onFoot) {
+    const cyaw = activeYaw + camOrbit;
+    const bob = Math.abs(speed) > 0.2 ? Math.sin(t * 9) * 0.05 : 0;
+    camera.position.set(activeX, 1.72 + bob, activeZ);
+    camera.lookAt(activeX - Math.sin(cyaw) * 14, 1.62, activeZ - Math.cos(cyaw) * 14);
+  } else {
+    const dist = 6.2;
+    const cyaw = activeYaw + camOrbit;
+    camera.position.set(activeX + Math.sin(cyaw) * dist, 2.2, activeZ + Math.cos(cyaw) * dist);
+    camera.lookAt(activeX + fx * 14, 1.2, activeZ + fz * 14);
+  }
 
   const kmh = Math.round(Math.abs(speed) * 3.6);
   document.getElementById('spVal').textContent = kmh;
   document.getElementById('spBar').style.width = Math.min(100, Math.round(kmh / 90 * 100)) + '%';
   drawMM();
+  skyDome.position.set(activeX, 0, activeZ);
   skyDome.rotation.y += dt * 0.0025;
   composer.render();
 }
