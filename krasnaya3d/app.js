@@ -10,6 +10,8 @@ import {
   UnrealBloomPass,
   OutputPass,
 } from './vendor/three-bundle.js';
+import { buildDistrictBuildings } from './facades.js';
+import { buildKrasnayaStorefronts } from './storefronts.js';
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setSize(window.innerWidth, window.innerHeight);
@@ -57,95 +59,6 @@ function loadPBR(prefix, rx, ry) {
   return { map: mk('diff', true), normalMap: mk('nor', false), roughnessMap: mk('rough', false) };
 }
 
-function makeWindowAtlas(seed, style) {
-  const w = 512, h = 512;
-  const col = document.createElement('canvas'); col.width = w; col.height = h;
-  const ctx = col.getContext('2d');
-  const em = document.createElement('canvas'); em.width = w; em.height = h;
-  const ectx = em.getContext('2d');
-  ctx.fillStyle = style === 'mall' ? '#2c3848' : style === 'historic' ? '#cbb28c' : '#b8b0a4';
-  ctx.fillRect(0, 0, w, h);
-  ectx.fillStyle = '#000000'; ectx.fillRect(0, 0, w, h);
-
-  let s = seed * 9301 + 49297;
-  const rand = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
-
-  const cols = 4, rows = 4, cw = w / cols, rh = h / rows;
-  for (let r = 0; r < rows; r++) {
-    const y0 = r * rh;
-    ctx.fillStyle = 'rgba(255,248,232,0.22)';
-    ctx.fillRect(0, y0, w, 5);
-    ctx.fillStyle = 'rgba(20,14,10,0.18)';
-    ctx.fillRect(0, y0 + 5, w, 3);
-    for (let c = 0; c < cols; c++) {
-      const x0 = c * cw;
-      const isShop = (style === 'historic' || style === 'mall') && r === rows - 1;
-      const px = isShop ? 10 : style === 'mall' ? 12 : 22;
-      const py = isShop ? 10 : style === 'mall' ? 14 : 20;
-      const ww = cw - px * 2, wh = rh - py * 2;
-      ctx.fillStyle = 'rgba(245,235,216,0.34)';
-      ctx.fillRect(x0 + px - 5, y0 + py - 5, ww + 10, wh + 10);
-      const lit = rand() < (isShop ? 0.86 : style === 'mall' ? 0.72 : 0.54);
-      if (lit) {
-        const warm = rand();
-        const g = ectx.createLinearGradient(0, y0 + py, 0, y0 + py + wh);
-        if (isShop) { g.addColorStop(0, '#ffe8b8'); g.addColorStop(1, '#ffb852'); }
-        else if (warm > 0.84) { g.addColorStop(0, '#9bc4ff'); g.addColorStop(1, '#5882c8'); }
-        else { g.addColorStop(0, '#ffd484'); g.addColorStop(1, '#d67e28'); }
-        ctx.fillStyle = isShop ? '#ffe5b0' : '#f4be68';
-        ctx.fillRect(x0 + px, y0 + py, ww, wh);
-        ectx.fillStyle = g;
-        ectx.fillRect(x0 + px, y0 + py, ww, wh);
-      } else {
-        ctx.fillStyle = '#141d2b';
-        ctx.fillRect(x0 + px, y0 + py, ww, wh);
-      }
-      ctx.fillStyle = '#241e19'; ectx.fillStyle = '#000';
-      ctx.fillRect(x0 + cw * 0.5 - 2, y0 + py, 4, wh);
-      ectx.fillRect(x0 + cw * 0.5 - 2, y0 + py, 4, wh);
-      ctx.fillRect(x0 + px, y0 + py + wh * 0.36, ww, 3);
-      ectx.fillRect(x0 + px, y0 + py + wh * 0.36, ww, 3);
-    }
-  }
-  const map = new THREE.CanvasTexture(col);
-  map.wrapS = map.wrapT = THREE.RepeatWrapping; map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
-  const emMap = new THREE.CanvasTexture(em);
-  emMap.wrapS = emMap.wrapT = THREE.RepeatWrapping; emMap.colorSpace = THREE.SRGBColorSpace; emMap.anisotropy = 8;
-  return { map, emMap };
-}
-
-function buildBuildingParts(pts, h) {
-  const pos = [], norm = [], uv = [];
-  let signed = 0;
-  for (let i = 0; i < pts.length; i++) {
-    const a = pts[i], b = pts[(i + 1) % pts.length];
-    signed += a[0] * b[1] - b[0] * a[1];
-  }
-  const ring = signed > 0 ? [...pts].reverse() : pts;
-  const U_SCALE = 1 / 12.8, V_SCALE = 1 / 12.8;
-  for (let i = 0; i < ring.length; i++) {
-    const a = ring[i], b = ring[(i + 1) % ring.length];
-    const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
-    if (len < 0.2) continue;
-    const nx = dz / len, nz = -dx / len;
-    const u1 = len * U_SCALE, v1 = h * V_SCALE;
-    pos.push(a[0], 0, a[1],  b[0], 0, b[1],  b[0], h, b[1]);
-    pos.push(a[0], 0, a[1],  b[0], h, b[1],  a[0], h, a[1]);
-    for (let k = 0; k < 6; k++) norm.push(nx, 0, nz);
-    uv.push(0, 0,  u1, 0,  u1, v1,   0, 0,  u1, v1,  0, v1);
-  }
-  const wallGeo = new THREE.BufferGeometry();
-  wallGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  wallGeo.setAttribute('normal', new THREE.Float32BufferAttribute(norm, 3));
-  wallGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-
-  const shape = new THREE.Shape(ring.map(([x, z]) => new THREE.Vector2(x, -z)));
-  const roofGeo = new THREE.ShapeGeometry(shape);
-  roofGeo.rotateX(-Math.PI / 2);
-  roofGeo.translate(0, h + 0.02, 0);
-  return { wallGeo, roofGeo };
-}
-
 function buildRibbon(pts, width, y, uvScale = 0.14) {
   const pos = [], norm = [], uv = [];
   const half = width * 0.5;
@@ -187,7 +100,7 @@ function buildCurbEdges(pts, roadWidth) {
 }
 
 // Global wet planar reflector under the district
-const reflector = new Reflector(new THREE.PlaneGeometry(920, 1120), {
+const reflector = new Reflector(new THREE.PlaneGeometry(960, 1780), {
   clipBias: 0.004,
   textureWidth: Math.min(window.innerWidth, 1024),
   textureHeight: Math.min(window.innerHeight, 1024),
@@ -199,7 +112,7 @@ scene.add(reflector);
 
 // Subtle dark earth/urban base below roads and sidewalks
 const baseGround = new THREE.Mesh(
-  new THREE.PlaneGeometry(960, 1160),
+  new THREE.PlaneGeometry(1000, 1820),
   new THREE.MeshStandardMaterial({ color: 0x161a20, roughness: 0.88, metalness: 0.05, transparent: true, opacity: 0.88 })
 );
 baseGround.rotation.x = -Math.PI / 2;
@@ -438,39 +351,9 @@ Promise.all([
 ]).then(([osm, gltf]) => {
   osmData = osm;
 
-  // 1. Batched REAL OSM buildings (4 architectural styles)
-  const buckets = [[], [], [], []], roofs = [];
-  for (let i = 0; i < osm.buildings.length; i++) {
-    const b = osm.buildings[i];
-    if (b.pts.length < 3) continue;
-    let minX = 1e9, maxX = -1e9, minZ = 1e9, maxZ = -1e9;
-    for (const [x, z] of b.pts) { if (x < minX) minX = x; if (x > maxX) maxX = x; if (z < minZ) minZ = z; if (z > maxZ) maxZ = z; }
-    bBoxes.push({ minX: minX - 1.2, maxX: maxX + 1.2, minZ: minZ - 1.2, maxZ: maxZ + 1.2 });
-
-    const { wallGeo, roofGeo } = buildBuildingParts(b.pts, b.h);
-    const bi = (b.kind === 'commercial' || b.kind === 'retail') ? 0
-      : (b.h <= 14 && Math.abs(minX) < 120) ? 1
-      : (i % 2 === 0 ? 2 : 3);
-    buckets[bi].push(wallGeo);
-    roofs.push(roofGeo);
-  }
-  const styles = ['mall', 'historic', 'residential', 'residential'];
-  const tints = [0xd6dce4, 0xdac19c, 0xc9b08e, 0xbba48c];
-  buckets.forEach((arr, idx) => {
-    if (!arr.length) return;
-    const merged = mergeGeometries(arr, false);
-    const atlas = makeWindowAtlas(idx + 1, styles[idx]);
-    const mat = new THREE.MeshStandardMaterial({
-      map: atlas.map, normalMap: wallPBR.normalMap, normalScale: new THREE.Vector2(0.75, 0.75),
-      roughnessMap: wallPBR.roughnessMap, roughness: idx === 0 ? 0.35 : 0.68, metalness: idx === 0 ? 0.35 : 0.05,
-      emissiveMap: atlas.emMap, emissive: new THREE.Color(0xffb85e), emissiveIntensity: 1.55,
-      color: tints[idx],
-    });
-    scene.add(new THREE.Mesh(merged, mat));
-  });
-  if (roofs.length) {
-    scene.add(new THREE.Mesh(mergeGeometries(roofs, false), new THREE.MeshStandardMaterial({ color: 0x1d222c, roughness: 0.78 })));
-  }
+  // 1. Detailed REAL OSM buildings (5 architectural styles + 3D cornices, pilasters, balconies, plinths) + real Krasnaya storefronts
+  bBoxes = buildDistrictBuildings(scene, osm.buildings, wallPBR);
+  buildKrasnayaStorefronts(scene, osm.storefronts);
 
   // 2. Separate REAL OSM surfaces: Wet PBR Asphalt (roads) vs PBR Cobblestone (walks/boulevard) + Curbs + Markings + Crossings
   const asph = loadPBR('asphalt', 1, 1);
@@ -635,7 +518,7 @@ function animate() {
   const t = clock.elapsedTime;
   frames++; fpsAcc += dt; streetAcc += dt;
   if (fpsAcc >= 0.5) {
-    document.getElementById('fpsBadge').textContent = `513 зданий OSM · ${Math.round(frames / fpsAcc)} FPS`;
+    document.getElementById('fpsBadge').textContent = `${osmData ? osmData.buildings.length : 933} зданий OSM · ${Math.round(frames / fpsAcc)} FPS`;
     frames = 0; fpsAcc = 0;
   }
 
@@ -675,7 +558,7 @@ function animate() {
   const fx = -Math.sin(hero.rotation.y), fz = -Math.cos(hero.rotation.y);
   const nx = hero.position.x + fx * speed * dt, nz = hero.position.z + fz * speed * dt;
   const hit = bBoxes.some(b => nx > b.minX && nx < b.maxX && nz > b.minZ && nz < b.maxZ);
-  if (!hit && Math.abs(nx) < 420 && Math.abs(nz) < 510) {
+  if (!hit && Math.abs(nx) < 430 && Math.abs(nz) < 820) {
     hero.position.x = nx; hero.position.z = nz;
   } else {
     speed *= -0.25;
