@@ -12,6 +12,8 @@ import {
 } from './vendor/three-bundle.js';
 import { buildDistrictBuildings } from './facades.js';
 import { buildKrasnayaStorefronts } from './storefronts.js';
+import { spawnCityTraffic, spawnParkedCars, samplePolylineOffset } from './vehicles.js';
+import { buildBoulevardTreesAndBenches, spawnPedestrians, updatePedestrians } from './living-street.js';
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setSize(window.innerWidth, window.innerHeight);
@@ -182,15 +184,13 @@ for (let s = -340; s <= 340; s += 20) {
         garlandPts.push(cx + Math.cos(a) * r * axCos, 6.85 + Math.sin(a) * r, cz + Math.cos(a) * r * axSin);
       }
     }
-    [-6.2, 6.2].forEach(lat => {
+    [-7.6, 7.6].forEach(lat => {
       const tx = cx + lat * axCos, tz = cz + lat * axSin;
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.16, 2.5, 6), poleMat);
-      trunk.position.set(tx, 1.25, tz); scene.add(trunk);
       for (let b = 0; b < 5; b++) {
         const ang = b * (Math.PI * 2 / 5) + s * 0.1;
         const len = 1.8 + (b % 2) * 0.4;
         for (let t = 0.2; t <= 1.0; t += 0.22) {
-          garlandPts.push(tx + Math.cos(ang) * len * 0.7 * t, 2.3 + len * 0.8 * t, tz + Math.sin(ang) * len * 0.7 * t);
+          garlandPts.push(tx + Math.cos(ang) * len * 0.7 * t, 2.5 + len * 0.8 * t, tz + Math.sin(ang) * len * 0.7 * t);
         }
       }
     });
@@ -294,7 +294,8 @@ hero.position.set(START_POS.x, 0, START_POS.z);
 hero.rotation.y = START_POS.yaw;
 scene.add(hero);
 let heroWheels = [], heroFrontWheels = [];
-const traffic = [];
+let traffic = [];
+let pedestrians = [];
 let bBoxes = [];
 
 function makeCarInstance(template, bodyHex, isHero) {
@@ -420,41 +421,21 @@ Promise.all([
   (osm.stops || []).forEach(st => buildBusStop(st.x, st.z, st.yaw));
   (osm.fountains || []).forEach(([fx, fz]) => buildFountain(fx, fz));
 
-  // 4. Real GLB Hero Car + AI Traffic on REAL OSM roads
+  // 4. Real GLB Hero Car + Multi-class AI Traffic + Curbside Parked Cars + Living Boulevard
   const carTemplate = gltf.scene.children[0];
   const hInst = makeCarInstance(carTemplate, 0x16448a, true);
   hero.add(hInst.car);
   heroWheels = hInst.wheels;
   heroFrontWheels = hInst.frontWheels;
 
-  const palette = [0xebeef2, 0x151920, 0x9e1818, 0x2e3b48, 0xd4a428, 0x1e4d3a];
-  mainRoads.sort((a, b) => b.len - a.len);
-  mainRoads.slice(0, 16).forEach((mr, ri) => {
-    const inst = makeCarInstance(carTemplate, palette[ri % palette.length], false);
-    scene.add(inst.car);
-    traffic.push({
-      mesh: inst.car, wheels: inst.wheels, pts: mr.pts, len: mr.len,
-      dist: (ri * 37) % mr.len, speed: 8.5 + (ri % 4) * 1.4, dir: ri % 2 === 0 ? 1 : -1,
-    });
-  });
+  traffic = spawnCityTraffic(scene, osm.roads);
+  spawnParkedCars(scene, osm.roads, osm.junctions, osm.crossings);
+  buildBoulevardTreesAndBenches(scene, osm.parks);
+  pedestrians = spawnPedestrians(scene, osm.walks);
 
   document.getElementById('loading').classList.add('hide');
   window.__demoReady = true;
 });
-
-function samplePolyline(pts, targetDist) {
-  let acc = 0;
-  for (let i = 0; i < pts.length - 1; i++) {
-    const a = pts[i], b = pts[i + 1];
-    const dx = b[0] - a[0], dz = b[1] - a[1], seg = Math.hypot(dx, dz);
-    if (acc + seg >= targetDist || i === pts.length - 2) {
-      const u = seg > 0.01 ? Math.max(0, Math.min(1, (targetDist - acc) / seg)) : 0;
-      return { x: a[0] + dx * u, z: a[1] + dz * u, yaw: Math.atan2(-dx, -dz) };
-    }
-    acc += seg;
-  }
-  return { x: pts[0][0], z: pts[0][1], yaw: 0 };
-}
 
 const keys = {};
 let camOrbit = 0, speed = 0, steer = 0, autoCruise = true;
@@ -577,11 +558,12 @@ function animate() {
 
   for (const tr of traffic) {
     tr.dist = (tr.dist + tr.dir * tr.speed * dt + tr.len) % tr.len;
-    const p = samplePolyline(tr.pts, tr.dist);
+    const p = samplePolylineOffset(tr.pts, tr.dist, tr.laneOff || 0);
     tr.mesh.position.set(p.x, 0, p.z);
     tr.mesh.rotation.y = p.yaw + (tr.dir < 0 ? Math.PI : 0);
     for (const w of tr.wheels) w.rotation.x -= tr.speed * dt * 2.8;
   }
+  updatePedestrians(pedestrians, dt, t);
 
   if (osmData && streetAcc > 0.4) {
     streetAcc = 0;
