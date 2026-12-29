@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three-bundle.js';
 import { mergeGeometries } from './vendor/three-bundle.js';
-import { buildVehicle, samplePolylineOffset } from './vehicles.js';
-import { getSignalState } from './street-details.js';
-import { PARK_TO_WORLD_Z, KRASNAYA_WORLD_X, KRASNAYA_WORLD_Z } from './elevation.js';
+import { buildVehicle, samplePolylineOffset } from './vehicles.js?v=11';
+import { getSignalState } from './street-details.js?v=11';
+import { PARK_TO_WORLD_Z, KRASNAYA_WORLD_X, KRASNAYA_WORLD_Z } from './elevation.js?v=11';
 
 const BRAKE_GLOW_MAT = new THREE.MeshBasicMaterial({ color: 0xff1e12 });
 const BRAKE_BAR_GEO = new THREE.BoxGeometry(1.55, 0.14, 0.08);

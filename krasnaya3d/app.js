@@ -10,18 +10,18 @@ import {
   UnrealBloomPass,
   OutputPass,
 } from './vendor/three-bundle.js';
-import { buildDistrictBuildings } from './facades.js';
-import { buildKrasnayaStorefronts, buildStreetfrontRetailBays } from './storefronts.js';
-import { buildBoulevardAndArch } from './boulevard.js';
-import { spawnCityTraffic, spawnParkedCars, samplePolylineOffset } from './vehicles.js';
-import { buildBoulevardTreesAndBenches } from './living-street.js';
-import { buildNightSkyDome, makeSkyTexture, buildLampHalos, buildStreetMicroDetails } from './atmosphere.js';
-import { buildSolnechnyDistrict, spawnRealTrees } from './solnechny-district.js';
-import { buildKrasnodarLandmarks } from './landmarks.js';
-import { CityLifeManager } from './city-life.js';
-import { ParkStreamLoader } from './park-stream-loader.js';
-import { CityStreamerV3 } from './city-streamer.js';
-import { createAudioSystem, bindTouchControls } from './audio-mobile.js';
+import { buildDistrictBuildings } from './facades.js?v=11';
+import { buildKrasnayaStorefronts, buildStreetfrontRetailBays } from './storefronts.js?v=11';
+import { buildBoulevardAndArch } from './boulevard.js?v=11';
+import { spawnCityTraffic, spawnParkedCars, samplePolylineOffset } from './vehicles.js?v=11';
+import { buildBoulevardTreesAndBenches } from './living-street.js?v=11';
+import { buildNightSkyDome, makeSkyTexture, buildLampHalos, buildStreetMicroDetails } from './atmosphere.js?v=11';
+import { buildSolnechnyDistrict, spawnRealTrees } from './solnechny-district.js?v=11';
+import { buildKrasnodarLandmarks } from './landmarks.js?v=11';
+import { CityLifeManager } from './city-life.js?v=11';
+import { ParkStreamLoader } from './park-stream-loader.js?v=11';
+import { CityStreamerV3 } from './city-streamer.js?v=11';
+import { createAudioSystem, bindTouchControls } from './audio-mobile.js?v=11';
 import {
   PARK_TO_WORLD_Z,
   KRASNAYA_PARK_X,
@@ -29,10 +29,10 @@ import {
   KRASNAYA_WORLD_X,
   KRASNAYA_WORLD_Z,
   KRASNAYA_HERO_INNER,
-} from './elevation.js';
-import { CITY_TELEPORTS, createCityMapOverlay } from './city-map.js';
-import { GpsNavigator } from './gps-nav.js';
-import { MissionManager } from './missions.js';
+} from './elevation.js?v=11';
+import { CITY_TELEPORTS, createCityMapOverlay } from './city-map.js?v=11';
+import { GpsNavigator } from './gps-nav.js?v=11';
+import { MissionManager } from './missions.js?v=11';
 
 const params = new URLSearchParams(location.search);
 const INITIAL_DISTRICT = params.get('district') === 'krasnaya' ? 'krasnaya' : 'solnechny';
@@ -267,14 +267,10 @@ const cityV3 = new CityStreamerV3(worldRoot, wallPBR, asphPBR, pavePBR, {
   workerCount: 2,
 });
 
-// Double-check street furniture & trees against CTY3 2m/px road/parking/water/building raster across tile seams!
+// Exact center-point CTY3 safety check (worker already clears full road widths; avoids killing sidewalk lamps/signs!)
 cityV3.isBlockedGroundWorld = (wx, wz) => {
-  const offs = [[0, 0], [1.8, 0], [-1.8, 0], [0, 1.8], [0, -1.8]];
-  for (let i = 0; i < offs.length; i++) {
-    const cell = parkStream.sampleCityCellWorld(wx + offs[i][0], wz + offs[i][1]);
-    if (cell === 3 || cell === 4 || cell === 5 || cell === 9) return true;
-  }
-  return false;
+  const cell = parkStream.sampleCityCellWorld(wx, wz);
+  return cell === 3 || cell === 4 || cell === 5 || cell === 9;
 };
 
 // Unified streamer: Solnechny Island (905 MSH + 322 PCP1) + CTY3 seamless terrain + outer city fallback
@@ -940,7 +936,7 @@ Promise.all([
 
   cityLife = new CityLifeManager(worldRoot, elevation);
   if (streamMeta.cityManifest?.tramRoutes) cityLife.initTrams(streamMeta.cityManifest.tramRoutes);
-  cityLife.initPools(24, 34);
+  cityLife.initPools(11, 24, 14);
   cityV3.onTileChange = () => { if (cityLife) cityLife.roadPoolDirty = true; };
 
   // Hero GLB Car inside chassis suspension pivot

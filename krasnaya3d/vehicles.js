@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three-bundle.js';
-import { makeGlowTexture } from './atmosphere.js';
+import { makeGlowTexture } from './atmosphere.js?v=11';
 
 const HEAD_POOL_MAT = new THREE.MeshBasicMaterial({
   map: makeGlowTexture('rgba(255, 242, 206, 0.55)', 'rgba(255, 224, 165, 0.16)'),
@@ -272,15 +272,11 @@ export function spawnCityTraffic(scene, osmRoads) {
   const westLen = polylineLength(westLane);
   const krasnayaSpecs = [
     { pts: eastLane, len: eastLen, dir: 1,  dist: 245, kind: 'taxi',  col: 0xf2f4f8, sp: 10.5 },
-    { pts: eastLane, len: eastLen, dir: 1,  dist: 190, kind: 'suv',   col: 0x161b22, sp: 10.2 },
-    { pts: eastLane, len: eastLen, dir: 1,  dist: 130, kind: 'bus',   col: 0xdde6ef, sp: 8.2  },
-    { pts: eastLane, len: eastLen, dir: 1,  dist: 65,  kind: 'sedan', col: 0x8e1b22, sp: 10.8 },
-    { pts: eastLane, len: eastLen, dir: 1,  dist: 390, kind: 'van',   col: 0xe8ecf2, sp: 9.4  },
-    { pts: eastLane, len: eastLen, dir: 1,  dist: 480, kind: 'sedan', col: 0x384352, sp: 10.6 },
+    { pts: eastLane, len: eastLen, dir: 1,  dist: 120, kind: 'bus',   col: 0xdde6ef, sp: 8.2  },
+    { pts: eastLane, len: eastLen, dir: 1,  dist: 430, kind: 'sedan', col: 0x8e1b22, sp: 10.8 },
     { pts: westLane, len: westLen, dir: -1, dist: 270, kind: 'suv',   col: 0xe8ecf2, sp: 10.4 },
-    { pts: westLane, len: westLen, dir: -1, dist: 340, kind: 'taxi',  col: 0xf2f4f8, sp: 11.0 },
-    { pts: westLane, len: westLen, dir: -1, dist: 420, kind: 'sedan', col: 0x1e3858, sp: 10.1 },
-    { pts: westLane, len: westLen, dir: -1, dist: 160, kind: 'bus',   col: 0xdde6ef, sp: 8.0  },
+    { pts: westLane, len: westLen, dir: -1, dist: 440, kind: 'sedan', col: 0x1e3858, sp: 10.1 },
+    { pts: westLane, len: westLen, dir: -1, dist: 140, kind: 'taxi',  col: 0xf2f4f8, sp: 11.0 },
   ];
   for (const ks of krasnayaSpecs) {
     const { car, wheels } = buildVehicle(ks.kind, ks.col, true);
@@ -303,9 +299,9 @@ export function spawnCityTraffic(scene, osmRoads) {
   candidates.sort((a, b) => b.len - a.len);
 
   let idx = 0;
-  for (const mr of candidates.slice(0, 18)) {
-    const carsOnRoad = mr.len > 220 ? 2 : 1;
-    for (let c = 0; c < carsOnRoad && traffic.length < 44; c++) {
+  for (const mr of candidates.slice(0, 12)) {
+    const carsOnRoad = 1;
+    for (let c = 0; c < carsOnRoad && traffic.length < 18; c++) {
       const kind = TRAFFIC_KINDS[idx % TRAFFIC_KINDS.length];
       const color = CAR_COLORS[idx % CAR_COLORS.length];
       const dir = (idx % 2 === 0) ? 1 : -1;
@@ -334,13 +330,13 @@ export function spawnParkedCars(scene, osmRoads, junctions = [], crossings = [])
   blocked.push([18.0, 36.0, 14.0]);
 
   let count = 0;
-  const maxParked = 76;
+  const maxParked = 34;
   const placed = [];
   const parkedColliders = [];
 
   // 1. Prioritize curbside parking bays along Krasnaya Street right beside storefronts
   const axCos = Math.cos(0.23), axSin = Math.sin(0.23);
-  for (let s = -220; s <= 220 && count < 34; s += 16) {
+  for (let s = -220; s <= 220 && count < 18; s += 26) {
     if (Math.abs(s) < 16) continue;
     for (const lat of [27.5, -24.5]) {
       const px = -s * axSin + lat * axCos;
