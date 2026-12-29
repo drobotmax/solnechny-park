@@ -543,40 +543,58 @@ export class CityLifeManager {
     return false;
   }
 
-  /** Place curb-parked 3D cars neatly along outer right-hand curbs of nearby resident streets */
+  /**
+   * Maintain curb-parked 3D cars along outer right-hand curbs:
+   * NEVER move or vanish a visible parked car within 260m of the player (even right after a crash!);
+   * only recycle far (>260m) or unplaced slots onto fresh curb bays ahead.
+   */
   _layoutParkedCars(playerX, playerZ, cityV3) {
     this.parkedDirty = false;
     this.lastParkedAnchor.x = playerX;
     this.lastParkedAnchor.z = playerZ;
 
+    // 1. Keep every currently visible parked car within 260m untouched!
+    const keptPts = [];
+    const freeSlots = [];
+    for (let i = 0; i < this.parkedCars.length; i++) {
+      const car = this.parkedCars[i];
+      if (car.visible && Math.hypot(car.position.x - playerX, car.position.z - playerZ) < 260) {
+        keptPts.push([car.position.x, car.position.z]);
+      } else {
+        freeSlots.push(car);
+      }
+    }
+    if (!freeSlots.length) return;
+
     const nearRoads = this.activeRoads
-      .filter(r => r.len >= 34 && Math.hypot(r.cx - playerX, r.cz - playerZ) < 280)
+      .filter(r => r.len >= 34 && Math.hypot(r.cx - playerX, r.cz - playerZ) < 260)
       .sort((a, b) => Math.hypot(a.cx - playerX, a.cz - playerZ) - Math.hypot(b.cx - playerX, b.cz - playerZ));
 
-    let placed = 0;
+    let fIdx = 0;
     const elev = this.elevation;
 
-    for (let rIdx = 0; rIdx < nearRoads.length && placed < this.parkedCars.length; rIdx++) {
+    for (let rIdx = 0; rIdx < nearRoads.length && fIdx < freeSlots.length; rIdx++) {
       const road = nearRoads[rIdx];
       const curbOff = Math.max(2.7, road.w * 0.5 - 1.05);
-      for (let d = 12; d < road.len - 12 && placed < this.parkedCars.length; d += 19) {
-        // On divided one-way avenues, park strictly on the outer right-hand curb (+1), facing forward!
-        const side = road.oneway ? 1 : (((placed + rIdx) % 2 === 0) ? 1 : -1);
+      for (let d = 12; d < road.len - 12 && fIdx < freeSlots.length; d += 19) {
+        const side = road.oneway ? 1 : (((fIdx + rIdx) % 2 === 0) ? 1 : -1);
         const p = samplePolylineOffset(road.pts, d, side * curbOff);
-        if (Math.hypot(p.x - playerX, p.z - playerZ) < 10) continue;
+        // Only spawn NEW recycled cars at least 16m away from the player so nothing pops in on top of you
+        if (Math.hypot(p.x - playerX, p.z - playerZ) < 16) continue;
+        if (keptPts.some(([kx, kz]) => Math.hypot(p.x - kx, p.z - kz) < 9.5)) continue;
         if (this._nearTramTrack(p.x, p.z, 3.3)) continue;
         if (cityV3 && cityV3.isBlockedWorld(p.x, p.z, 1.4)) continue;
 
-        const car = this.parkedCars[placed];
+        const car = freeSlots[fIdx++];
         const gy = elev ? elev.heightWorld(p.x, p.z) : 0;
         car.position.set(p.x, gy + 0.06, p.z);
         car.rotation.set(0, p.yaw + (side < 0 ? Math.PI : 0), 0);
         car.visible = true;
-        placed++;
+        keptPts.push([p.x, p.z]);
       }
     }
-    for (let i = placed; i < this.parkedCars.length; i++) {
-      this.parkedCars[i].visible = false;
+    for (let i = fIdx; i < freeSlots.length; i++) {
+      freeSlots[i].visible = false;
     }
   }
 
@@ -676,11 +694,11 @@ export class CityLifeManager {
 
   update(dt, t, playerX, playerZ, cityV3, playerInCar = true) {
     this.reseedAcc += dt;
-    if (this.roadPoolDirty || this.reseedAcc > 1.8) {
+    if (this.roadPoolDirty || (!this.activeRoads.length && this.reseedAcc > 0.8)) {
       this.reseedAcc = 0;
       if (cityV3) this.rebuildPathPoolsFromStreamer(cityV3);
     }
-    if (this.parkedDirty || Math.hypot(playerX - this.lastParkedAnchor.x, playerZ - this.lastParkedAnchor.z) > 95) {
+    if (this.parkedDirty || Math.hypot(playerX - this.lastParkedAnchor.x, playerZ - this.lastParkedAnchor.z) > 85) {
       if (this.activeRoads.length) this._layoutParkedCars(playerX, playerZ, cityV3);
     }
 
