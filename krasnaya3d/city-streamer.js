@@ -1,10 +1,10 @@
 import * as THREE from './vendor/three-bundle.js';
 import { mergeGeometries } from './vendor/three-bundle.js';
-import { ARCH_STYLES, createCityMaterials } from './city-materials.js?v=11';
-import { DynamicSignAtlas } from './sign-atlas.js?v=11';
-import { createStorefrontMaterials, buildTileStorefronts } from './city-storefronts.js?v=11';
-import { createStreetDetailAssets, buildTileStreetDetails } from './street-details.js?v=11';
-import { PARK_TO_WORLD_Z, KRASNAYA_HERO_INNER } from './elevation.js?v=11';
+import { ARCH_STYLES, createCityMaterials } from './city-materials.js?v=12';
+import { DynamicSignAtlas } from './sign-atlas.js?v=12';
+import { createStorefrontMaterials, buildTileStorefronts } from './city-storefronts.js?v=12';
+import { createStreetDetailAssets, buildTileStreetDetails } from './street-details.js?v=12';
+import { PARK_TO_WORLD_Z, KRASNAYA_HERO_INNER } from './elevation.js?v=12';
 
 function makeGeoFromArrays(pos, norm, uv) {
   const g = new THREE.BufferGeometry();
@@ -244,7 +244,7 @@ export class CityStreamerV3 {
     } : null;
 
     for (let i = 0; i < this.workerCount; i++) {
-      const w = new Worker('./city-worker.js?v=11', { type: 'module', credentials: 'same-origin' });
+      const w = new Worker('./city-worker.js?v=12', { type: 'module', credentials: 'same-origin' });
       w.onmessage = ev => this._onWorkerMessage(ev.data);
       w.onerror = err => console.error('CityWorker error:', err);
       w.postMessage({ type: 'init', elevation: elevPayload, heroInner: KRASNAYA_HERO_INNER, tramRoutes });

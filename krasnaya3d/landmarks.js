@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=11';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=12';
 
 function makeLandmarkSignTex(title, sub, bgHex = '#1b3556', fgHex = '#fff6e0', borderHex = '#e6c278') {
   const w = 512, h = 112;
@@ -702,7 +702,7 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
       face.position.set(p.x, 3.6, 20.36); bg.add(face);
     }
 
-    const sign = makeSignMesh('БОЛГАРИЯ', 'КИНОТЕАТР · СТАВРОПОЛЬСКАЯ, 236А', 21, 3.3, '#1d2d44', '#ffe8a8', '#e8a848', signMats);
+    const sign = makeSignMesh('БОЛГАРИЯ', 'БОЛЬШЕ, ЧЕМ КИНО · СТАВРОПОЛЬСКАЯ, 236А', 22, 3.4, '#1d2d44', '#ffe8a8', '#e8a848', signMats);
     sign.position.set(0, 12.6, 25.8); bg.add(sign);
   }
 
