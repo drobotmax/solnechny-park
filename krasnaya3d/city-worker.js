@@ -824,6 +824,7 @@ function buildTileGeometry(tile) {
   const driveRoads = [];
   const walkPaths = [];
   const majorSegs = [];
+  const minorStreetSegs = [];
   const allCarRoads = []; // [{ pts, w, cls, ux, uz, mx, mz, len }]
 
   // Pre-filter tram track segments overlapping this 256m tile
@@ -863,25 +864,26 @@ function buildTileGeometry(tile) {
   for (let rIdx = 0; rIdx < allCarRoads.length; rIdx++) {
     const r = allCarRoads[rIdx];
     const { pts, w, cls } = r;
+    const makeSkipCurb = () => (qx, qz) => {
+      for (let j = 0; j < allCarRoads.length; j++) {
+        if (j === rIdx) continue;
+        const o = allCarRoads[j];
+        const lim = o.w * 0.5 + 1.1;
+        const limSq = lim * lim;
+        for (let k = 0; k < o.pts.length - 1; k++) {
+          if (distSqToSegment(qx, qz, o.pts[k][0], o.pts[k][1], o.pts[k + 1][0], o.pts[k + 1][1]) < limSq) return true;
+        }
+      }
+      const tramSq = 3.0 * 3.0;
+      for (let k = 0; k < localTramSegs.length; k += 4) {
+        if (distSqToSegment(qx, qz, localTramSegs[k], localTramSegs[k + 1], localTramSegs[k + 2], localTramSegs[k + 3]) < tramSq) return true;
+      }
+      return false;
+    };
+
     if (cls <= 2) {
       buildRibbonTerrain(buckets.roadMajor, pts, w, cx, cz, 0.098, 0.14);
-      const skipCurb = (qx, qz) => {
-        for (let j = 0; j < allCarRoads.length; j++) {
-          if (j === rIdx) continue;
-          const o = allCarRoads[j];
-          const lim = o.w * 0.5 + 1.1;
-          const limSq = lim * lim;
-          for (let k = 0; k < o.pts.length - 1; k++) {
-            if (distSqToSegment(qx, qz, o.pts[k][0], o.pts[k][1], o.pts[k + 1][0], o.pts[k + 1][1]) < limSq) return true;
-          }
-        }
-        const tramSq = 3.0 * 3.0;
-        for (let k = 0; k < localTramSegs.length; k += 4) {
-          if (distSqToSegment(qx, qz, localTramSegs[k], localTramSegs[k + 1], localTramSegs[k + 2], localTramSegs[k + 3]) < tramSq) return true;
-        }
-        return false;
-      };
-      buildRaisedCurbsTerrain(buckets.curb, pts, w, cx, cz, skipCurb);
+      buildRaisedCurbsTerrain(buckets.curb, pts, w, cx, cz, makeSkipCurb());
       if (w >= 7.2) {
         if (w >= 11.5) {
           buildRibbonTerrain(buckets.marking, offsetPolyline(pts, -0.18), 0.15, cx, cz, 0.120, 0.16, false);
@@ -900,6 +902,16 @@ function buildTileGeometry(tile) {
       majorSegs.push({ pts, w });
     } else {
       buildRibbonTerrain(buckets.roadMinor, pts, w, cx, cz, 0.078, 0.16);
+      if (cls === 3) {
+        // Real Krasnodar residential streets (e.g. Kubanskaya, Stasova): granite curbs, paved sidewalks & centerline!
+        buildRaisedCurbsTerrain(buckets.curb, pts, w, cx, cz, makeSkipCurb());
+        buildRibbonTerrain(buckets.walk, offsetPolyline(pts, -(w * 0.5 + 1.15)), 1.9, cx, cz, 0.058, 0.25);
+        buildRibbonTerrain(buckets.walk, offsetPolyline(pts,  (w * 0.5 + 1.15)), 1.9, cx, cz, 0.058, 0.25);
+        if (w >= 5.2) {
+          buildRibbonTerrain(buckets.marking, pts, 0.13, cx, cz, 0.098, 0.15, false);
+        }
+        minorStreetSegs.push({ pts, w });
+      }
     }
   }
 
@@ -1187,6 +1199,57 @@ function buildTileGeometry(tile) {
     }
   }
 
+  // B1) Residential street trees, benches & flower planters along cls===3 streets (e.g. Kubanskaya!)
+  if (minorStreetSegs.length) {
+    let mSeq = 0;
+    for (const ms of minorStreetSegs) {
+      let acc = 12;
+      for (let i = 0; i < ms.pts.length - 1; i++) {
+        const a = ms.pts[i], b = ms.pts[i + 1];
+        const dx = b[0] - a[0], dz = b[1] - a[1];
+        const len = Math.hypot(dx, dz);
+        if (len < 1.5) continue;
+        const ux = dx / len, uz = dz / len;
+        const nx = -uz, nz = ux;
+        let d = acc;
+        while (d < len) {
+          const px = a[0] + ux * d;
+          const pz = a[1] + uz * d;
+          for (const side of [-1, 1]) {
+            if (rawTrees.length < 56) {
+              const tx = px + nx * (ms.w * 0.5 + 2.45) * side;
+              const tz = pz + nz * (ms.w * 0.5 + 2.45) * side;
+              if (Math.abs(tx) < 118 && Math.abs(tz) < 118 && !insideHero(cx + tx, cz + tz) &&
+                  !hitsAnyRoadOrTram(tx, tz, 1.85) && !hitsBuildingBox(tx, tz, 1.25) && !nearAnyJunction(tx, tz, 14) &&
+                  !rawTrees.some(ot => Math.hypot(ot[0] - tx, ot[2] - tz) < 9.0)) {
+                rawTrees.push([tx, heightPark(cx + tx, cz + tz), tz, 0.84 + (mSeq % 4) * 0.10]);
+              }
+            }
+            if (benches.length < 12 && (mSeq % 3 === 1)) {
+              const bx = px + nx * (ms.w * 0.5 + 1.95) * side;
+              const bz = pz + nz * (ms.w * 0.5 + 1.95) * side;
+              if (Math.abs(bx) < 118 && Math.abs(bz) < 118 && !insideHero(cx + bx, cz + bz) &&
+                  !hitsAnyRoadOrTram(bx, bz, 1.55) && !hitsBuildingBox(bx, bz, 0.95) && !nearAnyJunction(bx, bz, 14)) {
+                benches.push([bx, heightPark(cx + bx, cz + bz), bz, Math.atan2(-nx * side, -nz * side)]);
+              }
+            }
+            if (planters.length < 12 && (mSeq % 3 === 2)) {
+              const fx = px + nx * (ms.w * 0.5 + 1.85) * side;
+              const fz = pz + nz * (ms.w * 0.5 + 1.85) * side;
+              if (Math.abs(fx) < 118 && Math.abs(fz) < 118 && !insideHero(cx + fx, cz + fz) &&
+                  !hitsAnyRoadOrTram(fx, fz, 1.50) && !hitsBuildingBox(fx, fz, 0.95) && !nearAnyJunction(fx, fz, 12)) {
+                planters.push([fx, heightPark(cx + fx, cz + fz), fz, Math.atan2(-nx * side, -nz * side)]);
+              }
+            }
+            mSeq++;
+          }
+          d += 22;
+        }
+        acc = Math.max(6, d - len);
+      }
+    }
+  }
+
   // B2) Russian 5.19.1 pedestrian crosswalk signs flanking every zebra crosswalk on the outer curb!
   const cwSigns = []; // [x, y, z, yaw]
   for (const cw of cwCandidates) {
@@ -1213,10 +1276,39 @@ function buildTileGeometry(tile) {
   }
   transfer.push(treesArr.buffer);
 
-  // C) Filter streetlamps & orient each luminaire arm directly out over the nearest roadway!
+  // C) Filter streetlamps + fill residential cls===3 streets (e.g. Kubanskaya) & orient every arm over the curb!
   const rawLamps = (tile.lm || []).filter(([x, , z]) =>
     !insideHero(cx + x, cz + z) && !hitsAnyRoadOrTram(x, z, 0.95) && !hitsBuildingBox(x, z, 0.6)
   );
+  if (minorStreetSegs.length && rawLamps.length < 36) {
+    let lSide = 1;
+    for (const ms of minorStreetSegs) {
+      let acc = 14;
+      for (let i = 0; i < ms.pts.length - 1; i++) {
+        const a = ms.pts[i], b = ms.pts[i + 1];
+        const dx = b[0] - a[0], dz = b[1] - a[1];
+        const len = Math.hypot(dx, dz);
+        if (len < 1.5) continue;
+        const ux = dx / len, uz = dz / len;
+        const nx = -uz, nz = ux;
+        let d = acc;
+        while (d < len && rawLamps.length < 36) {
+          const px = a[0] + ux * d;
+          const pz = a[1] + uz * d;
+          lSide = -lSide;
+          const lx = px + nx * (ms.w * 0.5 + 1.35) * lSide;
+          const lz = pz + nz * (ms.w * 0.5 + 1.35) * lSide;
+          if (Math.abs(lx) < 118 && Math.abs(lz) < 118 && !insideHero(cx + lx, cz + lz) &&
+              !hitsAnyRoadOrTram(lx, lz, 1.0) && !hitsBuildingBox(lx, lz, 0.65) &&
+              !rawLamps.some(ol => Math.hypot(ol[0] - lx, ol[2] - lz) < 22.0)) {
+            rawLamps.push([lx, heightPark(cx + lx, cz + lz), lz]);
+          }
+          d += 30;
+        }
+        acc = Math.max(8, d - len);
+      }
+    }
+  }
   const lampsArr = new Float32Array(rawLamps.length * 4);
   for (let i = 0; i < rawLamps.length; i++) {
     const lx = rawLamps[i][0], ly = rawLamps[i][1], lz = rawLamps[i][2];
@@ -1322,22 +1414,26 @@ function buildTileGeometry(tile) {
 
   const storefronts = (tile.sf || []).filter(sf => !insideHero(cx + sf.x, cz + sf.z));
 
-  // E) Synthesize realistic Krasnodar ground-floor retail storefronts along major avenues where OSM lacks shop nodes!
-  if (majorSegs.length && facadeWalls.length && storefronts.length < 18) {
+  // E) Synthesize realistic Krasnodar ground-floor retail storefronts along avenues & tall residential ЖК (cls<=3)!
+  const shopRoadSegs = [...majorSegs, ...minorStreetSegs];
+  if (shopRoadSegs.length && facadeWalls.length && storefronts.length < 22) {
     let shopHash = Math.abs(((tile.ix || 0) * 73856093) ^ ((tile.iz || 0) * 19349663));
     for (const fw of facadeWalls) {
-      if (storefronts.length >= 18) break;
+      if (storefronts.length >= 22) break;
       if (fw.len < 7.8 || fw.h < 6.4 || fw.style === 'private') continue;
       const bays = Math.min(3, Math.floor((fw.len - 2.0) / 8.2));
-      for (let bi = 0; bi < bays && storefronts.length < 18; bi++) {
+      for (let bi = 0; bi < bays && storefronts.length < 22; bi++) {
         const along = ((bi + 0.5) / bays) * fw.len;
         const sx = fw.ax + fw.tx * along;
         const sz = fw.az + fw.tz * along;
         if (Math.abs(sx) > 122 || Math.abs(sz) > 122 || insideHero(cx + sx, cz + sz)) continue;
-        // Must face a major avenue within 28m
+        // Must face a major avenue (within 28m) or residential street (for tall multi-story ЖК >= 9m within 22m)
         let facesRoad = false;
-        for (let m = 0; m < majorSegs.length && !facesRoad; m++) {
-          const pts = majorSegs[m].pts;
+        for (let m = 0; m < shopRoadSegs.length && !facesRoad; m++) {
+          const isMinor = m >= majorSegs.length;
+          if (isMinor && fw.h < 9.0) continue;
+          const maxDist = isMinor ? 22.0 : 28.0;
+          const pts = shopRoadSegs[m].pts;
           for (let k = 0; k < pts.length - 1; k++) {
             const ax = pts[k][0], az = pts[k][1], bx = pts[k + 1][0], bz = pts[k + 1][1];
             const dx = bx - ax, dz = bz - az;
@@ -1346,7 +1442,7 @@ function buildTileGeometry(tile) {
             if (t < 0) t = 0; else if (t > 1) t = 1;
             const rx = ax + t * dx - sx, rz = az + t * dz - sz;
             const dist = Math.hypot(rx, rz);
-            if (dist >= 4.5 && dist <= 28.0 && (rx * fw.nx + rz * fw.nz) / dist > 0.38) {
+            if (dist >= 4.2 && dist <= maxDist && (rx * fw.nx + rz * fw.nz) / dist > 0.38) {
               facesRoad = true;
               break;
             }

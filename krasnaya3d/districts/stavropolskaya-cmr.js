@@ -1,6 +1,6 @@
 import * as THREE from '../vendor/three-bundle.js';
 import { mergeGeometries } from '../vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from '../elevation.js?v=15';
+import { PARK_TO_WORLD_Z } from '../elevation.js?v=16';
 
 /**
  * Handcrafted Photo-Referenced District #1:
@@ -591,63 +591,63 @@ export function buildStavropolskayaCmrDistrict(parent, elevation) {
   }
 
   // =========================================================================
-  // 5. TABRIS SUPERMARKET + PATRIK&MARI SHOWCASE (Stavropolskaya / Tramvaynaya)
-  //    Signature deep forest-green glass & cream stone canopy right at OSM (-315.7, -743.3)
+  // 5. TABRIS SUPERMARKET ENTRANCE PORTICO (Stavropolskaya, 222)
+  //    Flushed cleanly onto the true south facade of OSM building (-306.2, -745.0):
+  //    edge (-278.1, -719.3) -> (-341.5, -759.6), outward normal (-0.536, +0.844), +7m off road!
   // =========================================================================
   {
-    const [wx, wy, wz] = toWorld(-316.0, -720.0, 0.0);
+    const [wx, wy, wz] = toWorld(-310.8, -737.9, 0.0);
     const tb = new THREE.Group();
     tb.position.set(wx, wy, wz);
-    tb.rotation.y = 0.44;
+    tb.rotation.y = -0.566;
     root.add(tb);
 
-    // Forest-green modernist entrance portico + warm backlit glass front
-    const canopy = new THREE.Mesh(new THREE.BoxGeometry(28.0, 1.35, 5.2), tabrisGreenMat);
-    canopy.position.set(0, 4.75, 0); canopy.castShadow = true; tb.add(canopy);
-    for (const cx2 of [-12.5, -4.2, 4.2, 12.5]) {
-      const col = new THREE.Mesh(new THREE.BoxGeometry(0.55, 4.8, 0.55), creamStoneMat);
-      col.position.set(cx2, 2.4, 2.1); col.castShadow = true; tb.add(col);
+    // Forest-green modernist entrance portico hugging the real Tabris building facade
+    const canopy = new THREE.Mesh(new THREE.BoxGeometry(24.0, 1.25, 2.8), tabrisGreenMat);
+    canopy.position.set(0, 4.45, 0); canopy.castShadow = true; tb.add(canopy);
+    for (const cx2 of [-10.8, -3.6, 3.6, 10.8]) {
+      const col = new THREE.Mesh(new THREE.BoxGeometry(0.42, 4.45, 0.42), creamStoneMat);
+      col.position.set(cx2, 2.22, 1.15); col.castShadow = true; tb.add(col);
     }
-    const showcase = new THREE.Mesh(new THREE.BoxGeometry(26.2, 3.8, 0.4), warmGlassMat);
-    showcase.position.set(0, 2.0, -2.1); tb.add(showcase);
+    const showcase = new THREE.Mesh(new THREE.BoxGeometry(22.4, 3.6, 0.28), warmGlassMat);
+    showcase.position.set(0, 1.9, -1.18); tb.add(showcase);
 
     const tabrisTex = makeBannerTex('ТАБРИС', 'СУПЕРМАРКЕТ · СТАВРОПОЛЬСКАЯ, 222', '#134430', '#f6efe0', '#d4b26a');
-    addSignPlane(tb, tabrisTex, 14.0, 2.15, -4.5, 5.4, 2.66, 0);
-    const patrikTex = makeBannerTex('ПАТРИК & МАРИ', 'КОНДИТЕРСКАЯ · КОФЕ · ПЕКАРНЯ', '#4c2c20', '#fff4e2', '#e4b26e');
-    addSignPlane(tb, patrikTex, 9.2, 1.85, 8.2, 5.3, 2.66, 0);
+    addSignPlane(tb, tabrisTex, 15.5, 2.0, 0, 5.15, 1.46, 0);
   }
 
   // =========================================================================
   // 6. TSVETOCHNY RYNOK (FLOWER MARKET PAVILION at Stasova / Stavropolskaya)
+  //    Tucked safely back off the side street (+5m clearance!)
   // =========================================================================
   {
-    const [wx, wy, wz] = toWorld(-942.0, -1048.0, 0.0);
+    const [wx, wy, wz] = toWorld(-930.0, -1045.0, 0.0);
     const fm = new THREE.Group();
     fm.position.set(wx, wy, wz);
     fm.rotation.y = 0.30;
     root.add(fm);
 
-    const awning = new THREE.Mesh(new THREE.BoxGeometry(18.0, 0.45, 4.8), new THREE.MeshStandardMaterial({ color: 0x265c42, roughness: 0.65 }));
-    awning.position.set(0, 3.3, 0); awning.castShadow = true; fm.add(awning);
-    for (const fx of [-8.4, -2.8, 2.8, 8.4]) {
-      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 3.3, 6), darkSteelMat);
-      p.position.set(fx, 1.65, 2.1); fm.add(p);
+    const awning = new THREE.Mesh(new THREE.BoxGeometry(15.0, 0.42, 3.6), new THREE.MeshStandardMaterial({ color: 0x265c42, roughness: 0.65 }));
+    awning.position.set(0, 3.25, 0); awning.castShadow = true; fm.add(awning);
+    for (const fx of [-6.9, -2.3, 2.3, 6.9]) {
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 3.25, 6), darkSteelMat);
+      p.position.set(fx, 1.62, 1.55); fm.add(p);
     }
     // Tiered flower buckets bursting with bright Kuban roses, tulips & chrysanthemums!
     const flowerCols = [0xe63946, 0xf6c938, 0xd862b4, 0xf48436, 0xf8f4ec];
-    for (let i = 0; i < 12; i++) {
-      const x = -7.2 + i * 1.32;
-      const stand = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.72, 1.15), woodMat);
-      stand.position.set(x, 0.36, 1.1); fm.add(stand);
+    for (let i = 0; i < 10; i++) {
+      const x = -5.85 + i * 1.30;
+      const stand = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.70, 1.0), woodMat);
+      stand.position.set(x, 0.35, 0.65); fm.add(stand);
       const blooms = new THREE.Mesh(
-        new THREE.DodecahedronGeometry(0.46, 0),
+        new THREE.DodecahedronGeometry(0.44, 0),
         new THREE.MeshStandardMaterial({ color: flowerCols[i % flowerCols.length], roughness: 0.68 })
       );
-      blooms.scale.set(1.2, 0.78, 1.1);
-      blooms.position.set(x, 0.96, 1.1); fm.add(blooms);
+      blooms.scale.set(1.2, 0.76, 1.05);
+      blooms.position.set(x, 0.94, 0.65); fm.add(blooms);
     }
     const fmTex = makeBannerTex('ЦВЕТОЧНЫЙ РЫНОК', 'СВЕЖИЕ БУКЕТЫ · 24 ЧАСА · СТАСОВА', '#7d2048', '#fff5f8', '#f5c656');
-    addSignPlane(fm, fmTex, 11.5, 1.7, 0, 4.15, 2.42, 0);
+    addSignPlane(fm, fmTex, 10.8, 1.6, 0, 4.05, 1.84, 0);
   }
 
   // =========================================================================
@@ -716,29 +716,22 @@ export function buildStavropolskayaCmrDistrict(parent, elevation) {
   }
 
   // =========================================================================
-  // 8. VKUSNOLYUBOV BLINI PAVILION & BURGAS / TANUKI CORNER ACROSS STAVROPOLSKAYA
-  //    Exact real OSM coords (-1315.8, -1154.2) right across from Bulgaria Cinema!
+  // 8. VKUSNOLYUBOV & BURGAS / TANUKI FACADE SIGNAGE ACROSS STAVROPOLSKAYA
+  //    Flushed strictly onto south wall of OSM corner building (-1309.2, -1159.4), zero road overhang!
   // =========================================================================
   {
-    const [wx, wy, wz] = toWorld(-1315.0, -1154.0, 0.0);
+    const [wx, wy, wz] = toWorld(-1311.2, -1152.2, 0.0);
     const vk = new THREE.Group();
     vk.position.set(wx, wy, wz);
-    vk.rotation.y = -0.28;
+    vk.rotation.y = -0.276;
     root.add(vk);
 
-    // Cozy iconic Krasnodar Vkusnolyubov blini kiosk (warm ochre/terracotta + glowing service window)
-    const kiosk = new THREE.Mesh(new THREE.BoxGeometry(6.8, 3.2, 3.8), new THREE.MeshStandardMaterial({ color: 0xc86a2b, roughness: 0.62 }));
-    kiosk.position.set(-4.5, 1.6, 4.2); kiosk.castShadow = true; vk.add(kiosk);
-    const kWin = new THREE.Mesh(new THREE.BoxGeometry(4.8, 1.5, 0.22), warmGlassMat);
-    kWin.position.set(-4.5, 1.75, 6.08); vk.add(kWin);
-    const kRoof = new THREE.Mesh(new THREE.BoxGeometry(7.6, 0.35, 4.6), darkSteelMat);
-    kRoof.position.set(-4.5, 3.35, 4.2); vk.add(kRoof);
+    const kRoof = new THREE.Mesh(new THREE.BoxGeometry(11.6, 0.28, 1.6), darkSteelMat);
+    kRoof.position.set(0, 3.6, 0.6); vk.add(kRoof);
     const vkTex = makeBannerTex('ВКУСНОЛЮБОВ', 'КУБАНСКИЕ БЛИНЫ · КОФЕ', '#a83c18', '#fff4d4', '#f6c844');
-    addSignPlane(vk, vkTex, 6.4, 1.15, -4.5, 3.85, 6.52, 0);
-
-    // Burgas & Tanuki illuminated restaurant fascia sign on the corner building right behind
+    addSignPlane(vk, vkTex, 5.2, 1.05, -3.1, 4.2, 1.44, 0);
     const bgTex = makeBannerTex('РЕСТОРАН БУРГАС · ТАНУКИ', 'СТАВРОПОЛЬСКАЯ / БУРГАССКАЯ', '#2a1d2e', '#fff2d8', '#e4a652');
-    addSignPlane(vk, bgTex, 13.5, 2.0, 3.8, 5.2, 3.2, 0);
+    addSignPlane(vk, bgTex, 6.4, 1.15, 2.9, 4.25, 1.44, 0);
   }
 
   // =========================================================================
@@ -749,7 +742,7 @@ export function buildStavropolskayaCmrDistrict(parent, elevation) {
     const palFenceMat = new THREE.MeshStandardMaterial({ color: 0x2a5438, roughness: 0.56, metalness: 0.42 });
     const palZones = [
       // Brick Khrushchevkas framing Bulgaria / Georgi Dimitrov Square
-      { px: -1350, pz: -948,  yaw: 0.28, len: 26 },
+      { px: -1352, pz: -942,  yaw: 0.28, len: 22 },
       { px: -1442, pz: -992,  yaw: 1.85, len: 28 },
       { px: -1344, pz: -1042, yaw: 0.28, len: 22 },
       // Residential front yards along Stavropolskaya near Stasova & Kubanskaya
