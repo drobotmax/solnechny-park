@@ -6,7 +6,7 @@ const STORAGE_KEY = 'krasnodar3d_career_v1';
 /** Road-accessible Krasnodar pickup/dropoff hubs (park coordinates -> converted via +PARK_TO_WORLD_Z) */
 export const MISSION_HUBS = [
   { id: 'kubanskaya',   name: 'Ставропольская / Кубанская', px: -476.5,  pz: -549.8 },
-  { id: 'bulgaria',     name: 'к/т «Болгария»',             px: -1320.0, pz: -1132.0 },
+  { id: 'bulgaria',     name: 'к/т «Болгария» (южн.)',      px: -1374.0, pz: -1012.0 },
   { id: 'kubsu',        name: 'КубГУ · Ставропольская',     px: -1835.0, pz: -1295.0 },
   { id: 'market',       name: 'Восточный рынок · Стасова',  px: -957.5,  pz: -1332.7 },
   { id: 'vishnyaki',    name: 'Вишняковский рынок',         px: -4329.0, pz: -1498.5 },
@@ -14,7 +14,10 @@ export const MISSION_HUBS = [
   { id: 'cathedral',    name: 'Свято-Екатерининский собор', px: -6345.0, pz: -1525.0 },
   { id: 'krasnaya_s',   name: 'ул. Красная · Центр',        px: -6518.0, pz: -1832.0 },
   { id: 'teatralnaya',  name: 'Театральная площадь',        px: -6185.0, pz: -3102.0 },
+  { id: 'galereya',     name: 'ТРК «Галерея Краснодар»',    px: -6468.0, pz: -3668.0 },
+  { id: 'circus',       name: 'Краснодарский цирк',         px: -6218.0, pz: -3648.0 },
   { id: 'arch',         name: 'Триумфальная арка · Красная',px: -5984.0, pz: -4250.0 },
+  { id: 'avrora',       name: 'Кинотеатр «Аврора»',         px: -5908.0, pz: -4620.0 },
   { id: 'severnaya',    name: 'ул. Северная · Мосты',       px: -4420.0, pz: -3238.0 },
   { id: 'chistyakov',   name: 'Чистяковская роща',          px: -4118.0, pz: -4648.0 },
   { id: 'galitsky',     name: 'Парк Галицкого · Стадион',   px: -1820.0, pz: -3975.0 },

@@ -642,45 +642,46 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
   }
 
   // =========================================================================
-  // 6. BULGARIA CINEMA (Stavropolskaya Soviet Modernism - Full Architectural Upgrade)
+  // 6. BULGARIA CINEMA (TRUE OSM location: South side of Stavropolskaya, 236A, facing NORTH!)
   // =========================================================================
   {
-    const [wx, wy, wz] = toWorld(-1327.4, -1200.1);
+    const [wx, wy, wz] = toWorld(-1394.8, -960.4);
     const bg = new THREE.Group();
     bg.position.set(wx, wy - 0.4, wz);
-    bg.rotation.y = -0.24;
+    // Exact OSM entrance normal (0.296, -0.955) -> +Z foyer faces NORTH across Stavropolskaya!
+    bg.rotation.y = Math.atan2(0.296, -0.955);
     root.add(bg);
 
     const bgRibMat = makeLandmarkFacadeMat({
       baseHex: '#dbd2c2', trimHex: '#f0e8d8', ribbed: true, repeatX: 5, repeatY: 1,
     });
 
-    // Stepped granite forecourt & wide entrance staircase
-    const plinth = new THREE.Mesh(new THREE.BoxGeometry(38, 1.4, 52), granite);
-    plinth.position.set(0, 0.7, 2.0); plinth.receiveShadow = true; bg.add(plinth);
+    // Stepped granite forecourt & wide entrance staircase (sunk -1.4m for sloped terrain)
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(40, 2.4, 46), granite);
+    plinth.position.set(0, 0.2, 1.5); plinth.receiveShadow = true; bg.add(plinth);
 
     // Ribbed Soviet-modernist cinema auditorium hall
-    const hall = new THREE.Mesh(new THREE.BoxGeometry(34, 13.0, 44), bgRibMat);
+    const hall = new THREE.Mesh(new THREE.BoxGeometry(36, 13.0, 38), bgRibMat);
     hall.position.y = 7.4; hall.castShadow = true; hall.receiveShadow = true; bg.add(hall);
-    const roofBand = new THREE.Mesh(new THREE.BoxGeometry(35.2, 1.0, 45.2), darkSteel);
+    const roofBand = new THREE.Mesh(new THREE.BoxGeometry(37.2, 1.0, 39.2), darkSteel);
     roofBand.position.y = 14.1; bg.add(roofBand);
 
     // Panoramic two-story glowing glass foyer + dark aluminum vertical mullions
-    const glassFront = new THREE.Mesh(new THREE.BoxGeometry(30.6, 8.8, 1.2), foyerGlassMat);
-    glassFront.position.set(0, 5.6, 22.1); bg.add(glassFront);
+    const glassFront = new THREE.Mesh(new THREE.BoxGeometry(32.0, 8.8, 1.2), foyerGlassMat);
+    glassFront.position.set(0, 5.6, 19.1); bg.add(glassFront);
     for (let x = -14; x <= 14; x += 2.8) {
       const m = new THREE.Mesh(new THREE.BoxGeometry(0.16, 9.0, 1.35), darkSteel);
-      m.position.set(x, 5.6, 22.15); bg.add(m);
+      m.position.set(x, 5.6, 19.15); bg.add(m);
     }
-    const midBar = new THREE.Mesh(new THREE.BoxGeometry(30.8, 0.22, 1.38), darkSteel);
-    midBar.position.set(0, 5.6, 22.15); bg.add(midBar);
+    const midBar = new THREE.Mesh(new THREE.BoxGeometry(32.2, 0.22, 1.38), darkSteel);
+    midBar.position.set(0, 5.6, 19.15); bg.add(midBar);
 
     // Dramatic cantilevered modernist canopy + slim support columns
-    const canopy = new THREE.Mesh(new THREE.BoxGeometry(36.8, 1.35, 9.2), creamPlaster);
-    canopy.position.set(0, 10.6, 24.4); canopy.castShadow = true; bg.add(canopy);
-    for (const sx of [-15.5, -5.2, 5.2, 15.5]) {
+    const canopy = new THREE.Mesh(new THREE.BoxGeometry(38.4, 1.35, 8.6), creamPlaster);
+    canopy.position.set(0, 10.6, 21.4); canopy.castShadow = true; bg.add(canopy);
+    for (const sx of [-16.2, -5.4, 5.4, 16.2]) {
       const col = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 9.4, 8), darkSteel);
-      col.position.set(sx, 5.4, 27.8); col.castShadow = true; bg.add(col);
+      col.position.set(sx, 5.4, 24.6); col.castShadow = true; bg.add(col);
     }
 
     // Illuminated Cinema Poster Lightboxes under the canopy!
@@ -696,13 +697,13 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
       });
       signMats.push(pMat);
       const box = new THREE.Mesh(new THREE.BoxGeometry(2.4, 3.4, 0.25), darkSteel);
-      box.position.set(p.x, 3.6, 23.2); bg.add(box);
+      box.position.set(p.x, 3.6, 20.2); bg.add(box);
       const face = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 3.1), pMat);
-      face.position.set(p.x, 3.6, 23.36); bg.add(face);
+      face.position.set(p.x, 3.6, 20.36); bg.add(face);
     }
 
-    const sign = makeSignMesh('БОЛГАРИЯ', 'КИНОТЕАТР · СТАВРОПОЛЬСКАЯ', 19, 3.2, '#1d2d44', '#ffe8a8', '#e8a848', signMats);
-    sign.position.set(0, 12.6, 29.1); bg.add(sign);
+    const sign = makeSignMesh('БОЛГАРИЯ', 'КИНОТЕАТР · СТАВРОПОЛЬСКАЯ, 236А', 21, 3.3, '#1d2d44', '#ffe8a8', '#e8a848', signMats);
+    sign.position.set(0, 12.6, 25.8); bg.add(sign);
   }
 
   // =========================================================================
@@ -765,6 +766,227 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
     sign.position.set(0, 17.6, -14.4);
     sign.rotation.y = Math.PI;
     k1.add(sign);
+  }
+
+  // =========================================================================
+  // 8. KRASNODAR STATE CIRCUS (Exact circular OSM rotunda at Rashpilevskaya / Severnaya)
+  // =========================================================================
+  {
+    const [wx, wy, wz] = toWorld(-6228.4, -3706.4);
+    const circ = new THREE.Group();
+    circ.position.set(wx, wy - 0.4, wz);
+    circ.rotation.y = 0.22;
+    root.add(circ);
+
+    const podium = new THREE.Mesh(new THREE.CylinderGeometry(31.5, 33.0, 2.8, 32), granite);
+    podium.position.y = 0.4; podium.receiveShadow = true; circ.add(podium);
+
+    // Panoramic glazed circular lobby skirt + vertical white structural fins
+    const lobby = new THREE.Mesh(new THREE.CylinderGeometry(28.0, 28.4, 7.6, 32), foyerGlassMat);
+    lobby.position.y = 5.4; circ.add(lobby);
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2;
+      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.65, 11.4, 2.4), limestone);
+      fin.position.set(Math.sin(a) * 28.8, 7.2, Math.cos(a) * 28.8);
+      fin.rotation.y = a;
+      fin.castShadow = true;
+      circ.add(fin);
+    }
+
+    // Iconic scalloped upper drum + sweeping silver-white circus dome + crimson/gold accent crown
+    const drum = new THREE.Mesh(new THREE.CylinderGeometry(30.4, 29.2, 4.6, 32), creamPlaster);
+    drum.position.y = 11.4; drum.castShadow = true; circ.add(drum);
+    const ringGlow = new THREE.Mesh(new THREE.TorusGeometry(30.5, 0.28, 8, 48), vermilionMat);
+    ringGlow.rotation.x = Math.PI * 0.5;
+    ringGlow.position.y = 13.7; circ.add(ringGlow);
+
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(28.8, 28, 14, 0, Math.PI * 2, 0, Math.PI * 0.42), canopyMat);
+    dome.scale.set(1, 0.46, 1);
+    dome.position.y = 12.6; circ.add(dome);
+    const lantern = new THREE.Mesh(new THREE.CylinderGeometry(5.5, 6.2, 3.4, 16), darkSteel);
+    lantern.position.y = 24.4; circ.add(lantern);
+    const spire = new THREE.Mesh(new THREE.ConeGeometry(0.55, 6.2, 8), goldMat);
+    spire.position.y = 29.0; circ.add(spire);
+
+    // Glowing marquee sign facing Severnaya (+Z)
+    const sign = makeSignMesh('КРАСНОДАРСКИЙ ЦИРК', 'РАШПИЛЕВСКАЯ, 147', 22.0, 3.6, '#8e1b24', '#fff5d4', '#f0c450', signMats);
+    sign.position.set(0, 11.6, 30.8); circ.add(sign);
+  }
+
+  // =========================================================================
+  // 9. AVRORA CINEMA & AURORA STATUE (Iconic 1967 Krasnodar Modernist Landmark at North Krasnaya)
+  // =========================================================================
+  {
+    const [wx, wy, wz] = toWorld(-5841.6, -4604.9);
+    const av = new THREE.Group();
+    av.position.set(wx, wy - 0.4, wz);
+    // Face West-Northwest straight toward Krasnaya Street & Avrora Boulevard
+    av.rotation.y = -1.79;
+    root.add(av);
+
+    const avRibMat = makeLandmarkFacadeMat({
+      baseHex: '#e2dcd0', trimHex: '#f4f0e8', ribbed: true, repeatX: 6, repeatY: 1,
+    });
+
+    // Stepped granite stylobate
+    const base = new THREE.Mesh(new THREE.BoxGeometry(44, 2.8, 56), granite);
+    base.position.set(0, 0.4, 0); base.receiveShadow = true; av.add(base);
+
+    // Auditorium hall + panoramic sweeping glazed front wall
+    const hall = new THREE.Mesh(new THREE.BoxGeometry(36, 13.5, 42), avRibMat);
+    hall.position.set(0, 8.2, -5.0); hall.castShadow = true; hall.receiveShadow = true; av.add(hall);
+    const glass = new THREE.Mesh(new THREE.BoxGeometry(34.5, 11.2, 1.4), foyerGlassMat);
+    glass.position.set(0, 7.2, 16.2); av.add(glass);
+    for (let x = -16; x <= 16; x += 3.2) {
+      const mul = new THREE.Mesh(new THREE.BoxGeometry(0.18, 11.5, 1.6), darkSteel);
+      mul.position.set(x, 7.2, 16.25); av.add(mul);
+    }
+
+    // Iconic dramatic upward-sweeping cantilevered concrete roof wing!
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(42.0, 1.8, 22.0), creamPlaster);
+    visor.position.set(0, 14.8, 18.0);
+    visor.rotation.x = -0.14;
+    visor.castShadow = true;
+    av.add(visor);
+    for (const sx of [-18.5, 18.5]) {
+      const fin = new THREE.Mesh(new THREE.BoxGeometry(1.1, 13.8, 6.5), limestone);
+      fin.position.set(sx, 8.0, 21.5); fin.castShadow = true; av.add(fin);
+    }
+
+    // Iconic Rooftop Backlit Sign «АВРОРА»
+    const sign = makeSignMesh('АВРОРА', 'КИНОТЕАТР · КРАСНАЯ, 169', 22.0, 3.8, '#172e4c', '#fff6dc', '#e8ba58', signMats);
+    sign.position.set(0, 18.4, 24.5); av.add(sign);
+
+    // Iconic Statue of Aurora on tall granite pedestal + cascading fountain in front!
+    const ped = new THREE.Mesh(new THREE.BoxGeometry(3.8, 5.4, 3.8), granite);
+    ped.position.set(0, 3.2, 33.5); ped.castShadow = true; av.add(ped);
+    const bronzeMat = new THREE.MeshStandardMaterial({ color: 0x3b584d, roughness: 0.42, metalness: 0.72 });
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.95, 5.8, 10), bronzeMat);
+    torso.position.set(0, 8.8, 33.5); torso.castShadow = true; av.add(torso);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.46, 10, 8), bronzeMat);
+    head.position.set(0, 12.1, 33.5); av.add(head);
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 2.8, 6), bronzeMat);
+    arm.position.set(0.45, 13.1, 33.9); arm.rotation.z = -0.28; av.add(arm);
+    const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.68, 0), goldMat);
+    star.position.set(0.85, 14.7, 34.1); av.add(star);
+
+    const pool = new THREE.Mesh(new THREE.BoxGeometry(16.0, 0.9, 8.5), granite);
+    pool.position.set(0, 0.45, 42.5); pool.receiveShadow = true; av.add(pool);
+    const water = new THREE.Mesh(new THREE.BoxGeometry(14.8, 0.12, 7.3), waterPoolMat);
+    water.position.set(0, 0.92, 42.5); av.add(water);
+    addFountainJets(av, 0, 1.0, 42.5, 36, 2.4);
+  }
+
+  // =========================================================================
+  // 10. SHUKHOV HYPERBOLOID WATER TOWER (1935 Steel Lattice Landmark at Golovatogo / Severnaya)
+  // =========================================================================
+  {
+    const [wx, wy, wz] = toWorld(-6504.0, -3656.0);
+    const sh = new THREE.Group();
+    sh.position.set(wx, wy - 0.2, wz);
+    root.add(sh);
+
+    const basePlinth = new THREE.Mesh(new THREE.CylinderGeometry(5.8, 6.4, 1.6, 18), granite);
+    basePlinth.position.y = 0.4; basePlinth.receiveShadow = true; sh.add(basePlinth);
+
+    const steelLattice = new THREE.MeshStandardMaterial({ color: 0x3b444e, roughness: 0.46, metalness: 0.78 });
+    // Iconic Shukhov 24-strut double-ruled hyperboloid diagrid (12 CW + 12 CCW)
+    const H = 19.5, rBot = 4.9, rTop = 3.1, twist = 1.15;
+    for (const dir of [-1, 1]) {
+      for (let i = 0; i < 12; i++) {
+        const a0 = (i / 12) * Math.PI * 2;
+        const a1 = a0 + dir * twist;
+        const p0 = new THREE.Vector3(Math.cos(a0) * rBot, 1.1, Math.sin(a0) * rBot);
+        const p1 = new THREE.Vector3(Math.cos(a1) * rTop, 1.1 + H, Math.sin(a1) * rTop);
+        const len = p0.distanceTo(p1);
+        const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.095, len, 5), steelLattice);
+        strut.position.copy(p0).add(p1).multiplyScalar(0.5);
+        strut.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), p1.clone().sub(p0).normalize());
+        strut.castShadow = true;
+        sh.add(strut);
+      }
+    }
+    // Horizontal structural rings + upper riveted water tank + gallery rail
+    for (const [ry, rad] of [[4.5, 4.1], [9.0, 3.45], [13.5, 3.15], [17.8, 3.05], [20.6, 3.4]]) {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(rad, 0.11, 6, 24), steelLattice);
+      ring.rotation.x = Math.PI * 0.5;
+      ring.position.y = ry; sh.add(ring);
+    }
+    const tank = new THREE.Mesh(new THREE.CylinderGeometry(3.55, 3.55, 3.4, 20), steelLattice);
+    tank.position.y = 22.4; tank.castShadow = true; sh.add(tank);
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(3.9, 1.8, 20), darkSteel);
+    roof.position.y = 25.0; sh.add(roof);
+    const plaque = makeSignMesh('ШУХОВСКАЯ БАШНЯ', 'ПАМЯТНИК ИНЖЕНЕРИИ · 1935', 7.2, 1.5, '#1d2b3c', '#f8ecd0', '#d4aa54', signMats);
+    plaque.position.set(0, 3.2, -5.4);
+    plaque.rotation.y = Math.PI;
+    sh.add(plaque);
+  }
+
+  // =========================================================================
+  // 11. TRK GALEREYA KRASNODAR (Modern Glass & Terracotta Mall Atrium + Backlit Marquee!)
+  // =========================================================================
+  {
+    const [wx, wy, wz] = toWorld(-6446.0, -3616.0);
+    const gal = new THREE.Group();
+    gal.position.set(wx, wy - 0.3, wz);
+    root.add(gal);
+
+    const galFacadeMat = makeLandmarkFacadeMat({
+      baseHex: '#25394f', trimHex: '#d8b482', cols: 8, rows: 3, repeatX: 3.0, repeatY: 1,
+    });
+    glowMats.push(galFacadeMat);
+
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(86, 2.2, 58), granite);
+    plinth.position.y = 0.2; plinth.receiveShadow = true; gal.add(plinth);
+    const mallBody = new THREE.Mesh(new THREE.BoxGeometry(84, 14.5, 56), galFacadeMat);
+    mallBody.position.y = 1.2 + 7.25; mallBody.castShadow = true; mallBody.receiveShadow = true; gal.add(mallBody);
+    const cornice = new THREE.Mesh(new THREE.BoxGeometry(85.8, 1.2, 57.8), creamPlaster);
+    cornice.position.y = 16.0; gal.add(cornice);
+
+    // Panoramic curved glowing glass atrium entrance facing Severnaya (-Z)
+    const atrium = new THREE.Mesh(new THREE.CylinderGeometry(16, 16, 13.8, 24, 1, false, Math.PI * 0.5, Math.PI), foyerGlassMat);
+    atrium.position.set(-4, 8.2, -26); gal.add(atrium);
+    const atriumCap = new THREE.Mesh(new THREE.CylinderGeometry(17.2, 17.2, 1.1, 24), darkSteel);
+    atriumCap.position.set(-4, 15.6, -26); gal.add(atriumCap);
+
+    // Iconic crimson-and-gold rooftop marquee signs facing Severnaya (-Z), Krasnaya (+X), and South (+Z)
+    const signNorth = makeSignMesh('ГАЛЕРЕЯ КРАСНОДАР', 'ТОРГОВО-РАЗВЛЕКАТЕЛЬНЫЙ ЦЕНТР', 34.0, 5.2, '#8b2434', '#fff8ec', '#f0c464', signMats);
+    signNorth.position.set(-4, 19.2, -29.2);
+    signNorth.rotation.y = Math.PI;
+    gal.add(signNorth);
+
+    const signEast = makeSignMesh('ГАЛЕРЕЯ КРАСНОДАР', 'ВХОД · КРАСНАЯ / ГОЛОВАТОГО', 28.0, 4.6, '#8b2434', '#fff8ec', '#f0c464', signMats);
+    signEast.position.set(42.4, 18.8, 0);
+    signEast.rotation.y = Math.PI * 0.5;
+    gal.add(signEast);
+
+    const signSouth = makeSignMesh('ГАЛЕРЕЯ КРАСНОДАР', 'КИНО · РЕСТОРАНЫ · ШОПИНГ', 32.0, 4.8, '#8b2434', '#fff8ec', '#f0c464', signMats);
+    signSouth.position.set(0, 18.8, 28.6);
+    gal.add(signSouth);
+  }
+
+  // =========================================================================
+  // 12. VISHNYAKOVSKY MARKET PORTICO (Backlit Entrance Archway off Stavropolskaya / Vishnyakovoy)
+  // =========================================================================
+  {
+    const [wx, wy, wz] = toWorld(-4288.1, -1536.0);
+    const vm = new THREE.Group();
+    vm.position.set(wx, wy, wz);
+    vm.rotation.y = 0.25;
+    root.add(vm);
+
+    const colL = new THREE.Mesh(new THREE.BoxGeometry(1.4, 8.2, 1.4), creamPlaster);
+    colL.position.set(-10.5, 4.1, 0); colL.castShadow = true; vm.add(colL);
+    const colR = new THREE.Mesh(new THREE.BoxGeometry(1.4, 8.2, 1.4), creamPlaster);
+    colR.position.set(10.5, 4.1, 0); colR.castShadow = true; vm.add(colR);
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(23.2, 2.2, 2.0), darkSteel);
+    beam.position.set(0, 8.6, 0); beam.castShadow = true; vm.add(beam);
+    const sign = makeSignMesh('ВИШНЯКОВСКИЙ РЫНОК', 'ТОРГОВЫЙ КВАРТАЛ · СТАВРОПОЛЬСКАЯ', 21.5, 3.4, '#1b4a7a', '#fff6dc', '#f0be50', signMats);
+    sign.position.set(0, 9.2, 1.15); vm.add(sign);
+    const signBack = makeSignMesh('ВИШНЯКОВСКИЙ РЫНОК', 'ТОРГОВЫЙ КВАРТАЛ · СТАВРОПОЛЬСКАЯ', 21.5, 3.4, '#1b4a7a', '#fff6dc', '#f0be50', signMats);
+    signBack.position.set(0, 9.2, -1.15);
+    signBack.rotation.y = Math.PI;
+    vm.add(signBack);
   }
 
   function setTimeMode(mode) {

@@ -30,6 +30,39 @@ const AVENUE_SHOPS = [
   { n: 'КАФЕ',           sub: 'ЗАВТРАКИ · ОБЕДЫ',       cat: 'cafe',              rgb: [122, 62, 48] },
 ];
 
+// Iconic Krasnodar tall-building rooftop illuminated signs (крышные вывески)
+const ROOFTOP_SIGNS = [
+  { n: 'КРАСНОДАР',       sub: 'ЮЖНАЯ СТОЛИЦА',       cat: 'roof_sign',         rgb: [24, 62, 114] },
+  { n: 'СБЕРБАНК',        sub: 'ВСЕГДА РЯДОМ',        cat: 'brand_sber',        rgb: [26, 134, 64] },
+  { n: 'МАГНИТ',          sub: 'РОЗНИЧНАЯ СЕТЬ',      cat: 'brand_magnit',      rgb: [186, 32, 42] },
+  { n: 'КУБАНЬ КРЕДИТ',   sub: 'БАНК · КРАСНОДАР',    cat: 'roof_sign',         rgb: [26, 78, 126] },
+  { n: 'РОСТЕЛЕКОМ',      sub: 'ИНТЕРНЕТ · СВЯЗЬ',    cat: 'roof_sign',         rgb: [112, 42, 152] },
+  { n: 'ТАБРИС',          sub: 'СУПЕРМАРКЕТЫ',        cat: 'brand_tabris',      rgb: [24, 92, 64] },
+  { n: 'АЛЬФА-БАНК',      sub: 'КРАСНОДАР',           cat: 'roof_sign',         rgb: [192, 34, 34] },
+  { n: 'МТС',             sub: 'ЦИФРОВАЯ ЭКОСИСТЕМА', cat: 'roof_sign',         rgb: [204, 28, 36] },
+  { n: 'OZON',            sub: 'ДОСТАВКА · 24/7',     cat: 'brand_ozon',        rgb: [22, 88, 206] },
+];
+
+// Handcrafted Hero Landmarks: suppress overlapping generic OSM boxes so landmarks never Z-fight!
+const HERO_LANDMARK_ZONES = [
+  [-1394.8,  -960.4, 32], // Bulgaria Cinema (TRUE South side of Stavropolskaya, 236A)
+  [-1830.8, -1362.7, 36], // Kuban State University (KubSU)
+  [-5168.8, -1247.8, 56], // Krasnodar-1 Railway Station
+  [-6228.4, -3706.4, 38], // Krasnodar State Circus
+  [-5841.6, -4604.9, 44], // Avrora Cinema
+  [-6353.9, -1538.3, 36], // St. Catherine Cathedral
+  [-6185.4, -3183.2, 42], // Krasnodar Drama Theatre
+];
+
+function insideHeroLandmark(px, pz) {
+  for (let i = 0; i < HERO_LANDMARK_ZONES.length; i++) {
+    const z = HERO_LANDMARK_ZONES[i];
+    const dx = px - z[0], dz = pz - z[1];
+    if (dx * dx + dz * dz < z[2] * z[2]) return true;
+  }
+  return false;
+}
+
 let elev = null;
 let heroInner = null;
 let tramSegs = []; // flat [ax, az, bx, bz, ...] in park coordinates
@@ -406,7 +439,7 @@ function buildTileGeometry(tile) {
     }
     const bcx = sumX / bld.p.length;
     const bcz = sumZ / bld.p.length;
-    if (insideHero(cx + bcx, cz + bcz)) continue;
+    if (insideHero(cx + bcx, cz + bcz) || insideHeroLandmark(cx + bcx, cz + bcz)) continue;
 
     const ring = ensureCCW(bld.p);
     // Pack exact building polygon for zero-false-positive diagonal street collisions!
@@ -456,9 +489,9 @@ function buildTileGeometry(tile) {
         pushBox(buckets.plinth, mx + nx * 0.08, baseY + 0.48, mz + nz * 0.08, tx, tz, nx, nz, len + 0.22, 1.05, 0.22);
       }
 
-      // Record street-frontable multi-story facade walls for avenue retail synthesis
-      if (len >= 7.8 && bld.h >= 6.4 && style !== 'utility' && style !== 'private') {
-        facadeWalls.push({ ax: a[0], az: a[1], tx, tz, nx, nz, len, baseY, style, bIdx });
+      // Record street-frontable multi-story facade walls for avenue retail, address plaques & rooftop signs
+      if (len >= 6.5 && bld.h >= 3.8 && style !== 'utility') {
+        facadeWalls.push({ ax: a[0], az: a[1], tx, tz, nx, nz, len, baseY, topY, h: bld.h, isPitched, style, bIdx });
       }
 
       // Roofline parapet rim on flat-roofed buildings (gives real silhouette depth!)
@@ -1109,6 +1142,7 @@ function buildTileGeometry(tile) {
     let shopHash = Math.abs(((tile.ix || 0) * 73856093) ^ ((tile.iz || 0) * 19349663));
     for (const fw of facadeWalls) {
       if (storefronts.length >= 18) break;
+      if (fw.len < 7.8 || fw.h < 6.4 || fw.style === 'private') continue;
       const bays = Math.min(3, Math.floor((fw.len - 2.0) / 8.2));
       for (let bi = 0; bi < bays && storefronts.length < 18; bi++) {
         const along = ((bi + 0.5) / bays) * fw.len;
@@ -1156,6 +1190,100 @@ function buildTileGeometry(tile) {
     }
   }
 
+  // F) Building-mounted street address plaques (аншлаги) & tall-building rooftop signs (крышные вывески)!
+  const buildingSigns = [];
+  const rawNames = (tile.names || []).filter(Boolean);
+  const cleanStreetLabel = raw => {
+    let s = String(raw || '').trim();
+    s = s.replace(/^улица\s+/i, 'УЛ. ').replace(/\s+улица$/i, '');
+    s = s.replace(/^проспект\s+/i, 'ПР. ').replace(/\s+проспект$/i, '');
+    s = s.replace(/^переулок\s+/i, 'ПЕР. ').replace(/\s+переулок$/i, '');
+    return s.toUpperCase().slice(0, 18);
+  };
+  const streetLabels = rawNames.length ? rawNames.map(cleanStreetLabel) : ['КРАСНОДАР'];
+
+  let signSeed = Math.abs(((tile.ix || 0) * 2654435761) ^ ((tile.iz || 0) * 1597334677));
+  let houseCount = 0;
+  let roofCount = 0;
+  const usedBldForHouse = new Set();
+  const usedBldForRoof = new Set();
+
+  for (const fw of facadeWalls) {
+    if (houseCount >= 14 && roofCount >= 2) break;
+    // Check if wall faces ANY nearby car road (cls <= 3) within 32m
+    const midX = fw.ax + fw.tx * (fw.len * 0.5);
+    const midZ = fw.az + fw.tz * (fw.len * 0.5);
+    if (Math.abs(midX) > 122 || Math.abs(midZ) > 122 || insideHero(cx + midX, cz + midZ)) continue;
+
+    let bestRoadCls = 99;
+    for (let r = 0; r < allCarRoads.length; r++) {
+      const rd = allCarRoads[r];
+      if (rd.cls > 3) continue;
+      const pts = rd.pts;
+      for (let k = 0; k < pts.length - 1; k++) {
+        const ax = pts[k][0], az = pts[k][1], bx = pts[k + 1][0], bz = pts[k + 1][1];
+        const dx = bx - ax, dz = bz - az;
+        const l2 = dx * dx + dz * dz;
+        let t = l2 > 1e-6 ? ((midX - ax) * dx + (midZ - az) * dz) / l2 : 0;
+        if (t < 0) t = 0; else if (t > 1) t = 1;
+        const rx = ax + t * dx - midX, rz = az + t * dz - midZ;
+        const dist = Math.hypot(rx, rz);
+        if (dist >= 3.5 && dist <= 32.0 && (rx * fw.nx + rz * fw.nz) / dist > 0.35) {
+          if (rd.cls < bestRoadCls) bestRoadCls = rd.cls;
+        }
+      }
+    }
+    if (bestRoadCls > 3) continue;
+
+    // 1. Enameled Krasnodar corner street-address plaque (аншлаг) at y = baseY + 3.2m
+    if (houseCount < 14 && !usedBldForHouse.has(fw.bIdx)) {
+      const cornerOff = Math.min(2.1, fw.len * 0.22);
+      const hx = fw.ax + fw.tx * cornerOff;
+      const hz = fw.az + fw.tz * cornerOff;
+      const label = streetLabels[signSeed % streetLabels.length];
+      const houseNum = String(1 + (signSeed % 248));
+      signSeed = (signSeed * 1664525 + 1013904223) >>> 0;
+      buildingSigns.push({
+        kind: 'house',
+        x: hx,
+        y: fw.baseY + Math.min(3.35, fw.h - 0.6),
+        z: hz,
+        nx: fw.nx,
+        nz: fw.nz,
+        w: 1.55,
+        h: 0.44,
+        n: label,
+        sub: houseNum,
+        cat: 'house_plaque',
+        rgb: [21, 68, 124],
+      });
+      usedBldForHouse.add(fw.bIdx);
+      houseCount++;
+    }
+
+    // 2. Tall-building rooftop illuminated marquee sign (крышная вывеска) along major avenues!
+    if (roofCount < 2 && bestRoadCls <= 2 && !fw.isPitched && fw.h >= 14.5 && fw.len >= 13.5 && !usedBldForRoof.has(fw.bIdx)) {
+      const tpl = ROOFTOP_SIGNS[signSeed % ROOFTOP_SIGNS.length];
+      signSeed = (signSeed * 1664525 + 1013904223) >>> 0;
+      buildingSigns.push({
+        kind: 'roof',
+        x: midX,
+        y: fw.topY + 0.3,
+        z: midZ,
+        nx: fw.nx,
+        nz: fw.nz,
+        w: Math.min(13.5, fw.len * 0.68),
+        h: 2.25,
+        n: tpl.n,
+        sub: tpl.sub,
+        cat: tpl.cat,
+        rgb: tpl.rgb,
+      });
+      usedBldForRoof.add(fw.bIdx);
+      roofCount++;
+    }
+  }
+
   return {
     geomOut,
     treesArr,
@@ -1168,6 +1296,7 @@ function buildTileGeometry(tile) {
     jnsArr,
     collidersArr,
     storefronts,
+    buildingSigns,
     driveRoads,
     walkPaths,
     names: tile.names || [],
@@ -1225,6 +1354,7 @@ self.onmessage = async ev => {
           junctions: built.jnsArr,
           colliders: built.collidersArr,
           storefronts: built.storefronts,
+          buildingSigns: built.buildingSigns,
           driveRoads: built.driveRoads,
           walkPaths: built.walkPaths,
           names: built.names,

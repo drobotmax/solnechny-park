@@ -244,7 +244,7 @@ export class CityStreamerV3 {
     } : null;
 
     for (let i = 0; i < this.workerCount; i++) {
-      const w = new Worker('./city-worker.js?v=9', { type: 'module', credentials: 'same-origin' });
+      const w = new Worker('./city-worker.js?v=10', { type: 'module', credentials: 'same-origin' });
       w.onmessage = ev => this._onWorkerMessage(ev.data);
       w.onerror = err => console.error('CityWorker error:', err);
       w.postMessage({ type: 'init', elevation: elevPayload, heroInner: KRASNAYA_HERO_INNER, tramRoutes });
@@ -455,7 +455,7 @@ export class CityStreamerV3 {
       }
 
       try {
-        const sfGroup = buildTileStorefronts(msg.storefronts, this.signAtlas, this.sfMats);
+        const sfGroup = buildTileStorefronts(msg.storefronts, this.signAtlas, this.sfMats, msg.buildingSigns);
         if (sfGroup) detailGroup.add(sfGroup);
       } catch (e) {
         console.error('Storefront mount error:', entry.id, e);

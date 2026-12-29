@@ -165,15 +165,15 @@ function bucketToMesh(b, mat) {
  * Batch ALL real storefronts & signs of a CityTile v3 into 4 draw calls total:
  * frames (plinth, mullions, lightbox case, cafe tables), showcase glass, colored awnings, and atlas signs!
  */
-export function buildTileStorefronts(storefronts, signAtlas, sfMats) {
-  if (!storefronts || !storefronts.length) return null;
+export function buildTileStorefronts(storefronts, signAtlas, sfMats, buildingSigns = null) {
+  if ((!storefronts || !storefronts.length) && (!buildingSigns || !buildingSigns.length)) return null;
 
   const frames = makeBucket(false);
   const glass = makeBucket(false);
   const awnings = makeBucket(true);
   const signs = makeBucket(false);
 
-  for (const sf of storefronts) {
+  for (const sf of (storefronts || [])) {
     const ox = sf.x;
     const oy = sf.y;
     const oz = sf.z;
@@ -246,6 +246,40 @@ export function buildTileStorefronts(storefronts, signAtlas, sfMats) {
         pushLocalBox(frames, ox, oy, oz, tx, tz, nx, nz, side, 1.55, 1.65, 0.05, 1.70, 0.05);
         pushLocalBox(awnings, ox, oy, oz, tx, tz, nx, nz, side, 2.38, 1.65, 1.48, 0.14, 1.48, rgb);
       }
+    }
+  }
+
+  // Building-mounted street address plaques (аншлаги) & tall rooftop marquee signs (крышные вывески)!
+  for (const bs of (buildingSigns || [])) {
+    const ox = bs.x, oy = bs.y, oz = bs.z;
+    const nx = bs.nx || 0, nz = bs.nz || 1;
+    const tx = nz, tz = -nx;
+    const sw = bs.w || 1.5;
+    const sh = bs.h || 0.44;
+    const [u0, v0, u1, v1] = signAtlas.acquire(bs.n, bs.sub, bs.cat, bs.rgb);
+
+    if (bs.kind === 'roof') {
+      // Steel rooftop mounting truss legs + backlit marquee housing above roof parapet
+      const legOff = Math.max(1.2, sw * 0.34);
+      pushLocalBox(frames, ox, oy, oz, tx, tz, nx, nz, -legOff, 0.75, 0.0, 0.18, 1.6, 0.24);
+      pushLocalBox(frames, ox, oy, oz, tx, tz, nx, nz,  legOff, 0.75, 0.0, 0.18, 1.6, 0.24);
+      pushLocalBox(frames, ox, oy, oz, tx, tz, nx, nz, 0, 1.2 + sh * 0.5, 0.02, sw + 0.3, sh + 0.22, 0.36);
+      const yc = oy + 1.2 + sh * 0.5;
+      const fz = 0.24;
+      const sbl = [ox - tx * sw * 0.5 + nx * fz, yc - sh * 0.5, oz - tz * sw * 0.5 + nz * fz];
+      const sbr = [ox + tx * sw * 0.5 + nx * fz, yc - sh * 0.5, oz + tz * sw * 0.5 + nz * fz];
+      const str = [ox + tx * sw * 0.5 + nx * fz, yc + sh * 0.5, oz + tz * sw * 0.5 + nz * fz];
+      const stl = [ox - tx * sw * 0.5 + nx * fz, yc + sh * 0.5, oz - tz * sw * 0.5 + nz * fz];
+      pushQuad(signs, ...sbl, ...sbr, ...str, ...stl, nx, 0, nz, u0, v1, u1, v0);
+    } else {
+      // Enameled building-corner address plaque (аншлаг) flush on wall at y ~ 3.2m
+      pushLocalBox(frames, ox, oy, oz, tx, tz, nx, nz, 0, 0, 0.08, sw + 0.08, sh + 0.08, 0.10);
+      const fz = 0.15;
+      const sbl = [ox - tx * sw * 0.5 + nx * fz, oy - sh * 0.5, oz - tz * sw * 0.5 + nz * fz];
+      const sbr = [ox + tx * sw * 0.5 + nx * fz, oy - sh * 0.5, oz + tz * sw * 0.5 + nz * fz];
+      const str = [ox + tx * sw * 0.5 + nx * fz, oy + sh * 0.5, oz + tz * sw * 0.5 + nz * fz];
+      const stl = [ox - tx * sw * 0.5 + nx * fz, oy + sh * 0.5, oz - tz * sw * 0.5 + nz * fz];
+      pushQuad(signs, ...sbl, ...sbr, ...str, ...stl, nx, 0, nz, u0, v1, u1, v0);
     }
   }
 

@@ -24,6 +24,8 @@ import { CityStreamerV3 } from './city-streamer.js';
 import { createAudioSystem, bindTouchControls } from './audio-mobile.js';
 import {
   PARK_TO_WORLD_Z,
+  KRASNAYA_PARK_X,
+  KRASNAYA_PARK_Z,
   KRASNAYA_WORLD_X,
   KRASNAYA_WORLD_Z,
   KRASNAYA_HERO_INNER,
@@ -541,10 +543,26 @@ function ensureKrasnayaHero() {
       baseGround.position.y = 0.006;
       g.add(baseGround);
 
+      // Suppress generic Hero Krasnaya OSM boxes where handcrafted Hero Landmarks (Circus, Avrora) stand
+      const heroLandmarkExcl = [
+        [-6228.4 - KRASNAYA_PARK_X, -3706.4 - KRASNAYA_PARK_Z, 48], // Krasnodar State Circus
+        [-5841.6 - KRASNAYA_PARK_X, -4604.9 - KRASNAYA_PARK_Z, 58], // Avrora Cinema & Aurora plaza
+      ];
+      const filteredKrasnayaBlds = (osm.buildings || []).filter(b => {
+        if (!b.pts || !b.pts.length) return true;
+        let sx = 0, sz = 0;
+        for (const p of b.pts) { sx += p[0]; sz += p[1]; }
+        const bx = sx / b.pts.length, bz = sz / b.pts.length;
+        for (const [ex, ez, er] of heroLandmarkExcl) {
+          if ((bx - ex) ** 2 + (bz - ez) ** 2 < er * er) return false;
+        }
+        return true;
+      });
+
       // Detailed PBR facades + 20 real storefronts + retail bays
-      krasnayaBBoxes = buildDistrictBuildings(g, osm.buildings, wallPBR);
+      krasnayaBBoxes = buildDistrictBuildings(g, filteredKrasnayaBlds, wallPBR);
       buildKrasnayaStorefronts(g, osm.storefronts);
-      buildStreetfrontRetailBays(g, osm.buildings, osm.storefronts);
+      buildStreetfrontRetailBays(g, filteredKrasnayaBlds, osm.storefronts);
 
       // OSM roads, curbs, lane markings, sidewalks, zebra crossings, parks
       const roadGeos = [], curbGeos = [], markGeos = [], walkGeos = [], crossGeos = [], parkGeos = [];

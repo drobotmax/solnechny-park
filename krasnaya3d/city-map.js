@@ -11,17 +11,20 @@ export const CITY_TELEPORTS = [
 
   // ЧМР и ул. Ставропольская
   { id: 'city-kubanskaya', group: 'ЧМР и Ставропольская', name: 'Выезд · Ставропольская / Кубанская', parkX: -476.5, parkZ: -549.8, yaw: 1.84, mode: 'car' },
-  { id: 'city-bulgaria', group: 'ЧМР и Ставропольская', name: 'Кинотеатр «Болгария»', parkX: -1336.0, parkZ: -1140.0, yaw: -0.15, mode: 'foot' },
-  { id: 'city-kubsu', group: 'ЧМР и Ставропольская', name: 'КубГУ · Площадь', parkX: -1838.0, parkZ: -1312.0, yaw: -0.14, mode: 'foot' },
+  { id: 'city-bulgaria', group: 'ЧМР и Ставропольская', name: 'Кинотеатр «Болгария» (южн. сторона)', parkX: -1374.0, parkZ: -1012.0, yaw: 2.84, mode: 'car', hero: true },
+  { id: 'city-kubsu', group: 'ЧМР и Ставропольская', name: 'КубГУ · Площадь', parkX: -1838.0, parkZ: -1312.0, yaw: -0.14, mode: 'foot', hero: true },
   { id: 'city-market', group: 'ЧМР и Ставропольская', name: 'Восточный рынок · Стасова', parkX: -957.5, parkZ: -1332.7, yaw: -0.55, mode: 'car' },
-  { id: 'city-vishnyaki', group: 'ЧМР и Ставропольская', name: 'Вишняковский рынок · Ставропольская', parkX: -4329.0, parkZ: -1498.5, yaw: 1.50, mode: 'car' },
-  { id: 'city-krasnodar-one', group: 'ЧМР и Ставропольская', name: 'Вокзал Краснодар-1', parkX: -5196.0, parkZ: -1298.0, yaw: -2.64, mode: 'foot' },
+  { id: 'city-vishnyaki', group: 'ЧМР и Ставропольская', name: 'Вишняковский рынок · Ставропольская', parkX: -4329.0, parkZ: -1498.5, yaw: 1.50, mode: 'car', hero: true },
+  { id: 'city-krasnodar-one', group: 'ЧМР и Ставропольская', name: 'Вокзал Краснодар-1', parkX: -5196.0, parkZ: -1298.0, yaw: -2.64, mode: 'foot', hero: true },
 
   // Центр и ул. Красная
   { id: 'city-alexandrovsky', group: 'Центр и ул. Красная', name: 'ул. Красная · Триумфальная арка (PBR)', parkX: KRASNAYA_PARK_X + 18.0, parkZ: KRASNAYA_PARK_Z + 36.0, yaw: -0.23, mode: 'car', hero: true },
   { id: 'city-teatralnaya', group: 'Центр и ул. Красная', name: 'Театральная площадь · Драмтеатр', parkX: -6185.0, parkZ: -3102.0, yaw: -1.81, mode: 'foot', hero: true },
+  { id: 'city-galereya', group: 'Центр и ул. Красная', name: 'ТРК «Галерея Краснодар» · Шуховская башня', parkX: -6476.0, parkZ: -3704.0, yaw: 3.12, mode: 'car', hero: true },
+  { id: 'city-circus', group: 'Центр и ул. Красная', name: 'Краснодарский государственный цирк', parkX: -6218.0, parkZ: -3648.0, yaw: 0.17, mode: 'car', hero: true },
+  { id: 'city-avrora', group: 'Центр и ул. Красная', name: 'Кинотеатр «Аврора» · Статуя и фонтан', parkX: -5908.0, parkZ: -4620.0, yaw: -1.79, mode: 'car', hero: true },
   { id: 'city-krasnaya', group: 'Центр и ул. Красная', name: 'Красная · Центральная часть', parkX: -6518.0, parkZ: -1832.0, yaw: 0.10, mode: 'car' },
-  { id: 'city-cathedral', group: 'Центр и ул. Красная', name: 'Свято-Екатерининский собор', parkX: -6352.0, parkZ: -1525.0, yaw: -2.25, mode: 'foot' },
+  { id: 'city-cathedral', group: 'Центр и ул. Красная', name: 'Свято-Екатерининский собор', parkX: -6352.0, parkZ: -1525.0, yaw: -2.25, mode: 'foot', hero: true },
 
   // Парк Галицкого и Север
   { id: 'city-galitsky', group: 'Парк Галицкого и Север', name: 'Парк Галицкого · Стадион «Краснодар»', parkX: -1820.0, parkZ: -3975.0, yaw: 0.87, mode: 'foot', hero: true },

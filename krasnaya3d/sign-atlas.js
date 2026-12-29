@@ -1,15 +1,15 @@
 import * as THREE from './vendor/three-bundle.js';
 
 /**
- * Dynamic 4096x4096 LRU Sign Atlas (8 cols x 32 rows = 256 crisp 512x128 sign slots).
- * Renders hundreds of real & avenue Krasnodar business & street signs without LRU eviction while driving.
+ * Dynamic 2048x2048 LRU Sign Atlas (8 cols x 32 rows = 256 crisp 256x64 sign slots, 4x faster GPU uploads).
+ * Renders hundreds of real & avenue Krasnodar business, rooftop & address signs without LRU eviction.
  */
 export class DynamicSignAtlas {
   constructor() {
     this.cols = 8;
     this.rows = 32;
-    this.slotW = 512;
-    this.slotH = 128;
+    this.slotW = 256;
+    this.slotH = 64;
     this.totalSlots = this.cols * this.rows;
 
     this.canvas = document.createElement('canvas');
@@ -97,13 +97,39 @@ export class DynamicSignAtlas {
     const r = Math.floor(idx / this.cols);
     const x0 = c * this.slotW;
     const y0 = r * this.slotH;
-    const w = this.slotW;
-    const h = this.slotH;
+    // Draw in logical 512x128 space scaled cleanly to 256x64 physical atlas slot
+    const w = 512;
+    const h = 128;
     const ctx = this.ctx;
     const [cr, cg, cb] = rgb || [44, 68, 102];
 
     ctx.save();
     ctx.translate(x0, y0);
+    ctx.scale(this.slotW / w, this.slotH / h);
+
+    // Classic Krasnodar blue & white enameled building address plaque (аншлаг на углу дома)
+    if (cat === 'house_plaque') {
+      ctx.fillStyle = '#15447c';
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#f2f7fc';
+      ctx.lineWidth = 6;
+      ctx.strokeRect(6, 6, w - 12, h - 12);
+      // Right white house-number square
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(w - 142, 12, 130, h - 24);
+      ctx.fillStyle = '#15447c';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '900 58px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      ctx.fillText(sub || '1', w - 77, h * 0.52, 118);
+      // Left street name
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'left';
+      ctx.font = '800 34px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      ctx.fillText(name, 26, h * 0.52, w - 184);
+      ctx.restore();
+      return;
+    }
 
     // Street-name plaque styling (classic Krasnodar blue & white)
     if (cat === 'street_sign') {
