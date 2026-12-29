@@ -14,6 +14,7 @@ export const CITY_TELEPORTS = [
   { id: 'city-bulgaria', group: 'ЧМР и Ставропольская', name: 'Кинотеатр «Болгария»', parkX: -1336.0, parkZ: -1140.0, yaw: -0.15, mode: 'foot' },
   { id: 'city-kubsu', group: 'ЧМР и Ставропольская', name: 'КубГУ · Площадь', parkX: -1838.0, parkZ: -1312.0, yaw: -0.14, mode: 'foot' },
   { id: 'city-market', group: 'ЧМР и Ставропольская', name: 'Восточный рынок · Стасова', parkX: -957.5, parkZ: -1332.7, yaw: -0.55, mode: 'car' },
+  { id: 'city-vishnyaki', group: 'ЧМР и Ставропольская', name: 'Вишняковский рынок · Ставропольская', parkX: -4329.0, parkZ: -1498.5, yaw: 1.50, mode: 'car' },
   { id: 'city-krasnodar-one', group: 'ЧМР и Ставропольская', name: 'Вокзал Краснодар-1', parkX: -5196.0, parkZ: -1298.0, yaw: -2.64, mode: 'foot' },
 
   // Центр и ул. Красная
@@ -34,20 +35,32 @@ export function parkToWorld(px, pz) {
   return { x: px, z: pz + PARK_TO_WORLD_Z };
 }
 
-export function createCityMapOverlay({ onTeleport, getPlayerPose }) {
+export function createCityMapOverlay({ onTeleport, onRoute, getPlayerPose, drawRouteOverlay = null }) {
   const modal = document.getElementById('mapModal');
   const canvas = document.getElementById('cityMapCanvas');
   const listEl = document.getElementById('mapPlaceList');
   const closeBtn = document.getElementById('mapCloseBtn');
   const coordsEl = document.getElementById('mapHoverCoords');
+  const modeGpsBtn = document.getElementById('mapModeGps');
+  const modeTpBtn = document.getElementById('mapModeTp');
   if (!modal || !canvas || !listEl) {
-    return { open() {}, close() {}, toggle() {}, isOpen: () => false, setManifest() {} };
+    return { open() {}, close() {}, toggle() {}, isOpen: () => false, setManifest() {}, redraw() {} };
   }
 
   const ctx = canvas.getContext('2d');
   let manifest = null;
   let open = false;
   let hoveredTp = null;
+  let clickMode = 'gps'; // 'gps' (build 3D road route) | 'tp' (instant teleport)
+
+  function setClickMode(m) {
+    clickMode = m;
+    modeGpsBtn?.classList.toggle('active', m === 'gps');
+    modeTpBtn?.classList.toggle('active', m === 'tp');
+    draw();
+  }
+  modeGpsBtn?.addEventListener('click', () => setClickMode('gps'));
+  modeTpBtn?.addEventListener('click', () => setClickMode('tp'));
 
   // World bounds in park coordinates (updated when manifest loads)
   let bounds = { minX: -7168, maxX: 512, minZ: -4864, maxZ: 768 };
@@ -92,23 +105,51 @@ export function createCityMapOverlay({ onTeleport, getPlayerPose }) {
       h.textContent = gName;
       listEl.appendChild(h);
       for (const tp of items) {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'map-place-btn' + (tp.hero ? ' hero' : '');
-        btn.innerHTML = `<span>${tp.name}</span><small>${tp.mode === 'car' ? 'Авто' : 'Пешком'}</small>`;
-        btn.addEventListener('mouseenter', () => { hoveredTp = tp; draw(); });
-        btn.addEventListener('mouseleave', () => { hoveredTp = null; draw(); });
-        btn.addEventListener('click', () => {
-          close();
-          onTeleport({
-            x: tp.parkX,
-            z: tp.parkZ + PARK_TO_WORLD_Z,
-            yaw: tp.yaw,
-            name: tp.name,
-            mode: tp.mode,
-          });
+        const row = document.createElement('div');
+        row.className = 'map-place-row' + (tp.hero ? ' hero' : '');
+        row.addEventListener('mouseenter', () => { hoveredTp = tp; draw(); });
+        row.addEventListener('mouseleave', () => { hoveredTp = null; draw(); });
+
+        const mainBtn = document.createElement('button');
+        mainBtn.type = 'button';
+        mainBtn.className = 'map-place-main';
+        mainBtn.textContent = tp.name;
+        mainBtn.addEventListener('click', () => {
+          const target = { x: tp.parkX, z: tp.parkZ + PARK_TO_WORLD_Z, yaw: tp.yaw, name: tp.name, mode: tp.mode };
+          if (clickMode === 'gps' && onRoute) {
+            onRoute(target);
+            draw();
+          } else {
+            close();
+            onTeleport(target);
+          }
         });
-        listEl.appendChild(btn);
+
+        const acts = document.createElement('div');
+        acts.className = 'map-place-acts';
+        const gpsBtn = document.createElement('button');
+        gpsBtn.type = 'button';
+        gpsBtn.title = 'Проложить GPS-маршрут по дорогам';
+        gpsBtn.textContent = 'GPS';
+        gpsBtn.addEventListener('click', ev => {
+          ev.stopPropagation();
+          if (onRoute) {
+            onRoute({ x: tp.parkX, z: tp.parkZ + PARK_TO_WORLD_Z, name: tp.name });
+            draw();
+          }
+        });
+        const tpBtn = document.createElement('button');
+        tpBtn.type = 'button';
+        tpBtn.title = 'Мгновенный телепорт';
+        tpBtn.textContent = '⚡';
+        tpBtn.addEventListener('click', ev => {
+          ev.stopPropagation();
+          close();
+          onTeleport({ x: tp.parkX, z: tp.parkZ + PARK_TO_WORLD_Z, yaw: tp.yaw, name: tp.name, mode: tp.mode });
+        });
+        acts.append(gpsBtn, tpBtn);
+        row.append(mainBtn, acts);
+        listEl.appendChild(row);
       }
     }
   }
@@ -225,6 +266,9 @@ export function createCityMapOverlay({ onTeleport, getPlayerPose }) {
       }
     }
 
+    // Active GPS route overlay on full 54 km^2 map
+    if (drawRouteOverlay) drawRouteOverlay(ctx, toCanvas);
+
     // Live player arrow
     const pose = getPlayerPose();
     if (pose) {
@@ -249,7 +293,13 @@ export function createCityMapOverlay({ onTeleport, getPlayerPose }) {
     // Scale bar & compass
     ctx.fillStyle = 'rgba(246, 239, 226, 0.72)';
     ctx.font = '600 11px -apple-system, sans-serif';
-    ctx.fillText('С ↑  ·  Клик по карте – мгновенный телепорт в любую точку (54 км²)', 18, H - 12);
+    ctx.fillText(
+      clickMode === 'gps'
+        ? 'С ↑  ·  Клик по карте – проложить GPS-маршрут по дорогам (Shift+клик – телепорт)'
+        : 'С ↑  ·  Клик по карте – мгновенный телепорт в любую точку (54 км²)',
+      18,
+      H - 12
+    );
   }
 
   canvas.addEventListener('mousemove', e => {
@@ -276,28 +326,35 @@ export function createCityMapOverlay({ onTeleport, getPlayerPose }) {
     const rect = canvas.getBoundingClientRect();
     const cx = (e.clientX - rect.left) * (canvas.width / rect.width);
     const cy = (e.clientY - rect.top) * (canvas.height / rect.height);
+    const doRoute = clickMode === 'gps' && !e.shiftKey && !!onRoute;
     if (hoveredTp) {
       const tp = hoveredTp;
-      close();
-      onTeleport({
-        x: tp.parkX,
-        z: tp.parkZ + PARK_TO_WORLD_Z,
-        yaw: tp.yaw,
-        name: tp.name,
-        mode: tp.mode,
-      });
+      const target = { x: tp.parkX, z: tp.parkZ + PARK_TO_WORLD_Z, yaw: tp.yaw, name: tp.name, mode: tp.mode };
+      if (doRoute) {
+        onRoute(target);
+        draw();
+      } else {
+        close();
+        onTeleport(target);
+      }
       return;
     }
     const { parkX, parkZ } = fromCanvas(cx, cy);
     if (parkX < bounds.minX || parkX > bounds.maxX || parkZ < bounds.minZ || parkZ > bounds.maxZ) return;
-    close();
-    onTeleport({
+    const target = {
       x: parkX,
       z: parkZ + PARK_TO_WORLD_Z,
       yaw: 0,
       name: `Точка на карте (${Math.round(parkX)}, ${Math.round(parkZ)})`,
       mode: null,
-    });
+    };
+    if (doRoute) {
+      onRoute(target);
+      draw();
+    } else {
+      close();
+      onTeleport(target);
+    }
   });
 
   closeBtn?.addEventListener('click', close);

@@ -6,7 +6,7 @@ export function createAudioSystem() {
   let ctx = null;
   let master = null;
   let muted = false;
-  let engOsc = null, engGain = null, ambGain = null;
+  let engOsc = null, engGain = null, ambGain = null, driftGain = null;
   let birdTimer = 0;
 
   function ensureStarted() {
@@ -50,6 +50,31 @@ export function createAudioSystem() {
     engGain = ctx.createGain(); engGain.gain.value = 0.0;
     engOsc.connect(engFilt); engFilt.connect(engGain); engGain.connect(master);
     engOsc.start();
+
+    // Subtle filtered bandpass tire-screech synth for Space handbrake drift
+    const screech = ctx.createBufferSource();
+    screech.buffer = buf; screech.loop = true;
+    const scFilt = ctx.createBiquadFilter();
+    scFilt.type = 'bandpass'; scFilt.frequency.value = 1480; scFilt.Q.value = 5.5;
+    driftGain = ctx.createGain(); driftGain.gain.value = 0.0;
+    screech.connect(scFilt); scFilt.connect(driftGain); driftGain.connect(master);
+    screech.start();
+  }
+
+  function playArrivalChime() {
+    if (!ctx || muted || ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+    [523.25, 659.25, 783.99].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, now + i * 0.11);
+      g.gain.setValueAtTime(0.0001, now + i * 0.11);
+      g.gain.linearRampToValueAtTime(0.11, now + i * 0.11 + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.11 + 0.34);
+      osc.connect(g); g.connect(master);
+      osc.start(now + i * 0.11); osc.stop(now + i * 0.11 + 0.36);
+    });
   }
 
   function chirp() {
@@ -78,14 +103,19 @@ export function createAudioSystem() {
       if (master) master.gain.setTargetAtTime(muted ? 0 : 0.32, ctx.currentTime, 0.05);
       return muted;
     },
-    update(dt, { onFoot, speed, isPark, timeMode }) {
+    playArrivalChime,
+    update(dt, { onFoot, speed, isPark, timeMode, drifting = false }) {
       if (!ctx || ctx.state !== 'running') return;
       const now = ctx.currentTime;
       const absSp = Math.abs(speed);
       if (engGain && engOsc) {
-        const targetGain = onFoot ? 0.0 : Math.min(0.24, 0.05 + absSp * 0.008);
-        engGain.gain.setTargetAtTime(targetGain, now, 0.08);
-        engOsc.frequency.setTargetAtTime(52 + absSp * 5.2, now, 0.08);
+        const targetGain = onFoot ? 0.0 : Math.min(0.28, 0.05 + absSp * 0.0065);
+        engGain.gain.setTargetAtTime(targetGain, now, 0.07);
+        engOsc.frequency.setTargetAtTime(52 + absSp * 4.4, now, 0.07);
+      }
+      if (driftGain) {
+        const dTarget = (!onFoot && drifting && absSp > 6) ? Math.min(0.16, absSp * 0.006) : 0.0;
+        driftGain.gain.setTargetAtTime(dTarget, now, 0.06);
       }
       if (ambGain) {
         const rainBoost = timeMode === 'night' ? 0.34 : 0.16;

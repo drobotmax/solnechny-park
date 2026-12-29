@@ -29,6 +29,7 @@ import {
   KRASNAYA_HERO_INNER,
 } from './elevation.js';
 import { CITY_TELEPORTS, createCityMapOverlay } from './city-map.js';
+import { GpsNavigator } from './gps-nav.js';
 
 const params = new URLSearchParams(location.search);
 const INITIAL_DISTRICT = params.get('district') === 'krasnaya' ? 'krasnaya' : 'solnechny';
@@ -281,12 +282,78 @@ hero.position.set(-14.2, 0, -120.0);
 hero.rotation.y = 3.347;
 worldRoot.add(hero);
 
+// Inner chassis pivot for physical suspension roll, squat/dive pitch & visual drift slip angle!
+const heroBodyPivot = new THREE.Group();
+heroBodyPivot.rotation.order = 'YXZ';
+hero.add(heroBodyPivot);
+
 let heroWheels = [], heroFrontWheels = [];
 let onFoot = !START_AT_KRASNAYA;
 const walker = { x: 8.2, z: -2.0, yaw: 3.14 };
 let camOrbit = 0, speed = 0, steer = 0, autoCruise = START_AT_KRASNAYA;
+let driftAngle = 0, bodyRoll = 0, bodyPitch = 0, smoothCamYaw = 3.347;
+const CAM_MODES = ['chase', 'hood', 'drone'];
+const CAM_LABELS = { chase: 'C · Сзади', hood: 'C · Капот', drone: 'C · Дрон' };
+let camMode = 'chase';
 let lastKnownPlace = 'Парк «Солнечный остров» · Веранда';
 let currentStartPose = { x: 8.2, z: -2.0, yaw: 3.14, mode: 'foot' };
+
+let gpsToastTimer = null;
+function showGpsToast(msg) {
+  const el = document.getElementById('gpsToast');
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.add('show');
+  if (gpsToastTimer) clearTimeout(gpsToastTimer);
+  gpsToastTimer = setTimeout(() => el.classList.remove('show'), 3600);
+}
+
+const gpsNav = new GpsNavigator(worldRoot, null, {
+  onArrive: destName => {
+    audioSys?.playArrivalChime?.();
+    showGpsToast(`Вы прибыли: ${destName}`);
+    updateGpsHud(null);
+  },
+});
+
+function formatDistM(m) {
+  if (m >= 1000) return `${(m / 1000).toFixed(1)} км`;
+  return `${Math.max(10, Math.round(m / 10) * 10)} м`;
+}
+
+function updateGpsHud(rt) {
+  const hud = document.getElementById('gpsHud');
+  if (!hud) return;
+  if (!rt) {
+    hud.classList.remove('show');
+    return;
+  }
+  hud.classList.add('show');
+  const iconEl = document.getElementById('gpsTurnIcon');
+  const stepEl = document.getElementById('gpsStepText');
+  const metaEl = document.getElementById('gpsMetaText');
+  const t = rt.nextTurn || { icon: '⬆', distM: rt.remainingDist, street: rt.destName };
+  if (iconEl) iconEl.textContent = t.icon;
+  if (stepEl) {
+    const dirWord = t.icon === '⬅' ? 'Налево' : t.icon === '➡' ? 'Направо' : t.icon === '🏁' ? 'Финиш' : 'Прямо';
+    stepEl.textContent = `${dirWord} · ${formatDistM(t.distM)}`;
+  }
+  const etaMin = Math.max(1, Math.round(rt.remainingDist / 20 / 60));
+  if (metaEl) metaEl.textContent = `${rt.destName} · ${formatDistM(rt.remainingDist)} (~${etaMin} мин)`;
+}
+
+function buildGpsRouteTo(target) {
+  const startX = onFoot ? walker.x : hero.position.x;
+  const startZ = onFoot ? walker.z : hero.position.z;
+  const rt = gpsNav.setRoute(startX, startZ, target.x, target.z, target.name || 'Точка на карте');
+  if (rt) {
+    updateGpsHud(rt);
+    showGpsToast(`Маршрут: ${rt.destName} (${formatDistM(rt.totalDist)})`);
+  } else {
+    showGpsToast('Дорожный граф ещё загружается…');
+  }
+  return rt;
+}
 
 function isOnSolnechnyBridge(wx, wz) {
   const dx = PARK_BRIDGE.x1 - PARK_BRIDGE.x0;
@@ -563,7 +630,11 @@ function updateActiveTab(wx, wz) {
 async function teleportTo({ x, z, yaw = 0, name = '', mode = null, time = null }) {
   autoCruise = false;
   speed = 0;
+  driftAngle = 0;
+  bodyRoll = 0;
+  bodyPitch = 0;
   camOrbit = 0;
+  smoothCamYaw = yaw;
   if (mode === 'foot') onFoot = true;
   else if (mode === 'car') onFoot = false;
 
@@ -622,9 +693,28 @@ function teleportById(id) {
 
 const cityMap = createCityMapOverlay({
   onTeleport: target => { teleportTo(target); },
+  onRoute: target => { buildGpsRouteTo(target); },
   getPlayerPose: () => (onFoot
     ? { x: walker.x, z: walker.z, yaw: walker.yaw }
     : { x: hero.position.x, z: hero.position.z, yaw: hero.rotation.y }),
+  drawRouteOverlay: (ctx, toCanvas) => gpsNav.drawOnCityMap(ctx, toCanvas),
+});
+
+document.getElementById('gpsClearBtn')?.addEventListener('click', () => {
+  gpsNav.clearRoute();
+  updateGpsHud(null);
+  cityMap.redraw();
+});
+
+function setCameraMode(mode) {
+  if (!CAM_MODES.includes(mode)) return;
+  camMode = mode;
+  camOrbit = 0;
+  const el = document.getElementById('camBtn');
+  if (el) el.textContent = CAM_LABELS[camMode];
+}
+document.getElementById('camBtn')?.addEventListener('click', () => {
+  setCameraMode(CAM_MODES[(CAM_MODES.indexOf(camMode) + 1) % CAM_MODES.length]);
 });
 
 // Top nav & quick teleport bindings
@@ -725,6 +815,8 @@ Promise.all([
 ]).then(async ([parkOsm, gltf, streamMeta]) => {
   parkOsmData = parkOsm;
   elevation = streamMeta.elevation;
+  gpsNav.setElevation(elevation);
+  gpsNav.init();
   if (streamMeta.cityManifest) cityMap.setManifest(streamMeta.cityManifest);
   await cityV3.init(elevation, streamMeta.cityManifest?.tramRoutes || []);
 
@@ -745,10 +837,10 @@ Promise.all([
   cityLife.initPools(24, 34);
   cityV3.onTileChange = () => { if (cityLife) cityLife.roadPoolDirty = true; };
 
-  // Hero GLB Car
+  // Hero GLB Car inside chassis suspension pivot
   const carTemplate = gltf.scene.children[0];
   const hInst = makeCarInstance(carTemplate, 0x16448a, true);
-  hero.add(hInst.car);
+  heroBodyPivot.add(hInst.car);
   heroWheels = hInst.wheels;
   heroFrontWheels = hInst.frontWheels;
 
@@ -772,6 +864,21 @@ Promise.all([
 // Expose debug/testing hooks
 window.__teleportTo = idOrObj => (typeof idOrObj === 'string' ? teleportById(idOrObj) : teleportTo(idOrObj));
 window.__toggleMap = () => cityMap.toggle();
+window.__setCameraMode = mode => setCameraMode(mode);
+window.__setRouteToId = id => {
+  const tp = CITY_TELEPORTS.find(t => t.id === id);
+  if (!tp) return null;
+  return buildGpsRouteTo({ x: tp.parkX, z: tp.parkZ + PARK_TO_WORLD_Z, name: tp.name });
+};
+window.__gpsState = () => ({
+  ready: gpsNav.ready,
+  nodes: gpsNav.nodeCount,
+  active: !!gpsNav.activeRoute,
+  dest: gpsNav.activeRoute?.destName || null,
+  remainingDist: gpsNav.activeRoute?.remainingDist || 0,
+  nextTurn: gpsNav.activeRoute?.nextTurn || null,
+  camMode,
+});
 window.__isBlockedWorld = (wx, wz) => isBlockedWorld(wx, wz);
 window.__cityState = () => ({
   onFoot,
@@ -813,8 +920,10 @@ window.addEventListener('keydown', e => {
   if (cityMap.isOpen()) return;
 
   keys[e.code] = true;
+  if (e.code === 'Space') e.preventDefault();
   if (['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)) autoCruise = false;
   if (e.code === 'KeyE') toggleWalkMode();
+  if (e.code === 'KeyC') setCameraMode(CAM_MODES[(CAM_MODES.indexOf(camMode) + 1) % CAM_MODES.length]);
   if (e.code === 'KeyV') toggleMuteUi();
   if (e.code === 'KeyT') applyTimeOfDay(TIME_MODES[(TIME_MODES.indexOf(timeMode) + 1) % TIME_MODES.length]);
   if (e.code.startsWith('Digit')) {
@@ -912,6 +1021,9 @@ function drawMM(activeX, activeZ, activeYaw) {
     }
   }
 
+  // 4. Active GPS route line on HUD minimap
+  gpsNav.drawOnMinimap(mmCtx, activeX, activeZ, sc);
+
   mmCtx.restore();
   mmCtx.fillStyle = '#53b6ff';
   mmCtx.beginPath();
@@ -968,11 +1080,13 @@ function animate() {
 
   let fx = -Math.sin(hero.rotation.y), fz = -Math.cos(hero.rotation.y);
   let activeX = hero.position.x, activeZ = hero.position.z, activeYaw = hero.rotation.y;
+  let isDrifting = false;
+  let isTurbo = false;
 
   if (onFoot) {
     const turn = (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0);
     walker.yaw += turn * dt * 2.1;
-    const walkSp = (keys.ShiftLeft || keys.ShiftRight ? 5.2 : 2.3);
+    const walkSp = (keys.ShiftLeft || keys.ShiftRight ? 5.8 : 2.5);
     const move = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
     fx = -Math.sin(walker.yaw); fz = -Math.cos(walker.yaw);
     const nx = walker.x + fx * move * walkSp * dt, nz = walker.z + fz * move * walkSp * dt;
@@ -986,18 +1100,51 @@ function animate() {
     speed = move * walkSp;
     activeX = walker.x; activeZ = walker.z; activeYaw = walker.yaw;
   } else {
-    const maxSp = keys.ShiftLeft || keys.ShiftRight ? 34 : 18;
-    if (keys.KeyW || keys.ArrowUp) speed = Math.min(maxSp, speed + dt * 13);
-    else if (keys.KeyS || keys.ArrowDown) speed = Math.max(-8, speed - dt * 16);
-    else if (autoCruise) speed += (8.8 - speed) * dt * 1.4;
-    else speed *= Math.max(0, 1 - dt * 1.8);
+    isTurbo = Boolean(keys.ShiftLeft || keys.ShiftRight);
+    const handbrake = Boolean(keys.Space);
+    const gas = Boolean(keys.KeyW || keys.ArrowUp);
+    const brake = Boolean(keys.KeyS || keys.ArrowDown);
+    const maxSp = isTurbo ? 46.0 : 28.0; // ~165 km/h turbo, ~100 km/h cruise
+    const accelRate = isTurbo ? 28.0 : 19.5;
+    const prevSpeed = speed;
 
-    const steerTarget = (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0);
-    steer += (steerTarget - steer) * Math.min(1, dt * 8);
-    if (Math.abs(speed) > 0.2) {
-      hero.rotation.y += steer * dt * 1.85 * (speed >= 0 ? 1 : -1) * Math.min(1, Math.abs(speed) / 4);
+    if (handbrake && Math.abs(speed) > 4.0) {
+      speed *= Math.max(0, 1 - dt * 1.15);
+    } else if (gas) {
+      speed = Math.min(maxSp, speed + dt * accelRate);
+    } else if (brake) {
+      speed = Math.max(-11, speed - dt * (speed > 0 ? 34.0 : 16.0));
+    } else if (autoCruise) {
+      speed += (10.5 - speed) * dt * 1.4;
+    } else {
+      speed *= Math.max(0, 1 - dt * 1.45);
     }
-    fx = -Math.sin(hero.rotation.y); fz = -Math.cos(hero.rotation.y);
+
+    const steerInput = (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0);
+    steer += (steerInput - steer) * Math.min(1, dt * 9.5);
+    isDrifting = handbrake && Math.abs(speed) > 6.5 && Math.abs(steer) > 0.12;
+
+    // Speed-sensitive steering (steady at 140+ km/h, nimble in city turns, sharp in Space drift!)
+    const speedFactor = Math.min(1, Math.abs(speed) / 4.2);
+    const highSpeedDamp = 1 / (1 + Math.abs(speed) * 0.018);
+    const turnMult = isDrifting ? 2.55 : 1.95;
+    if (Math.abs(speed) > 0.2) {
+      hero.rotation.y += steer * dt * turnMult * highSpeedDamp * (speed >= 0 ? 1 : -1) * speedFactor;
+    }
+
+    // Rear slip angle during handbrake drift + physical chassis suspension roll & squat/dive
+    const targetDrift = isDrifting ? steer * 0.36 * (speed >= 0 ? 1 : -1) : 0;
+    driftAngle += (targetDrift - driftAngle) * Math.min(1, dt * 7.5);
+    const longAccel = (speed - prevSpeed) / Math.max(0.008, dt);
+    const targetPitch = Math.max(-0.055, Math.min(0.055, longAccel * 0.0016));
+    const targetRoll = Math.max(-0.085, Math.min(0.085, -steer * Math.min(1, Math.abs(speed) / 18) * (isDrifting ? 0.08 : 0.05)));
+    bodyPitch += (targetPitch - bodyPitch) * Math.min(1, dt * 10);
+    bodyRoll += (targetRoll - bodyRoll) * Math.min(1, dt * 10);
+    heroBodyPivot.rotation.set(bodyPitch, driftAngle, bodyRoll);
+
+    // Move along actual travel vector (shifted slightly by drift slip!)
+    const moveYaw = hero.rotation.y - driftAngle * 0.45;
+    fx = -Math.sin(moveYaw); fz = -Math.cos(moveYaw);
     const nx = hero.position.x + fx * speed * dt, nz = hero.position.z + fz * speed * dt;
     if (!isBlockedWorld(nx, nz)) {
       hero.position.x = nx; hero.position.z = nz;
@@ -1015,8 +1162,8 @@ function animate() {
     if (elevation && !isOnSolnechnyBridge(hero.position.x, hero.position.z)) {
       const { dhdx, dhdz } = elevation.slopeWorld(hero.position.x, hero.position.z);
       const slopeFwd = dhdx * fx + dhdz * fz;
-      const targetPitch = Math.max(-0.20, Math.min(0.20, Math.atan(slopeFwd)));
-      hero.rotation.x += (targetPitch - hero.rotation.x) * Math.min(1, dt * 8);
+      const targetSlope = Math.max(-0.20, Math.min(0.20, Math.atan(slopeFwd)));
+      hero.rotation.x += (targetSlope - hero.rotation.x) * Math.min(1, dt * 8);
     } else {
       hero.rotation.x *= Math.max(0, 1 - dt * 8);
     }
@@ -1026,9 +1173,13 @@ function animate() {
       hero.rotation.set(0, -0.23, 0);
     }
     for (const w of heroWheels) w.rotation.x -= speed * dt * 2.8;
-    for (const fw of heroFrontWheels) fw.rotation.y = steer * 0.35;
+    for (const fw of heroFrontWheels) fw.rotation.y = steer * 0.38;
     activeX = hero.position.x; activeZ = hero.position.z; activeYaw = hero.rotation.y;
   }
+
+  // Update GPS navigator & turn-by-turn HUD
+  const gpsRt = gpsNav.update(dt, t, activeX, activeZ);
+  if (gpsRt && streetAcc > 0.25) updateGpsHud(gpsRt);
 
   // Rebase floating origin & stream chunks/tiles + lazy-load Krasnaya Hero when approaching center
   rebaseOriginIfNeeded(activeX, activeZ);
@@ -1046,7 +1197,7 @@ function animate() {
   const relX = activeX - originX;
   const relZ = activeZ - originZ;
 
-  audioSys.update(dt, { onFoot, speed, isPark: distPark < 550, timeMode });
+  audioSys.update(dt, { onFoot, speed, isPark: distPark < 550, timeMode, drifting: isDrifting });
 
   for (let i = 0; i < followLamps.length; i++) {
     const ahead = (i - 1) * 18;
@@ -1110,37 +1261,74 @@ function animate() {
     rainLines.position.set(relX, activeY, relZ);
   }
 
-  // Tire spray (world coords inside worldRoot)
+  // Tire spray / drift smoke (world coords inside worldRoot)
   const rx = Math.cos(hero.rotation.y), rz = -Math.sin(hero.rotation.y);
   const sp = sprayGeo.attributes.position.array;
   const carY = hero.position.y;
+  sprayPoints.material.size = isDrifting ? 0.44 : 0.24;
+  sprayPoints.material.opacity = isDrifting ? 0.56 : 0.34;
   for (let i = 0; i < sprayN; i++) {
     const side = i % 2 === 0 ? -0.82 : 0.82;
-    const life = (t * 3.4 + i * 0.13) % 1;
-    const back = 1.85 + life * (1.8 + Math.abs(speed) * 0.16);
-    sp[i * 3] = hero.position.x + rx * side - fx * back;
-    sp[i * 3 + 1] = (!onFoot && Math.abs(speed) > 1.5) ? (carY + 0.12 + life * 0.68 - life * life * 0.5) : -50;
-    sp[i * 3 + 2] = hero.position.z + rz * side - fz * back;
+    const life = (t * (isDrifting ? 4.4 : 3.4) + i * 0.13) % 1;
+    const back = 1.85 + life * (1.8 + Math.abs(speed) * 0.14);
+    const driftSpread = isDrifting ? (Math.sin(i * 3.1) * life * 0.85) : 0;
+    sp[i * 3] = hero.position.x + rx * (side + driftSpread) - fx * back;
+    sp[i * 3 + 1] = (!onFoot && Math.abs(speed) > 1.5) ? (carY + 0.12 + life * (isDrifting ? 1.05 : 0.68) - life * life * 0.45) : -50;
+    sp[i * 3 + 2] = hero.position.z + rz * (side + driftSpread) - fz * back;
   }
   sprayGeo.attributes.position.needsUpdate = true;
 
-  // Camera in render-relative space (always within +-512m of 0,0 -> zero float32 jitter!)
+  // Dynamic speed FOV + 3 camera modes (chase / hood / drone) in render-relative space
+  const targetFov = (!onFoot && camMode !== 'drone')
+    ? 52 + Math.min(13, Math.max(0, (Math.abs(speed) - 12) * 0.42))
+    : 52;
+  if (Math.abs(camera.fov - targetFov) > 0.05) {
+    camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 6);
+    camera.updateProjectionMatrix();
+  }
+
+  // Smooth chase yaw follow
+  let yawDiff = activeYaw - smoothCamYaw;
+  while (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
+  while (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
+  smoothCamYaw += yawDiff * Math.min(1, dt * 7.5);
+
   if (onFoot) {
     const cyaw = activeYaw + camOrbit;
     const bob = Math.abs(speed) > 0.2 ? Math.sin(t * 9) * 0.05 : 0;
     const eyeH = activeY + 1.72 + bob;
-    camera.position.set(relX, eyeH, relZ);
-    camera.lookAt(relX - Math.sin(cyaw) * 14, eyeH - 0.10, relZ - Math.cos(cyaw) * 14);
+    if (camMode === 'drone') {
+      camera.position.set(relX + Math.sin(cyaw) * 26, activeY + 30, relZ + Math.cos(cyaw) * 26);
+      camera.lookAt(relX, activeY + 1.2, relZ);
+    } else {
+      camera.position.set(relX, eyeH, relZ);
+      camera.lookAt(relX - Math.sin(cyaw) * 14, eyeH - 0.10, relZ - Math.cos(cyaw) * 14);
+    }
+  } else if (camMode === 'hood') {
+    const cyaw = activeYaw + camOrbit * 0.4;
+    const hFx = -Math.sin(activeYaw), hFz = -Math.cos(activeYaw);
+    camera.position.set(relX + hFx * 0.35, hero.position.y + 1.26, relZ + hFz * 0.35);
+    camera.lookAt(relX - Math.sin(cyaw) * 24, hero.position.y + 1.15, relZ - Math.cos(cyaw) * 24);
+  } else if (camMode === 'drone') {
+    const cyaw = smoothCamYaw + camOrbit;
+    camera.position.set(relX + Math.sin(cyaw) * 26, hero.position.y + 32, relZ + Math.cos(cyaw) * 26);
+    camera.lookAt(relX - Math.sin(activeYaw) * 10, hero.position.y + 1.0, relZ - Math.cos(activeYaw) * 10);
   } else {
-    const dist = 6.2;
-    const cyaw = activeYaw + camOrbit;
-    camera.position.set(relX + Math.sin(cyaw) * dist, hero.position.y + 2.25, relZ + Math.cos(cyaw) * dist);
-    camera.lookAt(relX + fx * 14, hero.position.y + 1.2, relZ + fz * 14);
+    const dist = 6.1 + Math.min(1.6, Math.abs(speed) * 0.036);
+    const cyaw = smoothCamYaw + camOrbit;
+    camera.position.set(relX + Math.sin(cyaw) * dist, hero.position.y + 2.22, relZ + Math.cos(cyaw) * dist);
+    camera.lookAt(relX - Math.sin(activeYaw) * 14, hero.position.y + 1.18, relZ - Math.cos(activeYaw) * 14);
   }
 
   const kmh = Math.round(Math.abs(speed) * 3.6);
   document.getElementById('spVal').textContent = kmh;
-  document.getElementById('spBar').style.width = Math.min(100, Math.round(kmh / 110 * 100)) + '%';
+  document.getElementById('spBar').style.width = Math.min(100, Math.round(kmh / 165 * 100)) + '%';
+  const tagEl = document.getElementById('driveTag');
+  if (tagEl) {
+    if (!onFoot && isDrifting) { tagEl.textContent = 'DRIFT'; tagEl.className = 'tag drift'; }
+    else if (!onFoot && isTurbo && kmh > 45) { tagEl.textContent = 'TURBO'; tagEl.className = 'tag turbo'; }
+    else { tagEl.className = 'tag'; }
+  }
   drawMM(activeX, activeZ, activeYaw);
   skyDome.position.set(relX, activeY, relZ);
   skyDome.rotation.y += dt * 0.0025;
