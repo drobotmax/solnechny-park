@@ -17,6 +17,7 @@ import { spawnCityTraffic, spawnParkedCars, samplePolylineOffset } from './vehic
 import { buildBoulevardTreesAndBenches } from './living-street.js';
 import { buildNightSkyDome, makeSkyTexture, buildLampHalos, buildStreetMicroDetails } from './atmosphere.js';
 import { buildSolnechnyDistrict, spawnRealTrees } from './solnechny-district.js';
+import { buildKrasnodarLandmarks } from './landmarks.js';
 import { ParkStreamLoader } from './park-stream-loader.js';
 import { CityStreamerV3 } from './city-streamer.js';
 import { createAudioSystem, bindTouchControls } from './audio-mobile.js';
@@ -246,6 +247,7 @@ let ferrisRotor = null;
 let ferrisCabins = [];
 let parkWater = null;
 let parkActors = null;
+let cityLandmarks = null;
 let elevation = null;
 
 // CityTile v3 Web Worker streamer (8 Krasnodar PBR styles + 3-level LOD + 2.5km LOD2 skyline)
@@ -691,6 +693,7 @@ function applyTimeOfDay(mode) {
   }
   parkStream.setTimeMode(mode);
   cityV3.setTimeMode(mode);
+  if (cityLandmarks) cityLandmarks.setTimeMode(mode);
   const tBtn = document.getElementById('timeBtn');
   if (tBtn) tBtn.textContent = TIME_LABELS[mode];
 }
@@ -715,7 +718,7 @@ Promise.all([
   if (streamMeta.cityManifest) cityMap.setManifest(streamMeta.cityManifest);
   await cityV3.init(elevation);
 
-  // Build Solnechny Island district inside worldRoot
+  // Build Solnechny Island district + iconic Krasnodar PBR Hero Landmarks inside worldRoot
   const res = buildSolnechnyDistrict(worldRoot, parkOsm, wallPBR, asphPBR, pavePBR, gltfLoader);
   parkBBoxes = res.bBoxes;
   fountainJets.push(...res.animated.fountainJets);
@@ -723,6 +726,9 @@ Promise.all([
   ferrisCabins = res.animated.ferrisCabins || [];
   parkWater = res.animated.water;
   parkActors = res.animated.parkActors || null;
+
+  cityLandmarks = buildKrasnodarLandmarks(worldRoot, elevation, wallPBR);
+  fountainJets.push(...cityLandmarks.fountainJets);
 
   // Hero GLB Car
   const carTemplate = gltf.scene.children[0];
@@ -924,10 +930,11 @@ function animate() {
   // Fountain water jets
   for (const fj of fountainJets) {
     const arr = fj.geo.attributes.position.array;
+    const sp = fj.spread || 1.25;
     for (let i = 0; i < fj.n; i++) {
       const life = (t * 1.4 + i / fj.n) % 1;
       const ang = i * 2.399;
-      const rad = 0.25 + life * 1.25;
+      const rad = 0.25 + life * sp;
       arr[i * 3] = Math.cos(ang) * rad;
       arr[i * 3 + 1] = 0.65 + (life * 3.8 - life * life * 3.6);
       arr[i * 3 + 2] = Math.sin(ang) * rad;

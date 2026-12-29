@@ -11,19 +11,20 @@ export const CITY_TELEPORTS = [
 
   // ЧМР и ул. Ставропольская
   { id: 'city-kubanskaya', group: 'ЧМР и Ставропольская', name: 'Выезд · Ставропольская / Кубанская', parkX: -476.5, parkZ: -549.8, yaw: 1.84, mode: 'car' },
-  { id: 'city-bulgaria', group: 'ЧМР и Ставропольская', name: 'Кинотеатр «Болгария»', parkX: -1354.5, parkZ: -1096.0, yaw: 0.18, mode: 'car' },
-  { id: 'city-kubsu', group: 'ЧМР и Ставропольская', name: 'КубГУ · Площадь', parkX: -1841.3, parkZ: -1320.9, yaw: 0.24, mode: 'car' },
+  { id: 'city-bulgaria', group: 'ЧМР и Ставропольская', name: 'Кинотеатр «Болгария»', parkX: -1336.0, parkZ: -1140.0, yaw: -0.15, mode: 'foot' },
+  { id: 'city-kubsu', group: 'ЧМР и Ставропольская', name: 'КубГУ · Площадь', parkX: -1838.0, parkZ: -1312.0, yaw: -0.14, mode: 'foot' },
   { id: 'city-market', group: 'ЧМР и Ставропольская', name: 'Восточный рынок · Стасова', parkX: -957.5, parkZ: -1332.7, yaw: -0.55, mode: 'car' },
-  { id: 'city-krasnodar-one', group: 'ЧМР и Ставропольская', name: 'Вокзал Краснодар-1', parkX: -5154.7, parkZ: -1283.4, yaw: -2.62, mode: 'car' },
+  { id: 'city-krasnodar-one', group: 'ЧМР и Ставропольская', name: 'Вокзал Краснодар-1', parkX: -5196.0, parkZ: -1298.0, yaw: -2.64, mode: 'foot' },
 
   // Центр и ул. Красная
   { id: 'city-alexandrovsky', group: 'Центр и ул. Красная', name: 'ул. Красная · Триумфальная арка (PBR)', parkX: KRASNAYA_PARK_X + 18.0, parkZ: KRASNAYA_PARK_Z + 36.0, yaw: -0.23, mode: 'car', hero: true },
-  { id: 'city-teatralnaya', group: 'Центр и ул. Красная', name: 'Театральная площадь · Драмтеатр', parkX: -6275.0, parkZ: -3120.0, yaw: 1.45, mode: 'car' },
+  { id: 'city-teatralnaya', group: 'Центр и ул. Красная', name: 'Театральная площадь · Драмтеатр', parkX: -6185.0, parkZ: -3102.0, yaw: -1.81, mode: 'foot', hero: true },
   { id: 'city-krasnaya', group: 'Центр и ул. Красная', name: 'Красная · Центральная часть', parkX: -6518.0, parkZ: -1832.0, yaw: 0.10, mode: 'car' },
+  { id: 'city-cathedral', group: 'Центр и ул. Красная', name: 'Свято-Екатерининский собор', parkX: -6352.0, parkZ: -1525.0, yaw: -2.25, mode: 'foot' },
 
   // Парк Галицкого и Север
-  { id: 'city-galitsky', group: 'Парк Галицкого и Север', name: 'Парк Галицкого · Стадион «Краснодар»', parkX: -1826.0, parkZ: -3978.0, yaw: -0.45, mode: 'foot' },
-  { id: 'city-japanese-garden', group: 'Парк Галицкого и Север', name: 'Японский сад', parkX: -1408.0, parkZ: -4018.0, yaw: 1.48, mode: 'foot' },
+  { id: 'city-galitsky', group: 'Парк Галицкого и Север', name: 'Парк Галицкого · Стадион «Краснодар»', parkX: -1820.0, parkZ: -3975.0, yaw: 0.87, mode: 'foot', hero: true },
+  { id: 'city-japanese-garden', group: 'Парк Галицкого и Север', name: 'Японский сад', parkX: -1404.0, parkZ: -4012.0, yaw: 0.76, mode: 'foot', hero: true },
   { id: 'city-cloud-park', group: 'Парк Галицкого и Север', name: 'Парк облаков', parkX: -1092.0, parkZ: -4280.0, yaw: 1.52, mode: 'foot' },
   { id: 'city-chistyakovskaya', group: 'Парк Галицкого и Север', name: 'Чистяковская роща', parkX: -4118.0, parkZ: -4648.0, yaw: 1.52, mode: 'foot' },
   { id: 'city-severnaya', group: 'Парк Галицкого и Север', name: 'ул. Северная · Мосты', parkX: -4420.0, parkZ: -3238.0, yaw: 1.38, mode: 'car' },

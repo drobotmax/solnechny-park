@@ -358,7 +358,7 @@ export function createCityMaterials(wallPBR, asphPBR, pavePBR) {
 
   const grass = new THREE.MeshStandardMaterial({ color: 0x3d5c32, roughness: 0.92, envMapIntensity: 0.15 });
   const parking = new THREE.MeshStandardMaterial({ color: 0x444b54, roughness: 0.82 });
-  const water = new THREE.MeshStandardMaterial({ color: 0x184260, roughness: 0.18, metalness: 0.22, envMapIntensity: 0.65 });
+  const water = new THREE.MeshStandardMaterial({ color: 0x184260, roughness: 0.34, metalness: 0.14, envMapIntensity: 0.28 });
 
   const treeTrunk = new THREE.MeshStandardMaterial({ color: 0x453528, roughness: 0.94, envMapIntensity: 0.12 });
   const treeLeaf = new THREE.MeshStandardMaterial({

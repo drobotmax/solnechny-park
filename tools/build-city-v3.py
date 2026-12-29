@@ -158,6 +158,21 @@ TAG_CAT_RULES = {
 
 SKIP_BUILDINGS = {"no", "construction", "proposed", "razed", "demolished", "disused", "ruins"}
 
+# Hero sculptural PBR landmarks rendered by krasnaya3d/landmarks.js (skip generic OSM extrusion to avoid overlap)
+HERO_LANDMARK_IDS = {
+    6390568,     # FC Krasnodar Stadium
+    30988064,    # Drama Theatre (Teatralnaya Sq)
+    99668099,    # St. Catherine Cathedral
+    44677834,    # KubSU Main Hall
+    41063526,    # Bulgaria Cinema
+    32000816,    # Krasnodar-1 Train Station
+    1183448656,  # Japanese Garden: Ryotei
+    1183448661,  # Japanese Garden: Kissaten
+    1168004511,  # Japanese Garden: Tea House
+    1183448646,  # Japanese Garden: Noh Theatre
+    1183448645,  # Japanese Garden: Kominka
+}
+
 
 def parse_num(val):
     if val is None:
@@ -480,6 +495,8 @@ def main():
     style_counts = Counter()
 
     for el in b_elements:
+        if el.get("id") in HERO_LANDMARK_IDS:
+            continue
         tags = el.get("tags", {})
         if tags.get("building") in SKIP_BUILDINGS:
             continue
