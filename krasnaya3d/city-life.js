@@ -315,6 +315,7 @@ export class CityLifeManager {
     parent.add(this.root);
 
     this.trams = [];
+    this.tramRoutesWorld = [];
     this.tramWinMats = [];
     this.cars = [];
     this.parkedCars = [];
@@ -361,6 +362,7 @@ export class CityLifeManager {
     }
 
     if (routesWorld.length) {
+      this.tramRoutesWorld = routesWorld;
       buildTramwayInfrastructure(this.root, routesWorld, this.elevation);
     }
   }
@@ -423,12 +425,15 @@ export class CityLifeManager {
       const ox = rec.entry.lx;
       const oz = rec.entry.lz;
       for (const r of (rec.driveRoads || [])) {
-        const pts = r.map(([x, z]) => [ox + x, oz + z]);
+        const rawPts = Array.isArray(r) ? r : r.pts;
+        const w = Array.isArray(r) ? 9.0 : (r.w || 9.0);
+        const oneway = Array.isArray(r) ? false : Boolean(r.oneway);
+        const pts = rawPts.map(([x, z]) => [ox + x, oz + z]);
         const len = polylineLength(pts);
         if (len >= 28) {
           const mid = pts[Math.floor(pts.length / 2)];
           if (Math.abs(mid[0] - KRASNAYA_WORLD_X) < 420 && Math.abs(mid[1] - KRASNAYA_WORLD_Z) < 810) continue;
-          roads.push({ pts, len, cx: mid[0], cz: mid[1] });
+          roads.push({ pts, w, oneway, len, cx: mid[0], cz: mid[1] });
         }
       }
       for (const w of (rec.walkPaths || [])) {
@@ -447,7 +452,43 @@ export class CityLifeManager {
     this.parkedDirty = true;
   }
 
-  /** Place curb-parked 3D cars neatly along outer curbs of nearby resident streets */
+  _assignCarToRoad(car, road, idx, startAtEdge = false) {
+    car.road = road;
+    // Strict Russian right-hand traffic: divided one-way carriageways ONLY flow forward (dir=+1) in OSM direction!
+    if (road.oneway) {
+      car.dir = 1;
+      const halfLane = Math.max(1.2, Math.min(2.2, road.w * 0.22));
+      car.laneOff = (idx % 2 === 0) ? halfLane : -halfLane * 0.65;
+    } else {
+      car.dir = (idx % 2 === 0) ? 1 : -1;
+      const halfLane = Math.max(1.35, Math.min(2.3, road.w * 0.24));
+      car.laneOff = car.dir * halfLane;
+    }
+    if (startAtEdge) {
+      car.dist = car.dir > 0 ? 0 : road.len;
+    } else {
+      car.dist = ((idx * 0.23) % 1) * road.len;
+    }
+  }
+
+  _nearTramTrack(wx, wz, pad = 3.1) {
+    const padSq = pad * pad;
+    for (const tr of this.tramRoutesWorld) {
+      const pts = tr.pts;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const ax = pts[i][0], az = pts[i][1], bx = pts[i + 1][0], bz = pts[i + 1][1];
+        const dx = bx - ax, dz = bz - az;
+        const lsq = dx * dx + dz * dz;
+        let t = lsq > 1e-6 ? ((wx - ax) * dx + (wz - az) * dz) / lsq : 0;
+        if (t < 0) t = 0; else if (t > 1) t = 1;
+        const ex = ax + t * dx - wx, ez = az + t * dz - wz;
+        if (ex * ex + ez * ez < padSq) return true;
+      }
+    }
+    return false;
+  }
+
+  /** Place curb-parked 3D cars neatly along outer right-hand curbs of nearby resident streets */
   _layoutParkedCars(playerX, playerZ, cityV3) {
     this.parkedDirty = false;
     this.lastParkedAnchor.x = playerX;
@@ -462,11 +503,13 @@ export class CityLifeManager {
 
     for (let rIdx = 0; rIdx < nearRoads.length && placed < this.parkedCars.length; rIdx++) {
       const road = nearRoads[rIdx];
-      for (let d = 11; d < road.len - 11 && placed < this.parkedCars.length; d += 19) {
-        const side = ((placed + rIdx) % 2 === 0) ? 1 : -1;
-        const p = samplePolylineOffset(road.pts, d, side * 4.35);
-        // Never overlap player spawn or buildings
+      const curbOff = Math.max(2.7, road.w * 0.5 - 1.05);
+      for (let d = 12; d < road.len - 12 && placed < this.parkedCars.length; d += 19) {
+        // On divided one-way avenues, park strictly on the outer right-hand curb (+1), facing forward!
+        const side = road.oneway ? 1 : (((placed + rIdx) % 2 === 0) ? 1 : -1);
+        const p = samplePolylineOffset(road.pts, d, side * curbOff);
         if (Math.hypot(p.x - playerX, p.z - playerZ) < 10) continue;
+        if (this._nearTramTrack(p.x, p.z, 3.3)) continue;
         if (cityV3 && cityV3.isBlockedWorld(p.x, p.z, 1.4)) continue;
 
         const car = this.parkedCars[placed];
@@ -515,14 +558,12 @@ export class CityLifeManager {
         const c = this.cars[i];
         const needsAssign = !c.road || Math.hypot(c.road.cx - playerX, c.road.cz - playerZ) > 520;
         if (needsAssign) {
-          c.road = pool[(i * 7 + Math.floor(t * 3)) % pool.length];
-          c.dist = ((i * 0.23) % 1) * c.road.len;
+          this._assignCarToRoad(c, pool[(i * 7 + Math.floor(t * 3)) % pool.length], i, false);
           c.mesh.visible = true;
         }
         c.dist += c.dir * c.speed * dt;
         if (c.dist < 0 || c.dist > c.road.len) {
-          c.road = pool[(i * 11 + Math.floor(t * 5)) % pool.length];
-          c.dist = c.dir > 0 ? 0 : c.road.len;
+          this._assignCarToRoad(c, pool[(i * 11 + Math.floor(t * 5)) % pool.length], i, true);
         }
         const p = samplePolylineOffset(c.road.pts, Math.max(0, Math.min(c.road.len, c.dist)), c.laneOff);
         const dP = Math.hypot(p.x - playerX, p.z - playerZ);

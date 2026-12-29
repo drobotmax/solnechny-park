@@ -726,7 +726,7 @@ Promise.all([
   parkOsmData = parkOsm;
   elevation = streamMeta.elevation;
   if (streamMeta.cityManifest) cityMap.setManifest(streamMeta.cityManifest);
-  await cityV3.init(elevation);
+  await cityV3.init(elevation, streamMeta.cityManifest?.tramRoutes || []);
 
   // Build Solnechny Island district + iconic Krasnodar PBR Hero Landmarks inside worldRoot
   const res = buildSolnechnyDistrict(worldRoot, parkOsm, wallPBR, asphPBR, pavePBR, gltfLoader);

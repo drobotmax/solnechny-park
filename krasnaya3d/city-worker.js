@@ -14,6 +14,17 @@ const STYLE_UV_SCALE = {
 
 let elev = null;
 let heroInner = null;
+let tramSegs = []; // flat [ax, az, bx, bz, ...] in park coordinates
+
+function distSqToSegment(px, pz, ax, az, bx, bz) {
+  const dx = bx - ax, dz = bz - az;
+  const lenSq = dx * dx + dz * dz;
+  let t = lenSq > 1e-6 ? ((px - ax) * dx + (pz - az) * dz) / lenSq : 0;
+  if (t < 0) t = 0; else if (t > 1) t = 1;
+  const ex = ax + t * dx - px;
+  const ez = az + t * dz - pz;
+  return ex * ex + ez * ez;
+}
 
 function heightPark(px, pz) {
   if (!elev) return 0;
@@ -517,11 +528,26 @@ function buildTileGeometry(tile) {
   const driveRoads = [];
   const walkPaths = [];
   const majorSegs = [];
+  const allCarRoads = []; // [{ pts, w, cls, ux, uz, mx, mz, len }]
+
   for (const rd of (tile.rd || [])) {
     const [pts, w, cls] = rd;
     if (!pts || pts.length < 2) continue;
     const mid = pts[Math.floor(pts.length / 2)];
     if (insideHero(cx + mid[0], cz + mid[1])) continue;
+
+    if (cls <= 4) {
+      const dx = pts[pts.length - 1][0] - pts[0][0];
+      const dz = pts[pts.length - 1][1] - pts[0][1];
+      const len = Math.hypot(dx, dz) || 1;
+      allCarRoads.push({
+        pts, w, cls,
+        ux: dx / len, uz: dz / len,
+        mx: (pts[0][0] + pts[pts.length - 1][0]) * 0.5,
+        mz: (pts[0][1] + pts[pts.length - 1][1]) * 0.5,
+        len,
+      });
+    }
 
     if (cls <= 2) {
       buildRibbonTerrain(buckets.roadMajor, pts, w, cx, cz, 0.085, 0.14);
@@ -536,15 +562,58 @@ function buildTileGeometry(tile) {
           buildRibbonTerrain(buckets.marking, pts, 0.16, cx, cz, 0.116, 0.15, false);
         }
       }
-      if (driveRoads.length < 22) driveRoads.push(pts);
       majorSegs.push({ pts, w });
     } else if (cls === 3 || cls === 4) {
       buildRibbonTerrain(buckets.roadMinor, pts, w, cx, cz, 0.072, 0.16);
-      if (cls === 3 && driveRoads.length < 26) driveRoads.push(pts);
     } else {
       buildRibbonTerrain(buckets.walk, pts, w, cx, cz, 0.095, 0.25);
       if (walkPaths.length < 24) walkPaths.push(pts);
     }
+  }
+
+  // Pre-filter tram track segments overlapping this 256m tile (used for one-way detection + tree clearance)
+  const localTramSegs = [];
+  for (let i = 0; i < tramSegs.length; i += 4) {
+    const ax = tramSegs[i] - cx, az = tramSegs[i + 1] - cz;
+    const bx = tramSegs[i + 2] - cx, bz = tramSegs[i + 3] - cz;
+    if (Math.min(ax, bx) > 145 || Math.max(ax, bx) < -145 || Math.min(az, bz) > 145 || Math.max(az, bz) < -145) continue;
+    localTramSegs.push(ax, az, bx, bz);
+  }
+
+  // Classify divided one-way carriageways (e.g., Stavropolskaya, Severnaya, Uralskaya) so AI traffic NEVER drives oncoming!
+  for (let i = 0; i < allCarRoads.length && driveRoads.length < 26; i++) {
+    const a = allCarRoads[i];
+    if (a.cls > 3) continue;
+    let oneway = false;
+    if (a.cls <= 2 && a.len >= 24) {
+      // Opposite-direction parallel carriageway within 6..34m -> divided boulevard (strictly one-way in OSM direction!)
+      for (let j = 0; j < allCarRoads.length; j++) {
+        if (i === j) continue;
+        const b = allCarRoads[j];
+        if (b.cls > 2 || b.len < 24) continue;
+        const dot = a.ux * b.ux + a.uz * b.uz;
+        if (dot > -0.68) continue;
+        const dMid = Math.hypot(a.mx - b.mx, a.mz - b.mz);
+        if (dMid > 75) continue;
+        // Lateral (perpendicular) distance between the two carriageways
+        const lat = Math.abs((b.mx - a.mx) * (-a.uz) + (b.mz - a.mz) * a.ux);
+        if (lat >= 5.5 && lat <= 34.0) {
+          oneway = true;
+          break;
+        }
+      }
+      // Also check if this avenue runs alongside a tram corridor -> always a divided one-way carriageway!
+      if (!oneway && localTramSegs.length) {
+        const nearSq = 18.0 * 18.0;
+        for (let k = 0; k < localTramSegs.length; k += 4) {
+          if (distSqToSegment(a.mx, a.mz, localTramSegs[k], localTramSegs[k + 1], localTramSegs[k + 2], localTramSegs[k + 3]) < nearSq) {
+            oneway = true;
+            break;
+          }
+        }
+      }
+    }
+    driveRoads.push({ pts: a.pts, w: a.w, oneway });
   }
 
   // Stamp zebra crosswalks near road junctions aligned to nearest major road segment
@@ -591,7 +660,30 @@ function buildTileGeometry(tile) {
     transfer.push(pos.buffer, norm.buffer, uv.buffer);
   }
 
-  const rawTrees = (tile.tr || []).filter(([x, , z]) => !insideHero(cx + x, cz + z));
+  // Helper: reject any tree standing on ANY road carriageway, crossing street, or tramway corridor!
+  const hitsAnyRoadOrTram = (tx, tz, extraPad) => {
+    for (let r = 0; r < allCarRoads.length; r++) {
+      const rd = allCarRoads[r];
+      const minClear = rd.w * 0.5 + extraPad;
+      const clearSq = minClear * minClear;
+      const pts = rd.pts;
+      for (let i = 0; i < pts.length - 1; i++) {
+        if (distSqToSegment(tx, tz, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]) < clearSq) {
+          return true;
+        }
+      }
+    }
+    const tramSq = 3.2 * 3.2;
+    for (let i = 0; i < localTramSegs.length; i += 4) {
+      if (distSqToSegment(tx, tz, localTramSegs[i], localTramSegs[i + 1], localTramSegs[i + 2], localTramSegs[i + 3]) < tramSq) {
+        return true;
+      }
+    }
+    return false;
+  };
+
+  // Filter BOTH OSM trees AND procedural boulevard trees so zero trees ever stand on asphalt or tram tracks!
+  const rawTrees = (tile.tr || []).filter(([x, , z]) => !insideHero(cx + x, cz + z) && !hitsAnyRoadOrTram(x, z, 1.1));
 
   // Helper: quick AABB check against building colliders so procedural avenue trees never clip into houses
   const hitsBuildingBox = (tx, tz, pad) => {
@@ -607,12 +699,12 @@ function buildTileGeometry(tile) {
     return false;
   };
 
-  // Line Krasnodar major avenues (like Stavropolskaya) with lush sidewalk boulevard trees!
+  // Line Krasnodar major avenues (like Stavropolskaya) with lush sidewalk boulevard trees safely off the asphalt!
   if (rawTrees.length < 52 && majorSegs.length) {
     let treeSeq = 0;
     for (const ms of majorSegs) {
       if (rawTrees.length >= 56) break;
-      const sideOff = ms.w * 0.5 + 2.6;
+      const sideOff = ms.w * 0.5 + 2.8;
       let acc = 12;
       for (let i = 0; i < ms.pts.length - 1 && rawTrees.length < 56; i++) {
         const a = ms.pts[i], b = ms.pts[i + 1];
@@ -630,11 +722,11 @@ function buildTileGeometry(tile) {
             const tz = pz + nz * sideOff * side;
             if (Math.abs(tx) > 122 || Math.abs(tz) > 122) continue;
             if (insideHero(cx + tx, cz + tz)) continue;
-            if (hitsBuildingBox(tx, tz, 1.4)) continue;
-            // Skip near road junctions
+            if (hitsBuildingBox(tx, tz, 1.5)) continue;
+            if (hitsAnyRoadOrTram(tx, tz, 1.55)) continue;
             let nearJn = false;
             for (const jn of rawJns) {
-              if (Math.hypot(jn[0] - tx, jn[2] - tz) < 12) { nearJn = true; break; }
+              if (Math.hypot(jn[0] - tx, jn[2] - tz) < 14) { nearJn = true; break; }
             }
             if (nearJn) continue;
             const ty = heightPark(cx + tx, cz + tz);
@@ -698,6 +790,13 @@ self.onmessage = async ev => {
   if (msg.type === 'init') {
     elev = msg.elevation;
     heroInner = msg.heroInner || null;
+    tramSegs = [];
+    for (const r of (msg.tramRoutes || [])) {
+      const pts = r.points || r.pts || [];
+      for (let i = 0; i < pts.length - 1; i++) {
+        tramSegs.push(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]);
+      }
+    }
     self.postMessage({ type: 'ready' });
     return;
   }

@@ -198,7 +198,7 @@ export class CityStreamerV3 {
     this.streetAssets.setTimeMode(mode);
   }
 
-  async init(elevation) {
+  async init(elevation, tramRoutes = []) {
     const manifest = await fetch('../park/city-v3/manifest.json').then(r => (r.ok ? r.json() : null)).catch(() => null);
     if (!manifest || !Array.isArray(manifest.tiles)) return null;
 
@@ -236,7 +236,7 @@ export class CityStreamerV3 {
       const w = new Worker('./city-worker.js', { type: 'module' });
       w.onmessage = ev => this._onWorkerMessage(ev.data);
       w.onerror = err => console.error('CityWorker error:', err);
-      w.postMessage({ type: 'init', elevation: elevPayload, heroInner: KRASNAYA_HERO_INNER });
+      w.postMessage({ type: 'init', elevation: elevPayload, heroInner: KRASNAYA_HERO_INNER, tramRoutes });
       this.workers.push(w);
     }
 
