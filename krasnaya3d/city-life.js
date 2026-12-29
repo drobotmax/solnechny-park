@@ -410,6 +410,7 @@ export class CityLifeManager {
         curSpeed: maxSp,
         braking: false,
         stoppedAtRed: false,
+        crashPause: 0,
         wx: 0,
         wz: 0,
         yaw: 0,
@@ -579,50 +580,98 @@ export class CityLifeManager {
     }
   }
 
-  /** Exact oriented-bounding-box (OBB) collision check against visible moving cars, parked cars & trams */
-  checkVehicleCollision(wx, wz, playerRadius = 1.05) {
-    const testOBB = (vx, vz, yaw, halfW, halfL, kind) => {
-      const dx = wx - vx, dz = wz - vz;
-      const maxR = halfL + playerRadius + 1.0;
-      if (dx * dx + dz * dz > maxR * maxR) return null;
-      // Vehicle local basis: forward = (-sin(yaw), -cos(yaw)), right = (cos(yaw), -sin(yaw))
-      const sy = Math.sin(yaw), cy = Math.cos(yaw);
-      const localRight = dx * cy - dz * sy;
-      const localFwd = -dx * sy - dz * cy;
-      const bw = halfW + playerRadius;
-      const bl = halfL + playerRadius;
-      if (Math.abs(localRight) < bw && Math.abs(localFwd) < bl) {
-        const penW = bw - Math.abs(localRight);
-        const penL = bl - Math.abs(localFwd);
-        let nx, nz, pen;
-        if (penW < penL) {
-          const s = localRight >= 0 ? 1 : -1;
-          nx = cy * s; nz = -sy * s; pen = penW;
-        } else {
-          const s = localFwd >= 0 ? 1 : -1;
-          nx = -sy * s; nz = -cy * s; pen = penL;
-        }
-        return { hit: true, nx, nz, pen, kind };
+  /** Exact circle-vs-OBB helper returning push normal & penetration depth */
+  _testOBB(px, pz, radius, vx, vz, yaw, halfW, halfL, kind, ref = null) {
+    const dx = px - vx, dz = pz - vz;
+    const maxR = halfL + radius + 1.0;
+    if (dx * dx + dz * dz > maxR * maxR) return null;
+    // Vehicle local basis: forward = (-sin(yaw), -cos(yaw)), right = (cos(yaw), -sin(yaw))
+    const sy = Math.sin(yaw), cy = Math.cos(yaw);
+    const localRight = dx * cy - dz * sy;
+    const localFwd = -dx * sy - dz * cy;
+    const bw = halfW + radius;
+    const bl = halfL + radius;
+    if (Math.abs(localRight) < bw && Math.abs(localFwd) < bl) {
+      const penW = bw - Math.abs(localRight);
+      const penL = bl - Math.abs(localFwd);
+      let nx, nz, pen;
+      if (penW < penL) {
+        const s = localRight >= 0 ? 1 : -1;
+        nx = cy * s; nz = -sy * s; pen = penW;
+      } else {
+        const s = localFwd >= 0 ? 1 : -1;
+        nx = -sy * s; nz = -cy * s; pen = penL;
       }
-      return null;
-    };
+      return { hit: true, nx, nz, pen, kind, ref };
+    }
+    return null;
+  }
+
+  /** Point-vs-vehicles collision (for walking mode) */
+  checkVehicleCollision(wx, wz, playerRadius = 0.65, extraVehicles = null) {
+    let best = null;
+    const consider = h => { if (h && (!best || h.pen > best.pen)) best = h; };
 
     for (const c of this.cars) {
       if (!c.mesh.visible) continue;
-      const h = testOBB(c.wx, c.wz, c.yaw, c.halfW, c.halfL, c.kind);
-      if (h) return h;
+      consider(this._testOBB(wx, wz, playerRadius, c.wx, c.wz, c.yaw, c.halfW, c.halfL, c.kind, c));
     }
     for (const car of this.parkedCars) {
       if (!car.visible) continue;
-      const h = testOBB(car.position.x, car.position.z, car.rotation.y, 0.96, 2.28, 'parked');
-      if (h) return h;
+      consider(this._testOBB(wx, wz, playerRadius, car.position.x, car.position.z, car.rotation.y, 0.98, 2.32, 'parked', null));
     }
     for (const tr of this.trams) {
       if (!tr.group.visible) continue;
-      const h = testOBB(tr.wx, tr.wz, tr.yaw, 1.32, 7.15, 'tram');
-      if (h) return h;
+      consider(this._testOBB(wx, wz, playerRadius, tr.wx, tr.wz, tr.yaw, 1.32, 7.20, 'tram', tr));
     }
-    return null;
+    if (extraVehicles) {
+      for (let i = 0; i < extraVehicles.length; i++) {
+        const v = extraVehicles[i];
+        consider(this._testOBB(wx, wz, playerRadius, v.wx, v.wz, v.yaw, v.halfW, v.halfL, v.kind, v.ref || null));
+      }
+    }
+    return best;
+  }
+
+  /** Full 3-circle Ferrari capsule collision (front bumper + mid + rear bumper) so cars can NEVER clip or pass through! */
+  checkCarCapsuleCollision(cx, cz, yaw, extraVehicles = null) {
+    const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+    const offsets = [1.35, 0.0, -1.35];
+    let best = null;
+    for (let k = 0; k < 3; k++) {
+      const h = this.checkVehicleCollision(cx + fx * offsets[k], cz + fz * offsets[k], 0.98, extraVehicles);
+      if (h && (!best || h.pen > best.pen)) best = h;
+    }
+    return best;
+  }
+
+  /** Freeze a struck AI vehicle briefly with brake lights on so it never keeps rolling through the player after a crash */
+  registerCrash(hit) {
+    if (!hit || !hit.ref) return;
+    if (typeof hit.ref.crashPause === 'number') {
+      hit.ref.curSpeed = 0;
+      hit.ref.crashPause = 2.0;
+      hit.ref.braking = true;
+      if (hit.ref.brakeBar) hit.ref.brakeBar.visible = true;
+    } else if (typeof hit.ref.curSpeed === 'number') {
+      hit.ref.curSpeed = 0;
+    }
+  }
+
+  /** Debug helper: find nearest visible parked & moving vehicle around player */
+  findNearestVehicles(px, pz) {
+    let bestParked = null, bestMoving = null;
+    for (const car of this.parkedCars) {
+      if (!car.visible) continue;
+      const d = Math.hypot(car.position.x - px, car.position.z - pz);
+      if (!bestParked || d < bestParked.d) bestParked = { x: car.position.x, z: car.position.z, yaw: car.rotation.y, d };
+    }
+    for (const c of this.cars) {
+      if (!c.mesh.visible) continue;
+      const d = Math.hypot(c.wx - px, c.wz - pz);
+      if (!bestMoving || d < bestMoving.d) bestMoving = { x: c.wx, z: c.wz, yaw: c.yaw, d };
+    }
+    return { parked: bestParked, moving: bestMoving };
   }
 
   update(dt, t, playerX, playerZ, cityV3, playerInCar = true) {
@@ -691,8 +740,12 @@ export class CityLifeManager {
 
         let targetSp = c.maxSpeed;
         c.stoppedAtRed = false;
+        if (c.crashPause > 0) {
+          c.crashPause = Math.max(0, c.crashPause - dt);
+          targetSp = 0;
+        }
 
-        if (c.mesh.visible && dP < 340) {
+        if (c.mesh.visible && dP < 340 && targetSp > 0) {
           // A) Red / yellow traffic-light stop check at upcoming resident junctions
           const axisEW = Math.abs(fx) >= Math.abs(fz);
           const mySig = axisEW ? sigEW : sigNS;
@@ -731,7 +784,12 @@ export class CityLifeManager {
             }
           };
 
-          if (playerInCar) checkObstacleAhead(playerX, playerZ, 2.3);
+          if (playerInCar) checkObstacleAhead(playerX, playerZ, 3.0);
+          // Hard safety stop if player's car is right in front of AI nose within 5.4m
+          if (playerInCar && dP < 5.8) {
+            const dxP = playerX - pNow.x, dzP = playerZ - pNow.z;
+            if (dxP * fx + dzP * fz > 0.2 && Math.abs(dxP * rx + dzP * rz) < 2.25) targetSp = 0;
+          }
           for (let j = 0; j < this.cars.length; j++) {
             if (j === i || !this.cars[j].mesh.visible) continue;
             const other = this.cars[j];

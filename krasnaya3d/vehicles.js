@@ -336,6 +336,7 @@ export function spawnParkedCars(scene, osmRoads, junctions = [], crossings = [])
   let count = 0;
   const maxParked = 76;
   const placed = [];
+  const parkedColliders = [];
 
   // 1. Prioritize curbside parking bays along Krasnaya Street right beside storefronts
   const axCos = Math.cos(0.23), axSin = Math.sin(0.23);
@@ -349,10 +350,12 @@ export function spawnParkedCars(scene, osmRoads, junctions = [], crossings = [])
       const kind = parkedKinds[count % parkedKinds.length];
       const color = CAR_COLORS[(count * 3 + 1) % CAR_COLORS.length];
       const { car } = buildVehicle(kind, color, false);
+      const yaw = lat > 0 ? -0.23 : (-0.23 + Math.PI);
       car.position.set(px, 0, pz);
-      car.rotation.y = lat > 0 ? -0.23 : (-0.23 + Math.PI);
+      car.rotation.y = yaw;
       scene.add(car);
       placed.push([px, pz]);
+      parkedColliders.push({ x: px, z: pz, yaw, halfW: 0.98, halfL: 2.30 });
       count++;
     }
   }
@@ -375,12 +378,14 @@ export function spawnParkedCars(scene, osmRoads, junctions = [], crossings = [])
       const kind = parkedKinds[count % parkedKinds.length];
       const color = CAR_COLORS[(count * 3 + 1) % CAR_COLORS.length];
       const { car } = buildVehicle(kind, color, false);
+      const yaw = p.yaw + (side < 0 ? Math.PI : 0);
       car.position.set(p.x, 0, p.z);
-      car.rotation.y = p.yaw + (side < 0 ? Math.PI : 0);
+      car.rotation.y = yaw;
       scene.add(car);
       placed.push([p.x, p.z]);
+      parkedColliders.push({ x: p.x, z: p.z, yaw, halfW: 0.98, halfL: 2.30 });
       count++;
     }
   }
-  return count;
+  return parkedColliders;
 }

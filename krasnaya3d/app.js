@@ -246,6 +246,7 @@ let krasnayaLoadPromise = null;
 let parkBBoxes = [];
 let krasnayaBBoxes = [];
 let traffic = [];
+let krasnayaParked = [];
 let ferrisRotor = null;
 let ferrisCabins = [];
 let parkWater = null;
@@ -291,7 +292,7 @@ let heroWheels = [], heroFrontWheels = [];
 let onFoot = !START_AT_KRASNAYA;
 const walker = { x: 8.2, z: -2.0, yaw: 3.14 };
 let camOrbit = 0, speed = 0, steer = 0, autoCruise = START_AT_KRASNAYA;
-let driftAngle = 0, bodyRoll = 0, bodyPitch = 0, smoothCamYaw = 3.347;
+let driftAngle = 0, bodyRoll = 0, bodyPitch = 0, camShake = 0, smoothCamYaw = 3.347;
 const CAM_MODES = ['chase', 'hood', 'drone'];
 const CAM_LABELS = { chase: 'C · Сзади', hood: 'C · Капот', drone: 'C · Дрон' };
 let camMode = 'chase';
@@ -562,7 +563,7 @@ function ensureKrasnayaHero() {
         red: tlRedMeshes, yellow: tlYellowMeshes, green: tlGreenMeshes,
       });
       traffic = spawnCityTraffic(g, osm.roads);
-      spawnParkedCars(g, osm.roads, osm.junctions, osm.crossings);
+      krasnayaParked = spawnParkedCars(g, osm.roads, osm.junctions, osm.crossings);
       buildBoulevardTreesAndBenches(g, osm.parks);
 
       const blvdTrees = [];
@@ -880,6 +881,8 @@ window.__gpsState = () => ({
   camMode,
 });
 window.__isBlockedWorld = (wx, wz) => isBlockedWorld(wx, wz);
+window.__nearestVehicles = () => (cityLife ? cityLife.findNearestVehicles(hero.position.x, hero.position.z) : null);
+window.__driveStats = () => ({ speed, kmh: Math.round(Math.abs(speed) * 3.6), camShake, pos: [hero.position.x, hero.position.y, hero.position.z], yaw: hero.rotation.y });
 window.__cityState = () => ({
   onFoot,
   timeMode,
@@ -1084,6 +1087,34 @@ function animate() {
   let isDrifting = false;
   let isTurbo = false;
 
+  // Build extra Hero Krasnaya vehicle collider list only when near Krasnaya Street
+  const krasVehicles = [];
+  if (krasnayaGroup && isNearKrasnaya(activeX, activeZ)) {
+    for (let i = 0; i < traffic.length; i++) {
+      const tr = traffic[i];
+      krasVehicles.push({
+        wx: KRASNAYA_WORLD_X + tr.mesh.position.x,
+        wz: KRASNAYA_WORLD_Z + tr.mesh.position.z,
+        yaw: tr.mesh.rotation.y,
+        halfW: 1.05,
+        halfL: 2.55,
+        kind: 'krasnaya-traffic',
+      });
+    }
+    for (let i = 0; i < krasnayaParked.length; i++) {
+      const pk = krasnayaParked[i];
+      krasVehicles.push({
+        wx: KRASNAYA_WORLD_X + pk.x,
+        wz: KRASNAYA_WORLD_Z + pk.z,
+        yaw: pk.yaw,
+        halfW: pk.halfW,
+        halfL: pk.halfL,
+        kind: 'krasnaya-parked',
+      });
+    }
+  }
+  const extraVehArg = krasVehicles.length ? krasVehicles : null;
+
   if (onFoot) {
     const turn = (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0);
     walker.yaw += turn * dt * 2.1;
@@ -1091,11 +1122,12 @@ function animate() {
     const move = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
     fx = -Math.sin(walker.yaw); fz = -Math.cos(walker.yaw);
     const nx = walker.x + fx * move * walkSp * dt, nz = walker.z + fz * move * walkSp * dt;
-    if (!isBlockedWorld(nx, nz)) {
+    const blockedWalk = (wx, wz) => isBlockedWorld(wx, wz) || Boolean(cityLife && cityLife.checkVehicleCollision(wx, wz, 0.55, extraVehArg));
+    if (!blockedWalk(nx, nz)) {
       walker.x = nx; walker.z = nz;
-    } else if (!isBlockedWorld(nx, walker.z)) {
+    } else if (!blockedWalk(nx, walker.z)) {
       walker.x = nx;
-    } else if (!isBlockedWorld(walker.x, nz)) {
+    } else if (!blockedWalk(walker.x, nz)) {
       walker.z = nz;
     }
     speed = move * walkSp;
@@ -1143,30 +1175,87 @@ function animate() {
     bodyRoll += (targetRoll - bodyRoll) * Math.min(1, dt * 10);
     heroBodyPivot.rotation.set(bodyPitch, driftAngle, bodyRoll);
 
-    // Move along actual travel vector (shifted slightly by drift slip!)
+    // Move along actual travel vector with swept micro-substeps (<=0.42m/step) so even at 165 km/h you NEVER tunnel through a car!
     const moveYaw = hero.rotation.y - driftAngle * 0.45;
     fx = -Math.sin(moveYaw); fz = -Math.cos(moveYaw);
-    const nx = hero.position.x + fx * speed * dt, nz = hero.position.z + fz * speed * dt;
-    const vehHit = cityLife ? cityLife.checkVehicleCollision(nx, nz, 0.95) : null;
-    if (vehHit) {
-      // Physical bumper deflection off AI cars, parked vehicles & trams
-      hero.position.x += vehHit.nx * (vehHit.pen + 0.08);
-      hero.position.z += vehHit.nz * (vehHit.pen + 0.08);
-      const impact = Math.min(1, Math.abs(speed) / 18);
-      if (impact > 0.12) audioSys.playBump(impact);
-      bodyPitch += (speed >= 0 ? -0.055 : 0.045) * impact;
-      speed *= -0.22;
-    } else if (!isBlockedWorld(nx, nz)) {
-      hero.position.x = nx; hero.position.z = nz;
-    } else if (!isBlockedWorld(nx, hero.position.z)) {
-      hero.position.x = nx;
-      speed *= 0.86;
-    } else if (!isBlockedWorld(hero.position.x, nz)) {
-      hero.position.z = nz;
-      speed *= 0.86;
-    } else {
-      speed *= -0.18;
+    const totalDx = fx * speed * dt;
+    const totalDz = fz * speed * dt;
+    const stepDist = Math.hypot(totalDx, totalDz);
+    const substeps = Math.max(1, Math.min(8, Math.ceil(stepDist / 0.42)));
+    const subDx = totalDx / substeps;
+    const subDz = totalDz / substeps;
+
+    let crashedVeh = null;
+    for (let s = 0; s < substeps; s++) {
+      const candX = hero.position.x + subDx;
+      const candZ = hero.position.z + subDz;
+      const vehHit = cityLife ? cityLife.checkCarCapsuleCollision(candX, candZ, hero.rotation.y, extraVehArg) : null;
+      if (vehHit) {
+        // Compute glancing vs head-on angle against the vehicle's collision normal
+        const vLen = Math.hypot(subDx, subDz) || 1;
+        const approach = -((subDx / vLen) * vehHit.nx + (subDz / vLen) * vehHit.nz);
+        if (approach < 0.42) {
+          // Glancing scrape along the side of a car: slide purely along tangent if clear!
+          const tx = -vehHit.nz, tz = vehHit.nx;
+          const tDot = subDx * tx + subDz * tz;
+          const slideX = hero.position.x + tx * tDot;
+          const slideZ = hero.position.z + tz * tDot;
+          if (!cityLife.checkCarCapsuleCollision(slideX, slideZ, hero.rotation.y, extraVehArg) && !isBlockedWorld(slideX, slideZ)) {
+            hero.position.x = slideX;
+            hero.position.z = slideZ;
+            speed *= 0.94;
+            continue;
+          }
+        }
+        // Solid crash: stay outside the struck vehicle, freeze the AI vehicle, recoil & shake!
+        crashedVeh = vehHit;
+        cityLife.registerCrash(vehHit);
+        // Push safely out along normal only by a tiny margin away from the struck vehicle
+        const pushX = hero.position.x + vehHit.nx * Math.min(0.28, vehHit.pen * 0.5 + 0.04);
+        const pushZ = hero.position.z + vehHit.nz * Math.min(0.28, vehHit.pen * 0.5 + 0.04);
+        if (!isBlockedWorld(pushX, pushZ)) {
+          hero.position.x = pushX;
+          hero.position.z = pushZ;
+        }
+        const impact = Math.min(1, Math.abs(speed) / 16);
+        if (impact > 0.08) {
+          audioSys.playBump(impact);
+          camShake = Math.max(camShake, Math.min(0.42, impact * 0.36));
+          bodyPitch += (speed >= 0 ? -0.075 : 0.055) * impact;
+        }
+        const recoil = Math.min(6.5, Math.max(1.2, Math.abs(speed) * 0.34));
+        speed = speed >= 0 ? -recoil : recoil;
+        break;
+      }
+
+      if (!isBlockedWorld(candX, candZ)) {
+        hero.position.x = candX; hero.position.z = candZ;
+      } else if (!isBlockedWorld(candX, hero.position.z) && !(cityLife && cityLife.checkCarCapsuleCollision(candX, hero.position.z, hero.rotation.y, extraVehArg))) {
+        hero.position.x = candX;
+        speed *= 0.88;
+      } else if (!isBlockedWorld(hero.position.x, candZ) && !(cityLife && cityLife.checkCarCapsuleCollision(hero.position.x, candZ, hero.rotation.y, extraVehArg))) {
+        hero.position.z = candZ;
+        speed *= 0.88;
+      } else {
+        speed *= -0.18;
+        break;
+      }
     }
+
+    // Safety depenetration if an external vehicle/tram nudged a stationary player
+    if (!crashedVeh && cityLife) {
+      const dep = cityLife.checkCarCapsuleCollision(hero.position.x, hero.position.z, hero.rotation.y, extraVehArg);
+      if (dep && dep.pen < 1.6) {
+        const px = hero.position.x + dep.nx * (dep.pen + 0.05);
+        const pz = hero.position.z + dep.nz * (dep.pen + 0.05);
+        if (!isBlockedWorld(px, pz)) {
+          hero.position.x = px;
+          hero.position.z = pz;
+        }
+        cityLife.registerCrash(dep);
+      }
+    }
+    camShake = Math.max(0, camShake - dt * 1.9);
     const gyCar = groundYAt(hero.position.x, hero.position.z);
     hero.position.y += (gyCar - hero.position.y) * Math.min(1, dt * 14);
     if (elevation && !isOnSolnechnyBridge(hero.position.x, hero.position.z)) {
@@ -1328,6 +1417,13 @@ function animate() {
     const cyaw = smoothCamYaw + camOrbit;
     camera.position.set(relX + Math.sin(cyaw) * dist, hero.position.y + 2.22, relZ + Math.cos(cyaw) * dist);
     camera.lookAt(relX - Math.sin(activeYaw) * 14, hero.position.y + 1.18, relZ - Math.cos(activeYaw) * 14);
+  }
+
+  if (camShake > 0.005) {
+    const sx = (Math.sin(t * 73) * 0.5 + Math.cos(t * 41) * 0.5) * camShake;
+    const sy = Math.sin(t * 59) * camShake * 0.6;
+    camera.position.x += sx;
+    camera.position.y += sy;
   }
 
   const kmh = Math.round(Math.abs(speed) * 3.6);
