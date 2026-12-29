@@ -1,6 +1,6 @@
 import * as THREE from '../vendor/three-bundle.js';
 import { mergeGeometries } from '../vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from '../elevation.js?v=12';
+import { PARK_TO_WORLD_Z } from '../elevation.js?v=13';
 
 /**
  * Handcrafted Photo-Referenced District #1:
@@ -739,6 +739,62 @@ export function buildStavropolskayaCmrDistrict(parent, elevation) {
     // Burgas & Tanuki illuminated restaurant fascia sign on the corner building right behind
     const bgTex = makeBannerTex('РЕСТОРАН БУРГАС · ТАНУКИ', 'СТАВРОПОЛЬСКАЯ / БУРГАССКАЯ', '#2a1d2e', '#fff2d8', '#e4a652');
     addSignPlane(vk, bgTex, 13.5, 2.0, 3.8, 5.2, 3.2, 0);
+  }
+
+  // =========================================================================
+  // 9. CHERYOMUSHKI RESIDENTIAL FRONT-YARD PALISADNIKS (палисадники под окнами хрущёвок)
+  //    Low classic green metal yard fences + lush flowering lilac/rose bushes along Dimitrov Sq & Stavropolskaya!
+  // =========================================================================
+  {
+    const palFenceMat = new THREE.MeshStandardMaterial({ color: 0x2a5438, roughness: 0.56, metalness: 0.42 });
+    const palZones = [
+      // Brick Khrushchevkas framing Bulgaria / Georgi Dimitrov Square
+      { px: -1350, pz: -948,  yaw: 0.28, len: 26 },
+      { px: -1442, pz: -992,  yaw: 1.85, len: 28 },
+      { px: -1344, pz: -1042, yaw: 0.28, len: 22 },
+      // Residential front yards along Stavropolskaya near Stasova & Kubanskaya
+      { px: -858,  pz: -944,  yaw: 1.24, len: 28 },
+      { px: -788,  pz: -918,  yaw: 1.24, len: 24 },
+      { px: -642,  pz: -862,  yaw: 1.08, len: 24 },
+    ];
+    const lilacCols = [0xc27ce0, 0xf27894, 0xf6c938, 0xf5eff7, 0xe84855];
+    const postGeo = new THREE.CylinderGeometry(0.03, 0.03, 0.68, 5);
+    const shrubGeo = new THREE.DodecahedronGeometry(0.68, 0);
+    const bloomGeo = new THREE.SphereGeometry(0.16, 5, 5);
+
+    palZones.forEach((pz, zi) => {
+      const [wx, wy, wz] = toWorld(pz.px, pz.pz, 0.02);
+      const grp = new THREE.Group();
+      grp.position.set(wx, wy, wz);
+      grp.rotation.y = pz.yaw;
+      root.add(grp);
+
+      // Low classic Soviet green horizontal palisadnik rail & posts
+      const railTop = new THREE.Mesh(new THREE.BoxGeometry(pz.len, 0.05, 0.05), palFenceMat);
+      railTop.position.set(0, 0.62, 0); grp.add(railTop);
+      const railBot = new THREE.Mesh(new THREE.BoxGeometry(pz.len, 0.04, 0.04), palFenceMat);
+      railBot.position.set(0, 0.28, 0); grp.add(railBot);
+      for (let x = -pz.len * 0.5; x <= pz.len * 0.5 + 0.1; x += 2.6) {
+        const p = new THREE.Mesh(postGeo, palFenceMat);
+        p.position.set(x, 0.34, 0); grp.add(p);
+      }
+
+      // Lush flowering bushes (lilac, roses, boxwood) tucked behind the low yard fence
+      for (let x = -pz.len * 0.44; x <= pz.len * 0.44; x += 3.2) {
+        const sh = new THREE.Mesh(shrubGeo, hedgeMat);
+        sh.scale.set(1.25, 0.85, 1.1);
+        sh.position.set(x, 0.52, -0.95);
+        sh.castShadow = true;
+        grp.add(sh);
+
+        const bMat = new THREE.MeshStandardMaterial({ color: lilacCols[(zi + Math.abs(Math.round(x))) % lilacCols.length], roughness: 0.68 });
+        for (const [bx, by, bz] of [[-0.28, 0.92, -0.82], [0.24, 0.86, -1.04], [0.02, 1.02, -0.92]]) {
+          const fl = new THREE.Mesh(bloomGeo, bMat);
+          fl.position.set(x + bx, by, bz);
+          grp.add(fl);
+        }
+      }
+    });
   }
 
   function setTimeMode(mode) {

@@ -1,16 +1,17 @@
 import * as THREE from './vendor/three-bundle.js';
 import { mergeGeometries } from './vendor/three-bundle.js';
-import { ARCH_STYLES, createCityMaterials } from './city-materials.js?v=12';
-import { DynamicSignAtlas } from './sign-atlas.js?v=12';
-import { createStorefrontMaterials, buildTileStorefronts } from './city-storefronts.js?v=12';
-import { createStreetDetailAssets, buildTileStreetDetails } from './street-details.js?v=12';
-import { PARK_TO_WORLD_Z, KRASNAYA_HERO_INNER } from './elevation.js?v=12';
+import { ARCH_STYLES, createCityMaterials } from './city-materials.js?v=13';
+import { DynamicSignAtlas } from './sign-atlas.js?v=13';
+import { createStorefrontMaterials, buildTileStorefronts } from './city-storefronts.js?v=13';
+import { createStreetDetailAssets, buildTileStreetDetails } from './street-details.js?v=13';
+import { PARK_TO_WORLD_Z, KRASNAYA_HERO_INNER } from './elevation.js?v=13';
 
-function makeGeoFromArrays(pos, norm, uv) {
+function makeGeoFromArrays(pos, norm, uv, col = null) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(norm, 3));
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  if (col && col.length) g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   g.computeBoundingSphere();
   return g;
 }
@@ -244,7 +245,7 @@ export class CityStreamerV3 {
     } : null;
 
     for (let i = 0; i < this.workerCount; i++) {
-      const w = new Worker('./city-worker.js?v=12', { type: 'module', credentials: 'same-origin' });
+      const w = new Worker('./city-worker.js?v=13', { type: 'module', credentials: 'same-origin' });
       w.onmessage = ev => this._onWorkerMessage(ev.data);
       w.onerror = err => console.error('CityWorker error:', err);
       w.postMessage({ type: 'init', elevation: elevPayload, heroInner: KRASNAYA_HERO_INNER, tramRoutes });
@@ -356,7 +357,7 @@ export class CityStreamerV3 {
       const addMesh = (key, mat, target, castShadow = false, receiveShadow = false) => {
         const b = geom[key];
         if (!b || !b.pos.length || !mat) return;
-        const g = makeGeoFromArrays(b.pos, b.norm, b.uv);
+        const g = makeGeoFromArrays(b.pos, b.norm, b.uv, b.col || null);
         const m = new THREE.Mesh(g, mat);
         m.castShadow = castShadow;
         m.receiveShadow = receiveShadow;
@@ -379,6 +380,8 @@ export class CityStreamerV3 {
       addMesh('trim', this.mats.trim, detailGroup, true, true);
       addMesh('detailDark', this.mats.detailDark, detailGroup, true, true);
       addMesh('detailLight', this.mats.detailLight, detailGroup, true, true);
+      addMesh('balconyGlass', this.mats.balconyGlass, detailGroup, false, true);
+      addMesh('balconySiding', this.mats.balconySiding, detailGroup, true, true);
       addMesh('curb', this.mats.curb, detailGroup, false, true);
       addMesh('marking', this.mats.marking, detailGroup, false, true);
       addMesh('solidMarking', this.mats.solidMarking, detailGroup, false, true);

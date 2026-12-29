@@ -99,11 +99,61 @@ function insideHero(px, pz) {
     pz >= heroInner.minZ && pz <= heroInner.maxZ;
 }
 
-function makeBucket() {
-  return { pos: [], norm: [], uv: [] };
+// Authentic Krasnodar Cheryomushki per-building color tint palettes (multiplied over 1024px PBR facade maps!)
+const STYLE_PALETTES = {
+  khrushchev: [
+    [0.98, 0.94, 0.86], // white-cream silicate brick
+    [0.90, 0.68, 0.56], // Krasnodar warm red clay brick
+    [0.95, 0.86, 0.72], // sunny ochre plaster renovation
+    [0.85, 0.90, 0.84], // pale sage-mint Krasnodar paint
+    [0.92, 0.76, 0.64], // soft terracotta brick
+  ],
+  panel: [
+    [0.94, 0.95, 0.96], // Soviet light precast concrete
+    [0.95, 0.90, 0.82], // warm beige mosaic tile panel
+    [0.94, 0.83, 0.75], // dusty apricot Cheryomushki panel
+    [0.86, 0.91, 0.95], // pale sky-grey panel
+  ],
+  modern: [
+    [0.98, 0.98, 0.99], // pearl-white ventilated facade
+    [0.96, 0.90, 0.82], // warm sandstone ЖК
+    [0.87, 0.91, 0.95], // cool graphite-silver ЖК
+    [0.94, 0.81, 0.73], // terracotta-accented modern tower
+  ],
+  stalinist: [
+    [0.98, 0.92, 0.82], // imperial cream stucco
+    [0.94, 0.84, 0.72], // warm sand limestone
+    [0.92, 0.80, 0.72], // soft rose-ochre
+  ],
+  historic: [
+    [0.92, 0.64, 0.54], // Ekaterinodar red brick
+    [0.96, 0.88, 0.74], // classical yellow stucco
+    [0.86, 0.90, 0.84], // heritage sage stucco
+  ],
+  private: [
+    [0.98, 0.90, 0.80], // warm Kuban peach stucco
+    [0.98, 0.96, 0.88], // sunlit cream cottage
+    [0.91, 0.70, 0.58], // red brick Kuban house
+    [0.88, 0.93, 0.86], // pale sage cottage
+  ],
+  mall:    [[0.96, 0.98, 1.00]],
+  utility: [[0.92, 0.92, 0.90]],
+};
+
+// Realistic Russian apartment balcony siding variation (white PVC, cream, pale grey, sage, terracotta)
+const BALCONY_COLORS = [
+  [0.95, 0.94, 0.91],
+  [0.88, 0.84, 0.76],
+  [0.78, 0.82, 0.86],
+  [0.80, 0.86, 0.78],
+  [0.86, 0.74, 0.66],
+];
+
+function makeBucket(withCol = false) {
+  return withCol ? { pos: [], norm: [], uv: [], col: [] } : { pos: [], norm: [], uv: [] };
 }
 
-function pushQuad(b, ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz, nx, ny, nz, u0, v0, u1, v1) {
+function pushQuad(b, ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz, nx, ny, nz, u0, v0, u1, v1, cBot = null, cTop = null) {
   b.pos.push(
     ax, ay, az,  bx, by, bz,  cx, cy, cz,
     ax, ay, az,  cx, cy, cz,  dx, dy, dz
@@ -116,6 +166,14 @@ function pushQuad(b, ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz, nx, ny, nz,
     u0, v0,  u1, v0,  u1, v1,
     u0, v0,  u1, v1,  u0, v1
   );
+  if (b.col) {
+    const cb = cBot || [1, 1, 1];
+    const ct = cTop || cb;
+    b.col.push(
+      cb[0], cb[1], cb[2],  cb[0], cb[1], cb[2],  ct[0], ct[1], ct[2],
+      cb[0], cb[1], cb[2],  ct[0], ct[1], ct[2],  ct[0], ct[1], ct[2]
+    );
+  }
 }
 
 function pushTri(b, ax, ay, az, bx, by, bz, cx, cy, cz, nx, ny, nz, u0, v0, u1, v1, u2, v2) {
@@ -124,17 +182,17 @@ function pushTri(b, ax, ay, az, bx, by, bz, cx, cy, cz, nx, ny, nz, u0, v0, u1, 
   b.uv.push(u0, v0, u1, v1, u2, v2);
 }
 
-function pushBox(b, cx, cy, cz, tx, tz, nx, nz, w, h, d) {
+function pushBox(b, cx, cy, cz, tx, tz, nx, nz, w, h, d, rgb = null) {
   const hw = w * 0.5, hh = h * 0.5, hd = d * 0.5;
   const pt = (u, v, n) => [cx + tx * u + nx * n, cy + v, cz + tz * u + nz * n];
   const fbl = pt(-hw, -hh, hd), fbr = pt(hw, -hh, hd), ftr = pt(hw, hh, hd), ftl = pt(-hw, hh, hd);
   const bbl = pt(-hw, -hh, -hd), bbr = pt(hw, -hh, -hd), btr = pt(hw, hh, -hd), btl = pt(-hw, hh, -hd);
-  pushQuad(b, ...fbl, ...fbr, ...ftr, ...ftl, nx, 0, nz, 0, 0, 1, 1);
-  pushQuad(b, ...bbr, ...bbl, ...btl, ...btr, -nx, 0, -nz, 0, 0, 1, 1);
-  pushQuad(b, ...ftl, ...ftr, ...btr, ...btl, 0, 1, 0, 0, 0, 1, 1);
-  pushQuad(b, ...bbl, ...bbr, ...fbr, ...fbl, 0, -1, 0, 0, 0, 1, 1);
-  pushQuad(b, ...fbr, ...bbr, ...btr, ...ftr, tx, 0, tz, 0, 0, 1, 1);
-  pushQuad(b, ...bbl, ...fbl, ...ftl, ...btl, -tx, 0, -tz, 0, 0, 1, 1);
+  pushQuad(b, ...fbl, ...fbr, ...ftr, ...ftl, nx, 0, nz, 0, 0, 1, 1, rgb, rgb);
+  pushQuad(b, ...bbr, ...bbl, ...btl, ...btr, -nx, 0, -nz, 0, 0, 1, 1, rgb, rgb);
+  pushQuad(b, ...ftl, ...ftr, ...btr, ...btl, 0, 1, 0, 0, 0, 1, 1, rgb, rgb);
+  pushQuad(b, ...bbl, ...bbr, ...fbr, ...fbl, 0, -1, 0, 0, 0, 1, 1, rgb, rgb);
+  pushQuad(b, ...fbr, ...bbr, ...btr, ...ftr, tx, 0, tz, 0, 0, 1, 1, rgb, rgb);
+  pushQuad(b, ...bbl, ...fbl, ...ftl, ...btl, -tx, 0, -tz, 0, 0, 1, 1, rgb, rgb);
 }
 
 /** Fast ear-clipping triangulation for simple 2D polygons (x, z) -> index triples */
@@ -409,6 +467,8 @@ function buildTileGeometry(tile) {
     plinth: makeBucket(),
     detailDark: makeBucket(),
     detailLight: makeBucket(),
+    balconyGlass: makeBucket(),
+    balconySiding: makeBucket(true),
     roadMajor: makeBucket(),
     roadMinor: makeBucket(),
     walk: makeBucket(),
@@ -420,7 +480,7 @@ function buildTileGeometry(tile) {
     parking: makeBucket(),
     water: makeBucket(),
   };
-  for (const s of Object.keys(STYLE_UV_SCALE)) buckets[`w_${s}`] = makeBucket();
+  for (const s of Object.keys(STYLE_UV_SCALE)) buckets[`w_${s}`] = makeBucket(true);
 
   // Exact polygonal collider buffer: [minX, maxX, minZ, maxZ, count, x0, z0, x1, z1, ...]
   const polyColliders = [];
@@ -456,8 +516,18 @@ function buildTileGeometry(tile) {
     const botY = baseY - 1.8;
     const topY = baseY + bld.h;
     const fullH = topY - botY;
-    const isPitched = bld.r === 1 && ring.length <= 12 && (maxX - minX) < 28 && (maxZ - minZ) < 28;
     const spanX = maxX - minX, spanZ = maxZ - minZ;
+    const minSpan = Math.min(spanX, spanZ);
+    // Authentic Cheryomushki 5-story brick Khrushchevkas also have 4-slope pitched roofs!
+    const isKhrushPitched = style === 'khrushchev' && bld.h >= 10.5 && bld.h <= 17.8 && ring.length <= 10 && minSpan <= 18.5;
+    const isPitched = isKhrushPitched || (bld.r === 1 && ring.length <= 12 && spanX < 28 && spanZ < 28);
+
+    // Deterministic per-building Krasnodar color tint + subtle vertical ground AO gradient
+    const pal = STYLE_PALETTES[style] || STYLE_PALETTES.khrushchev;
+    const bHash = Math.abs(((tile.ix || 0) * 73856093) ^ ((tile.iz || 0) * 19349663) ^ (bIdx * 83492791));
+    const tint = pal[bHash % pal.length];
+    const cBot = [tint[0] * 0.80, tint[1] * 0.80, tint[2] * 0.80];
+    const cTop = [tint[0], tint[1], tint[2]];
 
     for (let i = 0; i < ring.length; i++) {
       const a = ring[i], c = ring[(i + 1) % ring.length];
@@ -478,7 +548,8 @@ function buildTileGeometry(tile) {
         c[0], topY, c[1],
         a[0], topY, a[1],
         nx, 0, nz,
-        0, 0, u1, v1
+        0, 0, u1, v1,
+        cBot, cTop
       );
 
       const mx = (a[0] + c[0]) * 0.5;
@@ -499,54 +570,102 @@ function buildTileGeometry(tile) {
         pushBox(buckets.trim, mx - nx * 0.14, topY + 0.34, mz - nz * 0.14, tx, tz, nx, nz, len + 0.28, 0.72, 0.36);
       }
 
-      // Cornice belts, 3D balconies with railings, entrance canopies & split-system AC units
+      // Vertical rainwater downspout pipe at residential building corners (водосточные трубы)
+      if (len >= 9.0 && bld.h >= 6.0 && style !== 'utility' && style !== 'mall') {
+        const px = a[0] + tx * 0.55 + nx * 0.14;
+        const pz = a[1] + tz * 0.55 + nz * 0.14;
+        pushBox(buckets.detailDark, px, baseY + bld.h * 0.5, pz, tx, tz, nx, nz, 0.13, bld.h, 0.13);
+      }
+
+      // Cornice belts, glazed/open 3D Russian balconies, stairwell shafts, entrance porches & AC units
       if (len >= 5.5 && style !== 'utility' && style !== 'private') {
         if (style === 'stalinist' || style === 'historic' || style === 'khrushchev') {
-          pushBox(buckets.trim, mx + nx * 0.14, topY + 0.08, mz + nz * 0.14, tx, tz, nx, nz, len + 0.45, 0.34, 0.56);
+          pushBox(buckets.trim, mx + nx * 0.16, topY + 0.08, mz + nz * 0.16, tx, tz, nx, nz, len + 0.45, 0.34, 0.58);
           if (bld.h >= 9.0) {
-            pushBox(buckets.trim, mx + nx * 0.10, baseY + 3.65, mz + nz * 0.10, tx, tz, nx, nz, len + 0.25, 0.24, 0.34);
+            pushBox(buckets.trim, mx + nx * 0.10, baseY + 3.55, mz + nz * 0.10, tx, tz, nx, nz, len + 0.25, 0.22, 0.34);
           }
         }
 
-        // Ground-floor 3D entrance canopies (козырьки) & dark recessed doors every ~18m
-        if (len >= 10.5 && bld.h >= 7.0 && (i % 2 === 0)) {
-          const doors = Math.min(3, Math.floor((len - 3.0) / 16.0) + 1);
+        // Ground-floor 3D entrance porches (подъезды) + steel intercom door + angled canopy + vertical stairwell glass shaft!
+        if (len >= 11.5 && bld.h >= 7.5 && (i % 2 === 0)) {
+          const doors = Math.min(3, Math.floor((len - 3.5) / 16.5) + 1);
           for (let d = 0; d < doors; d++) {
-            const along = ((d + 0.5) / doors - 0.5) * (len - 5.5);
+            const along = ((d + 0.5) / doors - 0.5) * (len - 6.0);
             const ex = mx + tx * along;
             const ez = mz + tz * along;
-            // Recessed dark door + concrete stoop + dark steel canopy visor
-            pushBox(buckets.detailDark, ex + nx * 0.06, baseY + 1.15, ez + nz * 0.06, tx, tz, nx, nz, 1.55, 2.25, 0.18);
-            pushBox(buckets.plinth, ex + nx * 0.55, baseY + 0.12, ez + nz * 0.55, tx, tz, nx, nz, 2.3, 0.26, 1.15);
-            pushBox(buckets.detailDark, ex + nx * 0.65, baseY + 2.48, ez + nz * 0.65, tx, tz, nx, nz, 2.45, 0.16, 1.35);
+            // Recessed dark steel intercom door + twin concrete steps + concrete porch canopy + twin support struts
+            pushBox(buckets.detailDark, ex + nx * 0.06, baseY + 1.12, ez + nz * 0.06, tx, tz, nx, nz, 1.48, 2.20, 0.18);
+            pushBox(buckets.plinth, ex + nx * 0.52, baseY + 0.14, ez + nz * 0.52, tx, tz, nx, nz, 2.45, 0.28, 1.18);
+            pushBox(buckets.trim, ex + nx * 0.68, baseY + 2.48, ez + nz * 0.68, tx, tz, nx, nz, 2.55, 0.16, 1.42);
+            for (const sgn of [-1, 1]) {
+              pushBox(buckets.detailDark, ex + tx * (sgn * 1.05) + nx * 1.18, baseY + 1.32, ez + tz * (sgn * 1.05) + nz * 1.18, tx, tz, nx, nz, 0.08, 2.22, 0.08);
+            }
+            // Vertical offset stairwell window shaft rising up residential Khrushchevka / Panel / Stalinist facades!
+            if (style === 'khrushchev' || style === 'panel' || style === 'stalinist') {
+              const stFloors = Math.min(8, Math.floor((bld.h - 3.4) / 3.0));
+              for (let sf = 0; sf < stFloors; sf++) {
+                const sy = baseY + 3.8 + sf * 3.0;
+                if (sy + 1.5 > topY - 0.4) break;
+                pushBox(buckets.trim, ex + nx * 0.08, sy, ez + nz * 0.08, tx, tz, nx, nz, 1.65, 2.05, 0.16);
+                pushBox(buckets.balconyGlass, ex + nx * 0.14, sy, ez + nz * 0.14, tx, tz, nx, nz, 1.36, 1.78, 0.08);
+              }
+            }
           }
         }
 
-        // 3D Balconies (concrete floor slab + dark steel railing + corner posts)
-        if ((style === 'stalinist' || style === 'panel' || style === 'modern' || style === 'khrushchev') && bld.h >= 9.0 && len >= 11.0) {
-          const floors = Math.min(5, Math.floor((bld.h - 4.4) / 3.4));
-          const cols = Math.min(4, Math.floor((len - 3.6) / 6.2));
+        // Authentic Russian Cheryomushki 3D Balconies (mix of PVC glazed loggias, colorful siding & slim open iron railings!)
+        if ((style === 'stalinist' || style === 'panel' || style === 'modern' || style === 'khrushchev') && bld.h >= 8.5 && len >= 10.5) {
+          const maxFloors = style === 'modern' ? 7 : 6;
+          const floors = Math.min(maxFloors, Math.floor((bld.h - 4.0) / 3.15));
+          const cols = Math.min(5, Math.floor((len - 3.4) / 5.6));
           for (let f = 0; f < floors; f++) {
-            const fy = baseY + 4.2 + f * 3.35;
-            if (fy + 1.4 > topY) break;
+            const fy = baseY + 3.9 + f * 3.15;
+            if (fy + 2.4 > topY + 0.2) break;
             for (let k = 0; k < cols; k++) {
-              const along = ((k + 0.5) / cols - 0.5) * (len - 4.2);
+              const along = ((k + 0.5) / cols - 0.5) * (len - 4.0);
               const bx = mx + tx * along;
               const bz = mz + tz * along;
+              const aptHash = (bHash + f * 31 + k * 17 + i * 7) >>> 0;
+              const bCol = BALCONY_COLORS[aptHash % BALCONY_COLORS.length];
+
               // Concrete balcony floor slab
-              pushBox(buckets.trim, bx + nx * 0.56, fy, bz + nz * 0.56, tx, tz, nx, nz, 3.0, 0.18, 1.12);
-              // Front & side railing parapet / steel balustrade
-              if (style === 'panel' || style === 'modern') {
-                pushBox(buckets.trim, bx + nx * 1.04, fy + 0.52, bz + nz * 1.04, tx, tz, nx, nz, 2.96, 0.88, 0.12);
-                pushBox(buckets.detailDark, bx + nx * 1.04, fy + 0.98, bz + nz * 1.04, tx, tz, nx, nz, 3.04, 0.08, 0.16);
+              pushBox(buckets.trim, bx + nx * 0.58, fy, bz + nz * 0.58, tx, tz, nx, nz, 3.05, 0.16, 1.16);
+
+              if (style === 'modern') {
+                // Modern Krasnodar ЖК: full glazed panoramic loggia bay with crisp white/cream parapet & mullions
+                pushBox(buckets.balconySiding, bx + nx * 1.06, fy + 0.50, bz + nz * 1.06, tx, tz, nx, nz, 3.02, 0.92, 0.12, bCol);
+                pushBox(buckets.balconyGlass, bx + nx * 1.02, fy + 1.66, bz + nz * 1.02, tx, tz, nx, nz, 2.96, 1.42, 0.08);
+                pushBox(buckets.trim, bx + nx * 0.58, fy + 2.42, bz + nz * 0.58, tx, tz, nx, nz, 3.08, 0.14, 1.16);
+                for (const sgn of [-1, 1]) {
+                  pushBox(buckets.trim, bx + tx * (sgn * 1.48) + nx * 0.58, fy + 1.22, bz + tz * (sgn * 1.48) + nz * 0.58, tx, tz, nx, nz, 0.12, 2.38, 1.12);
+                }
+              } else if ((aptHash % 10) < 6) {
+                // 60% Glazed Russian PVC loggia (corrugated siding screen + 3-pane reflective white PVC glass enclosure!)
+                pushBox(buckets.balconySiding, bx + nx * 1.06, fy + 0.52, bz + nz * 1.06, tx, tz, nx, nz, 3.0, 0.96, 0.10, bCol);
+                pushBox(buckets.balconyGlass, bx + nx * 1.03, fy + 1.62, bz + nz * 1.03, tx, tz, nx, nz, 2.94, 1.26, 0.08);
+                // Side panels (siding lower + glass upper) + small pitched white PVC roof cap
+                for (const sgn of [-1, 1]) {
+                  pushBox(buckets.balconySiding, bx + tx * (sgn * 1.46) + nx * 0.58, fy + 0.52, bz + tz * (sgn * 1.46) + nz * 0.58, tx, tz, nx, nz, 0.08, 0.96, 1.08, bCol);
+                  pushBox(buckets.balconyGlass, bx + tx * (sgn * 1.46) + nx * 0.58, fy + 1.62, bz + tz * (sgn * 1.46) + nz * 0.58, tx, tz, nx, nz, 0.08, 1.24, 1.06);
+                }
+                pushBox(buckets.detailLight, bx + nx * 0.62, fy + 2.32, bz + nz * 0.62, tx, tz, nx, nz, 3.12, 0.10, 1.26);
               } else {
-                // Dark wrought-iron rail + top handrail
-                pushBox(buckets.detailDark, bx + nx * 1.05, fy + 0.92, bz + nz * 1.05, tx, tz, nx, nz, 3.0, 0.09, 0.10);
-                pushBox(buckets.detailDark, bx + nx * 1.05, fy + 0.46, bz + nz * 1.05, tx, tz, nx, nz, 2.92, 0.64, 0.06);
-              }
-              // Side end panels
-              for (const sgn of [-1, 1]) {
-                pushBox(buckets.detailDark, bx + tx * (sgn * 1.46) + nx * 0.56, fy + 0.48, bz + tz * (sgn * 1.46) + nz * 0.56, tx, tz, nx, nz, 0.08, 0.88, 1.08);
+                // 40% Open classic Krasnodar balcony with slim wrought-iron handrails & vertical balusters (NOT a thick black slab!)
+                pushBox(buckets.detailDark, bx + nx * 1.06, fy + 0.96, bz + nz * 1.06, tx, tz, nx, nz, 3.02, 0.06, 0.07);
+                pushBox(buckets.detailDark, bx + nx * 1.06, fy + 0.16, bz + nz * 1.06, tx, tz, nx, nz, 3.00, 0.05, 0.05);
+                // Slim vertical wrought-iron pickets
+                for (let p = -1.35; p <= 1.36; p += 0.54) {
+                  pushBox(buckets.detailDark, bx + tx * p + nx * 1.06, fy + 0.56, bz + tz * p + nz * 1.06, tx, tz, nx, nz, 0.045, 0.80, 0.045);
+                }
+                // Side open rail bars
+                for (const sgn of [-1, 1]) {
+                  pushBox(buckets.detailDark, bx + tx * (sgn * 1.47) + nx * 0.58, fy + 0.96, bz + tz * (sgn * 1.47) + nz * 0.58, tx, tz, nx, nz, 0.05, 0.06, 1.08);
+                  pushBox(buckets.detailDark, bx + tx * (sgn * 1.47) + nx * 0.58, fy + 0.56, bz + tz * (sgn * 1.47) + nz * 0.58, tx, tz, nx, nz, 0.045, 0.80, 0.045);
+                }
+                // Optional decorative balcony flowerbox on open railing!
+                if ((aptHash % 3) === 0) {
+                  pushBox(buckets.balconySiding, bx + nx * 1.12, fy + 0.90, bz + nz * 1.12, tx, tz, nx, nz, 1.05, 0.20, 0.22, [0.36, 0.62, 0.30]);
+                }
               }
             }
           }
@@ -866,8 +985,14 @@ function buildTileGeometry(tile) {
     const pos = new Float32Array(b.pos);
     const norm = new Float32Array(b.norm);
     const uv = new Float32Array(b.uv);
-    geomOut[key] = { pos, norm, uv };
+    const out = { pos, norm, uv };
     transfer.push(pos.buffer, norm.buffer, uv.buffer);
+    if (b.col && b.col.length) {
+      const col = new Float32Array(b.col);
+      out.col = col;
+      transfer.push(col.buffer);
+    }
+    geomOut[key] = out;
   }
 
   // Unified clearance helpers so ZERO trees, lamps, benches, bus stops or traffic lights EVER stand on roads or tramways!
