@@ -52,9 +52,25 @@ function makeShowcaseTexture() {
     ectx.fillRect(ix, iy, iw, ih);
   }
 
-  // Entrance glass door bay on left side
+  // Hanging warm café pendant lamps across upper window
+  for (let i = 0; i < 3; i++) {
+    const px = 86 + i * 62;
+    ctx.strokeStyle = 'rgba(30,24,20,0.65)';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(px, 0); ctx.lineTo(px, 24); ctx.stroke();
+    ctx.fillStyle = '#24201c';
+    ctx.beginPath(); ctx.arc(px, 26, 9, Math.PI, 0); ctx.fill();
+    ctx.fillStyle = '#fff5d6';
+    ctx.beginPath(); ctx.arc(px, 28, 4, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // Entrance glass door bay on left side with chrome pull handle & bottom kickplate
   ctx.fillStyle = 'rgba(24, 34, 48, 0.36)';
   ctx.fillRect(8, 16, 46, h - 16);
+  ctx.fillStyle = 'rgba(22, 26, 32, 0.72)';
+  ctx.fillRect(8, h - 18, 46, 18);
+  ctx.fillStyle = '#d4dce6';
+  ctx.fillRect(46, 56, 4, 24);
   ctx.strokeStyle = '#1e242c';
   ctx.lineWidth = 4;
   ctx.strokeRect(8, 16, 46, h - 16);
@@ -188,8 +204,20 @@ export function buildTileStorefronts(storefronts, signAtlas, sfMats) {
     const gtl = [ox - tx * gw * 0.5 + nx * 0.12, oy + 2.52, oz - tz * gw * 0.5 + nz * 0.12];
     pushQuad(glass, ...gbl, ...gbr, ...gtr, ...gtl, nx, 0, nz, 0, 1, 1, 0);
 
-    // 3. Branded sloping awning (маркиза)
+    // 3. Branded sloping awning (маркиза) + warm underside LED accent strip
     pushLocalBox(awnings, ox, oy, oz, tx, tz, nx, nz, 0, 2.74, 0.52, w + 0.16, 0.22, 0.88, rgb);
+    pushLocalBox(awnings, ox, oy, oz, tx, tz, nx, nz, 0, 2.61, 0.62, w - 0.18, 0.05, 0.10, [1.0, 0.92, 0.74]);
+
+    // 3b. Projecting perpendicular 3D blade sign (консольная вывеска) on right fascia edge!
+    const bladeX = w * 0.5 - 0.12;
+    pushLocalBox(frames, ox, oy, oz, tx, tz, nx, nz, bladeX, 3.22, 0.28, 0.06, 0.06, 0.36);
+    pushLocalBox(frames, ox, oy, oz, tx, tz, nx, nz, bladeX, 3.62, 0.28, 0.06, 0.06, 0.36);
+    pushLocalBox(frames, ox, oy, oz, tx, tz, nx, nz, bladeX, 3.42, 0.72, 0.12, 0.64, 0.64);
+    pushLocalBox(awnings, ox, oy, oz, tx, tz, nx, nz, bladeX, 3.42, 0.72, 0.15, 0.54, 0.54, [
+      Math.min(1, rgb[0] * 1.25 + 0.12),
+      Math.min(1, rgb[1] * 1.25 + 0.12),
+      Math.min(1, rgb[2] * 1.25 + 0.12),
+    ]);
 
     // 4. Backlit signboard box + atlas-mapped Russian typography face
     const signW = Math.min(w * 0.90, 6.2);

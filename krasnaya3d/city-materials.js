@@ -511,20 +511,20 @@ export function createCityMaterials(wallPBR, asphPBR, pavePBR) {
   const roadMajor = new THREE.MeshStandardMaterial({
     map: asphPBR?.map || null,
     normalMap: asphPBR?.normalMap || null,
-    normalScale: new THREE.Vector2(1.25, 1.25),
+    normalScale: new THREE.Vector2(1.35, 1.35),
     roughnessMap: asphPBR?.roughnessMap || null,
-    roughness: 0.74,
+    roughness: 0.78,
     metalness: 0.04,
     envMapIntensity: 0.24,
-    color: 0x2c323c,
+    color: 0x3b424d,
   });
   const roadMinor = new THREE.MeshStandardMaterial({
     map: asphPBR?.map || null,
     normalMap: asphPBR?.normalMap || null,
-    normalScale: new THREE.Vector2(0.85, 0.85),
-    roughness: 0.76,
-    metalness: 0.05,
-    color: 0x4b515a,
+    normalScale: new THREE.Vector2(0.95, 0.95),
+    roughness: 0.80,
+    metalness: 0.04,
+    color: 0x525963,
   });
   const walk = new THREE.MeshStandardMaterial({
     map: pavePBR?.map || null,
@@ -535,11 +535,15 @@ export function createCityMaterials(wallPBR, asphPBR, pavePBR) {
     color: 0x948e84,
   });
   const curb = new THREE.MeshStandardMaterial({
-    color: 0x86827a, normalMap: wallPBR?.normalMap || null, normalScale: new THREE.Vector2(0.4, 0.4),
+    color: 0x8c8880, normalMap: wallPBR?.normalMap || null, normalScale: new THREE.Vector2(0.4, 0.4),
     roughness: 0.74, metalness: 0.05,
   });
   const marking = new THREE.MeshStandardMaterial({
-    map: makeRoadMarkingTex(), alphaTest: 0.15, transparent: true, opacity: 0.88, roughness: 0.42,
+    map: makeRoadMarkingTex(), alphaTest: 0.15, transparent: true, opacity: 0.90, roughness: 0.42,
+    polygonOffset: true, polygonOffsetFactor: -1,
+  });
+  const solidMarking = new THREE.MeshStandardMaterial({
+    color: 0xeaf0f6, roughness: 0.44, metalness: 0.04,
     polygonOffset: true, polygonOffsetFactor: -1,
   });
   const crosswalk = new THREE.MeshStandardMaterial({
@@ -660,6 +664,7 @@ export function createCityMaterials(wallPBR, asphPBR, pavePBR) {
     walk,
     curb,
     marking,
+    solidMarking,
     crosswalk,
     grass,
     parking,

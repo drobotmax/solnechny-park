@@ -69,16 +69,22 @@ function buildTreeTemplateGeos() {
   return { trunk: trunkGeo, crown: crownGeo };
 }
 
+/** Sleek tapered Krasnodar cobra-head LED streetlight (pedestal base, mast, angled cantilever arm, luminaire head) */
 function buildLampTemplateGeos() {
-  const pole = new THREE.CylinderGeometry(0.06, 0.11, 7.0, 6);
-  pole.translate(0, 3.5, 0);
-  const arm = new THREE.BoxGeometry(0.09, 0.09, 1.35);
-  arm.translate(0, 6.82, 0.62);
-  const housing = new THREE.BoxGeometry(0.28, 0.12, 0.52);
-  housing.translate(0, 6.76, 1.24);
-  const poleFull = mergeGeometries([pole, arm, housing], false);
-  const bulb = new THREE.SphereGeometry(0.18, 7, 6);
-  bulb.translate(0, 6.66, 1.24);
+  const base = new THREE.CylinderGeometry(0.14, 0.21, 0.85, 8);
+  base.translate(0, 0.425, 0);
+  const collar = new THREE.CylinderGeometry(0.10, 0.14, 0.24, 8);
+  collar.translate(0, 0.96, 0);
+  const pole = new THREE.CylinderGeometry(0.065, 0.105, 6.25, 7);
+  pole.translate(0, 3.98, 0);
+  const arm = new THREE.CylinderGeometry(0.042, 0.055, 1.55, 6);
+  arm.rotateX(Math.PI * 0.42);
+  arm.translate(0, 7.05, 0.72);
+  const housing = new THREE.BoxGeometry(0.32, 0.11, 0.62);
+  housing.translate(0, 7.22, 1.44);
+  const poleFull = mergeGeometries([base, collar, pole, arm, housing], false);
+  const bulb = new THREE.BoxGeometry(0.24, 0.06, 0.46);
+  bulb.translate(0, 7.15, 1.44);
   return { pole: poleFull, bulb };
 }
 
@@ -238,7 +244,7 @@ export class CityStreamerV3 {
     } : null;
 
     for (let i = 0; i < this.workerCount; i++) {
-      const w = new Worker('./city-worker.js?v=8', { type: 'module', credentials: 'same-origin' });
+      const w = new Worker('./city-worker.js?v=9', { type: 'module', credentials: 'same-origin' });
       w.onmessage = ev => this._onWorkerMessage(ev.data);
       w.onerror = err => console.error('CityWorker error:', err);
       w.postMessage({ type: 'init', elevation: elevPayload, heroInner: KRASNAYA_HERO_INNER, tramRoutes });
@@ -375,6 +381,7 @@ export class CityStreamerV3 {
       addMesh('detailLight', this.mats.detailLight, detailGroup, true, true);
       addMesh('curb', this.mats.curb, detailGroup, false, true);
       addMesh('marking', this.mats.marking, detailGroup, false, true);
+      addMesh('solidMarking', this.mats.solidMarking, detailGroup, false, true);
       addMesh('crosswalk', this.mats.crosswalk, detailGroup, false, true);
 
       const isSafeLocal = (lx, lz) => {
@@ -397,28 +404,33 @@ export class CityStreamerV3 {
           leafInst.castShadow = true;
           leafInst.receiveShadow = true;
           const dummy = new THREE.Object3D();
+          const treeTint = new THREE.Color();
+          const TREE_TINTS = [0xffffff, 0xe8f6d4, 0xd8ecc8, 0xf2f0c8, 0xcce4bc];
           for (let i = 0; i < validTrees.length; i++) {
             const [tx, ty, tz, rawSc] = validTrees[i];
             const sc = rawSc * 1.08;
             dummy.position.set(tx, ty - 0.1, tz);
             dummy.rotation.set(0, (i * 2.399) % (Math.PI * 2), 0);
-            dummy.scale.set(sc, sc * (0.90 + (i % 3) * 0.08), sc);
+            dummy.scale.set(sc, sc * (0.88 + (i % 4) * 0.08), sc);
             dummy.updateMatrix();
             trunkInst.setMatrixAt(i, dummy.matrix);
             leafInst.setMatrixAt(i, dummy.matrix);
+            treeTint.setHex(TREE_TINTS[i % TREE_TINTS.length]);
+            leafInst.setColorAt(i, treeTint);
           }
           trunkInst.instanceMatrix.needsUpdate = true;
           leafInst.instanceMatrix.needsUpdate = true;
+          if (leafInst.instanceColor) leafInst.instanceColor.needsUpdate = true;
           detailGroup.add(trunkInst);
           detailGroup.add(leafInst);
         }
       }
 
-      if (msg.lamps && msg.lamps.length >= 3) {
+      if (msg.lamps && msg.lamps.length >= 4) {
         const validLamps = [];
-        for (let i = 0; i < msg.lamps.length; i += 3) {
+        for (let i = 0; i < msg.lamps.length; i += 4) {
           if (isSafeLocal(msg.lamps[i], msg.lamps[i + 2])) {
-            validLamps.push([msg.lamps[i], msg.lamps[i + 1], msg.lamps[i + 2]]);
+            validLamps.push([msg.lamps[i], msg.lamps[i + 1], msg.lamps[i + 2], msg.lamps[i + 3]]);
           }
         }
         if (validLamps.length) {
@@ -427,9 +439,9 @@ export class CityStreamerV3 {
           poleInst.castShadow = true;
           const dummy = new THREE.Object3D();
           for (let i = 0; i < validLamps.length; i++) {
-            const [lx, ly, lz] = validLamps[i];
+            const [lx, ly, lz, yaw] = validLamps[i];
             dummy.position.set(lx, ly - 0.1, lz);
-            dummy.rotation.set(0, (i * 1.57) % (Math.PI * 2), 0);
+            dummy.rotation.set(0, yaw, 0);
             dummy.scale.set(1, 1, 1);
             dummy.updateMatrix();
             poleInst.setMatrixAt(i, dummy.matrix);
@@ -455,6 +467,8 @@ export class CityStreamerV3 {
             lamps: msg.lamps,
             benches: msg.benches,
             stops: msg.stops,
+            planters: msg.planters,
+            cwSigns: msg.cwSigns,
             signals: msg.signals,
             names: msg.names,
             isSafeWorld: isSafeLocal,

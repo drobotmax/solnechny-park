@@ -12,6 +12,24 @@ const STYLE_UV_SCALE = {
   utility:    [10.0, 6.5],
 };
 
+// Authentic Krasnodar street-level retail catalog for major avenues where OSM lacks shop nodes
+const AVENUE_SHOPS = [
+  { n: 'КОФЕЙНЯ',        sub: 'СВЕЖАЯ ОБЖАРКА · 07–22', cat: 'coffee',            rgb: [94, 58, 38] },
+  { n: 'АПТЕКА 24',      sub: 'КРУГЛОСУТОЧНО',          cat: 'pharmacy',          rgb: [28, 132, 72] },
+  { n: 'ХЛЕБНИЦА',       sub: 'ПЕКАРНЯ · ВЫПЕЧКА',      cat: 'bakery',            rgb: [168, 102, 42] },
+  { n: 'МАГНИТ',         sub: 'У ДОМА · ПРОДУКТЫ',      cat: 'brand_magnit',      rgb: [188, 36, 44] },
+  { n: 'ПЯТЁРОЧКА',      sub: 'СВЕЖИЕ ПРОДУКТЫ',        cat: 'brand_pyaterochka', rgb: [196, 42, 42] },
+  { n: 'OZON',           sub: 'ПУНКТ ВЫДАЧИ',           cat: 'brand_ozon',        rgb: [24, 92, 212] },
+  { n: 'WILDBERRIES',    sub: 'ПУНКТ ВЫДАЧИ',           cat: 'brand_wb',          rgb: [138, 42, 142] },
+  { n: 'ТАБРИС',         sub: 'СУПЕРМАРКЕТ',            cat: 'brand_tabris',      rgb: [28, 92, 66] },
+  { n: 'СБЕРБАНК',       sub: 'ОТДЕЛЕНИЕ · 24/7',       cat: 'brand_sber',        rgb: [32, 146, 72] },
+  { n: 'ЦВЕТЫ 24',       sub: 'БУКЕТЫ · ДОСТАВКА',      cat: 'shop',              rgb: [164, 54, 96] },
+  { n: 'БАРБЕРШОП',      sub: 'МУЖСКИЕ СТРИЖКИ',        cat: 'shop',              rgb: [44, 52, 68] },
+  { n: 'ОПТИКА',         sub: 'ОЧКИ · ЛИНЗЫ',           cat: 'shop',              rgb: [38, 98, 136] },
+  { n: 'ПЕКАРНЯ',        sub: 'ГОРЯЧИЙ ХЛЕБ · КОФЕ',    cat: 'bakery',            rgb: [148, 86, 40] },
+  { n: 'КАФЕ',           sub: 'ЗАВТРАКИ · ОБЕДЫ',       cat: 'cafe',              rgb: [122, 62, 48] },
+];
+
 let elev = null;
 let heroInner = null;
 let tramSegs = []; // flat [ax, az, bx, bz, ...] in park coordinates
@@ -283,6 +301,23 @@ function buildRaisedCurbsTerrain(bucket, pts, roadW, cx, cz, skipCurbFn) {
   }
 }
 
+/** Stamp a solid white stop-line bar across roadway ahead of a crosswalk */
+function pushStopLineQuad(bucket, x, z, tx, tz, roadW, cx, cz) {
+  const nx = -tz, nz = tx;
+  const hw = Math.min(11.6, roadW * 0.45);
+  const hl = 0.28;
+  const ax = x - nx * hw - tx * hl, az = z - nz * hw - tz * hl;
+  const bx = x + nx * hw - tx * hl, bz = z + nz * hw - tz * hl;
+  const cx2 = x + nx * hw + tx * hl, cz2 = z + nz * hw + tz * hl;
+  const dx = x - nx * hw + tx * hl, dz = z - nz * hw + tz * hl;
+  const yOff = 0.130;
+  const ya = heightPark(cx + ax, cz + az) + yOff;
+  const yb = heightPark(cx + bx, cz + bz) + yOff;
+  const yc = heightPark(cx + cx2, cz + cz2) + yOff;
+  const yd = heightPark(cx + dx, cz + dz) + yOff;
+  pushQuad(bucket, ax, ya, az, bx, yb, bz, cx2, yc, cz2, dx, yd, dz, 0, 1, 0, 0, 0, 1, 1);
+}
+
 /** Stamp a zebra crosswalk quad aligned to road heading */
 function pushCrosswalkQuad(bucket, x, z, tx, tz, roadW, cx, cz) {
   const nx = -tz, nz = tx;
@@ -346,6 +381,7 @@ function buildTileGeometry(tile) {
     walk: makeBucket(),
     curb: makeBucket(),
     marking: makeBucket(),
+    solidMarking: makeBucket(),
     crosswalk: makeBucket(),
     grass: makeBucket(),
     parking: makeBucket(),
@@ -355,6 +391,8 @@ function buildTileGeometry(tile) {
 
   // Exact polygonal collider buffer: [minX, maxX, minZ, maxZ, count, x0, z0, x1, z1, ...]
   const polyColliders = [];
+  // Candidate multi-story ground-floor wall segments for automatic avenue storefronts
+  const facadeWalls = [];
 
   // 1. Buildings (8 styles + plinths + parapets + rooftop HVAC/elevator rooms + 3D balconies + canopies + AC units + yard fences)
   let bIdx = 0;
@@ -416,6 +454,11 @@ function buildTileGeometry(tile) {
       // Granite ground plinth around multi-story facades
       if (len >= 3.2 && bld.h >= 5.2 && style !== 'utility') {
         pushBox(buckets.plinth, mx + nx * 0.08, baseY + 0.48, mz + nz * 0.08, tx, tz, nx, nz, len + 0.22, 1.05, 0.22);
+      }
+
+      // Record street-frontable multi-story facade walls for avenue retail synthesis
+      if (len >= 7.8 && bld.h >= 6.4 && style !== 'utility' && style !== 'private') {
+        facadeWalls.push({ ax: a[0], az: a[1], tx, tz, nx, nz, len, baseY, style, bIdx });
       }
 
       // Roofline parapet rim on flat-roofed buildings (gives real silhouette depth!)
@@ -551,10 +594,15 @@ function buildTileGeometry(tile) {
           c[0] * 0.1, c[1] * 0.1
         );
       }
-      // Rooftop elevator penthouse & HVAC vents on multi-story flat roofs
+      // Rooftop elevator penthouse, HVAC units & comms antenna mast on multi-story flat roofs
       if (bld.h >= 9.0 && Math.min(spanX, spanZ) >= 9.5) {
         pushBox(buckets.detailLight, bcx, topY + 1.15, bcz, 1, 0, 0, 1, 3.6, 2.3, 3.0);
         pushBox(buckets.detailDark, bcx + 3.2, topY + 0.55, bcz - 1.8, 1, 0, 0, 1, 1.6, 1.1, 1.4);
+        if (bld.h >= 16.0 && (bIdx % 2 === 0)) {
+          // Slender rooftop telecom mast + crossbar
+          pushBox(buckets.detailDark, bcx - 1.6, topY + 3.1, bcz + 1.2, 1, 0, 0, 1, 0.14, 4.4, 0.14);
+          pushBox(buckets.detailLight, bcx - 1.6, topY + 4.4, bcz + 1.2, 1, 0, 0, 1, 1.4, 0.12, 0.12);
+        }
       }
     }
     bIdx++;
@@ -630,6 +678,11 @@ function buildTileGeometry(tile) {
           buildRibbonTerrain(buckets.marking, offsetPolyline(pts,  3.4), 0.13, cx, cz, 0.118, 0.14, false);
         } else {
           buildRibbonTerrain(buckets.marking, pts, 0.16, cx, cz, 0.118, 0.15, false);
+        }
+        // Crisp solid white road-edge striping (1.2) on wide boulevards
+        if (w >= 9.0) {
+          buildRibbonTerrain(buckets.solidMarking, offsetPolyline(pts, -(w * 0.5 - 0.30)), 0.14, cx, cz, 0.116, 0.15, false);
+          buildRibbonTerrain(buckets.solidMarking, offsetPolyline(pts,  (w * 0.5 - 0.30)), 0.14, cx, cz, 0.116, 0.15, false);
         }
       }
       majorSegs.push({ pts, w });
@@ -725,6 +778,7 @@ function buildTileGeometry(tile) {
       }
     }
   }
+  const cwCandidates = []; // [{ x, z, tx, tz, w }]
   for (let j = 0; j < Math.min(8, rawJns.length); j++) {
     const [jx, , jz] = rawJns[j];
     let bestD = 1e9, bestTx = 1, bestTz = 0, bestW = 9.0;
@@ -740,8 +794,15 @@ function buildTileGeometry(tile) {
       }
     }
     if (bestD < 45) {
-      pushCrosswalkQuad(buckets.crosswalk, jx + bestTx * 6.5, jz + bestTz * 6.5, bestTx, bestTz, bestW, cx, cz);
-      pushCrosswalkQuad(buckets.crosswalk, jx - bestTx * 6.5, jz - bestTz * 6.5, bestTx, bestTz, bestW, cx, cz);
+      const c1x = jx + bestTx * 6.5, c1z = jz + bestTz * 6.5;
+      const c2x = jx - bestTx * 6.5, c2z = jz - bestTz * 6.5;
+      pushCrosswalkQuad(buckets.crosswalk, c1x, c1z, bestTx, bestTz, bestW, cx, cz);
+      pushCrosswalkQuad(buckets.crosswalk, c2x, c2z, bestTx, bestTz, bestW, cx, cz);
+      // White stop-lines ahead of each zebra crosswalk
+      pushStopLineQuad(buckets.solidMarking, c1x + bestTx * 2.8, c1z + bestTz * 2.8, bestTx, bestTz, bestW, cx, cz);
+      pushStopLineQuad(buckets.solidMarking, c2x - bestTx * 2.8, c2z - bestTz * 2.8, bestTx, bestTz, bestW, cx, cz);
+      cwCandidates.push({ x: c1x, z: c1z, tx: bestTx, tz: bestTz, w: bestW });
+      cwCandidates.push({ x: c2x, z: c2z, tx: bestTx, tz: bestTz, w: bestW });
     }
   }
 
@@ -830,9 +891,10 @@ function buildTileGeometry(tile) {
     !insideHero(cx + x, cz + z) && !hitsAnyRoadOrTram(x, z, 2.0) && !hitsBuildingBox(x, z, 1.2)
   );
 
-  // B) Sidewalk street furniture (trees, benches, transit stops) placed along exact outer sidewalk vectors!
-  const benches = []; // [x, y, z, yaw]
-  const stops = [];   // [x, y, z, yaw]
+  // B) Sidewalk street furniture (trees, benches, transit stops, granite flower planters) along exact outer sidewalk vectors!
+  const benches = [];  // [x, y, z, yaw]
+  const stops = [];    // [x, y, z, yaw]
+  const planters = []; // [x, y, z, yaw]
 
   if (majorSegs.length) {
     let treeSeq = 0;
@@ -871,7 +933,17 @@ function buildTileGeometry(tile) {
                 benches.push([bx, heightPark(cx + bx, cz + bz), bz, faceYaw]);
               }
             }
-            // 3. Glass transit shelter (max 2 per tile, 3-point clearance check across full 4.4m width!)
+            // 3. Granite boulevard flower planters (even steps, strictly off road/building)
+            if (planters.length < 10 && (benchSeq % 2 === 0)) {
+              const fx = px + nx * (ms.w * 0.5 + 2.15) * side;
+              const fz = pz + nz * (ms.w * 0.5 + 2.15) * side;
+              if (Math.abs(fx) < 116 && Math.abs(fz) < 116 && !insideHero(cx + fx, cz + fz) &&
+                  !hitsAnyRoadOrTram(fx, fz, 1.75) && !hitsBuildingBox(fx, fz, 1.15) && !nearAnyJunction(fx, fz, 14)) {
+                const faceYaw = Math.atan2(-nx * side, -nz * side);
+                planters.push([fx, heightPark(cx + fx, cz + fz), fz, faceYaw]);
+              }
+            }
+            // 4. Glass transit shelter (max 2 per tile, 3-point clearance check across full 4.4m width!)
             if (stops.length < 2 && (benchSeq === 2 || benchSeq === 8)) {
               const sx = px + nx * (ms.w * 0.5 + 3.2) * side;
               const sz = pz + nz * (ms.w * 0.5 + 3.2) * side;
@@ -897,6 +969,23 @@ function buildTileGeometry(tile) {
     }
   }
 
+  // B2) Russian 5.19.1 pedestrian crosswalk signs flanking every zebra crosswalk on the outer curb!
+  const cwSigns = []; // [x, y, z, yaw]
+  for (const cw of cwCandidates) {
+    const rnx = -cw.tz, rnz = cw.tx;
+    for (const side of [-1, 1]) {
+      const sx = cw.x + rnx * (cw.w * 0.5 + 1.35) * side;
+      const sz = cw.z + rnz * (cw.w * 0.5 + 1.35) * side;
+      if (Math.abs(sx) < 118 && Math.abs(sz) < 118 && !insideHero(cx + sx, cz + sz) &&
+          !hitsAnyRoadOrTram(sx, sz, 0.85) && !hitsBuildingBox(sx, sz, 0.55) &&
+          !cwSigns.some(os => Math.hypot(os[0] - sx, os[2] - sz) < 4.5)) {
+        // Face approaching drivers along the avenue
+        const yaw = Math.atan2(cw.tx * side, cw.tz * side);
+        cwSigns.push([sx, heightPark(cx + sx, cz + sz), sz, yaw]);
+      }
+    }
+  }
+
   const treesArr = new Float32Array(rawTrees.length * 4);
   for (let i = 0; i < rawTrees.length; i++) {
     treesArr[i * 4]     = rawTrees[i][0];
@@ -906,15 +995,33 @@ function buildTileGeometry(tile) {
   }
   transfer.push(treesArr.buffer);
 
-  // C) Filter streetlamps so ZERO lampposts stand on asphalt or tram rails!
+  // C) Filter streetlamps & orient each luminaire arm directly out over the nearest roadway!
   const rawLamps = (tile.lm || []).filter(([x, , z]) =>
     !insideHero(cx + x, cz + z) && !hitsAnyRoadOrTram(x, z, 0.95) && !hitsBuildingBox(x, z, 0.6)
   );
-  const lampsArr = new Float32Array(rawLamps.length * 3);
+  const lampsArr = new Float32Array(rawLamps.length * 4);
   for (let i = 0; i < rawLamps.length; i++) {
-    lampsArr[i * 3]     = rawLamps[i][0];
-    lampsArr[i * 3 + 1] = rawLamps[i][1];
-    lampsArr[i * 3 + 2] = rawLamps[i][2];
+    const lx = rawLamps[i][0], ly = rawLamps[i][1], lz = rawLamps[i][2];
+    // Find closest point on nearest car road so the cobra-head arm reaches over the curb!
+    let bestD2 = 1e9, bestDx = 0, bestDz = 1;
+    for (let r = 0; r < allCarRoads.length; r++) {
+      const pts = allCarRoads[r].pts;
+      for (let k = 0; k < pts.length - 1; k++) {
+        const ax = pts[k][0], az = pts[k][1], bx = pts[k + 1][0], bz = pts[k + 1][1];
+        const dx = bx - ax, dz = bz - az;
+        const l2 = dx * dx + dz * dz;
+        let t = l2 > 1e-6 ? ((lx - ax) * dx + (lz - az) * dz) / l2 : 0;
+        if (t < 0) t = 0; else if (t > 1) t = 1;
+        const rx = ax + t * dx - lx, rz = az + t * dz - lz;
+        const d2 = rx * rx + rz * rz;
+        if (d2 < bestD2) { bestD2 = d2; bestDx = rx; bestDz = rz; }
+      }
+    }
+    const yaw = bestD2 < 900 ? Math.atan2(bestDx, bestDz) : ((i * 1.57) % (Math.PI * 2));
+    lampsArr[i * 4]     = lx;
+    lampsArr[i * 4 + 1] = ly;
+    lampsArr[i * 4 + 2] = lz;
+    lampsArr[i * 4 + 3] = yaw;
   }
   transfer.push(lampsArr.buffer);
 
@@ -935,6 +1042,24 @@ function buildTileGeometry(tile) {
     stopsArr[i * 4 + 3] = stops[i][3];
   }
   transfer.push(stopsArr.buffer);
+
+  const plantersArr = new Float32Array(planters.length * 4);
+  for (let i = 0; i < planters.length; i++) {
+    plantersArr[i * 4]     = planters[i][0];
+    plantersArr[i * 4 + 1] = planters[i][1];
+    plantersArr[i * 4 + 2] = planters[i][2];
+    plantersArr[i * 4 + 3] = planters[i][3];
+  }
+  transfer.push(plantersArr.buffer);
+
+  const cwSignsArr = new Float32Array(cwSigns.length * 4);
+  for (let i = 0; i < cwSigns.length; i++) {
+    cwSignsArr[i * 4]     = cwSigns[i][0];
+    cwSignsArr[i * 4 + 1] = cwSigns[i][1];
+    cwSignsArr[i * 4 + 2] = cwSigns[i][2];
+    cwSignsArr[i * 4 + 3] = cwSigns[i][3];
+  }
+  transfer.push(cwSignsArr.buffer);
 
   // D) Validated traffic-light pole positions strictly on curb corners outside all crossing asphalt!
   const signals = []; // [x, y, z, yaw, axisPhase]
@@ -979,12 +1104,66 @@ function buildTileGeometry(tile) {
 
   const storefronts = (tile.sf || []).filter(sf => !insideHero(cx + sf.x, cz + sf.z));
 
+  // E) Synthesize realistic Krasnodar ground-floor retail storefronts along major avenues where OSM lacks shop nodes!
+  if (majorSegs.length && facadeWalls.length && storefronts.length < 18) {
+    let shopHash = Math.abs(((tile.ix || 0) * 73856093) ^ ((tile.iz || 0) * 19349663));
+    for (const fw of facadeWalls) {
+      if (storefronts.length >= 18) break;
+      const bays = Math.min(3, Math.floor((fw.len - 2.0) / 8.2));
+      for (let bi = 0; bi < bays && storefronts.length < 18; bi++) {
+        const along = ((bi + 0.5) / bays) * fw.len;
+        const sx = fw.ax + fw.tx * along;
+        const sz = fw.az + fw.tz * along;
+        if (Math.abs(sx) > 122 || Math.abs(sz) > 122 || insideHero(cx + sx, cz + sz)) continue;
+        // Must face a major avenue within 28m
+        let facesRoad = false;
+        for (let m = 0; m < majorSegs.length && !facesRoad; m++) {
+          const pts = majorSegs[m].pts;
+          for (let k = 0; k < pts.length - 1; k++) {
+            const ax = pts[k][0], az = pts[k][1], bx = pts[k + 1][0], bz = pts[k + 1][1];
+            const dx = bx - ax, dz = bz - az;
+            const l2 = dx * dx + dz * dz;
+            let t = l2 > 1e-6 ? ((sx - ax) * dx + (sz - az) * dz) / l2 : 0;
+            if (t < 0) t = 0; else if (t > 1) t = 1;
+            const rx = ax + t * dx - sx, rz = az + t * dz - sz;
+            const dist = Math.hypot(rx, rz);
+            if (dist >= 4.5 && dist <= 28.0 && (rx * fw.nx + rz * fw.nz) / dist > 0.38) {
+              facesRoad = true;
+              break;
+            }
+          }
+        }
+        if (!facesRoad) continue;
+        // Skip if another storefront is already nearby or if patio/awning would touch asphalt
+        if (storefronts.some(o => Math.hypot(o.x - sx, o.z - sz) < 7.5)) continue;
+        if (hitsAnyRoadOrTram(sx + fw.nx * 1.5, sz + fw.nz * 1.5, 1.35)) continue;
+
+        const tpl = AVENUE_SHOPS[shopHash % AVENUE_SHOPS.length];
+        shopHash = (shopHash * 1664525 + 1013904223) >>> 0;
+        storefronts.push({
+          x: sx,
+          y: fw.baseY,
+          z: sz,
+          nx: fw.nx,
+          nz: fw.nz,
+          w: Math.min(6.4, Math.max(4.4, fw.len / bays - 1.8)),
+          n: tpl.n,
+          sub: tpl.sub,
+          cat: tpl.cat,
+          rgb: tpl.rgb,
+        });
+      }
+    }
+  }
+
   return {
     geomOut,
     treesArr,
     lampsArr,
     benchesArr,
     stopsArr,
+    plantersArr,
+    cwSignsArr,
     signalsArr,
     jnsArr,
     collidersArr,
@@ -1040,6 +1219,8 @@ self.onmessage = async ev => {
           lamps: built.lampsArr,
           benches: built.benchesArr,
           stops: built.stopsArr,
+          planters: built.plantersArr,
+          cwSigns: built.cwSignsArr,
           signals: built.signalsArr,
           junctions: built.jnsArr,
           colliders: built.collidersArr,

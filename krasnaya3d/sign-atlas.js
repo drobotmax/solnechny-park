@@ -1,13 +1,13 @@
 import * as THREE from './vendor/three-bundle.js';
 
 /**
- * Dynamic 2048x2048 LRU Sign Atlas (4 cols x 16 rows = 64 crisp 512x128 sign slots).
- * Renders hundreds/thousands of real Krasnodar business & street signs in a SINGLE draw call per tile.
+ * Dynamic 4096x4096 LRU Sign Atlas (8 cols x 32 rows = 256 crisp 512x128 sign slots).
+ * Renders hundreds of real & avenue Krasnodar business & street signs without LRU eviction while driving.
  */
 export class DynamicSignAtlas {
   constructor() {
-    this.cols = 4;
-    this.rows = 16;
+    this.cols = 8;
+    this.rows = 32;
     this.slotW = 512;
     this.slotH = 128;
     this.totalSlots = this.cols * this.rows;
