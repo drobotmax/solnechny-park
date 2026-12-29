@@ -265,6 +265,16 @@ const cityV3 = new CityStreamerV3(worldRoot, wallPBR, asphPBR, pavePBR, {
   workerCount: 2,
 });
 
+// Double-check street furniture & trees against CTY3 2m/px road/parking/water/building raster across tile seams!
+cityV3.isBlockedGroundWorld = (wx, wz) => {
+  const offs = [[0, 0], [1.8, 0], [-1.8, 0], [0, 1.8], [0, -1.8]];
+  for (let i = 0; i < offs.length; i++) {
+    const cell = parkStream.sampleCityCellWorld(wx + offs[i][0], wz + offs[i][1]);
+    if (cell === 3 || cell === 4 || cell === 5 || cell === 9) return true;
+  }
+  return false;
+};
+
 // Unified streamer: Solnechny Island (905 MSH + 322 PCP1) + CTY3 seamless terrain + outer city fallback
 const parkStream = new ParkStreamLoader(worldRoot, wallPBR, {
   offsetX: 0,
@@ -1367,7 +1377,7 @@ function animate() {
 
   // Rebase floating origin & stream chunks/tiles + lazy-load Krasnaya Hero when approaching center
   rebaseOriginIfNeeded(activeX, activeZ);
-  parkStream.update(activeX, activeZ);
+  if (cityV3.ready) parkStream.update(activeX, activeZ);
   cityV3.update(activeX, activeZ);
   if (cityLife) cityLife.update(dt, t, activeX, activeZ, cityV3, !onFoot);
 

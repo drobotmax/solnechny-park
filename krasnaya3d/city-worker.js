@@ -139,27 +139,65 @@ function triangulate2D(pts) {
   return out;
 }
 
+/** Build a continuous mitered ribbon along a polyline hugging elevation (eliminates curve wedge gaps!) */
 function buildRibbonTerrain(bucket, pts, width, cx, cz, yOff, uvScale, uRepeat = true) {
+  if (pts.length < 2) return;
   const half = width * 0.5;
-  let dist = 0;
-  for (let i = 0; i < pts.length - 1; i++) {
-    const a = pts[i], b = pts[i + 1];
-    const dx = b[0] - a[0], dz = b[1] - a[1];
-    const len = Math.hypot(dx, dz);
-    if (len < 0.15) continue;
-    const nx = (-dz / len) * half, nz = (dx / len) * half;
+  const nPts = pts.length;
 
+  // Precompute smooth mitered lateral offsets at each vertex
+  const leftPts = new Array(nPts);
+  const rightPts = new Array(nPts);
+  for (let i = 0; i < nPts; i++) {
+    let nx = 0, nz = 0;
+    if (i === 0) {
+      const dx = pts[1][0] - pts[0][0], dz = pts[1][1] - pts[0][1];
+      const l = Math.hypot(dx, dz) || 1;
+      nx = -dz / l; nz = dx / l;
+    } else if (i === nPts - 1) {
+      const dx = pts[i][0] - pts[i - 1][0], dz = pts[i][1] - pts[i - 1][1];
+      const l = Math.hypot(dx, dz) || 1;
+      nx = -dz / l; nz = dx / l;
+    } else {
+      const dx0 = pts[i][0] - pts[i - 1][0], dz0 = pts[i][1] - pts[i - 1][1];
+      const l0 = Math.hypot(dx0, dz0) || 1;
+      const dx1 = pts[i + 1][0] - pts[i][0], dz1 = pts[i + 1][1] - pts[i][1];
+      const l1 = Math.hypot(dx1, dz1) || 1;
+      const n0x = -dz0 / l0, n0z = dx0 / l0;
+      const n1x = -dz1 / l1, n1z = dx1 / l1;
+      let mx = n0x + n1x, mz = n0z + n1z;
+      const ml = Math.hypot(mx, mz);
+      if (ml < 0.25) {
+        nx = n0x; nz = n0z;
+      } else {
+        mx /= ml; mz /= ml;
+        const miterDot = Math.max(0.68, mx * n0x + mz * n0z);
+        const scale = Math.min(1.45, 1.0 / miterDot);
+        nx = mx * scale; nz = mz * scale;
+      }
+    }
+    leftPts[i] = [pts[i][0] - nx * half, pts[i][1] - nz * half];
+    rightPts[i] = [pts[i][0] + nx * half, pts[i][1] + nz * half];
+  }
+
+  let dist = 0;
+  for (let i = 0; i < nPts - 1; i++) {
+    const a = pts[i], b = pts[i + 1];
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (len < 0.15) continue;
+
+    const l0 = leftPts[i], l1 = leftPts[i + 1];
+    const r0 = rightPts[i], r1 = rightPts[i + 1];
     const steps = Math.max(1, Math.ceil(len / 14.0));
+
     for (let s = 0; s < steps; s++) {
       const t0 = s / steps, t1 = (s + 1) / steps;
-      const p0x = a[0] + dx * t0, p0z = a[1] + dz * t0;
-      const p1x = a[0] + dx * t1, p1z = a[1] + dz * t1;
       const segLen = len / steps;
 
-      const ax0 = p0x - nx, az0 = p0z - nz;
-      const ax1 = p0x + nx, az1 = p0z + nz;
-      const bx0 = p1x - nx, bz0 = p1z - nz;
-      const bx1 = p1x + nx, bz1 = p1z + nz;
+      const ax0 = l0[0] + (l1[0] - l0[0]) * t0, az0 = l0[1] + (l1[1] - l0[1]) * t0;
+      const ax1 = r0[0] + (r1[0] - r0[0]) * t0, az1 = r0[1] + (r1[1] - r0[1]) * t0;
+      const bx0 = l0[0] + (l1[0] - l0[0]) * t1, bz0 = l0[1] + (l1[1] - l0[1]) * t1;
+      const bx1 = r0[0] + (r1[0] - r0[0]) * t1, bz1 = r0[1] + (r1[1] - r0[1]) * t1;
 
       const y00 = heightPark(cx + ax0, cz + az0) + yOff;
       const y01 = heightPark(cx + ax1, cz + az1) + yOff;
@@ -169,7 +207,6 @@ function buildRibbonTerrain(bucket, pts, width, cx, cz, yOff, uvScale, uRepeat =
       const v0 = dist * uvScale, v1 = (dist + segLen) * uvScale;
       const u1 = uRepeat ? width * uvScale : 1;
 
-      // CCW winding when viewed from +Y so roads, markings & sidewalks face UP (+Y)!
       pushQuad(
         bucket,
         ax0, y00, az0,
@@ -179,7 +216,6 @@ function buildRibbonTerrain(bucket, pts, width, cx, cz, yOff, uvScale, uRepeat =
         0, 1, 0,
         0, v0, u1, v0
       );
-      // Fix UVs for ax0(0,v0), ax1(u1,v0), bx1(u1,v1), bx0(0,v1)
       const ul = bucket.uv.length;
       bucket.uv[ul - 12] = 0;  bucket.uv[ul - 11] = v0;
       bucket.uv[ul - 10] = u1; bucket.uv[ul - 9]  = v0;
@@ -203,12 +239,12 @@ function offsetPolyline(pts, offset) {
   });
 }
 
-/** Raised 3D granite curbs (top cap + vertical road-facing riser!) along major roads */
-function buildRaisedCurbsTerrain(bucket, pts, roadW, cx, cz) {
+/** Raised 3D granite curbs that cleanly break open at side-street mouths & intersections! */
+function buildRaisedCurbsTerrain(bucket, pts, roadW, cx, cz, skipCurbFn) {
   const halfRoad = roadW * 0.5;
-  const curbW = 0.30;
-  const curbH = 0.19;
-  const baseOff = 0.06;
+  const curbW = 0.28;
+  const curbH = 0.16;
+  const baseOff = 0.085;
 
   for (const side of [-1, 1]) {
     const inner = offsetPolyline(pts, (halfRoad + 0.02) * side);
@@ -220,10 +256,9 @@ function buildRaisedCurbsTerrain(bucket, pts, roadW, cx, cz) {
       const dx = bIn[0] - aIn[0], dz = bIn[1] - aIn[1];
       const len = Math.hypot(dx, dz);
       if (len < 0.2) continue;
-      // Road-facing normal points toward centerline (-side)
       const rnx = (dz / len) * side, rnz = (-dx / len) * side;
 
-      const steps = Math.max(1, Math.ceil(len / 14.0));
+      const steps = Math.max(1, Math.ceil(len / 6.5));
       for (let s = 0; s < steps; s++) {
         const t0 = s / steps, t1 = (s + 1) / steps;
         const ix0 = aIn[0] + (bIn[0] - aIn[0]) * t0, iz0 = aIn[1] + (bIn[1] - aIn[1]) * t0;
@@ -231,10 +266,11 @@ function buildRaisedCurbsTerrain(bucket, pts, roadW, cx, cz) {
         const ox0 = aOut[0] + (bOut[0] - aOut[0]) * t0, oz0 = aOut[1] + (bOut[1] - aOut[1]) * t0;
         const ox1 = aOut[0] + (bOut[0] - aOut[0]) * t1, oz1 = aOut[1] + (bOut[1] - aOut[1]) * t1;
 
+        if (skipCurbFn && skipCurbFn((ix0 + ix1) * 0.5, (iz0 + iz1) * 0.5)) continue;
+
         const y0 = heightPark(cx + ix0, cz + iz0) + baseOff;
         const y1 = heightPark(cx + ix1, cz + iz1) + baseOff;
 
-        // Top horizontal granite cap (+Y normal) + vertical riser facing the road
         if (side > 0) {
           pushQuad(bucket, ix0, y0 + curbH, iz0, ox0, y0 + curbH, oz0, ox1, y1 + curbH, oz1, ix1, y1 + curbH, iz1, 0, 1, 0, 0, 0, 1, 1);
           pushQuad(bucket, ix0, y0, iz0, ix1, y1, iz1, ix1, y1 + curbH, iz1, ix0, y0 + curbH, iz0, rnx, 0, rnz, 0, 0, 1, 1);
@@ -524,11 +560,20 @@ function buildTileGeometry(tile) {
     bIdx++;
   }
 
-  // 2. Roads, raised 3D granite curbs, dashed lane markings & zebra crosswalks at junctions
+  // 2. Collect ALL car roads first so curbs, lanes, trees & street furniture can check every crossing street!
   const driveRoads = [];
   const walkPaths = [];
   const majorSegs = [];
   const allCarRoads = []; // [{ pts, w, cls, ux, uz, mx, mz, len }]
+
+  // Pre-filter tram track segments overlapping this 256m tile
+  const localTramSegs = [];
+  for (let i = 0; i < tramSegs.length; i += 4) {
+    const ax = tramSegs[i] - cx, az = tramSegs[i + 1] - cz;
+    const bx = tramSegs[i + 2] - cx, bz = tramSegs[i + 3] - cz;
+    if (Math.min(ax, bx) > 145 || Math.max(ax, bx) < -145 || Math.min(az, bz) > 145 || Math.max(az, bz) < -145) continue;
+    localTramSegs.push(ax, az, bx, bz);
+  }
 
   for (const rd of (tile.rd || [])) {
     const [pts, w, cls] = rd;
@@ -547,37 +592,50 @@ function buildTileGeometry(tile) {
         mz: (pts[0][1] + pts[pts.length - 1][1]) * 0.5,
         len,
       });
-    }
-
-    if (cls <= 2) {
-      buildRibbonTerrain(buckets.roadMajor, pts, w, cx, cz, 0.085, 0.14);
-      buildRaisedCurbsTerrain(buckets.curb, pts, w, cx, cz);
-      if (w >= 7.2) {
-        if (w >= 11.5) {
-          buildRibbonTerrain(buckets.marking, offsetPolyline(pts, -0.18), 0.15, cx, cz, 0.118, 0.16, false);
-          buildRibbonTerrain(buckets.marking, offsetPolyline(pts,  0.18), 0.15, cx, cz, 0.118, 0.16, false);
-          buildRibbonTerrain(buckets.marking, offsetPolyline(pts, -3.4), 0.13, cx, cz, 0.116, 0.14, false);
-          buildRibbonTerrain(buckets.marking, offsetPolyline(pts,  3.4), 0.13, cx, cz, 0.116, 0.14, false);
-        } else {
-          buildRibbonTerrain(buckets.marking, pts, 0.16, cx, cz, 0.116, 0.15, false);
-        }
-      }
-      majorSegs.push({ pts, w });
-    } else if (cls === 3 || cls === 4) {
-      buildRibbonTerrain(buckets.roadMinor, pts, w, cx, cz, 0.072, 0.16);
     } else {
-      buildRibbonTerrain(buckets.walk, pts, w, cx, cz, 0.095, 0.25);
+      // Sidewalks sit BELOW asphalt roads (yOff=0.056 < roadMinor 0.078 < roadMajor 0.098) so footpaths NEVER slice across roads!
+      buildRibbonTerrain(buckets.walk, pts, w, cx, cz, 0.056, 0.25);
       if (walkPaths.length < 24) walkPaths.push(pts);
     }
   }
 
-  // Pre-filter tram track segments overlapping this 256m tile (used for one-way detection + tree clearance)
-  const localTramSegs = [];
-  for (let i = 0; i < tramSegs.length; i += 4) {
-    const ax = tramSegs[i] - cx, az = tramSegs[i + 1] - cz;
-    const bx = tramSegs[i + 2] - cx, bz = tramSegs[i + 3] - cz;
-    if (Math.min(ax, bx) > 145 || Math.max(ax, bx) < -145 || Math.min(az, bz) > 145 || Math.max(az, bz) < -145) continue;
-    localTramSegs.push(ax, az, bx, bz);
+  // Build road geometry with strict elevation layering + curb breaks at every crossroad / side street!
+  for (let rIdx = 0; rIdx < allCarRoads.length; rIdx++) {
+    const r = allCarRoads[rIdx];
+    const { pts, w, cls } = r;
+    if (cls <= 2) {
+      buildRibbonTerrain(buckets.roadMajor, pts, w, cx, cz, 0.098, 0.14);
+      const skipCurb = (qx, qz) => {
+        for (let j = 0; j < allCarRoads.length; j++) {
+          if (j === rIdx) continue;
+          const o = allCarRoads[j];
+          const lim = o.w * 0.5 + 1.1;
+          const limSq = lim * lim;
+          for (let k = 0; k < o.pts.length - 1; k++) {
+            if (distSqToSegment(qx, qz, o.pts[k][0], o.pts[k][1], o.pts[k + 1][0], o.pts[k + 1][1]) < limSq) return true;
+          }
+        }
+        const tramSq = 3.0 * 3.0;
+        for (let k = 0; k < localTramSegs.length; k += 4) {
+          if (distSqToSegment(qx, qz, localTramSegs[k], localTramSegs[k + 1], localTramSegs[k + 2], localTramSegs[k + 3]) < tramSq) return true;
+        }
+        return false;
+      };
+      buildRaisedCurbsTerrain(buckets.curb, pts, w, cx, cz, skipCurb);
+      if (w >= 7.2) {
+        if (w >= 11.5) {
+          buildRibbonTerrain(buckets.marking, offsetPolyline(pts, -0.18), 0.15, cx, cz, 0.120, 0.16, false);
+          buildRibbonTerrain(buckets.marking, offsetPolyline(pts,  0.18), 0.15, cx, cz, 0.120, 0.16, false);
+          buildRibbonTerrain(buckets.marking, offsetPolyline(pts, -3.4), 0.13, cx, cz, 0.118, 0.14, false);
+          buildRibbonTerrain(buckets.marking, offsetPolyline(pts,  3.4), 0.13, cx, cz, 0.118, 0.14, false);
+        } else {
+          buildRibbonTerrain(buckets.marking, pts, 0.16, cx, cz, 0.118, 0.15, false);
+        }
+      }
+      majorSegs.push({ pts, w });
+    } else {
+      buildRibbonTerrain(buckets.roadMinor, pts, w, cx, cz, 0.078, 0.16);
+    }
   }
 
   // Classify divided one-way carriageways (e.g., Stavropolskaya, Severnaya, Uralskaya) so AI traffic NEVER drives oncoming!
@@ -687,11 +745,20 @@ function buildTileGeometry(tile) {
     }
   }
 
-  // 3. Context polygons (parks, grass, parking, water)
+  // 3. Context polygons (parks, grass, parking, water) + track parking/water boxes to keep furniture & trees out
+  const blockedGroundBoxes = [];
   for (const gr of (tile.gr || [])) {
     const [kind, pts] = gr;
     if (!pts || pts.length < 3) continue;
     if (insideHero(cx + pts[0][0], cz + pts[0][1])) continue;
+    if (kind === 'water' || kind === 'parking') {
+      let gx0 = 1e9, gx1 = -1e9, gz0 = 1e9, gz1 = -1e9;
+      for (const [px, pz] of pts) {
+        if (px < gx0) gx0 = px; if (px > gx1) gx1 = px;
+        if (pz < gz0) gz0 = pz; if (pz > gz1) gz1 = pz;
+      }
+      blockedGroundBoxes.push(gx0 - 1.0, gx1 + 1.0, gz0 - 1.0, gz1 + 1.0);
+    }
     if (kind === 'water') buildPolygonFlat(buckets.water, pts, cx, cz, 0.02, 0.05);
     else if (kind === 'parking') buildPolygonFlat(buckets.parking, pts, cx, cz, 0.032, 0.12);
     else buildPolygonFlat(buckets.grass, pts, cx, cz, 0.024, 0.08);
@@ -709,7 +776,7 @@ function buildTileGeometry(tile) {
     transfer.push(pos.buffer, norm.buffer, uv.buffer);
   }
 
-  // Helper: reject any tree standing on ANY road carriageway, crossing street, or tramway corridor!
+  // Unified clearance helpers so ZERO trees, lamps, benches, bus stops or traffic lights EVER stand on roads or tramways!
   const hitsAnyRoadOrTram = (tx, tz, extraPad) => {
     for (let r = 0; r < allCarRoads.length; r++) {
       const rd = allCarRoads[r];
@@ -722,19 +789,22 @@ function buildTileGeometry(tile) {
         }
       }
     }
-    const tramSq = 3.2 * 3.2;
+    const tramPad = Math.max(3.6, 2.2 + extraPad);
+    const tramSq = tramPad * tramPad;
     for (let i = 0; i < localTramSegs.length; i += 4) {
       if (distSqToSegment(tx, tz, localTramSegs[i], localTramSegs[i + 1], localTramSegs[i + 2], localTramSegs[i + 3]) < tramSq) {
+        return true;
+      }
+    }
+    for (let i = 0; i < blockedGroundBoxes.length; i += 4) {
+      if (tx >= blockedGroundBoxes[i] && tx <= blockedGroundBoxes[i + 1] &&
+          tz >= blockedGroundBoxes[i + 2] && tz <= blockedGroundBoxes[i + 3]) {
         return true;
       }
     }
     return false;
   };
 
-  // Filter BOTH OSM trees AND procedural boulevard trees so zero trees ever stand on asphalt or tram tracks!
-  const rawTrees = (tile.tr || []).filter(([x, , z]) => !insideHero(cx + x, cz + z) && !hitsAnyRoadOrTram(x, z, 1.1));
-
-  // Helper: quick AABB check against building colliders so procedural avenue trees never clip into houses
   const hitsBuildingBox = (tx, tz, pad) => {
     let i = 0;
     while (i + 5 <= polyColliders.length) {
@@ -748,43 +818,81 @@ function buildTileGeometry(tile) {
     return false;
   };
 
-  // Line Krasnodar major avenues (like Stavropolskaya) with lush sidewalk boulevard trees safely off the asphalt!
-  if (rawTrees.length < 52 && majorSegs.length) {
+  const nearAnyJunction = (tx, tz, minR) => {
+    for (let i = 0; i < rawJns.length; i++) {
+      if (Math.hypot(rawJns[i][0] - tx, rawJns[i][2] - tz) < minR) return true;
+    }
+    return false;
+  };
+
+  // A) Trees: strictly off ALL roads (w/2 + 2.35m), tramways, parking lots, buildings & tile edges!
+  const rawTrees = (tile.tr || []).filter(([x, , z]) =>
+    !insideHero(cx + x, cz + z) && !hitsAnyRoadOrTram(x, z, 2.0) && !hitsBuildingBox(x, z, 1.2)
+  );
+
+  // B) Sidewalk street furniture (trees, benches, transit stops) placed along exact outer sidewalk vectors!
+  const benches = []; // [x, y, z, yaw]
+  const stops = [];   // [x, y, z, yaw]
+
+  if (majorSegs.length) {
     let treeSeq = 0;
+    let benchSeq = 0;
     for (const ms of majorSegs) {
-      if (rawTrees.length >= 56) break;
-      const sideOff = ms.w * 0.5 + 2.8;
-      let acc = 12;
-      for (let i = 0; i < ms.pts.length - 1 && rawTrees.length < 56; i++) {
+      let acc = 14;
+      for (let i = 0; i < ms.pts.length - 1; i++) {
         const a = ms.pts[i], b = ms.pts[i + 1];
         const dx = b[0] - a[0], dz = b[1] - a[1];
         const len = Math.hypot(dx, dz);
-        if (len < 1.0) continue;
-        const nx = -dz / len, nz = dx / len;
+        if (len < 1.5) continue;
+        const ux = dx / len, uz = dz / len;
+        const nx = -uz, nz = ux;
         let d = acc;
-        while (d < len && rawTrees.length < 56) {
-          const px = a[0] + (dx / len) * d;
-          const pz = a[1] + (dz / len) * d;
+        while (d < len) {
+          const px = a[0] + ux * d;
+          const pz = a[1] + uz * d;
           for (const side of [-1, 1]) {
-            if (rawTrees.length >= 56) break;
-            const tx = px + nx * sideOff * side;
-            const tz = pz + nz * sideOff * side;
-            if (Math.abs(tx) > 122 || Math.abs(tz) > 122) continue;
-            if (insideHero(cx + tx, cz + tz)) continue;
-            if (hitsBuildingBox(tx, tz, 1.5)) continue;
-            if (hitsAnyRoadOrTram(tx, tz, 1.55)) continue;
-            let nearJn = false;
-            for (const jn of rawJns) {
-              if (Math.hypot(jn[0] - tx, jn[2] - tz) < 14) { nearJn = true; break; }
+            // 1. Boulevard tree (w/2 + 3.0m off asphalt, safely inside tile bounds)
+            if (rawTrees.length < 48) {
+              const tx = px + nx * (ms.w * 0.5 + 3.0) * side;
+              const tz = pz + nz * (ms.w * 0.5 + 3.0) * side;
+              if (Math.abs(tx) < 116 && Math.abs(tz) < 116 && !insideHero(cx + tx, cz + tz) &&
+                  !hitsAnyRoadOrTram(tx, tz, 2.35) && !hitsBuildingBox(tx, tz, 1.6) && !nearAnyJunction(tx, tz, 18)) {
+                rawTrees.push([tx, heightPark(cx + tx, cz + tz), tz, 0.88 + (treeSeq % 4) * 0.11]);
+                treeSeq++;
+              }
             }
-            if (nearJn) continue;
-            const ty = heightPark(cx + tx, cz + tz);
-            rawTrees.push([tx, ty, tz, 0.88 + (treeSeq % 4) * 0.11]);
-            treeSeq++;
+            // 2. Sidewalk bench + bin (every 2nd step, facing the roadway, strictly off asphalt!)
+            if (benches.length < 10 && (benchSeq % 2 === 1)) {
+              const bx = px + nx * (ms.w * 0.5 + 2.3) * side;
+              const bz = pz + nz * (ms.w * 0.5 + 2.3) * side;
+              if (Math.abs(bx) < 116 && Math.abs(bz) < 116 && !insideHero(cx + bx, cz + bz) &&
+                  !hitsAnyRoadOrTram(bx, bz, 1.85) && !hitsBuildingBox(bx, bz, 1.2) && !nearAnyJunction(bx, bz, 18)) {
+                const faceYaw = Math.atan2(-nx * side, -nz * side);
+                benches.push([bx, heightPark(cx + bx, cz + bz), bz, faceYaw]);
+              }
+            }
+            // 3. Glass transit shelter (max 2 per tile, 3-point clearance check across full 4.4m width!)
+            if (stops.length < 2 && (benchSeq === 2 || benchSeq === 8)) {
+              const sx = px + nx * (ms.w * 0.5 + 3.2) * side;
+              const sz = pz + nz * (ms.w * 0.5 + 3.2) * side;
+              const clearAll =
+                Math.abs(sx) < 112 && Math.abs(sz) < 112 && !insideHero(cx + sx, cz + sz) &&
+                !nearAnyJunction(sx, sz, 24) &&
+                !hitsAnyRoadOrTram(sx, sz, 2.3) &&
+                !hitsAnyRoadOrTram(sx + ux * 2.2, sz + uz * 2.2, 2.0) &&
+                !hitsAnyRoadOrTram(sx - ux * 2.2, sz - uz * 2.2, 2.0) &&
+                !hitsBuildingBox(sx, sz, 2.2) &&
+                !stops.some(os => Math.hypot(os[0] - sx, os[2] - sz) < 65);
+              if (clearAll) {
+                const faceYaw = Math.atan2(-nx * side, -nz * side);
+                stops.push([sx, heightPark(cx + sx, cz + sz), sz, faceYaw]);
+              }
+            }
+            benchSeq++;
           }
-          d += 24;
+          d += 28;
         }
-        acc = Math.max(4, d - len);
+        acc = Math.max(6, d - len);
       }
     }
   }
@@ -798,7 +906,10 @@ function buildTileGeometry(tile) {
   }
   transfer.push(treesArr.buffer);
 
-  const rawLamps = (tile.lm || []).filter(([x, , z]) => !insideHero(cx + x, cz + z));
+  // C) Filter streetlamps so ZERO lampposts stand on asphalt or tram rails!
+  const rawLamps = (tile.lm || []).filter(([x, , z]) =>
+    !insideHero(cx + x, cz + z) && !hitsAnyRoadOrTram(x, z, 0.95) && !hitsBuildingBox(x, z, 0.6)
+  );
   const lampsArr = new Float32Array(rawLamps.length * 3);
   for (let i = 0; i < rawLamps.length; i++) {
     lampsArr[i * 3]     = rawLamps[i][0];
@@ -806,6 +917,54 @@ function buildTileGeometry(tile) {
     lampsArr[i * 3 + 2] = rawLamps[i][2];
   }
   transfer.push(lampsArr.buffer);
+
+  const benchesArr = new Float32Array(benches.length * 4);
+  for (let i = 0; i < benches.length; i++) {
+    benchesArr[i * 4]     = benches[i][0];
+    benchesArr[i * 4 + 1] = benches[i][1];
+    benchesArr[i * 4 + 2] = benches[i][2];
+    benchesArr[i * 4 + 3] = benches[i][3];
+  }
+  transfer.push(benchesArr.buffer);
+
+  const stopsArr = new Float32Array(stops.length * 4);
+  for (let i = 0; i < stops.length; i++) {
+    stopsArr[i * 4]     = stops[i][0];
+    stopsArr[i * 4 + 1] = stops[i][1];
+    stopsArr[i * 4 + 2] = stops[i][2];
+    stopsArr[i * 4 + 3] = stops[i][3];
+  }
+  transfer.push(stopsArr.buffer);
+
+  // D) Validated traffic-light pole positions strictly on curb corners outside all crossing asphalt!
+  const signals = []; // [x, y, z, yaw, axisPhase]
+  const findSafeCurbCorner = (jx, jz, dxSign, dzSign) => {
+    for (const r of [5.8, 7.4, 9.2, 11.0]) {
+      const px = jx + dxSign * r;
+      const pz = jz + dzSign * r;
+      if (Math.abs(px) < 120 && Math.abs(pz) < 120 &&
+          !hitsAnyRoadOrTram(px, pz, 0.75) && !hitsBuildingBox(px, pz, 0.6)) {
+        return [px, heightPark(cx + px, cz + pz), pz];
+      }
+    }
+    return null;
+  };
+  for (let i = 0; i < Math.min(8, rawJns.length); i++) {
+    const [jx, , jz] = rawJns[i];
+    const pEW = findSafeCurbCorner(jx, jz, 1, 1);
+    if (pEW) signals.push([pEW[0], pEW[1], pEW[2], Math.PI * 0.5, 0]);
+    const pNS = findSafeCurbCorner(jx, jz, -1, -1);
+    if (pNS) signals.push([pNS[0], pNS[1], pNS[2], 0, 1]);
+  }
+  const signalsArr = new Float32Array(signals.length * 5);
+  for (let i = 0; i < signals.length; i++) {
+    signalsArr[i * 5]     = signals[i][0];
+    signalsArr[i * 5 + 1] = signals[i][1];
+    signalsArr[i * 5 + 2] = signals[i][2];
+    signalsArr[i * 5 + 3] = signals[i][3];
+    signalsArr[i * 5 + 4] = signals[i][4];
+  }
+  transfer.push(signalsArr.buffer);
 
   const jnsArr = new Float32Array(rawJns.length * 3);
   for (let i = 0; i < rawJns.length; i++) {
@@ -824,6 +983,9 @@ function buildTileGeometry(tile) {
     geomOut,
     treesArr,
     lampsArr,
+    benchesArr,
+    stopsArr,
+    signalsArr,
     jnsArr,
     collidersArr,
     storefronts,
@@ -876,6 +1038,9 @@ self.onmessage = async ev => {
           geom: built.geomOut,
           trees: built.treesArr,
           lamps: built.lampsArr,
+          benches: built.benchesArr,
+          stops: built.stopsArr,
+          signals: built.signalsArr,
           junctions: built.jnsArr,
           colliders: built.collidersArr,
           storefronts: built.storefronts,

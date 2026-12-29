@@ -167,40 +167,42 @@ export function createStreetDetailAssets() {
 }
 
 /**
- * Add batched LOD0 street micro-details for a CityTile v3:
- * - Warm night/sunset lamp halos
- * - Live cycling 2-phase (EW + NS) traffic lights + pedestrian crossing signs at OSM junctions
- * - Instanced glass-and-steel Krasnodar transit stops
- * - Instanced benches & trash bins along main avenues
- * - Blue Krasnodar street-name plaques
+ * Add batched LOD0 street micro-details for a CityTile v3 using pre-validated sidewalk positions
+ * (zero benches, bus stops, lamps or traffic lights on road asphalt!):
  */
-export function buildTileStreetDetails({ lamps, junctions, names }, assets, signAtlas) {
+export function buildTileStreetDetails({ lamps, benches, stops, signals, names, isSafeWorld }, assets, signAtlas) {
   const group = new THREE.Group();
   const dummy = new THREE.Object3D();
+  const safe = (x, z) => (!isSafeWorld || isSafeWorld(x, z));
 
-  // 1. Streetlight halos + benches/bins + glass transit shelter
+  // 1. Streetlight halos (1 Points call, strictly filtered!)
   if (lamps && lamps.length >= 3) {
-    const n = lamps.length / 3;
-    const pos = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) {
-      pos[i * 3]     = lamps[i * 3];
-      pos[i * 3 + 1] = lamps[i * 3 + 1] + 6.70;
-      pos[i * 3 + 2] = lamps[i * 3 + 2];
+    const valid = [];
+    for (let i = 0; i < lamps.length; i += 3) {
+      if (safe(lamps[i], lamps[i + 2])) valid.push(lamps[i], lamps[i + 1] + 6.70, lamps[i + 2]);
     }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    group.add(new THREE.Points(g, assets.haloMat));
+    if (valid.length) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(valid), 3));
+      group.add(new THREE.Points(g, assets.haloMat));
+    }
+  }
 
-    const benchCount = Math.min(18, Math.floor(n / 2));
-    if (benchCount > 0) {
-      const woodInst = new THREE.InstancedMesh(assets.woodGeo, assets.woodMat, benchCount);
-      const metalInst = new THREE.InstancedMesh(assets.metalGeo, assets.metalMat, benchCount);
+  // 2. Sidewalk benches & trash bins (strictly off road asphalt & oriented facing roadway!)
+  if (benches && benches.length >= 4) {
+    const valid = [];
+    for (let i = 0; i < benches.length; i += 4) {
+      if (safe(benches[i], benches[i + 2])) valid.push([benches[i], benches[i + 1], benches[i + 2], benches[i + 3]]);
+    }
+    if (valid.length) {
+      const woodInst = new THREE.InstancedMesh(assets.woodGeo, assets.woodMat, valid.length);
+      const metalInst = new THREE.InstancedMesh(assets.metalGeo, assets.metalMat, valid.length);
       woodInst.castShadow = true;
       metalInst.castShadow = true;
-      for (let i = 0; i < benchCount; i++) {
-        const idx = i * 2;
-        dummy.position.set(lamps[idx * 3] + 1.2, lamps[idx * 3 + 1], lamps[idx * 3 + 2] + 0.8);
-        dummy.rotation.set(0, (i * 1.57) % (Math.PI * 2), 0);
+      for (let i = 0; i < valid.length; i++) {
+        const [bx, by, bz, yaw] = valid[i];
+        dummy.position.set(bx, by, bz);
+        dummy.rotation.set(0, yaw, 0);
         dummy.scale.set(1, 1, 1);
         dummy.updateMatrix();
         woodInst.setMatrixAt(i, dummy.matrix);
@@ -210,19 +212,21 @@ export function buildTileStreetDetails({ lamps, junctions, names }, assets, sign
       metalInst.instanceMatrix.needsUpdate = true;
       group.add(woodInst, metalInst);
     }
+  }
 
-    const stopCount = n >= 8 ? 2 : n >= 4 ? 1 : 0;
-    if (stopCount > 0) {
-      const frameInst = new THREE.InstancedMesh(assets.shelterFrameGeo, assets.metalMat, stopCount);
-      const glassInst = new THREE.InstancedMesh(assets.shelterGlassGeo, assets.shelterGlassMat, stopCount);
+  // 3. Glass-and-steel Krasnodar transit stops (3-point road-cleared on outer sidewalks!)
+  if (stops && stops.length >= 4) {
+    const valid = [];
+    for (let i = 0; i < stops.length; i += 4) {
+      if (safe(stops[i], stops[i + 2])) valid.push([stops[i], stops[i + 1], stops[i + 2], stops[i + 3]]);
+    }
+    if (valid.length) {
+      const frameInst = new THREE.InstancedMesh(assets.shelterFrameGeo, assets.metalMat, valid.length);
+      const glassInst = new THREE.InstancedMesh(assets.shelterGlassGeo, assets.shelterGlassMat, valid.length);
       frameInst.castShadow = true;
-      for (let i = 0; i < stopCount; i++) {
-        const idx = Math.min(n - 1, Math.floor((i + 0.4) * (n / stopCount)));
-        const nextIdx = Math.min(n - 1, idx + 1);
-        const dx = lamps[nextIdx * 3] - lamps[idx * 3];
-        const dz = lamps[nextIdx * 3 + 2] - lamps[idx * 3 + 2];
-        const yaw = Math.hypot(dx, dz) > 0.5 ? Math.atan2(dx, dz) : 0;
-        dummy.position.set(lamps[idx * 3] + 1.6, lamps[idx * 3 + 1], lamps[idx * 3 + 2] + 1.6);
+      for (let i = 0; i < valid.length; i++) {
+        const [sx, sy, sz, yaw] = valid[i];
+        dummy.position.set(sx, sy, sz);
         dummy.rotation.set(0, yaw, 0);
         dummy.scale.set(1, 1, 1);
         dummy.updateMatrix();
@@ -235,75 +239,63 @@ export function buildTileStreetDetails({ lamps, junctions, names }, assets, sign
     }
   }
 
-  // 2. Live 2-phase cycling traffic lights (EW + NS poles at each OSM junction!) + crosswalk signs
-  if (junctions && junctions.length >= 3) {
-    const n = Math.min(8, junctions.length / 3);
-    const bodyInst = new THREE.InstancedMesh(assets.tlBodyGeo, assets.metalMat, n * 2);
-    const ewR = new THREE.InstancedMesh(assets.tlRedGeo, assets.ewMats.red, n);
-    const ewY = new THREE.InstancedMesh(assets.tlYellowGeo, assets.ewMats.yellow, n);
-    const ewG = new THREE.InstancedMesh(assets.tlGreenGeo, assets.ewMats.green, n);
-    const nsR = new THREE.InstancedMesh(assets.tlRedGeo, assets.nsMats.red, n);
-    const nsY = new THREE.InstancedMesh(assets.tlYellowGeo, assets.nsMats.yellow, n);
-    const nsG = new THREE.InstancedMesh(assets.tlGreenGeo, assets.nsMats.green, n);
-    const sPoleInst = new THREE.InstancedMesh(assets.signPoleGeo, assets.metalMat, n);
-    const sPlateInst = new THREE.InstancedMesh(assets.signPlateGeo, assets.crosswalkSignMat, n);
-    bodyInst.castShadow = true;
-    sPoleInst.castShadow = true;
-
-    for (let i = 0; i < n; i++) {
-      const jx = junctions[i * 3], jy = junctions[i * 3 + 1], jz = junctions[i * 3 + 2];
-
-      // Pole A: East-West traffic light (lenses face +-X -> rotation.y = PI/2)
-      dummy.position.set(jx + 5.2, jy, jz + 5.2);
-      dummy.rotation.set(0, Math.PI * 0.5, 0);
-      dummy.scale.set(1, 1, 1);
-      dummy.updateMatrix();
-      bodyInst.setMatrixAt(i * 2, dummy.matrix);
-      ewR.setMatrixAt(i, dummy.matrix);
-      ewY.setMatrixAt(i, dummy.matrix);
-      ewG.setMatrixAt(i, dummy.matrix);
-
-      // Pole B: North-South traffic light (lenses face +-Z -> rotation.y = 0)
-      dummy.position.set(jx - 5.2, jy, jz - 5.2);
-      dummy.rotation.set(0, 0, 0);
-      dummy.updateMatrix();
-      bodyInst.setMatrixAt(i * 2 + 1, dummy.matrix);
-      nsR.setMatrixAt(i, dummy.matrix);
-      nsY.setMatrixAt(i, dummy.matrix);
-      nsG.setMatrixAt(i, dummy.matrix);
-
-      // Pedestrian crosswalk sign on opposite corner
-      dummy.position.set(jx - 5.4, jy, jz + 5.0);
-      dummy.rotation.set(0, Math.PI * 0.25, 0);
-      dummy.updateMatrix();
-      sPoleInst.setMatrixAt(i, dummy.matrix);
-      sPlateInst.setMatrixAt(i, dummy.matrix);
+  // 4. Live 2-phase cycling traffic lights strictly on verified outer curb corners!
+  if (signals && signals.length >= 5) {
+    const ewPts = [], nsPts = [];
+    for (let i = 0; i < signals.length; i += 5) {
+      const sx = signals[i], sy = signals[i + 1], sz = signals[i + 2], yaw = signals[i + 3], ph = signals[i + 4];
+      if (!safe(sx, sz)) continue;
+      if (ph === 0) ewPts.push([sx, sy, sz, yaw]);
+      else nsPts.push([sx, sy, sz, yaw]);
     }
-    [bodyInst, ewR, ewY, ewG, nsR, nsY, nsG, sPoleInst, sPlateInst].forEach(inst => {
-      inst.instanceMatrix.needsUpdate = true;
-    });
-    group.add(bodyInst, ewR, ewY, ewG, nsR, nsY, nsG, sPoleInst, sPlateInst);
-  }
+    const allSig = [...ewPts, ...nsPts];
+    if (allSig.length) {
+      const bodyInst = new THREE.InstancedMesh(assets.tlBodyGeo, assets.metalMat, allSig.length);
+      bodyInst.castShadow = true;
+      for (let i = 0; i < allSig.length; i++) {
+        const [sx, sy, sz, yaw] = allSig[i];
+        dummy.position.set(sx, sy, sz);
+        dummy.rotation.set(0, yaw, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        bodyInst.setMatrixAt(i, dummy.matrix);
+      }
+      bodyInst.instanceMatrix.needsUpdate = true;
+      group.add(bodyInst);
 
-  // 3. Real Krasnodar blue street-name sign on the first junction or lamp
-  if (names && names.length && signAtlas) {
-    const streetLabel = names[0].toUpperCase().slice(0, 24);
-    let sx = 0, sy = 0, sz = 0, hasAnchor = false;
-    if (junctions && junctions.length >= 3) {
-      sx = junctions[0] + 5.2; sy = junctions[1]; sz = junctions[2] + 5.2; hasAnchor = true;
-    } else if (lamps && lamps.length >= 3) {
-      sx = lamps[0]; sy = lamps[1]; sz = lamps[2]; hasAnchor = true;
+      const addPhaseLenses = (pts, mats) => {
+        if (!pts.length) return;
+        const rI = new THREE.InstancedMesh(assets.tlRedGeo, mats.red, pts.length);
+        const yI = new THREE.InstancedMesh(assets.tlYellowGeo, mats.yellow, pts.length);
+        const gI = new THREE.InstancedMesh(assets.tlGreenGeo, mats.green, pts.length);
+        for (let i = 0; i < pts.length; i++) {
+          const [sx, sy, sz, yaw] = pts[i];
+          dummy.position.set(sx, sy, sz);
+          dummy.rotation.set(0, yaw, 0);
+          dummy.scale.set(1, 1, 1);
+          dummy.updateMatrix();
+          rI.setMatrixAt(i, dummy.matrix);
+          yI.setMatrixAt(i, dummy.matrix);
+          gI.setMatrixAt(i, dummy.matrix);
+        }
+        rI.instanceMatrix.needsUpdate = true;
+        yI.instanceMatrix.needsUpdate = true;
+        gI.instanceMatrix.needsUpdate = true;
+        group.add(rI, yI, gI);
+      };
+      addPhaseLenses(ewPts, assets.ewMats);
+      addPhaseLenses(nsPts, assets.nsMats);
     }
-    if (hasAnchor) {
+
+    // Blue street-name plaque mounted neatly on the first valid signal pole
+    if (names && names.length && signAtlas && allSig.length) {
+      const [sx, sy, sz] = allSig[0];
+      const streetLabel = names[0].toUpperCase().slice(0, 24);
       const [u0, v0, u1, v1] = signAtlas.acquire(streetLabel, 'КРАСНОДАР', 'street_sign', [27, 74, 122]);
       signAtlas.flush();
-      const pw = 2.4, ph = 0.62;
-      const g = new THREE.PlaneGeometry(pw, ph);
+      const g = new THREE.PlaneGeometry(2.4, 0.62);
       const uv = g.attributes.uv;
-      uv.setXY(0, u0, v0);
-      uv.setXY(1, u1, v0);
-      uv.setXY(2, u0, v1);
-      uv.setXY(3, u1, v1);
+      uv.setXY(0, u0, v0); uv.setXY(1, u1, v0); uv.setXY(2, u0, v1); uv.setXY(3, u1, v1);
       const front = new THREE.Mesh(g, signAtlas.material);
       front.position.set(sx, sy + 3.55, sz + 0.14);
       group.add(front);

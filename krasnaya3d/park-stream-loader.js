@@ -428,7 +428,7 @@ function decodeCityTileToGroup(buf, entry, pixels, mats, offsetX, offsetZ, eleva
 }
 
 /** Decode PCP1 foliage point cloud with REAL per-leaf-cluster size attribute */
-function decodePcpToPoints(buf, foliageMat, offsetX, offsetZ) {
+function decodePcpToPoints(buf, foliageMat, offsetX, offsetZ, cutFilter = null) {
   const v = new DataView(buf);
   if (buf.byteLength < 16 || v.getUint32(0, true) !== 0x31504350) return null;
   const n = v.getUint32(4, true);
@@ -437,22 +437,23 @@ function decodePcpToPoints(buf, foliageMat, offsetX, offsetZ) {
   const rawCol = new Uint8Array(buf, 16 + n * 12, n * 4);
   const rawSize = new Float32Array(buf, 16 + n * 16, n);
 
-  const pos = new Float32Array(n * 3);
-  const col = new Float32Array(n * 3);
-  const sizes = new Float32Array(n);
+  const pos = [];
+  const col = [];
+  const sizes = [];
   for (let i = 0; i < n; i++) {
-    pos[i * 3]     = rawPos[i * 3] + offsetX;
-    pos[i * 3 + 1] = rawPos[i * 3 + 1];
-    pos[i * 3 + 2] = rawPos[i * 3 + 2] + offsetZ;
-    col[i * 3]     = rawCol[i * 4] / 255;
-    col[i * 3 + 1] = rawCol[i * 4 + 1] / 255;
-    col[i * 3 + 2] = rawCol[i * 4 + 2] / 255;
-    sizes[i]       = Math.max(0.45, Math.min(3.2, rawSize[i] * 1.45));
+    const px = rawPos[i * 3];
+    const py = rawPos[i * 3 + 1];
+    const pz = rawPos[i * 3 + 2];
+    if (cutFilter && cutFilter(px, pz)) continue;
+    pos.push(px + offsetX, py, pz + offsetZ);
+    col.push(rawCol[i * 4] / 255, rawCol[i * 4 + 1] / 255, rawCol[i * 4 + 2] / 255);
+    sizes.push(Math.max(0.45, Math.min(3.2, rawSize[i] * 1.45)));
   }
+  if (!sizes.length) return null;
   const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  geo.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(col), 3));
+  geo.setAttribute('aSize', new THREE.BufferAttribute(new Float32Array(sizes), 1));
   return new THREE.Points(geo, foliageMat);
 }
 
@@ -690,7 +691,10 @@ export class ParkStreamLoader {
       let miniCells = null;
       let texSize = 0;
       if (entry.streamType === 'cloud') {
-        obj = decodePcpToPoints(buf, this.mats.foliage, this.offsetX, this.offsetZ);
+        const cutFilter = this.isCoveredByV3
+          ? (px, pz) => (px < -148.0 && pz < -386.0 && this.isCoveredByV3(px, pz))
+          : null;
+        obj = decodePcpToPoints(buf, this.mats.foliage, this.offsetX, this.offsetZ, cutFilter);
       } else if (entry.streamType === 'city') {
         const res = decodeCityTileToGroup(
           buf, entry, this.cityPixels, this.mats,

@@ -183,6 +183,7 @@ export class CityStreamerV3 {
     this.workerCount = workerCount;
     this.inflight = new Map();
     this.onTileChange = null;
+    this.isBlockedGroundWorld = null; // optional CTY3 raster safety check: (wx, wz) => true if road/parking/water/building
   }
 
   coversParkPoint(px, pz) {
@@ -237,7 +238,7 @@ export class CityStreamerV3 {
     } : null;
 
     for (let i = 0; i < this.workerCount; i++) {
-      const w = new Worker('./city-worker.js?v=5', { type: 'module', credentials: 'same-origin' });
+      const w = new Worker('./city-worker.js?v=8', { type: 'module', credentials: 'same-origin' });
       w.onmessage = ev => this._onWorkerMessage(ev.data);
       w.onerror = err => console.error('CityWorker error:', err);
       w.postMessage({ type: 'init', elevation: elevPayload, heroInner: KRASNAYA_HERO_INNER, tramRoutes });
@@ -376,51 +377,69 @@ export class CityStreamerV3 {
       addMesh('marking', this.mats.marking, detailGroup, false, true);
       addMesh('crosswalk', this.mats.crosswalk, detailGroup, false, true);
 
+      const isSafeLocal = (lx, lz) => {
+        if (!this.isBlockedGroundWorld) return true;
+        return !this.isBlockedGroundWorld(entry.lx + lx, entry.lz + lz);
+      };
+
       if (msg.trees && msg.trees.length >= 4) {
-        const n = msg.trees.length / 4;
-        const trunkInst = new THREE.InstancedMesh(this.treeGeo.trunk, this.mats.treeTrunk, n);
-        const leafInst = new THREE.InstancedMesh(this.treeGeo.crown, this.mats.treeLeaf, n);
-        trunkInst.castShadow = true;
-        trunkInst.receiveShadow = true;
-        leafInst.castShadow = true;
-        leafInst.receiveShadow = true;
-        const dummy = new THREE.Object3D();
-        for (let i = 0; i < n; i++) {
-          const tx = msg.trees[i * 4];
-          const ty = msg.trees[i * 4 + 1];
-          const tz = msg.trees[i * 4 + 2];
-          const sc = (msg.trees[i * 4 + 3] || 1.0) * 1.08;
-          dummy.position.set(tx, ty - 0.1, tz);
-          dummy.rotation.set(0, (i * 2.399) % (Math.PI * 2), 0);
-          dummy.scale.set(sc, sc * (0.90 + (i % 3) * 0.08), sc);
-          dummy.updateMatrix();
-          trunkInst.setMatrixAt(i, dummy.matrix);
-          leafInst.setMatrixAt(i, dummy.matrix);
+        const validTrees = [];
+        for (let i = 0; i < msg.trees.length; i += 4) {
+          if (isSafeLocal(msg.trees[i], msg.trees[i + 2])) {
+            validTrees.push([msg.trees[i], msg.trees[i + 1], msg.trees[i + 2], msg.trees[i + 3] || 1.0]);
+          }
         }
-        trunkInst.instanceMatrix.needsUpdate = true;
-        leafInst.instanceMatrix.needsUpdate = true;
-        detailGroup.add(trunkInst);
-        detailGroup.add(leafInst);
+        if (validTrees.length) {
+          const trunkInst = new THREE.InstancedMesh(this.treeGeo.trunk, this.mats.treeTrunk, validTrees.length);
+          const leafInst = new THREE.InstancedMesh(this.treeGeo.crown, this.mats.treeLeaf, validTrees.length);
+          trunkInst.castShadow = true;
+          trunkInst.receiveShadow = true;
+          leafInst.castShadow = true;
+          leafInst.receiveShadow = true;
+          const dummy = new THREE.Object3D();
+          for (let i = 0; i < validTrees.length; i++) {
+            const [tx, ty, tz, rawSc] = validTrees[i];
+            const sc = rawSc * 1.08;
+            dummy.position.set(tx, ty - 0.1, tz);
+            dummy.rotation.set(0, (i * 2.399) % (Math.PI * 2), 0);
+            dummy.scale.set(sc, sc * (0.90 + (i % 3) * 0.08), sc);
+            dummy.updateMatrix();
+            trunkInst.setMatrixAt(i, dummy.matrix);
+            leafInst.setMatrixAt(i, dummy.matrix);
+          }
+          trunkInst.instanceMatrix.needsUpdate = true;
+          leafInst.instanceMatrix.needsUpdate = true;
+          detailGroup.add(trunkInst);
+          detailGroup.add(leafInst);
+        }
       }
 
       if (msg.lamps && msg.lamps.length >= 3) {
-        const n = msg.lamps.length / 3;
-        const poleInst = new THREE.InstancedMesh(this.lampGeo.pole, this.mats.lampPole, n);
-        const bulbInst = new THREE.InstancedMesh(this.lampGeo.bulb, this.mats.lampBulb, n);
-        poleInst.castShadow = true;
-        const dummy = new THREE.Object3D();
-        for (let i = 0; i < n; i++) {
-          dummy.position.set(msg.lamps[i * 3], msg.lamps[i * 3 + 1] - 0.1, msg.lamps[i * 3 + 2]);
-          dummy.rotation.set(0, (i * 1.57) % (Math.PI * 2), 0);
-          dummy.scale.set(1, 1, 1);
-          dummy.updateMatrix();
-          poleInst.setMatrixAt(i, dummy.matrix);
-          bulbInst.setMatrixAt(i, dummy.matrix);
+        const validLamps = [];
+        for (let i = 0; i < msg.lamps.length; i += 3) {
+          if (isSafeLocal(msg.lamps[i], msg.lamps[i + 2])) {
+            validLamps.push([msg.lamps[i], msg.lamps[i + 1], msg.lamps[i + 2]]);
+          }
         }
-        poleInst.instanceMatrix.needsUpdate = true;
-        bulbInst.instanceMatrix.needsUpdate = true;
-        detailGroup.add(poleInst);
-        detailGroup.add(bulbInst);
+        if (validLamps.length) {
+          const poleInst = new THREE.InstancedMesh(this.lampGeo.pole, this.mats.lampPole, validLamps.length);
+          const bulbInst = new THREE.InstancedMesh(this.lampGeo.bulb, this.mats.lampBulb, validLamps.length);
+          poleInst.castShadow = true;
+          const dummy = new THREE.Object3D();
+          for (let i = 0; i < validLamps.length; i++) {
+            const [lx, ly, lz] = validLamps[i];
+            dummy.position.set(lx, ly - 0.1, lz);
+            dummy.rotation.set(0, (i * 1.57) % (Math.PI * 2), 0);
+            dummy.scale.set(1, 1, 1);
+            dummy.updateMatrix();
+            poleInst.setMatrixAt(i, dummy.matrix);
+            bulbInst.setMatrixAt(i, dummy.matrix);
+          }
+          poleInst.instanceMatrix.needsUpdate = true;
+          bulbInst.instanceMatrix.needsUpdate = true;
+          detailGroup.add(poleInst);
+          detailGroup.add(bulbInst);
+        }
       }
 
       try {
@@ -432,7 +451,14 @@ export class CityStreamerV3 {
 
       try {
         const stGroup = buildTileStreetDetails(
-          { lamps: msg.lamps, junctions: msg.junctions, names: msg.names, driveRoads: msg.driveRoads },
+          {
+            lamps: msg.lamps,
+            benches: msg.benches,
+            stops: msg.stops,
+            signals: msg.signals,
+            names: msg.names,
+            isSafeWorld: isSafeLocal,
+          },
           this.streetAssets,
           this.signAtlas
         );
