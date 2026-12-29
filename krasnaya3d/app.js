@@ -30,6 +30,7 @@ import {
 } from './elevation.js';
 import { CITY_TELEPORTS, createCityMapOverlay } from './city-map.js';
 import { GpsNavigator } from './gps-nav.js';
+import { MissionManager } from './missions.js';
 
 const params = new URLSearchParams(location.search);
 const INITIAL_DISTRICT = params.get('district') === 'krasnaya' ? 'krasnaya' : 'solnechny';
@@ -311,11 +312,86 @@ function showGpsToast(msg) {
 
 const gpsNav = new GpsNavigator(worldRoot, null, {
   onArrive: destName => {
+    if (missions?.active) return; // MissionManager handles mission arrival & payout!
     audioSys?.playArrivalChime?.();
     showGpsToast(`Вы прибыли: ${destName}`);
     updateGpsHud(null);
   },
 });
+
+function formatTimer(sec) {
+  const s = Math.max(0, Math.ceil(sec));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+}
+
+function renderMissionHud(snap) {
+  if (!snap) return;
+  const { career, active } = snap;
+  const moneyEl = document.getElementById('mMoney');
+  const rankEl = document.getElementById('mRank');
+  const bodyEl = document.getElementById('mBody');
+  const tagEl = document.getElementById('mTag');
+  const timerEl = document.getElementById('mTimer');
+  const destEl = document.getElementById('mDest');
+  const fareEl = document.getElementById('mFare');
+  const cleanEl = document.getElementById('mClean');
+  const startBtn = document.getElementById('mStartBtn');
+  const cancelBtn = document.getElementById('mCancelBtn');
+
+  if (moneyEl) moneyEl.textContent = `${career.money.toLocaleString('ru-RU')} ₽`;
+  if (rankEl) {
+    const streakTxt = career.streak > 1 ? ` · 🔥x${Math.min(2, 1 + (career.streak - 1) * 0.25).toFixed(2)}` : '';
+    rankEl.textContent = `${career.rank} · ${career.completed}${streakTxt}`;
+  }
+  if (!active) {
+    bodyEl?.classList.remove('show');
+    if (startBtn) startBtn.textContent = 'G · Взять заказ';
+    if (cancelBtn) cancelBtn.style.display = 'none';
+    return;
+  }
+  bodyEl?.classList.add('show');
+  if (tagEl) {
+    tagEl.textContent = active.phase === 'pickup' ? 'ПОДАЧА' : active.tag;
+    tagEl.className = 'mission-tag' + (active.phase === 'pickup' ? ' pickup' : '');
+  }
+  if (timerEl) {
+    timerEl.textContent = formatTimer(active.timeLeft);
+    timerEl.className = 'mission-timer' + (active.timeLeft < 10 ? ' crit' : active.timeLeft < 22 ? ' warn' : '');
+  }
+  if (destEl) {
+    destEl.textContent = active.phase === 'pickup' ? `Забрать: ${active.pickup.name}` : `→ ${active.dest.name}`;
+  }
+  if (fareEl) fareEl.textContent = `~${active.baseFare} ₽ + бонус`;
+  if (cleanEl) cleanEl.textContent = active.crashes === 0 ? 'Без ДТП (+250 ₽)' : `ДТП: ${active.crashes}`;
+  if (startBtn) startBtn.textContent = 'G · Новый заказ';
+  if (cancelBtn) cancelBtn.style.display = 'inline-block';
+}
+
+const missions = new MissionManager(worldRoot, null, gpsNav, {
+  onToast: msg => showGpsToast(msg),
+  onChime: () => audioSys?.playArrivalChime?.(),
+  onStateChange: snap => {
+    renderMissionHud(snap);
+    updateGpsHud(gpsNav.activeRoute);
+    cityMap?.redraw?.();
+  },
+});
+
+function startMissionOrder() {
+  // Automatically put player in car if currently on foot in the city
+  if (onFoot && !isNearPark(walker.x, walker.z)) {
+    toggleWalkMode();
+  }
+  const px = onFoot ? walker.x : hero.position.x;
+  const pz = onFoot ? walker.z : hero.position.z;
+  missions.startNewOrder(px, pz);
+}
+document.getElementById('mStartBtn')?.addEventListener('click', startMissionOrder);
+document.getElementById('missionNavBtn')?.addEventListener('click', startMissionOrder);
+document.getElementById('mCancelBtn')?.addEventListener('click', () => missions.cancelOrder());
+renderMissionHud(missions.getSnapshot());
 
 function formatDistM(m) {
   if (m >= 1000) return `${(m / 1000).toFixed(1)} км`;
@@ -817,6 +893,7 @@ Promise.all([
   parkOsmData = parkOsm;
   elevation = streamMeta.elevation;
   gpsNav.setElevation(elevation);
+  missions.setElevation(elevation);
   gpsNav.init();
   if (streamMeta.cityManifest) cityMap.setManifest(streamMeta.cityManifest);
   await cityV3.init(elevation, streamMeta.cityManifest?.tramRoutes || []);
@@ -881,6 +958,8 @@ window.__gpsState = () => ({
   camMode,
 });
 window.__isBlockedWorld = (wx, wz) => isBlockedWorld(wx, wz);
+window.__startMission = () => startMissionOrder();
+window.__missionState = () => missions.getSnapshot();
 window.__nearestVehicles = () => (cityLife ? cityLife.findNearestVehicles(hero.position.x, hero.position.z) : null);
 window.__driveStats = () => ({ speed, kmh: Math.round(Math.abs(speed) * 3.6), camShake, pos: [hero.position.x, hero.position.y, hero.position.z], yaw: hero.rotation.y });
 window.__cityState = () => ({
@@ -926,6 +1005,7 @@ window.addEventListener('keydown', e => {
   if (e.code === 'Space') e.preventDefault();
   if (['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)) autoCruise = false;
   if (e.code === 'KeyE') toggleWalkMode();
+  if (e.code === 'KeyG') startMissionOrder();
   if (e.code === 'KeyC') setCameraMode(CAM_MODES[(CAM_MODES.indexOf(camMode) + 1) % CAM_MODES.length]);
   if (e.code === 'KeyV') toggleMuteUi();
   if (e.code === 'KeyT') applyTimeOfDay(TIME_MODES[(TIME_MODES.indexOf(timeMode) + 1) % TIME_MODES.length]);
@@ -1220,6 +1300,7 @@ function animate() {
         const impact = Math.min(1, Math.abs(speed) / 16);
         if (impact > 0.08) {
           audioSys.playBump(impact);
+          missions.onVehicleCrash(impact);
           camShake = Math.max(camShake, Math.min(0.42, impact * 0.36));
           bodyPitch += (speed >= 0 ? -0.075 : 0.055) * impact;
         }
@@ -1276,9 +1357,13 @@ function animate() {
     activeX = hero.position.x; activeZ = hero.position.z; activeYaw = hero.rotation.y;
   }
 
-  // Update GPS navigator & turn-by-turn HUD
+  // Update GPS navigator, active taxi/delivery mission & HUD
   const gpsRt = gpsNav.update(dt, t, activeX, activeZ);
-  if (gpsRt && streetAcc > 0.25) updateGpsHud(gpsRt);
+  missions.update(dt, t, activeX, activeZ);
+  if (streetAcc > 0.25) {
+    if (gpsRt) updateGpsHud(gpsRt);
+    if (missions.active) renderMissionHud(missions.getSnapshot());
+  }
 
   // Rebase floating origin & stream chunks/tiles + lazy-load Krasnaya Hero when approaching center
   rebaseOriginIfNeeded(activeX, activeZ);

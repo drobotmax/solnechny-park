@@ -1,0 +1,279 @@
+import * as THREE from './vendor/three-bundle.js';
+import { PARK_TO_WORLD_Z } from './elevation.js';
+
+const STORAGE_KEY = 'krasnodar3d_career_v1';
+
+/** Road-accessible Krasnodar pickup/dropoff hubs (park coordinates -> converted via +PARK_TO_WORLD_Z) */
+export const MISSION_HUBS = [
+  { id: 'kubanskaya',   name: 'Ставропольская / Кубанская', px: -476.5,  pz: -549.8 },
+  { id: 'bulgaria',     name: 'к/т «Болгария»',             px: -1320.0, pz: -1132.0 },
+  { id: 'kubsu',        name: 'КубГУ · Ставропольская',     px: -1835.0, pz: -1295.0 },
+  { id: 'market',       name: 'Восточный рынок · Стасова',  px: -957.5,  pz: -1332.7 },
+  { id: 'vishnyaki',    name: 'Вишняковский рынок',         px: -4329.0, pz: -1498.5 },
+  { id: 'krasnodar1',   name: 'Вокзал Краснодар-1',         px: -5175.0, pz: -1292.0 },
+  { id: 'cathedral',    name: 'Свято-Екатерининский собор', px: -6345.0, pz: -1525.0 },
+  { id: 'krasnaya_s',   name: 'ул. Красная · Центр',        px: -6518.0, pz: -1832.0 },
+  { id: 'teatralnaya',  name: 'Театральная площадь',        px: -6185.0, pz: -3102.0 },
+  { id: 'arch',         name: 'Триумфальная арка · Красная',px: -5984.0, pz: -4250.0 },
+  { id: 'severnaya',    name: 'ул. Северная · Мосты',       px: -4420.0, pz: -3238.0 },
+  { id: 'chistyakov',   name: 'Чистяковская роща',          px: -4118.0, pz: -4648.0 },
+  { id: 'galitsky',     name: 'Парк Галицкого · Стадион',   px: -1820.0, pz: -3975.0 },
+  { id: 'japan',        name: 'Японский сад',               px: -1404.0, pz: -4012.0 },
+];
+
+const ORDER_FLAVORS = [
+  { kind: 'Такси Бизнес',    tag: 'ТАКСИ',    lines: ['Пассажир опаздывает на встречу', 'Поездка по комфорту', 'Успеть до начала сеанса', 'Трансфер по городу'] },
+  { kind: 'Экспресс-доставка', tag: 'ДОСТАВКА', lines: ['Горячий заказ, вези аккуратно', 'Срочные документы в офис', 'Букет цветов к подъезду', 'Посылка без задержек'] },
+];
+
+const RANKS = [
+  { min: 0,     title: 'Новичок' },
+  { min: 2500,  title: 'Знаток ЧМР' },
+  { min: 7000,  title: 'Профи Ставропольской' },
+  { min: 15000, title: 'Ас Краснодара' },
+  { min: 30000, title: 'Легенда 1:1' },
+];
+
+function loadCareer() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return {
+        money: Number(parsed.money) || 0,
+        completed: Number(parsed.completed) || 0,
+        streak: Number(parsed.streak) || 0,
+        bestStreak: Number(parsed.bestStreak) || 0,
+      };
+    }
+  } catch {}
+  return { money: 0, completed: 0, streak: 0, bestStreak: 0 };
+}
+
+function saveCareer(c) {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(c)); } catch {}
+}
+
+export function getRankTitle(money) {
+  let title = RANKS[0].title;
+  for (const r of RANKS) {
+    if (money >= r.min) title = r.title;
+  }
+  return title;
+}
+
+/**
+ * Krasnodar Taxi & Express Delivery Mission Manager (Step 3):
+ * - Chains real road-snapped A* GPS orders across 14 iconic Krasnodar hubs
+ * - Live countdown timer, clean-driving bonus (0 crashes), speed bonus & streak multiplier
+ * - 3D glowing checkpoint zone ring + floating animated marker
+ * - Persistent localStorage career progression
+ */
+export class MissionManager {
+  constructor(parent, elevation, gpsNav, { onToast, onChime, onStateChange } = {}) {
+    this.parent = parent;
+    this.elevation = elevation;
+    this.gpsNav = gpsNav;
+    this.onToast = onToast || (() => {});
+    this.onChime = onChime || (() => {});
+    this.onStateChange = onStateChange || (() => {});
+
+    this.career = loadCareer();
+    this.active = null; // { kind, tag, flavor, phase: 'pickup'|'deliver', pickup, dest, timeLeft, timeTotal, baseFare, crashes, distM }
+    this.lastHubId = null;
+
+    // 3D glowing checkpoint ring + rotating floating diamond marker
+    this.zoneGroup = new THREE.Group();
+    this.zoneGroup.visible = false;
+    this.ringMat = new THREE.MeshBasicMaterial({
+      color: 0xffc83d, side: THREE.DoubleSide, transparent: true, opacity: 0.85, depthWrite: false,
+    });
+    this.ringMesh = new THREE.Mesh(new THREE.RingGeometry(4.2, 5.4, 32), this.ringMat);
+    this.ringMesh.rotation.x = -Math.PI / 2;
+    this.ringMesh.position.y = 0.28;
+    this.zoneGroup.add(this.ringMesh);
+
+    this.diamondMat = new THREE.MeshBasicMaterial({
+      color: 0xffe484, transparent: true, opacity: 0.92,
+    });
+    this.diamondMesh = new THREE.Mesh(new THREE.OctahedronGeometry(1.15, 0), this.diamondMat);
+    this.diamondMesh.position.y = 5.4;
+    this.zoneGroup.add(this.diamondMesh);
+    parent.add(this.zoneGroup);
+  }
+
+  setElevation(elevation) {
+    this.elevation = elevation;
+  }
+
+  _hubWorld(hub) {
+    return { wx: hub.px, wz: hub.pz + PARK_TO_WORLD_Z };
+  }
+
+  _placeZone(hub, isPickup) {
+    const { wx, wz } = this._hubWorld(hub);
+    const gy = this.elevation ? this.elevation.heightWorld(wx, wz) : 0;
+    this.zoneGroup.position.set(wx, gy, wz);
+    this.ringMat.color.setHex(isPickup ? 0xffbe3b : 0x26f0a8);
+    this.diamondMat.color.setHex(isPickup ? 0xffe68a : 0x8effd4);
+    this.zoneGroup.visible = true;
+  }
+
+  /** Start a new taxi or delivery mission anchored cleanly near the player's current position */
+  startNewOrder(playerX, playerZ) {
+    if (!this.gpsNav || !this.gpsNav.ready) {
+      this.onToast('Дорожный граф ещё загружается…');
+      return null;
+    }
+
+    const withDist = MISSION_HUBS.map(h => {
+      const { wx, wz } = this._hubWorld(h);
+      return { hub: h, wx, wz, d: Math.hypot(wx - playerX, wz - playerZ) };
+    }).sort((a, b) => a.d - b.d);
+
+    // If close to a hub (<360m), pick up right away; otherwise set nearest hub as quick pickup first
+    const nearest = withDist[0];
+    const instantPickup = nearest.d < 360;
+    const pickupHub = nearest.hub;
+
+    // Pick a fun destination 1.1 km .. 5.2 km away (different from pickup & last destination)
+    const destCandidates = withDist.filter(
+      item => item.hub.id !== pickupHub.id && item.hub.id !== this.lastHubId && item.d >= 900 && item.d <= 5400
+    );
+    const pool = destCandidates.length ? destCandidates : withDist.filter(item => item.hub.id !== pickupHub.id);
+    const destItem = pool[Math.floor(Math.random() * Math.min(pool.length, 6))];
+    const destHub = destItem.hub;
+    this.lastHubId = destHub.id;
+
+    const fl = ORDER_FLAVORS[Math.floor(Math.random() * ORDER_FLAVORS.length)];
+    const line = fl.lines[Math.floor(Math.random() * fl.lines.length)];
+
+    const targetHub = instantPickup ? destHub : pickupHub;
+    const targetW = this._hubWorld(targetHub);
+    const rt = this.gpsNav.setRoute(playerX, playerZ, targetW.wx, targetW.wz, targetHub.name);
+    const routeDist = rt ? rt.totalDist : Math.hypot(targetW.wx - playerX, targetW.wz - playerZ);
+
+    // Calculate realistic fun timer (~19 m/s average + 26s city-traffic buffer)
+    const totalSec = Math.max(45, Math.round(routeDist / 19.5) + 26);
+    const baseFare = Math.round((350 + routeDist * 0.24) / 10) * 10;
+
+    this.active = {
+      kind: fl.kind,
+      tag: fl.tag,
+      flavor: line,
+      phase: instantPickup ? 'deliver' : 'pickup',
+      pickup: pickupHub,
+      dest: destHub,
+      timeLeft: totalSec,
+      timeTotal: totalSec,
+      baseFare,
+      crashes: 0,
+      distM: Math.round(routeDist),
+    };
+
+    this._placeZone(targetHub, !instantPickup);
+    this.onToast(
+      instantPickup
+        ? `${fl.tag}: вези в «${destHub.name}» (${(routeDist / 1000).toFixed(1)} км · ${baseFare} ₽)`
+        : `${fl.tag}: забери клиента у «${pickupHub.name}»`
+    );
+    this.onStateChange(this.getSnapshot());
+    return this.active;
+  }
+
+  cancelOrder() {
+    if (!this.active) return;
+    this.active = null;
+    this.zoneGroup.visible = false;
+    this.gpsNav.clearRoute();
+    this.career.streak = 0;
+    saveCareer(this.career);
+    this.onToast('Заказ отменён');
+    this.onStateChange(this.getSnapshot());
+  }
+
+  /** Called from app.js when Ferrari bumps into another car/tram during an active order */
+  onVehicleCrash(impact = 0.5) {
+    if (!this.active || impact < 0.16) return;
+    this.active.crashes++;
+    this.onToast(`ДТП во время заказа! (-100 ₽, аккуратнее)`);
+    this.onStateChange(this.getSnapshot());
+  }
+
+  update(dt, t, playerX, playerZ) {
+    if (!this.active) return;
+
+    // Animate 3D zone ring & floating diamond
+    const pulse = 1.0 + Math.sin(t * 4.5) * 0.12;
+    this.ringMesh.scale.set(pulse, pulse, 1);
+    this.diamondMesh.rotation.y = t * 2.2;
+    this.diamondMesh.position.y = 5.2 + Math.sin(t * 3.4) * 0.65;
+
+    this.active.timeLeft = Math.max(0, this.active.timeLeft - dt);
+    if (this.active.timeLeft <= 0) {
+      this.active = null;
+      this.zoneGroup.visible = false;
+      this.gpsNav.clearRoute();
+      this.career.streak = 0;
+      saveCareer(this.career);
+      this.onToast('Время заказа вышло! Нажми G для нового заказа');
+      this.onStateChange(this.getSnapshot());
+      return;
+    }
+
+    const curHub = this.active.phase === 'pickup' ? this.active.pickup : this.active.dest;
+    const { wx, wz } = this._hubWorld(curHub);
+    const d = Math.hypot(wx - playerX, wz - playerZ);
+
+    if (d < 28) {
+      if (this.active.phase === 'pickup') {
+        // Transition to delivery phase!
+        this.active.phase = 'deliver';
+        const destW = this._hubWorld(this.active.dest);
+        const rt = this.gpsNav.setRoute(playerX, playerZ, destW.wx, destW.wz, this.active.dest.name);
+        const distM = rt ? rt.totalDist : Math.hypot(destW.wx - playerX, destW.wz - playerZ);
+        const extraSec = Math.max(45, Math.round(distM / 19.5) + 26);
+        this.active.timeLeft = extraSec;
+        this.active.timeTotal = extraSec;
+        this.active.distM = Math.round(distM);
+        this.active.baseFare = Math.round((420 + distM * 0.26) / 10) * 10;
+        this._placeZone(this.active.dest, false);
+        this.onChime();
+        this.onToast(`Клиент на борту! Едем в «${this.active.dest.name}» (${(distM / 1000).toFixed(1)} км)`);
+        this.onStateChange(this.getSnapshot());
+      } else {
+        // Order Completed! Calculate payout with speed bonus, clean-drive bonus & streak multiplier
+        const speedBonus = Math.round(this.active.timeLeft * 12);
+        const cleanBonus = this.active.crashes === 0 ? 250 : 0;
+        const crashPenalty = Math.min(this.active.baseFare * 0.5, this.active.crashes * 100);
+        this.career.streak++;
+        this.career.bestStreak = Math.max(this.career.bestStreak, this.career.streak);
+        const mult = Math.min(2.0, 1.0 + (this.career.streak - 1) * 0.25);
+        const payout = Math.max(150, Math.round(((this.active.baseFare + speedBonus + cleanBonus - crashPenalty) * mult) / 10) * 10);
+
+        this.career.money += payout;
+        this.career.completed++;
+        saveCareer(this.career);
+
+        const doneName = this.active.dest.name;
+        this.active = null;
+        this.zoneGroup.visible = false;
+        this.gpsNav.clearRoute();
+        this.onChime();
+        this.onToast(`Заказ выполнен: «${doneName}» · +${payout.toLocaleString('ru-RU')} ₽ (серия x${mult.toFixed(2)})!`);
+        this.onStateChange(this.getSnapshot());
+      }
+    }
+  }
+
+  getSnapshot() {
+    return {
+      career: { ...this.career, rank: getRankTitle(this.career.money) },
+      active: this.active ? {
+        ...this.active,
+        targetName: this.active.phase === 'pickup' ? this.active.pickup.name : this.active.dest.name,
+        targetWorld: this._hubWorld(this.active.phase === 'pickup' ? this.active.pickup : this.active.dest),
+      } : null,
+    };
+  }
+}
