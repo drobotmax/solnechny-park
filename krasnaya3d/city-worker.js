@@ -616,8 +616,57 @@ function buildTileGeometry(tile) {
     driveRoads.push({ pts: a.pts, w: a.w, oneway });
   }
 
-  // Stamp zebra crosswalks near road junctions aligned to nearest major road segment
+  // Stamp zebra crosswalks near road junctions (combine OSM traffic_signals + detected major/side road crossroads!)
   const rawJns = (tile.jn || []).filter(([x, , z]) => !insideHero(cx + x, cz + z));
+  if (rawJns.length < 4 && allCarRoads.length >= 2) {
+    const segInter = (ax, az, bx, bz, cx2, cz2, dx, dz) => {
+      const rX = bx - ax, rZ = bz - az;
+      const sX = dx - cx2, sZ = dz - cz2;
+      const denom = rX * sZ - rZ * sX;
+      if (Math.abs(denom) < 1e-4) return null;
+      const qpX = cx2 - ax, qpZ = cz2 - az;
+      const t = (qpX * sZ - qpZ * sX) / denom;
+      const u = (qpX * rZ - qpZ * rX) / denom;
+      if (t >= -0.05 && t <= 1.05 && u >= -0.05 && u <= 1.05) {
+        return [ax + t * rX, az + t * rZ];
+      }
+      return null;
+    };
+
+    for (let i = 0; i < allCarRoads.length && rawJns.length < 5; i++) {
+      const a = allCarRoads[i];
+      if (a.cls > 2) continue;
+      for (let j = 0; j < allCarRoads.length && rawJns.length < 5; j++) {
+        if (i === j) continue;
+        const b = allCarRoads[j];
+        if (b.cls > 4) continue;
+        if (Math.abs(a.ux * b.ux + a.uz * b.uz) > 0.65) continue; // must be roughly perpendicular
+        let found = null;
+        for (let pa = 0; pa < a.pts.length - 1 && !found; pa++) {
+          for (let pb = 0; pb < b.pts.length - 1 && !found; pb++) {
+            found = segInter(
+              a.pts[pa][0], a.pts[pa][1], a.pts[pa + 1][0], a.pts[pa + 1][1],
+              b.pts[pb][0], b.pts[pb][1], b.pts[pb + 1][0], b.pts[pb + 1][1]
+            );
+          }
+        }
+        if (!found) continue;
+        const [jx, jz] = found;
+        if (Math.abs(jx) > 116 || Math.abs(jz) > 116) continue;
+        if (insideHero(cx + jx, cz + jz)) continue;
+        if (rawJns.some(([ox, , oz]) => Math.hypot(ox - jx, oz - jz) < 58)) continue;
+        rawJns.push([jx, heightPark(cx + jx, cz + jz), jz]);
+      }
+    }
+    // Ensure every major avenue tile (e.g. Stavropolskaya at Bulgaria/KubSU) gets at least 1 regulated crosswalk + signal!
+    if (rawJns.length === 0 && majorSegs.length) {
+      const longest = majorSegs.reduce((best, cur) => (cur.pts.length > best.pts.length ? cur : best), majorSegs[0]);
+      const mid = longest.pts[Math.floor(longest.pts.length / 2)];
+      if (mid && Math.abs(mid[0]) < 105 && Math.abs(mid[1]) < 105 && !insideHero(cx + mid[0], cz + mid[1])) {
+        rawJns.push([mid[0], heightPark(cx + mid[0], cz + mid[1]), mid[1]]);
+      }
+    }
+  }
   for (let j = 0; j < Math.min(8, rawJns.length); j++) {
     const [jx, , jz] = rawJns[j];
     let bestD = 1e9, bestTx = 1, bestTz = 0, bestW = 9.0;

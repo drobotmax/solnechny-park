@@ -892,7 +892,7 @@ window.__cityState = () => ({
   v3Tiles: cityV3.resident.size,
   v3Storefronts: cityV3.totalStorefronts,
   v3Lod2Blocks: cityV3.lod2Transforms.length,
-  life: cityLife ? cityLife.stats() : null,
+  life: cityLife ? cityLife.stats(clock.elapsedTime) : null,
   krasnayaLoaded: !!krasnayaGroup,
   elevationLoaded: !!elevation,
   mapOpen: cityMap.isOpen(),
@@ -1047,7 +1047,8 @@ function animate() {
     frames = 0; fpsAcc = 0;
   }
 
-  // Traffic lights cycle (12s period)
+  // Traffic lights cycle (12s Hero Krasnaya + 14s city-wide CityTile v3 intersections!)
+  cityV3.updateSignals(t);
   const cyc = t % 12;
   for (let i = 0; i < tlRedMeshes.length; i++) {
     const ph = (cyc + tlRedMeshes[i].phase * 6) % 12;
@@ -1146,7 +1147,16 @@ function animate() {
     const moveYaw = hero.rotation.y - driftAngle * 0.45;
     fx = -Math.sin(moveYaw); fz = -Math.cos(moveYaw);
     const nx = hero.position.x + fx * speed * dt, nz = hero.position.z + fz * speed * dt;
-    if (!isBlockedWorld(nx, nz)) {
+    const vehHit = cityLife ? cityLife.checkVehicleCollision(nx, nz, 0.95) : null;
+    if (vehHit) {
+      // Physical bumper deflection off AI cars, parked vehicles & trams
+      hero.position.x += vehHit.nx * (vehHit.pen + 0.08);
+      hero.position.z += vehHit.nz * (vehHit.pen + 0.08);
+      const impact = Math.min(1, Math.abs(speed) / 18);
+      if (impact > 0.12) audioSys.playBump(impact);
+      bodyPitch += (speed >= 0 ? -0.055 : 0.045) * impact;
+      speed *= -0.22;
+    } else if (!isBlockedWorld(nx, nz)) {
       hero.position.x = nx; hero.position.z = nz;
     } else if (!isBlockedWorld(nx, hero.position.z)) {
       hero.position.x = nx;
@@ -1185,7 +1195,7 @@ function animate() {
   rebaseOriginIfNeeded(activeX, activeZ);
   parkStream.update(activeX, activeZ);
   cityV3.update(activeX, activeZ);
-  if (cityLife) cityLife.update(dt, t, activeX, activeZ, cityV3);
+  if (cityLife) cityLife.update(dt, t, activeX, activeZ, cityV3, !onFoot);
 
   const distKras = Math.hypot(activeX - KRASNAYA_WORLD_X, activeZ - KRASNAYA_WORLD_Z);
   const distPark = Math.hypot(activeX, activeZ);

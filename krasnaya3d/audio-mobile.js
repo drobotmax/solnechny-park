@@ -94,6 +94,24 @@ export function createAudioSystem() {
     osc.start(now); osc.stop(now + 0.20);
   }
 
+  let lastBumpAt = 0;
+  function playBump(intensity = 0.6) {
+    if (!ctx || muted || ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+    if (now - lastBumpAt < 0.45) return;
+    lastBumpAt = now;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(115, now);
+    osc.frequency.exponentialRampToValueAtTime(38, now + 0.14);
+    const amp = Math.min(0.28, 0.08 + intensity * 0.18);
+    g.gain.setValueAtTime(amp, now);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
+    osc.connect(g); g.connect(master);
+    osc.start(now); osc.stop(now + 0.18);
+  }
+
   ['pointerdown', 'keydown'].forEach(ev => window.addEventListener(ev, ensureStarted, { once: true }));
 
   return {
@@ -104,6 +122,7 @@ export function createAudioSystem() {
       return muted;
     },
     playArrivalChime,
+    playBump,
     update(dt, { onFoot, speed, isPark, timeMode, drifting = false }) {
       if (!ctx || ctx.state !== 'running') return;
       const now = ctx.currentTime;

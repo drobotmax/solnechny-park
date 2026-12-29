@@ -1,7 +1,12 @@
 import * as THREE from './vendor/three-bundle.js';
 import { mergeGeometries } from './vendor/three-bundle.js';
 import { buildVehicle, samplePolylineOffset } from './vehicles.js';
+import { getSignalState } from './street-details.js';
 import { PARK_TO_WORLD_Z, KRASNAYA_WORLD_X, KRASNAYA_WORLD_Z } from './elevation.js';
+
+const BRAKE_GLOW_MAT = new THREE.MeshBasicMaterial({ color: 0xff1e12 });
+const BRAKE_BAR_GEO = new THREE.BoxGeometry(1.55, 0.14, 0.08);
+const BUS_BRAKE_GEO = new THREE.BoxGeometry(2.10, 0.22, 0.08);
 
 const CAR_COLORS = [0x1c2838, 0xd4dae2, 0x3b4450, 0x8e2428, 0x1e4a7c, 0x565c64, 0xc2b8a4, 0x264c3e];
 const CAR_KINDS = ['sedan', 'suv', 'taxi', 'sedan', 'van', 'suv', 'bus', 'sedan'];
@@ -320,8 +325,10 @@ export class CityLifeManager {
     this.cars = [];
     this.parkedCars = [];
     this.peds = [];
+    this.crossPeds = [];
     this.activeRoads = [];
     this.activeWalks = [];
+    this.activeJunctions = [];
     this.roadPoolDirty = true;
     this.parkedDirty = true;
     this.lastParkedAnchor = { x: 1e9, z: 1e9 };
@@ -355,7 +362,11 @@ export class CityLifeManager {
           pts,
           len,
           dist: (k / count) * len + ((route.seed || 0) * 37) % 120,
-          speed: 7.5 + (idx % 3) * 1.1,
+          maxSpeed: 7.5 + (idx % 3) * 1.1,
+          curSpeed: 7.5 + (idx % 3) * 1.1,
+          wx: 0,
+          wz: 0,
+          yaw: 0,
         });
         idx++;
       }
@@ -375,15 +386,35 @@ export class CityLifeManager {
       car.traverse(o => { if (o.isMesh) o.castShadow = true; });
       car.rotation.order = 'YXZ';
       car.visible = false;
+
+      // Bright rear brake light bar illuminated whenever car yields or stops at a red light
+      const brakeBar = new THREE.Mesh(kind === 'bus' ? BUS_BRAKE_GEO : BRAKE_BAR_GEO, BRAKE_GLOW_MAT);
+      brakeBar.position.set(0, kind === 'bus' ? 1.05 : 0.84, kind === 'bus' ? 5.10 : 2.28);
+      brakeBar.visible = false;
+      car.add(brakeBar);
+
       this.root.add(car);
+      const maxSp = kind === 'bus' ? 8.2 : 10.2 + (i % 5) * 1.5;
       this.cars.push({
         mesh: car,
         wheels,
+        brakeBar,
+        kind,
+        halfW: kind === 'bus' ? 1.30 : 0.98,
+        halfL: kind === 'bus' ? 5.15 : 2.32,
         road: null,
         dist: 0,
         dir: i % 2 === 0 ? 1 : -1,
         laneOff: i % 2 === 0 ? 1.85 : -1.85,
-        speed: kind === 'bus' ? 7.8 : 9.5 + (i % 5) * 1.6,
+        maxSpeed: maxSp,
+        curSpeed: maxSp,
+        braking: false,
+        stoppedAtRed: false,
+        wx: 0,
+        wz: 0,
+        yaw: 0,
+        fx: 0,
+        fz: -1,
       });
     }
 
@@ -398,7 +429,9 @@ export class CityLifeManager {
       this.parkedCars.push(car);
     }
 
-    for (let i = 0; i < pedCount; i++) {
+    const crossCount = Math.min(10, Math.floor(pedCount * 0.3));
+    const walkCount = pedCount - crossCount;
+    for (let i = 0; i < walkCount; i++) {
       const ped = buildWalkingPedestrian(i);
       ped.group.visible = false;
       this.root.add(ped.group);
@@ -411,6 +444,22 @@ export class CityLifeManager {
         phase: i * 1.37,
       });
     }
+
+    // Dedicated crosswalk pedestrians waiting at curb on green & crossing zebra on red!
+    for (let i = 0; i < crossCount; i++) {
+      const ped = buildWalkingPedestrian(walkCount + i);
+      ped.group.visible = false;
+      this.root.add(ped.group);
+      this.crossPeds.push({
+        ...ped,
+        jn: null,
+        axis: i % 2, // 0 -> crosses EW road (walks N-S when EW has RED), 1 -> crosses NS road
+        prog: (i % 2 === 0) ? 0 : 1,
+        dir: (i % 2 === 0) ? 1 : -1,
+        speed: 1.35 + (i % 3) * 0.15,
+        phase: i * 2.1,
+      });
+    }
   }
 
   setTimeMode(mode) {
@@ -421,6 +470,7 @@ export class CityLifeManager {
   rebuildPathPoolsFromStreamer(cityV3) {
     const roads = [];
     const walks = [];
+    const junctions = [];
     for (const rec of cityV3.resident.values()) {
       const ox = rec.entry.lx;
       const oz = rec.entry.lz;
@@ -445,23 +495,27 @@ export class CityLifeManager {
           walks.push({ pts, len, cx: mid[0], cz: mid[1] });
         }
       }
+      for (const jn of (rec.junctions || [])) {
+        if (Math.abs(jn.wx - KRASNAYA_WORLD_X) < 420 && Math.abs(jn.wz - KRASNAYA_WORLD_Z) < 810) continue;
+        junctions.push(jn);
+      }
     }
     this.activeRoads = roads;
     this.activeWalks = walks;
+    this.activeJunctions = junctions;
     this.roadPoolDirty = false;
     this.parkedDirty = true;
   }
 
   _assignCarToRoad(car, road, idx, startAtEdge = false) {
     car.road = road;
-    // Strict Russian right-hand traffic: divided one-way carriageways ONLY flow forward (dir=+1) in OSM direction!
+    // Strict Russian right-hand traffic: divided one-way carriageways flow forward in inner lanes clear of right-curb parked cars!
     if (road.oneway) {
       car.dir = 1;
-      const halfLane = Math.max(1.2, Math.min(2.2, road.w * 0.22));
-      car.laneOff = (idx % 2 === 0) ? halfLane : -halfLane * 0.65;
+      car.laneOff = (idx % 2 === 0) ? 0.55 : -1.85;
     } else {
       car.dir = (idx % 2 === 0) ? 1 : -1;
-      const halfLane = Math.max(1.35, Math.min(2.3, road.w * 0.24));
+      const halfLane = Math.max(1.25, Math.min(2.1, road.w * 0.22));
       car.laneOff = car.dir * halfLane;
     }
     if (startAtEdge) {
@@ -525,7 +579,53 @@ export class CityLifeManager {
     }
   }
 
-  update(dt, t, playerX, playerZ, cityV3) {
+  /** Exact oriented-bounding-box (OBB) collision check against visible moving cars, parked cars & trams */
+  checkVehicleCollision(wx, wz, playerRadius = 1.05) {
+    const testOBB = (vx, vz, yaw, halfW, halfL, kind) => {
+      const dx = wx - vx, dz = wz - vz;
+      const maxR = halfL + playerRadius + 1.0;
+      if (dx * dx + dz * dz > maxR * maxR) return null;
+      // Vehicle local basis: forward = (-sin(yaw), -cos(yaw)), right = (cos(yaw), -sin(yaw))
+      const sy = Math.sin(yaw), cy = Math.cos(yaw);
+      const localRight = dx * cy - dz * sy;
+      const localFwd = -dx * sy - dz * cy;
+      const bw = halfW + playerRadius;
+      const bl = halfL + playerRadius;
+      if (Math.abs(localRight) < bw && Math.abs(localFwd) < bl) {
+        const penW = bw - Math.abs(localRight);
+        const penL = bl - Math.abs(localFwd);
+        let nx, nz, pen;
+        if (penW < penL) {
+          const s = localRight >= 0 ? 1 : -1;
+          nx = cy * s; nz = -sy * s; pen = penW;
+        } else {
+          const s = localFwd >= 0 ? 1 : -1;
+          nx = -sy * s; nz = -cy * s; pen = penL;
+        }
+        return { hit: true, nx, nz, pen, kind };
+      }
+      return null;
+    };
+
+    for (const c of this.cars) {
+      if (!c.mesh.visible) continue;
+      const h = testOBB(c.wx, c.wz, c.yaw, c.halfW, c.halfL, c.kind);
+      if (h) return h;
+    }
+    for (const car of this.parkedCars) {
+      if (!car.visible) continue;
+      const h = testOBB(car.position.x, car.position.z, car.rotation.y, 0.96, 2.28, 'parked');
+      if (h) return h;
+    }
+    for (const tr of this.trams) {
+      if (!tr.group.visible) continue;
+      const h = testOBB(tr.wx, tr.wz, tr.yaw, 1.32, 7.15, 'tram');
+      if (h) return h;
+    }
+    return null;
+  }
+
+  update(dt, t, playerX, playerZ, cityV3, playerInCar = true) {
     this.reseedAcc += dt;
     if (this.roadPoolDirty || this.reseedAcc > 1.8) {
       this.reseedAcc = 0;
@@ -536,20 +636,39 @@ export class CityLifeManager {
     }
 
     const elev = this.elevation;
+    const sigEW = getSignalState(t, 0);
+    const sigNS = getSignalState(t, 1);
 
-    // 1. Update Krasnodar trams along all 4 real routes
+    // 1. Update Krasnodar trams (with smooth braking if player's car blocks the rails ahead!)
     for (const tr of this.trams) {
-      tr.dist = (tr.dist + tr.speed * dt) % tr.len;
-      const p = samplePolylineOffset(tr.pts, tr.dist, 0);
-      const dPlayer = Math.hypot(p.x - playerX, p.z - playerZ);
+      const peek = samplePolylineOffset(tr.pts, tr.dist, 0);
+      const dPlayer = Math.hypot(peek.x - playerX, peek.z - playerZ);
       tr.group.visible = dPlayer < 750;
-      if (!tr.group.visible) continue;
+      if (!tr.group.visible) {
+        tr.dist = (tr.dist + tr.maxSpeed * dt) % tr.len;
+        continue;
+      }
+
+      const tfx = -Math.sin(peek.yaw), tfz = -Math.cos(peek.yaw);
+      let targetSp = tr.maxSpeed;
+      if (playerInCar && dPlayer < 26) {
+        const dx = playerX - peek.x, dz = playerZ - peek.z;
+        const fwd = dx * tfx + dz * tfz;
+        const lat = Math.abs(dx * (-tfz) + dz * tfx);
+        if (fwd > 6.5 && fwd < 21.0 && lat < 2.2) targetSp = 0;
+      }
+      const rate = targetSp < tr.curSpeed ? 11.0 : 4.8;
+      tr.curSpeed += Math.sign(targetSp - tr.curSpeed) * Math.min(Math.abs(targetSp - tr.curSpeed), rate * dt);
+      tr.dist = (tr.dist + tr.curSpeed * dt) % tr.len;
+
+      const p = samplePolylineOffset(tr.pts, tr.dist, 0);
       const gy = elev ? elev.heightWorld(p.x, p.z) : 0;
+      tr.wx = p.x; tr.wz = p.z; tr.yaw = p.yaw;
       tr.group.position.set(p.x, gy + 0.12, p.z);
       tr.group.rotation.y = p.yaw;
     }
 
-    // 2. Update pooled moving city traffic on nearby active CityTile v3 roads
+    // 2. Update smart AI traffic: red-light stops, car-following distance, obstacle yielding & brake lights
     if (this.activeRoads.length) {
       const nearRoads = this.activeRoads.filter(r => Math.hypot(r.cx - playerX, r.cz - playerZ) < 460);
       const pool = nearRoads.length ? nearRoads : this.activeRoads;
@@ -559,20 +678,95 @@ export class CityLifeManager {
         const needsAssign = !c.road || Math.hypot(c.road.cx - playerX, c.road.cz - playerZ) > 520;
         if (needsAssign) {
           this._assignCarToRoad(c, pool[(i * 7 + Math.floor(t * 3)) % pool.length], i, false);
+          c.curSpeed = c.maxSpeed * 0.7;
           c.mesh.visible = true;
         }
-        c.dist += c.dir * c.speed * dt;
+
+        const pNow = samplePolylineOffset(c.road.pts, Math.max(0, Math.min(c.road.len, c.dist)), c.laneOff);
+        const yawNow = pNow.yaw + (c.dir < 0 ? Math.PI : 0);
+        const fx = -Math.sin(yawNow), fz = -Math.cos(yawNow);
+        const rx = -fz, rz = fx;
+        const dP = Math.hypot(pNow.x - playerX, pNow.z - playerZ);
+        c.mesh.visible = dP < 480;
+
+        let targetSp = c.maxSpeed;
+        c.stoppedAtRed = false;
+
+        if (c.mesh.visible && dP < 340) {
+          // A) Red / yellow traffic-light stop check at upcoming resident junctions
+          const axisEW = Math.abs(fx) >= Math.abs(fz);
+          const mySig = axisEW ? sigEW : sigNS;
+          if (mySig !== 'green' && this.activeJunctions.length) {
+            for (let j = 0; j < this.activeJunctions.length; j++) {
+              const jn = this.activeJunctions[j];
+              const dx = jn.wx - pNow.x, dz = jn.wz - pNow.z;
+              if (dx * dx + dz * dz > 24 * 24) continue;
+              const fwd = dx * fx + dz * fz;
+              const lat = Math.abs(dx * rx + dz * rz);
+              // Stop cleanly before the crosswalk (7..18m before junction center)
+              if (fwd >= 7.5 && fwd <= 18.5 && lat < 7.2) {
+                targetSp = 0;
+                c.stoppedAtRed = true;
+                break;
+              }
+            }
+          }
+
+          // B) Forward distance yield behind player car, other AI cars & trams (never ghost through!)
+          const stopGap = c.halfL + 4.4;
+          const slowGap = c.halfL + 13.5;
+
+          const checkObstacleAhead = (ox, oz, extraL = 2.2) => {
+            const dx = ox - pNow.x, dz = oz - pNow.z;
+            if (dx * dx + dz * dz > (slowGap + extraL) * (slowGap + extraL)) return;
+            const fwd = dx * fx + dz * fz - extraL;
+            const lat = Math.abs(dx * rx + dz * rz);
+            if (fwd > 0.5 && fwd < slowGap && lat < 2.15) {
+              if (fwd <= stopGap) {
+                targetSp = 0;
+              } else {
+                const frac = (fwd - stopGap) / (slowGap - stopGap);
+                targetSp = Math.min(targetSp, c.maxSpeed * frac);
+              }
+            }
+          };
+
+          if (playerInCar) checkObstacleAhead(playerX, playerZ, 2.3);
+          for (let j = 0; j < this.cars.length; j++) {
+            if (j === i || !this.cars[j].mesh.visible) continue;
+            const other = this.cars[j];
+            // Only yield to cars moving roughly same way or crossing right in front
+            const align = fx * other.fx + fz * other.fz;
+            if (align > -0.35) checkObstacleAhead(other.wx, other.wz, other.halfL);
+          }
+          for (let j = 0; j < this.trams.length; j++) {
+            const tr = this.trams[j];
+            if (!tr.group.visible) continue;
+            checkObstacleAhead(tr.wx, tr.wz, 6.8);
+          }
+        }
+
+        // Smooth physical acceleration / braking
+        const accel = targetSp < c.curSpeed ? 16.5 : 6.8;
+        c.curSpeed += Math.sign(targetSp - c.curSpeed) * Math.min(Math.abs(targetSp - c.curSpeed), accel * dt);
+        c.braking = (targetSp < c.curSpeed - 0.6) || c.curSpeed < 0.35;
+        if (c.brakeBar) c.brakeBar.visible = c.braking;
+
+        c.dist += c.dir * c.curSpeed * dt;
         if (c.dist < 0 || c.dist > c.road.len) {
           this._assignCarToRoad(c, pool[(i * 11 + Math.floor(t * 5)) % pool.length], i, true);
+          c.curSpeed = c.maxSpeed * 0.65;
         }
+
         const p = samplePolylineOffset(c.road.pts, Math.max(0, Math.min(c.road.len, c.dist)), c.laneOff);
-        const dP = Math.hypot(p.x - playerX, p.z - playerZ);
-        c.mesh.visible = dP < 480 && dP > 5.5;
+        c.wx = p.x; c.wz = p.z;
+        c.yaw = p.yaw + (c.dir < 0 ? Math.PI : 0);
+        c.fx = -Math.sin(c.yaw); c.fz = -Math.cos(c.yaw);
         if (!c.mesh.visible) continue;
         const gy = elev ? elev.heightWorld(p.x, p.z) : 0;
         c.mesh.position.set(p.x, gy + 0.06, p.z);
-        c.mesh.rotation.y = p.yaw + (c.dir < 0 ? Math.PI : 0);
-        for (const w of c.wheels) w.rotation.x -= c.speed * dt * 2.8;
+        c.mesh.rotation.y = c.yaw;
+        for (const w of c.wheels) w.rotation.x -= c.curSpeed * dt * 2.8;
       }
     }
 
@@ -607,17 +801,60 @@ export class CityLifeManager {
         ped.armR.rotation.x = stride * 0.42;
       }
     }
+
+    // 4. Update crosswalk pedestrians at live intersections (wait at curb on car green, cross zebra on car red!)
+    if (this.activeJunctions.length) {
+      const nearJns = this.activeJunctions.filter(j => Math.hypot(j.wx - playerX, j.wz - playerZ) < 260);
+      for (let i = 0; i < this.crossPeds.length; i++) {
+        const cp = this.crossPeds[i];
+        if (!nearJns.length) { cp.group.visible = false; continue; }
+        if (!cp.jn || Math.hypot(cp.jn.wx - playerX, cp.jn.wz - playerZ) > 290) {
+          cp.jn = nearJns[i % nearJns.length];
+        }
+        const carSig = cp.axis === 0 ? sigEW : sigNS;
+        const canCross = carSig === 'red';
+        const inMiddle = cp.prog > 0.06 && cp.prog < 0.94;
+        const walking = canCross || inMiddle;
+
+        if (walking) {
+          cp.prog += (cp.dir * cp.speed * dt) / 10.5;
+          if (cp.prog >= 1) { cp.prog = 1; cp.dir = -1; }
+          else if (cp.prog <= 0) { cp.prog = 0; cp.dir = 1; }
+        }
+
+        // Crosswalk strip sits 6.5m off junction center, spanning +-5.2m across the carriageway
+        const span = (cp.prog - 0.5) * 10.4;
+        const px = cp.axis === 0 ? (cp.jn.wx + 6.5) : (cp.jn.wx + span);
+        const pz = cp.axis === 0 ? (cp.jn.wz + span) : (cp.jn.wz + 6.5);
+        cp.group.visible = Math.hypot(px - playerX, pz - playerZ) < 220;
+        if (!cp.group.visible) continue;
+
+        const gy = elev ? elev.heightWorld(px, pz) : 0;
+        const stride = walking ? Math.sin(t * cp.speed * 5.2 + cp.phase) : 0;
+        cp.group.position.set(px, gy + 0.08 + Math.abs(stride) * 0.03, pz);
+        cp.group.rotation.y = cp.axis === 0 ? (cp.dir > 0 ? Math.PI : 0) : (cp.dir > 0 ? -Math.PI * 0.5 : Math.PI * 0.5);
+        cp.legL.rotation.x = stride * 0.52;
+        cp.legR.rotation.x = -stride * 0.52;
+        cp.armL.rotation.x = -stride * 0.42;
+        cp.armR.rotation.x = stride * 0.42;
+      }
+    }
   }
 
-  stats() {
+  stats(t = 0) {
+    const visibleCars = this.cars.filter(c => c.mesh.visible);
     return {
       tramsTotal: this.trams.length,
       tramsVisible: this.trams.filter(tr => tr.group.visible).length,
-      carsVisible: this.cars.filter(c => c.mesh.visible).length,
+      carsVisible: visibleCars.length,
+      carsBraking: visibleCars.filter(c => c.braking).length,
+      carsStoppedAtRed: visibleCars.filter(c => c.stoppedAtRed).length,
       parkedVisible: this.parkedCars.filter(c => c.visible).length,
       pedsVisible: this.peds.filter(p => p.group.visible).length,
+      crossPedsVisible: this.crossPeds.filter(p => p.group.visible).length,
       activeRoads: this.activeRoads.length,
-      activeWalks: this.activeWalks.length,
+      activeJunctions: this.activeJunctions.length,
+      signals: { ew: getSignalState(t, 0), ns: getSignalState(t, 1) },
     };
   }
 }

@@ -198,6 +198,10 @@ export class CityStreamerV3 {
     this.streetAssets.setTimeMode(mode);
   }
 
+  updateSignals(t) {
+    this.streetAssets.updateSignals(t);
+  }
+
   async init(elevation, tramRoutes = []) {
     const manifest = await fetch('../park/city-v3/manifest.json').then(r => (r.ok ? r.json() : null)).catch(() => null);
     if (!manifest || !Array.isArray(manifest.tiles)) return null;
@@ -431,6 +435,12 @@ export class CityStreamerV3 {
 
     const sfList = msg.storefronts || [];
     this.totalStorefronts += sfList.length;
+    const jnWorld = [];
+    if (msg.junctions && msg.junctions.length >= 3) {
+      for (let i = 0; i < msg.junctions.length; i += 3) {
+        jnWorld.push({ wx: entry.lx + msg.junctions[i], wz: entry.lz + msg.junctions[i + 2] });
+      }
+    }
     const rec = {
       entry,
       group,
@@ -439,6 +449,7 @@ export class CityStreamerV3 {
       storefronts: sfList,
       driveRoads: msg.driveRoads || [],
       walkPaths: msg.walkPaths || [],
+      junctions: jnWorld,
       names: msg.names || [],
     };
     this.resident.set(entry.id, rec);
