@@ -161,7 +161,7 @@ function createPbrMaterials() {
   };
 }
 
-function decodeMshBuffer(buf, byteOffset, byteLength, mats, offsetX, offsetZ, { isCity = false, excludeBox = null } = {}) {
+function decodeMshBuffer(buf, byteOffset, byteLength, mats, offsetX, offsetZ, { isCity = false, excludeBox = null, isCoveredByV3 = null } = {}) {
   const view = new DataView(buf, byteOffset, byteLength);
   const magic = view.getUint32(0, true);
   if (magic !== MAGIC_1 && magic !== MAGIC_2) return null;
@@ -183,13 +183,16 @@ function decodeMshBuffer(buf, byteOffset, byteLength, mats, offsetX, offsetZ, { 
     const i1 = indices[t + 1];
     const i2 = indices[t + 2];
 
-    if (excludeBox) {
+    if (excludeBox || isCoveredByV3) {
       const a0 = HEADER + i0 * stride;
       const a1 = HEADER + i1 * stride;
       const a2 = HEADER + i2 * stride;
       const cx = (view.getFloat32(a0, true) + view.getFloat32(a1, true) + view.getFloat32(a2, true)) / 3;
       const cz = (view.getFloat32(a0 + 8, true) + view.getFloat32(a1 + 8, true) + view.getFloat32(a2 + 8, true)) / 3;
-      if (cx >= excludeBox.minX && cx <= excludeBox.maxX && cz >= excludeBox.minZ && cz <= excludeBox.maxZ) {
+      if (excludeBox && cx >= excludeBox.minX && cx <= excludeBox.maxX && cz >= excludeBox.minZ && cz <= excludeBox.maxZ) {
+        continue;
+      }
+      if (isCoveredByV3 && isCoveredByV3(cx, cz)) {
         continue;
       }
     }
@@ -366,7 +369,7 @@ function buildCityTileGround(cells, appearance, pixels, tileX0, tileZ0, tileSize
 }
 
 /** Decode city tile (CTY1/CTY2/CTY3 header + ground raster + embedded MSH1/MSH2 mesh) */
-function decodeCityTileToGroup(buf, entry, pixels, mats, offsetX, offsetZ, elevation, excludeBox) {
+function decodeCityTileToGroup(buf, entry, pixels, mats, offsetX, offsetZ, elevation, excludeBox, isCoveredByV3) {
   if (buf.byteLength < 48) return null;
   const header = new DataView(buf, 0, 16);
   const format = header.getUint32(0, true);
@@ -391,7 +394,7 @@ function decodeCityTileToGroup(buf, entry, pixels, mats, offsetX, offsetZ, eleva
   const aligned = (meshOffset % 4 === 0) ? buf : buf.slice(meshOffset);
   const off = (meshOffset % 4 === 0) ? meshOffset : 0;
   const len = (meshOffset % 4 === 0) ? (buf.byteLength - meshOffset) : aligned.byteLength;
-  const buildings = decodeMshBuffer(aligned, off, len, mats, offsetX, offsetZ, { isCity: true, excludeBox });
+  const buildings = decodeMshBuffer(aligned, off, len, mats, offsetX, offsetZ, { isCity: true, excludeBox, isCoveredByV3 });
   if (buildings) root.add(buildings);
 
   return { group: root, miniCells: ground.miniCells, texSize: ground.texSize };
@@ -439,6 +442,7 @@ export class ParkStreamLoader {
     cityRadius = 780,
     concurrency = 10,
     excludeBox = null,
+    isCoveredByV3 = null,
   } = {}) {
     this.parent = parent;
     this.offsetX = offsetX;
@@ -447,6 +451,7 @@ export class ParkStreamLoader {
     this.cityRadius = cityRadius;
     this.concurrency = concurrency;
     this.excludeBox = excludeBox;
+    this.isCoveredByV3 = isCoveredByV3;
 
     this.mats = createPbrMaterials();
     this.entries = [];
@@ -662,7 +667,7 @@ export class ParkStreamLoader {
       } else if (entry.streamType === 'city') {
         const res = decodeCityTileToGroup(
           buf, entry, this.cityPixels, this.mats,
-          this.offsetX, this.offsetZ, this.elevation, this.excludeBox
+          this.offsetX, this.offsetZ, this.elevation, this.excludeBox, this.isCoveredByV3
         );
         if (res) {
           obj = res.group;
@@ -670,7 +675,14 @@ export class ParkStreamLoader {
           texSize = res.texSize;
         }
       } else {
-        obj = decodeMshBuffer(buf, 0, buf.byteLength, this.mats, this.offsetX, this.offsetZ);
+        // Clip legacy park-opposite-bank meshes inside parkCut where CityTile v3 takes over
+        const cutFilter = this.isCoveredByV3
+          ? (px, pz) => (px < -148.0 && pz < -386.0 && this.isCoveredByV3(px, pz))
+          : null;
+        obj = decodeMshBuffer(buf, 0, buf.byteLength, this.mats, this.offsetX, this.offsetZ, {
+          isCity: false,
+          isCoveredByV3: cutFilter,
+        });
       }
       if (obj) {
         this.parent.add(obj);

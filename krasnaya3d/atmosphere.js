@@ -93,7 +93,7 @@ export function makeSkyTexture(mode = 'night') {
 
 export function buildNightSkyDome(scene, initialMode = 'night') {
   const dome = new THREE.Mesh(
-    new THREE.SphereGeometry(880, 32, 20),
+    new THREE.SphereGeometry(2400, 32, 20),
     new THREE.MeshBasicMaterial({ map: makeSkyTexture(initialMode), side: THREE.BackSide, fog: false, depthWrite: false })
   );
   dome.renderOrder = -10;

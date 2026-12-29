@@ -18,6 +18,7 @@ import { buildBoulevardTreesAndBenches } from './living-street.js';
 import { buildNightSkyDome, makeSkyTexture, buildLampHalos, buildStreetMicroDetails } from './atmosphere.js';
 import { buildSolnechnyDistrict, spawnRealTrees } from './solnechny-district.js';
 import { ParkStreamLoader } from './park-stream-loader.js';
+import { CityStreamerV3 } from './city-streamer.js';
 import { createAudioSystem, bindTouchControls } from './audio-mobile.js';
 import {
   PARK_TO_WORLD_Z,
@@ -68,7 +69,7 @@ function rebaseOriginIfNeeded(wx, wz, force = false) {
 const skyDome = buildNightSkyDome(scene, timeMode);
 skyTextures[timeMode] = skyDome.material.map;
 
-const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.15, 960);
+const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.15, 2600);
 
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
@@ -247,7 +248,16 @@ let parkWater = null;
 let parkActors = null;
 let elevation = null;
 
-// Unified streamer: Solnechny Island (905 MSH + 322 PCP1) + 154 Krasnodar CTY3 tiles (54 km^2)
+// CityTile v3 Web Worker streamer (8 Krasnodar PBR styles + 3-level LOD + 2.5km LOD2 skyline)
+const cityV3 = new CityStreamerV3(worldRoot, wallPBR, asphPBR, pavePBR, {
+  offsetX: 0,
+  offsetZ: PARK_TO_WORLD_Z,
+  loadRadius: 520,
+  lod0Radius: 310,
+  workerCount: 2,
+});
+
+// Unified streamer: Solnechny Island (905 MSH + 322 PCP1) + CTY3 seamless terrain + outer city fallback
 const parkStream = new ParkStreamLoader(worldRoot, wallPBR, {
   offsetX: 0,
   offsetZ: PARK_TO_WORLD_Z,
@@ -255,6 +265,7 @@ const parkStream = new ParkStreamLoader(worldRoot, wallPBR, {
   cityRadius: 780,
   concurrency: 10,
   excludeBox: KRASNAYA_HERO_INNER,
+  isCoveredByV3: (px, pz) => cityV3.coversParkPoint(px, pz),
 });
 
 // Hero car & walker state (world coordinates)
@@ -328,6 +339,7 @@ function isBlockedWorld(wx, wz) {
     return false;
   }
 
+  if (cityV3.isBlockedWorld(wx, wz)) return true;
   return parkStream.isBlockedWorld(wx, wz);
 }
 
@@ -579,7 +591,10 @@ async function teleportTo({ x, z, yaw = 0, name = '', mode = null, time = null }
   if (Math.hypot(x - KRASNAYA_WORLD_X, z - KRASNAYA_WORLD_Z) < 1500) {
     await ensureKrasnayaHero();
   }
-  await parkStream.ensureReadyAround(x, z, 2200);
+  await Promise.all([
+    parkStream.ensureReadyAround(x, z, 2200),
+    cityV3.ensureReadyAround(x, z, 2400),
+  ]);
 }
 
 function teleportById(id) {
@@ -641,7 +656,7 @@ function applyTimeOfDay(mode) {
 
   if (mode === 'day') {
     scene.fog.color.setHex(0xa8c8e8);
-    scene.fog.density = 0.0011;
+    scene.fog.density = 0.00058;
     scene.environmentIntensity = 0.28;
     hemiLight.color.setHex(0xb8dcff); hemiLight.groundColor.setHex(0x4c5844); hemiLight.intensity = 1.15;
     moon.color.setHex(0xfff6e4); moon.intensity = 1.65;
@@ -651,7 +666,7 @@ function applyTimeOfDay(mode) {
     rainLines.visible = false;
   } else if (mode === 'sunset') {
     scene.fog.color.setHex(0x523b44);
-    scene.fog.density = 0.0016;
+    scene.fog.density = 0.00088;
     scene.environmentIntensity = 0.36;
     hemiLight.color.setHex(0xffb484); hemiLight.groundColor.setHex(0x2e2624); hemiLight.intensity = 0.88;
     moon.color.setHex(0xffb468); moon.intensity = 1.32;
@@ -661,7 +676,7 @@ function applyTimeOfDay(mode) {
     rainLines.visible = false;
   } else {
     scene.fog.color.setHex(0x0b1529);
-    scene.fog.density = 0.0024;
+    scene.fog.density = 0.00145;
     scene.environmentIntensity = 0.85;
     hemiLight.color.setHex(0x2e4c88); hemiLight.groundColor.setHex(0x16100a); hemiLight.intensity = 0.48;
     moon.color.setHex(0x88a8e6); moon.intensity = 0.48;
@@ -675,6 +690,7 @@ function applyTimeOfDay(mode) {
     parkWater.material.uniforms['sunColor'].value.setHex(mode === 'day' ? 0xffffff : mode === 'sunset' ? 0xffb86c : 0x88a8d8);
   }
   parkStream.setTimeMode(mode);
+  cityV3.setTimeMode(mode);
   const tBtn = document.getElementById('timeBtn');
   if (tBtn) tBtn.textContent = TIME_LABELS[mode];
 }
@@ -697,6 +713,7 @@ Promise.all([
   parkOsmData = parkOsm;
   elevation = streamMeta.elevation;
   if (streamMeta.cityManifest) cityMap.setManifest(streamMeta.cityManifest);
+  await cityV3.init(elevation);
 
   // Build Solnechny Island district inside worldRoot
   const res = buildSolnechnyDistrict(worldRoot, parkOsm, wallPBR, asphPBR, pavePBR, gltfLoader);
@@ -743,6 +760,8 @@ window.__cityState = () => ({
     : [hero.position.x, hero.position.y, hero.position.z],
   residentChunks: parkStream.resident.size,
   residentCityTiles: parkStream.cityGrid.size,
+  v3Tiles: cityV3.resident.size,
+  v3Lod2Blocks: cityV3.lod2Transforms.length,
   krasnayaLoaded: !!krasnayaGroup,
   elevationLoaded: !!elevation,
   mapOpen: cityMap.isOpen(),
@@ -887,9 +906,8 @@ function animate() {
 
   if (fpsAcc >= 0.5) {
     const fps = Math.round(frames / fpsAcc);
-    const cityN = parkStream.cityGrid.size;
-    const totalN = parkStream.resident.size;
-    document.getElementById('fpsBadge').textContent = `${totalN} чанков (${cityN} гор.) · ${fps} FPS`;
+    const v3N = cityV3.resident.size;
+    document.getElementById('fpsBadge').textContent = `${v3N} PBR · ${fps} FPS`;
     frames = 0; fpsAcc = 0;
   }
 
@@ -980,6 +998,7 @@ function animate() {
   // Rebase floating origin & stream chunks/tiles + lazy-load Krasnaya Hero when approaching center
   rebaseOriginIfNeeded(activeX, activeZ);
   parkStream.update(activeX, activeZ);
+  cityV3.update(activeX, activeZ);
 
   const distKras = Math.hypot(activeX - KRASNAYA_WORLD_X, activeZ - KRASNAYA_WORLD_Z);
   const distPark = Math.hypot(activeX, activeZ);
