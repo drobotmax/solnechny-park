@@ -1,7 +1,6 @@
 import * as THREE from './vendor/three-bundle.js';
 import { Water, mergeGeometries } from './vendor/three-bundle.js';
 import { makeGlowTexture } from './atmosphere.js';
-import { ParkStreamLoader } from './park-stream-loader.js';
 import { buildSolnechnyTerrain } from './solnechny-terrain.js';
 import { buildParkActors } from './park-actors.js';
 
@@ -251,21 +250,17 @@ export function buildSolnechnyDistrict(scene, data, wallPBR, asphPBR, pavePBR, _
     }
     bBoxes.push({ minX: minX - 0.8, maxX: maxX + 0.8, minZ: minZ - 0.8, maxZ: maxZ + 0.8 });
   }
-  const animated = { ferrisWheel: null, ferrisCabins: [], water: null, fountainJets: [], parkStream: null, parkActors: null };
+  const animated = { ferrisWheel: null, ferrisCabins: [], water: null, fountainJets: [], parkActors: null };
 
-  // Stream ALL 905 real detailed Solnechny Island meshes (Veranda, Khutorok, Yesenin, Zoo, rides, 16k trees, furniture!)
-  const parkStream = new ParkStreamLoader(scene, wallPBR, { offsetX: 0, offsetZ: 415, radius: 280, concurrency: 10 });
-  parkStream.init().then(() => parkStream.update(8.0, 0.0)).catch(() => {});
-  animated.parkStream = parkStream;
   animated.parkActors = buildParkActors(scene);
 
   const [rx, rz] = data.bounds || [460, 480];
 
-  // 1. REAL Three.js Water shader on Staraya Kuban Lake (animated ripples + real reflections!)
+  // 1. REAL Three.js Water shader on Staraya Kuban Lake (confined to river channel so it never pokes under Stavropolskaya)
   const waterNormals = new THREE.TextureLoader().load('./assets/waternormals.jpg', t => {
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
   });
-  const waterGeo = new THREE.PlaneGeometry(rx * 2, rz * 2);
+  const waterGeo = new THREE.PlaneGeometry(860, 740);
   const water = new Water(waterGeo, {
     textureWidth: 512,
     textureHeight: 512,
@@ -274,10 +269,10 @@ export function buildSolnechnyDistrict(scene, data, wallPBR, asphPBR, pavePBR, _
     sunColor: 0xffc680,
     waterColor: 0x0b2236,
     distortionScale: 1.8,
-    fog: scene.fog !== undefined,
+    fog: true,
   });
   water.rotation.x = -Math.PI / 2;
-  water.position.y = 0.0;
+  water.position.set(0, 0.0, 95);
   scene.add(water);
   animated.water = water;
 

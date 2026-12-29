@@ -1,0 +1,338 @@
+import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js';
+
+/** Curated teleport locations across Solnechny Island and 54 km^2 of Krasnodar (park coords -> world coords) */
+export const CITY_TELEPORTS = [
+  // Парк «Солнечный остров»
+  { id: 'park-entrance', group: 'Парк «Солнечный остров»', name: 'Веранда и главная аллея', parkX: 8.2, parkZ: -417.0, yaw: 3.14, mode: 'foot' },
+  { id: 'park-bridge', group: 'Парк «Солнечный остров»', name: 'Мост через Старую Кубань', parkX: -8.6, parkZ: -509.0, yaw: 3.35, mode: 'foot' },
+  { id: 'park-train', group: 'Парк «Солнечный остров»', name: 'Парковый паровозик', parkX: 24.0, parkZ: -341.0, yaw: 3.30, mode: 'foot' },
+  { id: 'park-wheel', group: 'Парк «Солнечный остров»', name: 'Колесо обозрения', parkX: -34.0, parkZ: -303.0, yaw: 2.65, mode: 'foot' },
+  { id: 'park-zoo', group: 'Парк «Солнечный остров»', name: 'Сафари-парк · Зоопарк', parkX: -78.0, parkZ: -163.0, yaw: 2.85, mode: 'foot' },
+
+  // ЧМР и ул. Ставропольская
+  { id: 'city-kubanskaya', group: 'ЧМР и Ставропольская', name: 'Выезд · Ставропольская / Кубанская', parkX: -476.5, parkZ: -549.8, yaw: 1.84, mode: 'car' },
+  { id: 'city-bulgaria', group: 'ЧМР и Ставропольская', name: 'Кинотеатр «Болгария»', parkX: -1354.5, parkZ: -1096.0, yaw: 0.18, mode: 'car' },
+  { id: 'city-kubsu', group: 'ЧМР и Ставропольская', name: 'КубГУ · Площадь', parkX: -1841.3, parkZ: -1320.9, yaw: 0.24, mode: 'car' },
+  { id: 'city-market', group: 'ЧМР и Ставропольская', name: 'Восточный рынок · Стасова', parkX: -957.5, parkZ: -1332.7, yaw: -0.55, mode: 'car' },
+  { id: 'city-krasnodar-one', group: 'ЧМР и Ставропольская', name: 'Вокзал Краснодар-1', parkX: -5154.7, parkZ: -1283.4, yaw: -2.62, mode: 'car' },
+
+  // Центр и ул. Красная
+  { id: 'city-alexandrovsky', group: 'Центр и ул. Красная', name: 'ул. Красная · Триумфальная арка (PBR)', parkX: KRASNAYA_PARK_X + 18.0, parkZ: KRASNAYA_PARK_Z + 36.0, yaw: -0.23, mode: 'car', hero: true },
+  { id: 'city-teatralnaya', group: 'Центр и ул. Красная', name: 'Театральная площадь · Драмтеатр', parkX: -6275.0, parkZ: -3120.0, yaw: 1.45, mode: 'car' },
+  { id: 'city-krasnaya', group: 'Центр и ул. Красная', name: 'Красная · Центральная часть', parkX: -6518.0, parkZ: -1832.0, yaw: 0.10, mode: 'car' },
+
+  // Парк Галицкого и Север
+  { id: 'city-galitsky', group: 'Парк Галицкого и Север', name: 'Парк Галицкого · Стадион «Краснодар»', parkX: -1826.0, parkZ: -3978.0, yaw: -0.45, mode: 'foot' },
+  { id: 'city-japanese-garden', group: 'Парк Галицкого и Север', name: 'Японский сад', parkX: -1408.0, parkZ: -4018.0, yaw: 1.48, mode: 'foot' },
+  { id: 'city-cloud-park', group: 'Парк Галицкого и Север', name: 'Парк облаков', parkX: -1092.0, parkZ: -4280.0, yaw: 1.52, mode: 'foot' },
+  { id: 'city-chistyakovskaya', group: 'Парк Галицкого и Север', name: 'Чистяковская роща', parkX: -4118.0, parkZ: -4648.0, yaw: 1.52, mode: 'foot' },
+  { id: 'city-severnaya', group: 'Парк Галицкого и Север', name: 'ул. Северная · Мосты', parkX: -4420.0, parkZ: -3238.0, yaw: 1.38, mode: 'car' },
+];
+
+export function parkToWorld(px, pz) {
+  return { x: px, z: pz + PARK_TO_WORLD_Z };
+}
+
+export function createCityMapOverlay({ onTeleport, getPlayerPose }) {
+  const modal = document.getElementById('mapModal');
+  const canvas = document.getElementById('cityMapCanvas');
+  const listEl = document.getElementById('mapPlaceList');
+  const closeBtn = document.getElementById('mapCloseBtn');
+  const coordsEl = document.getElementById('mapHoverCoords');
+  if (!modal || !canvas || !listEl) {
+    return { open() {}, close() {}, toggle() {}, isOpen: () => false, setManifest() {} };
+  }
+
+  const ctx = canvas.getContext('2d');
+  let manifest = null;
+  let open = false;
+  let hoveredTp = null;
+
+  // World bounds in park coordinates (updated when manifest loads)
+  let bounds = { minX: -7168, maxX: 512, minZ: -4864, maxZ: 768 };
+
+  function toCanvas(px, pz) {
+    const pad = 28;
+    const w = canvas.width - pad * 2;
+    const h = canvas.height - pad * 2;
+    const sx = w / (bounds.maxX - bounds.minX);
+    const sz = h / (bounds.maxZ - bounds.minZ);
+    const s = Math.min(sx, sz);
+    const ox = pad + (w - (bounds.maxX - bounds.minX) * s) * 0.5;
+    const oz = pad + (h - (bounds.maxZ - bounds.minZ) * s) * 0.5;
+    return [ox + (px - bounds.minX) * s, oz + (pz - bounds.minZ) * s, s];
+  }
+
+  function fromCanvas(cx, cy) {
+    const pad = 28;
+    const w = canvas.width - pad * 2;
+    const h = canvas.height - pad * 2;
+    const sx = w / (bounds.maxX - bounds.minX);
+    const sz = h / (bounds.maxZ - bounds.minZ);
+    const s = Math.min(sx, sz);
+    const ox = pad + (w - (bounds.maxX - bounds.minX) * s) * 0.5;
+    const oz = pad + (h - (bounds.maxZ - bounds.minZ) * s) * 0.5;
+    return {
+      parkX: bounds.minX + (cx - ox) / s,
+      parkZ: bounds.minZ + (cy - oz) / s,
+    };
+  }
+
+  function buildSidebar() {
+    listEl.innerHTML = '';
+    const groups = new Map();
+    for (const tp of CITY_TELEPORTS) {
+      if (!groups.has(tp.group)) groups.set(tp.group, []);
+      groups.get(tp.group).push(tp);
+    }
+    for (const [gName, items] of groups.entries()) {
+      const h = document.createElement('div');
+      h.className = 'map-group-title';
+      h.textContent = gName;
+      listEl.appendChild(h);
+      for (const tp of items) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'map-place-btn' + (tp.hero ? ' hero' : '');
+        btn.innerHTML = `<span>${tp.name}</span><small>${tp.mode === 'car' ? 'Авто' : 'Пешком'}</small>`;
+        btn.addEventListener('mouseenter', () => { hoveredTp = tp; draw(); });
+        btn.addEventListener('mouseleave', () => { hoveredTp = null; draw(); });
+        btn.addEventListener('click', () => {
+          close();
+          onTeleport({
+            x: tp.parkX,
+            z: tp.parkZ + PARK_TO_WORLD_Z,
+            yaw: tp.yaw,
+            name: tp.name,
+            mode: tp.mode,
+          });
+        });
+        listEl.appendChild(btn);
+      }
+    }
+  }
+
+  function draw() {
+    if (!open) return;
+    const W = canvas.width, H = canvas.height;
+    ctx.fillStyle = '#070d19';
+    ctx.fillRect(0, 0, W, H);
+
+    // Subtle grid
+    ctx.strokeStyle = 'rgba(255, 214, 140, 0.06)';
+    ctx.lineWidth = 1;
+    for (let x = Math.ceil(bounds.minX / 1000) * 1000; x <= bounds.maxX; x += 1000) {
+      const [cx] = toCanvas(x, 0);
+      ctx.beginPath(); ctx.moveTo(cx, 10); ctx.lineTo(cx, H - 10); ctx.stroke();
+    }
+    for (let z = Math.ceil(bounds.minZ / 1000) * 1000; z <= bounds.maxZ; z += 1000) {
+      const [, cy] = toCanvas(0, z);
+      ctx.beginPath(); ctx.moveTo(10, cy); ctx.lineTo(W - 10, cy); ctx.stroke();
+    }
+
+    // 154 city tiles footprint
+    if (manifest?.tiles) {
+      const [ox, oz] = manifest.origin || [0, -256];
+      const sz = manifest.size || 512;
+      for (const t of manifest.tiles) {
+        const x0 = ox + t.ix * sz;
+        const z0 = oz + t.iz * sz;
+        const [cx0, cy0, sc] = toCanvas(x0, z0);
+        const tw = sz * sc;
+        ctx.fillStyle = 'rgba(46, 68, 98, 0.28)';
+        ctx.fillRect(cx0 + 0.5, cy0 + 0.5, tw - 1, tw - 1);
+        ctx.strokeStyle = 'rgba(130, 170, 215, 0.14)';
+        ctx.strokeRect(cx0 + 0.5, cy0 + 0.5, tw - 1, tw - 1);
+      }
+
+      // District roads preview
+      if (manifest.districts) {
+        ctx.strokeStyle = 'rgba(195, 215, 240, 0.34)';
+        ctx.lineWidth = 1.4;
+        for (const dist of Object.values(manifest.districts)) {
+          for (const road of (dist.roads || [])) {
+            if (road.length < 2) continue;
+            ctx.beginPath();
+            road.forEach(([rx, rz], i) => {
+              const [cx, cy] = toCanvas(rx, rz);
+              if (i === 0) ctx.moveTo(cx, cy); else ctx.lineTo(cx, cy);
+            });
+            ctx.stroke();
+          }
+        }
+      }
+
+      // Tram routes
+      if (Array.isArray(manifest.tramRoutes)) {
+        ctx.strokeStyle = 'rgba(255, 190, 85, 0.55)';
+        ctx.lineWidth = 2.0;
+        for (const route of manifest.tramRoutes) {
+          const pts = route.pts || route.points || (Array.isArray(route) ? route : []);
+          if (pts.length < 2) continue;
+          ctx.beginPath();
+          pts.forEach((pt, i) => {
+            const [cx, cy] = toCanvas(pt[0], pt[1]);
+            if (i === 0) ctx.moveTo(cx, cy); else ctx.lineTo(cx, cy);
+          });
+          ctx.stroke();
+        }
+      }
+    }
+
+    // Solnechny Island Park highlight
+    {
+      const [px0, py0] = toCanvas(-460, -607);
+      const [px1, py1] = toCanvas(460, 480);
+      ctx.fillStyle = 'rgba(42, 138, 92, 0.36)';
+      ctx.strokeStyle = 'rgba(98, 224, 152, 0.85)';
+      ctx.lineWidth = 1.8;
+      ctx.fillRect(px0, py0, px1 - px0, py1 - py0);
+      ctx.strokeRect(px0, py0, px1 - px0, py1 - py0);
+    }
+
+    // Hero Krasnaya 3D PBR highlight
+    {
+      const [kx0, ky0] = toCanvas(KRASNAYA_PARK_X - 420, KRASNAYA_PARK_Z - 810);
+      const [kx1, ky1] = toCanvas(KRASNAYA_PARK_X + 420, KRASNAYA_PARK_Z + 810);
+      ctx.fillStyle = 'rgba(255, 180, 72, 0.20)';
+      ctx.strokeStyle = 'rgba(255, 206, 112, 0.90)';
+      ctx.lineWidth = 1.8;
+      ctx.fillRect(kx0, ky0, kx1 - kx0, ky1 - ky0);
+      ctx.strokeRect(kx0, ky0, kx1 - kx0, ky1 - ky0);
+    }
+
+    // Teleport pins
+    for (const tp of CITY_TELEPORTS) {
+      const [cx, cy] = toCanvas(tp.parkX, tp.parkZ);
+      const isHover = hoveredTp && hoveredTp.id === tp.id;
+      ctx.beginPath();
+      ctx.arc(cx, cy, isHover ? 7 : tp.hero ? 5.5 : 4, 0, Math.PI * 2);
+      ctx.fillStyle = isHover ? '#fff4d4' : tp.hero ? '#ffbe55' : '#69c2ff';
+      ctx.fill();
+      ctx.strokeStyle = '#08101c';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      if (isHover || tp.hero || ['park-entrance', 'city-galitsky', 'city-kubsu', 'city-krasnodar-one', 'city-chistyakovskaya'].includes(tp.id)) {
+        const lbl = tp.name.split('·')[0].trim();
+        ctx.font = isHover ? '700 12px -apple-system, sans-serif' : '600 11px -apple-system, sans-serif';
+        ctx.fillStyle = isHover ? '#ffffff' : 'rgba(246, 239, 226, 0.88)';
+        const flipLeft = cx > W - 150;
+        ctx.textAlign = flipLeft ? 'right' : 'left';
+        ctx.fillText(lbl, flipLeft ? cx - 9 : cx + 8, cy + 4);
+        ctx.textAlign = 'left';
+      }
+    }
+
+    // Live player arrow
+    const pose = getPlayerPose();
+    if (pose) {
+      const [px, py] = toCanvas(pose.x, pose.z - PARK_TO_WORLD_Z);
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate(-pose.yaw);
+      ctx.fillStyle = '#ff4b3a';
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(0, -10);
+      ctx.lineTo(7, 8);
+      ctx.lineTo(0, 4);
+      ctx.lineTo(-7, 8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Scale bar & compass
+    ctx.fillStyle = 'rgba(246, 239, 226, 0.72)';
+    ctx.font = '600 11px -apple-system, sans-serif';
+    ctx.fillText('С ↑  ·  Клик по карте – мгновенный телепорт в любую точку (54 км²)', 18, H - 12);
+  }
+
+  canvas.addEventListener('mousemove', e => {
+    const rect = canvas.getBoundingClientRect();
+    const cx = (e.clientX - rect.left) * (canvas.width / rect.width);
+    const cy = (e.clientY - rect.top) * (canvas.height / rect.height);
+    const { parkX, parkZ } = fromCanvas(cx, cy);
+    let nearest = null, bestD = 18;
+    for (const tp of CITY_TELEPORTS) {
+      const [tx, ty] = toCanvas(tp.parkX, tp.parkZ);
+      const d = Math.hypot(tx - cx, ty - cy);
+      if (d < bestD) { bestD = d; nearest = tp; }
+    }
+    hoveredTp = nearest;
+    if (coordsEl) {
+      coordsEl.textContent = nearest
+        ? `${nearest.name} (${Math.round(parkX)}, ${Math.round(parkZ)})`
+        : `Краснодар · X: ${Math.round(parkX)} м, Z: ${Math.round(parkZ)} м`;
+    }
+    draw();
+  });
+
+  canvas.addEventListener('click', e => {
+    const rect = canvas.getBoundingClientRect();
+    const cx = (e.clientX - rect.left) * (canvas.width / rect.width);
+    const cy = (e.clientY - rect.top) * (canvas.height / rect.height);
+    if (hoveredTp) {
+      const tp = hoveredTp;
+      close();
+      onTeleport({
+        x: tp.parkX,
+        z: tp.parkZ + PARK_TO_WORLD_Z,
+        yaw: tp.yaw,
+        name: tp.name,
+        mode: tp.mode,
+      });
+      return;
+    }
+    const { parkX, parkZ } = fromCanvas(cx, cy);
+    if (parkX < bounds.minX || parkX > bounds.maxX || parkZ < bounds.minZ || parkZ > bounds.maxZ) return;
+    close();
+    onTeleport({
+      x: parkX,
+      z: parkZ + PARK_TO_WORLD_Z,
+      yaw: 0,
+      name: `Точка на карте (${Math.round(parkX)}, ${Math.round(parkZ)})`,
+      mode: null,
+    });
+  });
+
+  closeBtn?.addEventListener('click', close);
+  modal.addEventListener('click', e => { if (e.target === modal) close(); });
+
+  function setManifest(m) {
+    manifest = m;
+    if (m?.origin && m?.limits && m?.size) {
+      const [ox, oz] = m.origin;
+      const [l, t, r, b] = m.limits;
+      bounds = {
+        minX: ox + l * m.size,
+        maxX: ox + r * m.size,
+        minZ: oz + t * m.size,
+        maxZ: oz + b * m.size,
+      };
+    }
+    if (open) draw();
+  }
+
+  function openMap() {
+    open = true;
+    modal.classList.add('show');
+    draw();
+  }
+
+  function close() {
+    open = false;
+    modal.classList.remove('show');
+  }
+
+  function toggle() {
+    if (open) close(); else openMap();
+  }
+
+  buildSidebar();
+
+  return { open: openMap, close, toggle, isOpen: () => open, setManifest, redraw: draw };
+}

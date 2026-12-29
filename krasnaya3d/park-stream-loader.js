@@ -1,4 +1,5 @@
 import * as THREE from './vendor/three-bundle.js';
+import { CityElevation, PARK_TO_WORLD_Z } from './elevation.js';
 
 const MAGIC_1 = 0x3148534d; // 'MSH1' (20-byte stride)
 const MAGIC_2 = 0x3248534d; // 'MSH2' (28-byte stride)
@@ -18,6 +19,30 @@ const SIGN_MAP = {
   15: 'veranda',
   19: 'planetarium',
 };
+
+// Ground cell category colors for CTY3 elevation-displaced city terrain
+const CELL_RGB = {
+  1:  [68, 96, 56],   // LAWN
+  2:  [136, 130, 122],// PATH / sidewalk
+  3:  [50, 56, 66],   // ROAD asphalt
+  4:  [22, 58, 86],   // WATER
+  5:  [74, 70, 66],   // BUILDING footprint
+  6:  [178, 158, 124],// SAND
+  8:  [48, 74, 42],   // WOOD
+  9:  [68, 74, 84],   // PARKING
+  10: [76, 94, 66],   // OUTSIDE (urban soil / courtyards / verges outside park bounds)
+  13: [92, 88, 82],   // FENCE
+  40: [80, 84, 92],   // ASPHALT_PATH
+  41: [142, 138, 130],// CONCRETE_PATH
+};
+
+// Exact Solnechny Island Park bounds minus parkCut (park coordinates from park.json + city/manifest.json)
+function isInsideParkBounds(px, pz) {
+  const inPark = px >= -541.554 && px <= 481.246 && pz >= -607.097 && pz <= 752.503;
+  if (!inPark) return false;
+  const inCut = px < -148.0 && pz < -386.0;
+  return !inCut;
+}
 
 async function fetchGunzip(url, signal) {
   const res = await fetch(url, { signal });
@@ -55,14 +80,19 @@ function makeOrganicLeafClusterTex() {
   return t;
 }
 
-function makeAtlasMat(canvas) {
+function makeAtlasMat(canvas, emissiveIntensity = 0.18) {
   if (!canvas) return new THREE.MeshStandardMaterial({ color: 0x263240, roughness: 0.45 });
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.flipY = false;
   tex.anisotropy = 8;
   return new THREE.MeshStandardMaterial({
-    map: tex, roughness: 0.42, metalness: 0.08, emissiveMap: tex, emissive: new THREE.Color(0xffffff), emissiveIntensity: 0.18,
+    map: tex,
+    roughness: 0.42,
+    metalness: 0.08,
+    emissiveMap: tex,
+    emissive: new THREE.Color(0xffffff),
+    emissiveIntensity,
   });
 }
 
@@ -122,6 +152,7 @@ function createPbrMaterials() {
     }),
     emissive: new THREE.MeshBasicMaterial({ vertexColors: true }),
     ticket: makeAtlasMat(window.ParkTicketOffice?.atlas?.()),
+    citySign: null, // Populated in init() once city manifest placards load
     ride: makeAtlasMat(window.ParkTransylvania?.atlas?.()),
     shore: makeAtlasMat(window.ParkHouseSurroundings?.atlas?.()),
     veranda: makeAtlasMat(window.ParkVeranda?.atlas?.()),
@@ -130,7 +161,7 @@ function createPbrMaterials() {
   };
 }
 
-function decodeMshBuffer(buf, byteOffset, byteLength, mats, offsetX, offsetZ) {
+function decodeMshBuffer(buf, byteOffset, byteLength, mats, offsetX, offsetZ, { isCity = false, excludeBox = null } = {}) {
   const view = new DataView(buf, byteOffset, byteLength);
   const magic = view.getUint32(0, true);
   if (magic !== MAGIC_1 && magic !== MAGIC_2) return null;
@@ -144,18 +175,39 @@ function decodeMshBuffer(buf, byteOffset, byteLength, mats, offsetX, offsetZ) {
 
   const buckets = {
     matte: [], metal: [], glass: [], bark: [], emissive: [],
-    ticket: [], ride: [], shore: [], veranda: [], planetarium: [],
+    ticket: [], citySign: [], ride: [], shore: [], veranda: [], planetarium: [],
   };
+
   for (let t = 0; t < iCount; t += 3) {
     const i0 = indices[t];
+    const i1 = indices[t + 1];
+    const i2 = indices[t + 2];
+
+    if (excludeBox) {
+      const a0 = HEADER + i0 * stride;
+      const a1 = HEADER + i1 * stride;
+      const a2 = HEADER + i2 * stride;
+      const cx = (view.getFloat32(a0, true) + view.getFloat32(a1, true) + view.getFloat32(a2, true)) / 3;
+      const cz = (view.getFloat32(a0 + 8, true) + view.getFloat32(a1 + 8, true) + view.getFloat32(a2 + 8, true)) / 3;
+      if (cx >= excludeBox.minX && cx <= excludeBox.maxX && cz >= excludeBox.minZ && cz <= excludeBox.maxZ) {
+        continue;
+      }
+    }
+
     const mId = view.getUint8(HEADER + i0 * stride + 18);
     let key = 'matte';
     if (EMISSIVE_MATS.has(mId)) key = 'emissive';
     else if (GLASS_MATS.has(mId)) key = 'glass';
     else if (METAL_MATS.has(mId)) key = 'metal';
     else if (BARK_MATS.has(mId)) key = 'bark';
-    else if (SIGN_MAP[mId]) key = SIGN_MAP[mId] === 'ticketUv' ? 'ticket' : SIGN_MAP[mId];
-    buckets[key].push(indices[t], indices[t + 1], indices[t + 2]);
+    else if (SIGN_MAP[mId]) {
+      if (SIGN_MAP[mId] === 'ticketUv') {
+        key = isCity && mats.citySign ? 'citySign' : 'ticket';
+      } else {
+        key = SIGN_MAP[mId];
+      }
+    }
+    buckets[key].push(i0, i1, i2);
   }
 
   const pos = new Float32Array(vCount * 3);
@@ -184,7 +236,6 @@ function decodeMshBuffer(buf, byteOffset, byteLength, mats, offsetX, offsetZ) {
     col[i * 3 + 2] = b * ao;
 
     if (mId === 6 || mId === 9 || mId === 13 || mId === 15 || mId === 19) {
-      // Legacy sign materials encode atlas UV directly in vertex R, G!
       uv[i * 2] = r;
       uv[i * 2 + 1] = g;
     } else if (magic === MAGIC_2) {
@@ -200,7 +251,7 @@ function decodeMshBuffer(buf, byteOffset, byteLength, mats, offsetX, offsetZ) {
 
   const group = new THREE.Group();
   for (const [key, triIdx] of Object.entries(buckets)) {
-    if (!triIdx.length) continue;
+    if (!triIdx.length || !mats[key]) continue;
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', posAttr);
     geo.setAttribute('normal', normAttr);
@@ -208,15 +259,114 @@ function decodeMshBuffer(buf, byteOffset, byteLength, mats, offsetX, offsetZ) {
     geo.setAttribute('uv', uvAttr);
     geo.setIndex(triIdx);
     const mesh = new THREE.Mesh(geo, mats[key]);
-    mesh.castShadow = key !== 'emissive';
+    mesh.castShadow = !isCity && key !== 'emissive';
     mesh.receiveShadow = true;
     group.add(mesh);
   }
   return group;
 }
 
-/** Decode city tile (CTY1/CTY2/CTY3 header + embedded MSH1/MSH2 mesh) */
-function decodeCityTileToGroup(buf, pixels, mats, offsetX, offsetZ) {
+/** Build an elevation-displaced seamless terrain mesh from CTY3 cells & appearance layers */
+function buildCityTileGround(cells, appearance, pixels, tileX0, tileZ0, tileSize, offsetX, offsetZ, elevation, excludeBox) {
+  const texSize = 256;
+  const stride = Math.max(1, Math.floor(pixels / texSize));
+  const rgba = new Uint8Array(texSize * texSize * 4);
+  const miniCells = new Uint8Array(texSize * texSize);
+  const appSide = (pixels >> 1) + 2;
+  const hasApp = !!appearance && appearance.length === appSide * appSide * 3;
+  let visiblePixels = 0;
+
+  for (let row = 0; row < texSize; row++) {
+    const srcRow = Math.min(pixels - 1, row * stride);
+    const pz = tileZ0 + ((row + 0.5) / texSize) * tileSize;
+    for (let col = 0; col < texSize; col++) {
+      const srcCol = Math.min(pixels - 1, col * stride);
+      const px = tileX0 + ((col + 0.5) / texSize) * tileSize;
+      const cell = cells[srcRow * pixels + srcCol];
+      const idx = row * texSize + col;
+      miniCells[idx] = cell;
+
+      const out = idx * 4;
+      const inHero = excludeBox &&
+        px >= excludeBox.minX && px <= excludeBox.maxX &&
+        pz >= excludeBox.minZ && pz <= excludeBox.maxZ;
+
+      if (isInsideParkBounds(px, pz) || inHero) {
+        rgba[out + 3] = 0;
+        continue;
+      }
+
+      visiblePixels++;
+      const base = CELL_RGB[cell] || CELL_RGB[10];
+      let r = base[0], g = base[1], b = base[2];
+
+      if (hasApp) {
+        const ar = (srcRow >> 1) + 1;
+        const ac = (srcCol >> 1) + 1;
+        const ai = (ar * appSide + ac) * 3;
+        const shade = 0.72 + (appearance[ai + 2] / 255) * 0.36;
+        const wear = (appearance[ai] / 255 - 0.5) * 14;
+        r = Math.max(0, Math.min(255, Math.round(r * shade + wear)));
+        g = Math.max(0, Math.min(255, Math.round(g * shade + wear)));
+        b = Math.max(0, Math.min(255, Math.round(b * shade + wear)));
+      }
+      rgba[out] = r;
+      rgba[out + 1] = g;
+      rgba[out + 2] = b;
+      rgba[out + 3] = 255;
+    }
+  }
+
+  if (visiblePixels === 0) return { mesh: null, miniCells, texSize };
+
+  const tex = new THREE.DataTexture(rgba, texSize, texSize, THREE.RGBAFormat);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.flipY = false;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.generateMipmaps = true;
+  tex.anisotropy = 8;
+  tex.needsUpdate = true;
+
+  const segs = 32;
+  const geo = new THREE.PlaneGeometry(tileSize, tileSize, segs, segs);
+  geo.rotateX(-Math.PI / 2);
+
+  // Keep vertices local around (0,0) and position mesh in world space for accurate frustum culling
+  const uv = geo.attributes.uv;
+  const pos = geo.attributes.position;
+  const cx = tileX0 + tileSize * 0.5;
+  const cz = tileZ0 + tileSize * 0.5;
+
+  for (let i = 0; i < pos.count; i++) {
+    const lx = pos.getX(i);
+    const lz = pos.getZ(i);
+    const px = cx + lx;
+    const pz = cz + lz;
+    const y = elevation ? elevation.heightPark(px, pz) - 0.03 : -0.03;
+    pos.setXYZ(i, lx, y, lz);
+    uv.setXY(i, (px - tileX0) / tileSize, (pz - tileZ0) / tileSize);
+  }
+  geo.computeVertexNormals();
+  geo.computeBoundingBox();
+  geo.computeBoundingSphere();
+
+  const mat = new THREE.MeshStandardMaterial({
+    map: tex,
+    roughness: 0.88,
+    metalness: 0.04,
+    alphaTest: 0.5,
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.set(cx + offsetX, 0, cz + offsetZ);
+  mesh.receiveShadow = true;
+  mesh.userData.ownsTexture = tex;
+  mesh.userData.ownsMaterial = mat;
+  return { mesh, miniCells, texSize };
+}
+
+/** Decode city tile (CTY1/CTY2/CTY3 header + ground raster + embedded MSH1/MSH2 mesh) */
+function decodeCityTileToGroup(buf, entry, pixels, mats, offsetX, offsetZ, elevation, excludeBox) {
   if (buf.byteLength < 48) return null;
   const header = new DataView(buf, 0, 16);
   const format = header.getUint32(0, true);
@@ -226,10 +376,25 @@ function decodeCityTileToGroup(buf, pixels, mats, offsetX, offsetZ) {
   const appearanceStart = coverageStart + coverageSize;
   const meshOffset = appearanceStart + (hasAppearance ? (pixels / 2 + 2) ** 2 * 3 : 0);
   if (buf.byteLength < meshOffset + 32) return null;
+
+  const cells = new Uint8Array(buf, 16, pixels * pixels);
+  const appearance = hasAppearance ? new Uint8Array(buf, appearanceStart, (pixels / 2 + 2) ** 2 * 3) : null;
+
+  const root = new THREE.Group();
+  const ground = buildCityTileGround(
+    cells, appearance, pixels,
+    entry.x0, entry.z0, entry.tileSize,
+    offsetX, offsetZ, elevation, excludeBox
+  );
+  if (ground.mesh) root.add(ground.mesh);
+
   const aligned = (meshOffset % 4 === 0) ? buf : buf.slice(meshOffset);
   const off = (meshOffset % 4 === 0) ? meshOffset : 0;
   const len = (meshOffset % 4 === 0) ? (buf.byteLength - meshOffset) : aligned.byteLength;
-  return decodeMshBuffer(aligned, off, len, mats, offsetX, offsetZ);
+  const buildings = decodeMshBuffer(aligned, off, len, mats, offsetX, offsetZ, { isCity: true, excludeBox });
+  if (buildings) root.add(buildings);
+
+  return { group: root, miniCells: ground.miniCells, texSize: ground.texSize };
 }
 
 /** Decode PCP1 foliage point cloud with REAL per-leaf-cluster size attribute */
@@ -262,24 +427,40 @@ function decodePcpToPoints(buf, foliageMat, offsetX, offsetZ) {
 }
 
 /**
- * Streams ALL 905 real Solnechny Island meshes, 322 foliage clouds, AND 154 Krasnodar
- * city tiles (Stavropolskaya -> Kubanskaya -> Krasnaya) directly into Three.js PBR.
+ * Unified streamer for ALL 905 real Solnechny Island meshes, 322 foliage clouds,
+ * AND 154 Krasnodar city tiles (54 km^2) with elevation-displaced seamless ground,
+ * 305-sign city atlas, city-wide collisions, and minimap sampling.
  */
 export class ParkStreamLoader {
-  constructor(scene, _wallPBR, { offsetX = 0, offsetZ = 415, radius = 280, concurrency = 10 } = {}) {
-    this.scene = scene;
+  constructor(parent, _wallPBR, {
+    offsetX = 0,
+    offsetZ = PARK_TO_WORLD_Z,
+    radius = 290,
+    cityRadius = 780,
+    concurrency = 10,
+    excludeBox = null,
+  } = {}) {
+    this.parent = parent;
     this.offsetX = offsetX;
     this.offsetZ = offsetZ;
     this.radius = radius;
+    this.cityRadius = cityRadius;
     this.concurrency = concurrency;
+    this.excludeBox = excludeBox;
+
     this.mats = createPbrMaterials();
     this.entries = [];
     this.resident = new Map();
+    this.cityGrid = new Map(); // "ix,iz" -> { entry, miniCells, texSize }
     this.pending = new Map();
     this.failed = new Set();
     this.ready = false;
     this.loadedCount = 0;
-    this.cityPixels = 512;
+    this.cityPixels = 1024;
+    this.cityTileSize = 512;
+    this.cityOrigin = [0, -256];
+    this.cityManifest = null;
+    this.elevation = null;
 
     window.addEventListener('resize', () => {
       if (this.mats?.foliage?.uniforms?.uScale) {
@@ -289,10 +470,14 @@ export class ParkStreamLoader {
   }
 
   setTimeMode(mode) {
-    if (!this.mats?.foliage?.uniforms?.uTint) return;
-    if (mode === 'day') this.mats.foliage.uniforms.uTint.value.setHex(0xffffff);
-    else if (mode === 'sunset') this.mats.foliage.uniforms.uTint.value.setHex(0xffddb0);
-    else this.mats.foliage.uniforms.uTint.value.setHex(0x6c7872);
+    if (this.mats?.foliage?.uniforms?.uTint) {
+      if (mode === 'day') this.mats.foliage.uniforms.uTint.value.setHex(0xffffff);
+      else if (mode === 'sunset') this.mats.foliage.uniforms.uTint.value.setHex(0xffddb0);
+      else this.mats.foliage.uniforms.uTint.value.setHex(0x6c7872);
+    }
+    if (this.mats?.citySign) {
+      this.mats.citySign.emissiveIntensity = mode === 'night' ? 0.62 : mode === 'sunset' ? 0.34 : 0.10;
+    }
   }
 
   async init() {
@@ -300,6 +485,15 @@ export class ParkStreamLoader {
       fetch('../park/stream-manifest.json').then(r => r.json()),
       fetch('../park/city/manifest.json').then(r => r.json()).catch(() => null),
     ]);
+    this.cityManifest = cityManifest;
+
+    if (cityManifest) {
+      this.elevation = await CityElevation.load(cityManifest, '../park/city/').catch(() => null);
+      const placards = [...(cityManifest.streets || []), ...(cityManifest.placards || [])];
+      if (placards.length && window.ParkCity?.signAtlas) {
+        this.mats.citySign = makeAtlasMat(window.ParkCity.signAtlas(placards, 4096), 0.30);
+      }
+    }
 
     const meshes = (manifest.meshes || []).map(e => ({
       ...e,
@@ -321,36 +515,119 @@ export class ParkStreamLoader {
 
     const cityTiles = [];
     if (cityManifest && Array.isArray(cityManifest.tiles)) {
-      this.cityPixels = cityManifest.pixels || 512;
-      const tileSz = cityManifest.size || 512;
+      this.cityPixels = cityManifest.pixels || 1024;
+      this.cityTileSize = cityManifest.size || 512;
+      this.cityOrigin = cityManifest.origin || [0, -256];
+      const [ox, oz] = this.cityOrigin;
+      const tileSz = this.cityTileSize;
       for (const t of cityManifest.tiles) {
-        const cx = (t.ix + 0.5) * tileSz;
-        const cz = (t.iz + 0.5) * tileSz;
+        const x0 = ox + t.ix * tileSz;
+        const z0 = oz + t.iz * tileSz;
+        const cx = x0 + tileSz * 0.5;
+        const cz = z0 + tileSz * 0.5;
         cityTiles.push({
           id: `city_${t.ix}_${t.iz}`,
+          gridKey: `${t.ix},${t.iz}`,
+          ix: t.ix,
+          iz: t.iz,
+          x0,
+          z0,
+          tileSize: tileSz,
           streamType: 'city',
           url: `../park/city/${t.src}`,
           lx: cx + this.offsetX,
           lz: cz + this.offsetZ,
-          loadR: 520,
+          loadR: this.cityRadius,
         });
       }
     }
 
     this.entries = [...meshes, ...clouds, ...cityTiles];
     this.ready = true;
+    return { cityManifest: this.cityManifest, elevation: this.elevation };
+  }
+
+  /** Query city ground raster category at world (wx, wz). Returns null if tile not resident or OUTSIDE (10). */
+  sampleCityCellWorld(wx, wz) {
+    const px = wx - this.offsetX;
+    const pz = wz - this.offsetZ;
+    const [ox, oz] = this.cityOrigin;
+    const sz = this.cityTileSize;
+    const ix = Math.floor((px - ox) / sz);
+    const iz = Math.floor((pz - oz) / sz);
+    const rec = this.cityGrid.get(`${ix},${iz}`);
+    if (!rec || !rec.miniCells) return null;
+    const u = (px - rec.entry.x0) / sz;
+    const v = (pz - rec.entry.z0) / sz;
+    if (u < 0 || u >= 1 || v < 0 || v >= 1) return null;
+    const col = Math.min(rec.texSize - 1, Math.floor(u * rec.texSize));
+    const row = Math.min(rec.texSize - 1, Math.floor(v * rec.texSize));
+    const cell = rec.miniCells[row * rec.texSize + col];
+    return cell === 10 ? null : cell;
+  }
+
+  isBlockedWorld(wx, wz) {
+    const cell = this.sampleCityCellWorld(wx, wz);
+    return cell === 5 || cell === 4 || cell === 13;
+  }
+
+  /** Draw resident city ground raster onto the HUD minimap canvas */
+  drawCityMinimap(ctx, centerX, centerZ, sc) {
+    const stepPx = 4;
+    const half = 80;
+    for (let my = -half; my <= half; my += stepPx) {
+      const wz = centerZ + my / sc;
+      for (let mx = -half; mx <= half; mx += stepPx) {
+        if (mx * mx + my * my > half * half) continue;
+        const wx = centerX + mx / sc;
+        const cell = this.sampleCityCellWorld(wx, wz);
+        if (cell === null) continue;
+        if (cell === 3 || cell === 9) ctx.fillStyle = '#4f6484';
+        else if (cell === 5) ctx.fillStyle = '#25344f';
+        else if (cell === 4) ctx.fillStyle = '#123a5c';
+        else if (cell === 2 || cell === 40 || cell === 41) ctx.fillStyle = '#334258';
+        else continue;
+        ctx.fillRect(mx, my, stepPx, stepPx);
+      }
+    }
+  }
+
+  /** Ensure tiles around a teleport target are loaded (with timeout) */
+  async ensureReadyAround(wx, wz, timeoutMs = 2600) {
+    if (!this.ready) return;
+    this.update(wx, wz);
+    const deadline = performance.now() + timeoutMs;
+    while (performance.now() < deadline) {
+      this.update(wx, wz);
+      const px = wx - this.offsetX;
+      const pz = wz - this.offsetZ;
+      const [ox, oz] = this.cityOrigin;
+      const ix = Math.floor((px - ox) / this.cityTileSize);
+      const iz = Math.floor((pz - oz) / this.cityTileSize);
+      const targetId = `city_${ix}_${iz}`;
+      const exists = this.entries.some(e => e.id === targetId);
+      if (!exists || this.resident.has(targetId) || this.failed.has(targetId)) {
+        if (this.pending.size <= 2) break;
+      }
+      await new Promise(r => setTimeout(r, 40));
+    }
   }
 
   update(playerX, playerZ) {
     if (!this.ready) return;
 
     for (const [id, rec] of this.resident.entries()) {
-      const evictR = rec.entry.loadR + 120;
+      const evictR = rec.entry.loadR + 220;
       const d = Math.hypot(rec.entry.lx - playerX, rec.entry.lz - playerZ);
       if (d > evictR) {
-        this.scene.remove(rec.group);
-        rec.group.traverse(o => { if (o.isMesh || o.isPoints) o.geometry.dispose(); });
+        this.parent.remove(rec.group);
+        rec.group.traverse(o => {
+          if (o.isMesh || o.isPoints) o.geometry.dispose();
+          if (o.userData?.ownsTexture) o.userData.ownsTexture.dispose();
+          if (o.userData?.ownsMaterial) o.userData.ownsMaterial.dispose();
+        });
         this.resident.delete(id);
+        if (rec.entry.gridKey) this.cityGrid.delete(rec.entry.gridKey);
       }
     }
 
@@ -359,9 +636,13 @@ export class ParkStreamLoader {
     for (const e of this.entries) {
       if (this.resident.has(e.id) || this.pending.has(e.id) || this.failed.has(e.id)) continue;
       const d = Math.hypot(e.lx - playerX, e.lz - playerZ);
-      if (d <= e.loadR) wanted.push({ e, d });
+      if (d <= e.loadR) {
+        // Prioritize city ground/building tiles right under the player before distant props
+        const prio = e.streamType === 'city' ? d - 420 : d;
+        wanted.push({ e, prio });
+      }
     }
-    wanted.sort((a, b) => a.d - b.d);
+    wanted.sort((a, b) => a.prio - b.prio);
 
     while (this.pending.size < this.concurrency && wanted.length) {
       this._loadEntry(wanted.shift().e);
@@ -374,16 +655,29 @@ export class ParkStreamLoader {
     try {
       const buf = await fetchGunzip(entry.url, ctrl.signal);
       let obj = null;
+      let miniCells = null;
+      let texSize = 0;
       if (entry.streamType === 'cloud') {
         obj = decodePcpToPoints(buf, this.mats.foliage, this.offsetX, this.offsetZ);
       } else if (entry.streamType === 'city') {
-        obj = decodeCityTileToGroup(buf, this.cityPixels, this.mats, this.offsetX, this.offsetZ);
+        const res = decodeCityTileToGroup(
+          buf, entry, this.cityPixels, this.mats,
+          this.offsetX, this.offsetZ, this.elevation, this.excludeBox
+        );
+        if (res) {
+          obj = res.group;
+          miniCells = res.miniCells;
+          texSize = res.texSize;
+        }
       } else {
         obj = decodeMshBuffer(buf, 0, buf.byteLength, this.mats, this.offsetX, this.offsetZ);
       }
       if (obj) {
-        this.scene.add(obj);
+        this.parent.add(obj);
         this.resident.set(entry.id, { entry, group: obj });
+        if (entry.gridKey && miniCells) {
+          this.cityGrid.set(entry.gridKey, { entry, miniCells, texSize });
+        }
         this.loadedCount++;
       }
     } catch (err) {

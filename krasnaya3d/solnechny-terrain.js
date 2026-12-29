@@ -4,8 +4,9 @@ import * as THREE from './vendor/three-bundle.js';
  * Crisp PBR multi-material terrain for Solnechny Island:
  * blends high-res tiled Poly Haven cobblestone, wet asphalt, woodland grass,
  * and macro satellite color using the real park/ground.png RGBA splat mask.
+ * Clips cleanly at park.json bounds & manifest.parkCut for a seamless handoff to city tiles.
  */
-export function buildSolnechnyTerrain(scene, rx, rz, asphPBR, pavePBR) {
+export function buildSolnechnyTerrain(parent, rx, rz, asphPBR, pavePBR) {
   const loader = new THREE.TextureLoader();
 
   const macroTex = loader.load('./assets/solnechny-island-ground.webp');
@@ -49,6 +50,11 @@ export function buildSolnechnyTerrain(scene, rx, rz, asphPBR, pavePBR) {
       .replace(
         '#include <map_fragment>',
         `#ifdef USE_MAP
+          // Map UV -> local world XZ (plane centered at 0,0 with size uWorldSize)
+          vec2 localXZ = vec2((vMapUv.x - 0.5) * uWorldSize.x, (0.5 - vMapUv.y) * uWorldSize.y);
+          // Discard outside park.json north edge (z=-192.1) and city parkCut (x<-148, z<29)
+          if (localXZ.y < -192.0 || (localXZ.x < -148.0 && localXZ.y < 29.0)) discard;
+
           vec4 splat = texture2D(uSplat, vMapUv);
           if (splat.a < 0.35) discard;
           vec4 macroCol = texture2D(map, vMapUv);
@@ -76,6 +82,6 @@ export function buildSolnechnyTerrain(scene, rx, rz, asphPBR, pavePBR) {
   mesh.rotation.x = -Math.PI / 2;
   mesh.position.y = 0.032;
   mesh.receiveShadow = true;
-  scene.add(mesh);
+  parent.add(mesh);
   return mesh;
 }

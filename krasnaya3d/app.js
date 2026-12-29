@@ -17,23 +17,26 @@ import { spawnCityTraffic, spawnParkedCars, samplePolylineOffset } from './vehic
 import { buildBoulevardTreesAndBenches } from './living-street.js';
 import { buildNightSkyDome, makeSkyTexture, buildLampHalos, buildStreetMicroDetails } from './atmosphere.js';
 import { buildSolnechnyDistrict, spawnRealTrees } from './solnechny-district.js';
+import { ParkStreamLoader } from './park-stream-loader.js';
 import { createAudioSystem, bindTouchControls } from './audio-mobile.js';
+import {
+  PARK_TO_WORLD_Z,
+  KRASNAYA_WORLD_X,
+  KRASNAYA_WORLD_Z,
+  KRASNAYA_HERO_INNER,
+} from './elevation.js';
+import { CITY_TELEPORTS, createCityMapOverlay } from './city-map.js';
 
 const params = new URLSearchParams(location.search);
-const DISTRICT = params.get('district') === 'solnechny' ? 'solnechny' : 'krasnaya';
-const IS_PARK = DISTRICT === 'solnechny';
-
-document.getElementById(IS_PARK ? 'tabSolnechny' : 'tabKrasnaya')?.classList.add('active');
-if (IS_PARK) {
-  document.getElementById('districtTitle').textContent = 'Краснодар 1:1 · Солнечный остров';
-  document.getElementById('streetName').textContent = 'Подвесной мост · Парк «Солнечный остров»';
-}
+const INITIAL_DISTRICT = params.get('district') === 'krasnaya' ? 'krasnaya' : 'solnechny';
+const INITIAL_PLACE = params.get('place');
+const START_AT_KRASNAYA = INITIAL_DISTRICT === 'krasnaya' && !INITIAL_PLACE;
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = IS_PARK ? 1.02 : 0.92;
+renderer.toneMappingExposure = START_AT_KRASNAYA ? 0.92 : 1.02;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.appendChild(renderer.domElement);
@@ -41,20 +44,40 @@ document.body.appendChild(renderer.domElement);
 const TIME_MODES = ['day', 'sunset', 'night'];
 const TIME_LABELS = { day: 'T · День', sunset: 'T · Закат', night: 'T · Ночь' };
 const paramTime = params.get('time');
-let timeMode = TIME_MODES.includes(paramTime) ? paramTime : (IS_PARK ? 'sunset' : 'night');
+let timeMode = TIME_MODES.includes(paramTime) ? paramTime : (START_AT_KRASNAYA ? 'night' : 'sunset');
 const skyTextures = { day: null, sunset: null, night: null };
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x071022);
-scene.fog = new THREE.FogExp2(0x0b1529, 0.0042);
+scene.fog = new THREE.FogExp2(0x0b1529, 0.0022);
+
+// Unified world root with Floating Origin (snapped in 512m steps to eliminate float32 jitter across 54 km^2)
+const worldRoot = new THREE.Group();
+scene.add(worldRoot);
+let originX = 0;
+let originZ = 0;
+
+function rebaseOriginIfNeeded(wx, wz, force = false) {
+  if (force || Math.abs(wx - originX) > 480 || Math.abs(wz - originZ) > 480) {
+    originX = Math.round(wx / 512) * 512;
+    originZ = Math.round(wz / 512) * 512;
+    worldRoot.position.set(-originX, 0, -originZ);
+  }
+}
+
 const skyDome = buildNightSkyDome(scene, timeMode);
 skyTextures[timeMode] = skyDome.material.map;
 
-const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.15, 420);
+const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.15, 960);
 
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), IS_PARK ? 0.22 : 0.36, 0.44, 0.88);
+const bloom = new UnrealBloomPass(
+  new THREE.Vector2(window.innerWidth, window.innerHeight),
+  START_AT_KRASNAYA ? 0.36 : 0.22,
+  0.44,
+  0.88
+);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
 
@@ -74,7 +97,7 @@ moon.position.set(45, 72, 55);
 moon.castShadow = true;
 moon.shadow.mapSize.set(1024, 1024);
 moon.shadow.camera.near = 10;
-moon.shadow.camera.far = 260;
+moon.shadow.camera.far = 280;
 moon.shadow.camera.left = -95; moon.shadow.camera.right = 95;
 moon.shadow.camera.top = 95; moon.shadow.camera.bottom = -95;
 moon.shadow.bias = -0.0005;
@@ -134,79 +157,14 @@ function buildCurbEdges(pts, roadWidth) {
   return geos;
 }
 
-// Global wet planar reflector under Krasnaya (Solnechny uses real Three.js Water shader!)
-if (!IS_PARK) {
-  const reflector = new Reflector(new THREE.PlaneGeometry(960, 1780), {
-    clipBias: 0.004,
-    textureWidth: Math.min(window.innerWidth, 1024),
-    textureHeight: Math.min(window.innerHeight, 1024),
-    color: 0x5c6a80,
-  });
-  reflector.rotation.x = -Math.PI / 2;
-  reflector.position.y = 0.0;
-  scene.add(reflector);
-}
-
-// Subtle dark earth/urban base below roads and sidewalks (Krasnaya only; Solnechny has river channel + island ground)
-if (!IS_PARK) {
-  const baseGround = new THREE.Mesh(
-    new THREE.PlaneGeometry(1000, 1820),
-    new THREE.MeshStandardMaterial({ color: 0x161a20, roughness: 0.88, metalness: 0.05, transparent: true, opacity: 0.88 })
-  );
-  baseGround.rotation.x = -Math.PI / 2;
-  baseGround.position.y = 0.006;
-  scene.add(baseGround);
-}
-
 const wallPBR = loadPBR('wall', 1, 1);
 const pavePBR = loadPBR('pave', 1, 1);
 const asphPBR = loadPBR('asphalt', 1, 1);
 
-// Festive lights along Krasnaya boulevard
 const poleMat = new THREE.MeshStandardMaterial({ color: 0x222830, metalness: 0.78, roughness: 0.30 });
 const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffe4a8 });
-if (!IS_PARK) {
-  const garlandPts = [];
-  const axCos = Math.cos(0.23), axSin = Math.sin(0.23);
-  for (let s = -340; s <= 340; s += 20) {
-    const cx = -s * axSin, cz = s * axCos;
-    [-15.5, 15.5].forEach(lat => {
-      const px = cx + lat * axCos, pz = cz + lat * axSin;
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.13, 8.0, 7), poleMat);
-      pole.position.set(px, 4.0, pz); scene.add(pole);
-      const globe = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), bulbMat);
-      globe.position.set(px, 8.1, pz); scene.add(globe);
-    });
-    if (Math.abs(s) > 16) {
-      for (let i = 0; i <= 20; i++) {
-        const u = (i / 20) * 2 - 1;
-        const lat = u * 16.5;
-        garlandPts.push(cx + lat * axCos, 8.0 - (1 - u * u) * 1.15, cz + lat * axSin);
-      }
-      for (let k = 0; k < 6; k++) {
-        const a = k * Math.PI / 3;
-        for (let r = 0.25; r <= 1.1; r += 0.35) {
-          garlandPts.push(cx + Math.cos(a) * r * axCos, 6.85 + Math.sin(a) * r, cz + Math.cos(a) * r * axSin);
-        }
-      }
-      [-7.6, 7.6].forEach(lat => {
-        const tx = cx + lat * axCos, tz = cz + lat * axSin;
-        for (let b = 0; b < 5; b++) {
-          const ang = b * (Math.PI * 2 / 5) + s * 0.1;
-          const len = 1.8 + (b % 2) * 0.4;
-          for (let t = 0.2; t <= 1.0; t += 0.22) {
-            garlandPts.push(tx + Math.cos(ang) * len * 0.7 * t, 2.5 + len * 0.8 * t, tz + Math.sin(ang) * len * 0.7 * t);
-          }
-        }
-      });
-    }
-  }
-  const gGeo = new THREE.BufferGeometry();
-  gGeo.setAttribute('position', new THREE.Float32BufferAttribute(garlandPts, 3));
-  scene.add(new THREE.Points(gGeo, new THREE.PointsMaterial({ color: 0xffd27a, size: 0.24, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false })));
-}
 
-// Rain + tire spray + fountain jets
+// Rain + tire spray (render-relative in scene)
 const rainN = 2200, rainPos = new Float32Array(rainN * 6);
 for (let i = 0; i < rainN; i++) {
   const x = (Math.random() - .5) * 48, y = Math.random() * 20, z = (Math.random() - .5) * 60;
@@ -219,21 +177,21 @@ scene.add(rainLines);
 
 const sprayN = 120, sprayGeo = new THREE.BufferGeometry(), sprayPos = new Float32Array(sprayN * 3);
 sprayGeo.setAttribute('position', new THREE.BufferAttribute(sprayPos, 3));
-scene.add(new THREE.Points(sprayGeo, new THREE.PointsMaterial({ color: 0xd0dce8, size: 0.24, transparent: true, opacity: 0.34, depthWrite: false })));
+const sprayPoints = new THREE.Points(sprayGeo, new THREE.PointsMaterial({ color: 0xd0dce8, size: 0.24, transparent: true, opacity: 0.34, depthWrite: false }));
+worldRoot.add(sprayPoints);
 
 const followLamps = [];
 for (let i = 0; i < 6; i++) {
-  const pl = new THREE.PointLight(0xffb454, IS_PARK ? 6 : 24, 34, 1.6);
+  const pl = new THREE.PointLight(0xffb454, 16, 36, 1.6);
   pl.position.set(0, 7.6, 0);
   scene.add(pl);
   followLamps.push(pl);
 }
 
-// Traffic light lenses to animate
 const tlRedMeshes = [], tlYellowMeshes = [], tlGreenMeshes = [];
 let fountainJets = [];
 
-function buildTrafficLight(x, z, phase) {
+function buildTrafficLight(parent, x, z, phase) {
   const g = new THREE.Group();
   g.position.set(x, 0, z);
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 5.4, 7), poleMat);
@@ -249,10 +207,10 @@ function buildTrafficLight(x, z, phase) {
   tlRedMeshes.push({ mat: rMat, phase });
   tlYellowMeshes.push({ mat: yMat, phase });
   tlGreenMeshes.push({ mat: gMat, phase });
-  scene.add(g);
+  parent.add(g);
 }
 
-function buildBusStop(x, z, yaw) {
+function buildBusStop(parent, x, z, yaw) {
   const g = new THREE.Group();
   g.position.set(x, 0, z);
   g.rotation.y = yaw;
@@ -271,60 +229,267 @@ function buildBusStop(x, z, yaw) {
   });
   const bench = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.08, 0.45), new THREE.MeshStandardMaterial({ color: 0x6b472a, roughness: 0.7 }));
   bench.position.set(0, 0.52, -0.42); g.add(bench);
-  scene.add(g);
+  parent.add(g);
 }
 
-let osmData = null;
-const hero = new THREE.Group();
-// On Solnechny Island: car is parked before the bridge (Tramvaynaya), player starts on foot strolling across the bridge!
-const START_POS = IS_PARK
-  ? { x: -14.2, z: -120.0, yaw: 3.347 }
-  : { x: 18.0, z: 36.0, yaw: -0.23 };
-hero.position.set(START_POS.x, 0, START_POS.z);
-hero.rotation.y = START_POS.yaw;
-scene.add(hero);
-let heroWheels = [], heroFrontWheels = [];
+// World state
+let parkOsmData = null;
+let krasnayaOsmData = null;
+let krasnayaGroup = null;
+let krasnayaReflector = null;
+let krasnayaLoadPromise = null;
+let parkBBoxes = [];
+let krasnayaBBoxes = [];
 let traffic = [];
-let bBoxes = [];
 let ferrisRotor = null;
 let ferrisCabins = [];
 let parkWater = null;
-let parkStream = null;
 let parkActors = null;
-let onFoot = IS_PARK;
+let elevation = null;
 
-const PARK_TELEPORTS = [
-  { x: 8.2,   z: -2.0,   yaw: 3.14,  name: 'Вход · Веранда и главная аллея' },
-  { x: -8.6,  z: -94.0,  yaw: 3.35,  name: 'Мост через Старую Кубань' },
-  { x: 24.0,  z: 74.0,   yaw: 3.30,  name: 'Аллея · Парковый паровозик' },
-  { x: -34.0, z: 112.0,  yaw: 2.65,  name: 'Колесо обозрения и аттракционы' },
-  { x: -78.0, z: 252.0,  yaw: 2.85,  name: 'Сафари-парк · Зоопарк' },
-];
-function teleportPark(idx) {
-  const tp = PARK_TELEPORTS[idx];
-  if (!tp || !IS_PARK) return;
-  onFoot = true;
-  walker.x = tp.x; walker.z = tp.z; walker.yaw = tp.yaw;
-  speed = 0; camOrbit = 0;
-  document.getElementById('streetName').textContent = tp.name;
-  const btn = document.getElementById('modeBtn');
-  if (btn) btn.textContent = 'E · В машину';
-  if (parkStream) parkStream.update(walker.x, walker.z);
+// Unified streamer: Solnechny Island (905 MSH + 322 PCP1) + 154 Krasnodar CTY3 tiles (54 km^2)
+const parkStream = new ParkStreamLoader(worldRoot, wallPBR, {
+  offsetX: 0,
+  offsetZ: PARK_TO_WORLD_Z,
+  radius: 290,
+  cityRadius: 780,
+  concurrency: 10,
+  excludeBox: KRASNAYA_HERO_INNER,
+});
+
+// Hero car & walker state (world coordinates)
+const PARK_BRIDGE = { x0: -11.9, z0: -112.8, x1: 7.9, z1: -17.9 };
+const hero = new THREE.Group();
+hero.rotation.order = 'YXZ';
+hero.position.set(-14.2, 0, -120.0);
+hero.rotation.y = 3.347;
+worldRoot.add(hero);
+
+let heroWheels = [], heroFrontWheels = [];
+let onFoot = !START_AT_KRASNAYA;
+const walker = { x: 8.2, z: -2.0, yaw: 3.14 };
+let camOrbit = 0, speed = 0, steer = 0, autoCruise = START_AT_KRASNAYA;
+let lastKnownPlace = 'Парк «Солнечный остров» · Веранда';
+let currentStartPose = { x: 8.2, z: -2.0, yaw: 3.14, mode: 'foot' };
+
+function isOnSolnechnyBridge(wx, wz) {
+  const dx = PARK_BRIDGE.x1 - PARK_BRIDGE.x0;
+  const dz = PARK_BRIDGE.z1 - PARK_BRIDGE.z0;
+  const lenSq = dx * dx + dz * dz;
+  const t = ((wx - PARK_BRIDGE.x0) * dx + (wz - PARK_BRIDGE.z0) * dz) / lenSq;
+  if (t < -0.10 || t > 1.08) return false;
+  const px = PARK_BRIDGE.x0 + t * dx;
+  const pz = PARK_BRIDGE.z0 + t * dz;
+  return Math.hypot(wx - px, wz - pz) < 7.8;
 }
-if (IS_PARK) {
-  const bar = document.getElementById('tpBar');
-  bar?.classList.add('show');
-  bar?.querySelectorAll('button[data-tp]').forEach(b =>
-    b.addEventListener('click', () => teleportPark(Number(b.dataset.tp)))
-  );
+
+function isNearPark(wx, wz) {
+  const inPark = wx > -520 && wx < 490 && wz > -192 && wz < 520;
+  if (!inPark) return false;
+  return !(wx < -148 && wz < 29);
 }
-// Start right on the island entrance plaza looking down the detailed park (Veranda, Fountain, Alley, Ferris Wheel!)
-const walker = IS_PARK
-  ? { x: 8.2, z: -2.0, yaw: 3.14 }
-  : { x: START_POS.x, z: START_POS.z, yaw: START_POS.yaw };
-if (IS_PARK) {
-  const btn = document.getElementById('modeBtn');
-  if (btn) btn.textContent = 'E · В машину';
+
+function isNearKrasnaya(wx, wz) {
+  return Math.abs(wx - KRASNAYA_WORLD_X) < 440 && Math.abs(wz - KRASNAYA_WORLD_Z) < 840;
+}
+
+function groundYAt(wx, wz) {
+  if (isOnSolnechnyBridge(wx, wz)) {
+    // Smoothly ramp onto bridge deck height (0.43m) over Staraya Kuban
+    const dx = PARK_BRIDGE.x1 - PARK_BRIDGE.x0;
+    const dz = PARK_BRIDGE.z1 - PARK_BRIDGE.z0;
+    const t = Math.max(0, Math.min(1, ((wx - PARK_BRIDGE.x0) * dx + (wz - PARK_BRIDGE.z0) * dz) / (dx * dx + dz * dz)));
+    const edge = Math.min(t, 1 - t) * 8.0;
+    const ramp = Math.max(0, Math.min(1, edge));
+    const base = elevation ? elevation.heightWorld(wx, wz) : 0;
+    return Math.max(base, 0.43 * ramp);
+  }
+  return elevation ? elevation.heightWorld(wx, wz) : 0;
+}
+
+function isBlockedWorld(wx, wz) {
+  // Overall 54 km^2 world boundary
+  if (wx < -7155 || wx > 500 || wz < -4440 || wz > 1170) return true;
+  if (isOnSolnechnyBridge(wx, wz)) return false;
+
+  if (isNearPark(wx, wz)) {
+    for (const b of parkBBoxes) {
+      if (wx > b.minX && wx < b.maxX && wz > b.minZ && wz < b.maxZ) return true;
+    }
+    return false;
+  }
+
+  if (krasnayaGroup && isNearKrasnaya(wx, wz)) {
+    const lx = wx - KRASNAYA_WORLD_X;
+    const lz = wz - KRASNAYA_WORLD_Z;
+    for (const b of krasnayaBBoxes) {
+      if (lx > b.minX && lx < b.maxX && lz > b.minZ && lz < b.maxZ) return true;
+    }
+    return false;
+  }
+
+  return parkStream.isBlockedWorld(wx, wz);
+}
+
+/** Lazily load & mount the detailed PBR Krasnaya Street Hero district at (-6002, y, -3871) */
+function ensureKrasnayaHero() {
+  if (krasnayaLoadPromise) return krasnayaLoadPromise;
+  krasnayaLoadPromise = fetch('./assets/krasnaya-real-osm.json')
+    .then(r => r.json())
+    .then(osm => {
+      krasnayaOsmData = osm;
+      const g = new THREE.Group();
+      const baseY = elevation ? elevation.krasnayaBaseY : 7.61;
+      g.position.set(KRASNAYA_WORLD_X, baseY, KRASNAYA_WORLD_Z);
+      worldRoot.add(g);
+      krasnayaGroup = g;
+
+      // Wet planar reflector scoped to Krasnaya Street (toggled visible only when nearby)
+      const reflector = new Reflector(new THREE.PlaneGeometry(840, 1620), {
+        clipBias: 0.004,
+        textureWidth: Math.min(window.innerWidth, 1024),
+        textureHeight: Math.min(window.innerHeight, 1024),
+        color: 0x5c6a80,
+      });
+      reflector.rotation.x = -Math.PI / 2;
+      reflector.position.y = 0.0;
+      g.add(reflector);
+      krasnayaReflector = reflector;
+
+      const baseGround = new THREE.Mesh(
+        new THREE.PlaneGeometry(840, 1620),
+        new THREE.MeshStandardMaterial({ color: 0x161a20, roughness: 0.88, metalness: 0.05, transparent: true, opacity: 0.88 })
+      );
+      baseGround.rotation.x = -Math.PI / 2;
+      baseGround.position.y = 0.006;
+      g.add(baseGround);
+
+      // Detailed PBR facades + 20 real storefronts + retail bays
+      krasnayaBBoxes = buildDistrictBuildings(g, osm.buildings, wallPBR);
+      buildKrasnayaStorefronts(g, osm.storefronts);
+      buildStreetfrontRetailBays(g, osm.buildings, osm.storefronts);
+
+      // OSM roads, curbs, lane markings, sidewalks, zebra crossings, parks
+      const roadGeos = [], curbGeos = [], markGeos = [], walkGeos = [], crossGeos = [], parkGeos = [];
+      for (const r of osm.roads) {
+        roadGeos.push(buildRibbon(r.pts, r.w, 0.024, 0.14));
+        if (r.w >= 7.5) {
+          markGeos.push(buildRibbon(r.pts, 0.18, 0.032, 0.1));
+          curbGeos.push(...buildCurbEdges(r.pts, r.w));
+        }
+      }
+      if (roadGeos.length) {
+        const rMat = new THREE.MeshStandardMaterial({
+          map: asphPBR.map, normalMap: asphPBR.normalMap, normalScale: new THREE.Vector2(1.3, 1.3),
+          roughnessMap: asphPBR.roughnessMap, roughness: 0.20, metalness: 0.22,
+          color: 0x3b424e, transparent: true, opacity: 0.68,
+        });
+        g.add(new THREE.Mesh(mergeGeometries(roadGeos, false), rMat));
+      }
+      if (curbGeos.length) {
+        g.add(new THREE.Mesh(mergeGeometries(curbGeos, false), new THREE.MeshStandardMaterial({ color: 0x625e59, roughness: 0.52 })));
+      }
+      if (markGeos.length) {
+        g.add(new THREE.Mesh(mergeGeometries(markGeos, false), new THREE.MeshStandardMaterial({ color: 0xe6ebf2, roughness: 0.34, transparent: true, opacity: 0.78 })));
+      }
+      for (const w of osm.walks) walkGeos.push(buildRibbon(w.pts, w.w, 0.030, 0.24));
+      if (walkGeos.length) {
+        const wMat = new THREE.MeshStandardMaterial({
+          map: pavePBR.map, normalMap: pavePBR.normalMap, normalScale: new THREE.Vector2(1.2, 1.2),
+          roughnessMap: pavePBR.roughnessMap, roughness: 0.34, metalness: 0.10,
+          color: 0x686460, transparent: true, opacity: 0.84,
+        });
+        g.add(new THREE.Mesh(mergeGeometries(walkGeos, false), wMat));
+      }
+      for (const cr of osm.crossings) crossGeos.push(buildRibbon(cr.pts, cr.w, 0.036, 0.25));
+      if (crossGeos.length) {
+        const zCan = document.createElement('canvas'); zCan.width = 64; zCan.height = 64;
+        const zCtx = zCan.getContext('2d');
+        zCtx.fillStyle = 'rgba(0,0,0,0)'; zCtx.fillRect(0, 0, 64, 64);
+        zCtx.fillStyle = '#edf1f7'; zCtx.fillRect(0, 0, 32, 64);
+        const zTex = new THREE.CanvasTexture(zCan); zTex.wrapS = zTex.wrapT = THREE.RepeatWrapping;
+        g.add(new THREE.Mesh(mergeGeometries(crossGeos, false), new THREE.MeshStandardMaterial({ map: zTex, transparent: true, opacity: 0.86, roughness: 0.3 })));
+      }
+      for (const pts of osm.parks) {
+        if (pts.length < 3) continue;
+        const sh = new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, -z)));
+        const pg = new THREE.ShapeGeometry(sh); pg.rotateX(-Math.PI / 2); pg.translate(0, 0.016, 0);
+        parkGeos.push(pg);
+      }
+      if (parkGeos.length) {
+        g.add(new THREE.Mesh(mergeGeometries(parkGeos, false), new THREE.MeshStandardMaterial({ color: 0x162618, roughness: 0.86 })));
+      }
+
+      // Festive garlands along Alexandrovsky Boulevard
+      const garlandPts = [];
+      const axCos = Math.cos(0.23), axSin = Math.sin(0.23);
+      for (let s = -340; s <= 340; s += 20) {
+        const cx = -s * axSin, cz = s * axCos;
+        [-15.5, 15.5].forEach(lat => {
+          const px = cx + lat * axCos, pz = cz + lat * axSin;
+          const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.13, 8.0, 7), poleMat);
+          pole.position.set(px, 4.0, pz); g.add(pole);
+          const globe = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), bulbMat);
+          globe.position.set(px, 8.1, pz); g.add(globe);
+        });
+        if (Math.abs(s) > 16) {
+          for (let i = 0; i <= 20; i++) {
+            const u = (i / 20) * 2 - 1;
+            const lat = u * 16.5;
+            garlandPts.push(cx + lat * axCos, 8.0 - (1 - u * u) * 1.15, cz + lat * axSin);
+          }
+          for (let k = 0; k < 6; k++) {
+            const a = k * Math.PI / 3;
+            for (let r = 0.25; r <= 1.1; r += 0.35) {
+              garlandPts.push(cx + Math.cos(a) * r * axCos, 6.85 + Math.sin(a) * r, cz + Math.cos(a) * r * axSin);
+            }
+          }
+          [-7.6, 7.6].forEach(lat => {
+            const tx = cx + lat * axCos, tz = cz + lat * axSin;
+            for (let b = 0; b < 5; b++) {
+              const ang = b * (Math.PI * 2 / 5) + s * 0.1;
+              const len = 1.8 + (b % 2) * 0.4;
+              for (let t = 0.2; t <= 1.0; t += 0.22) {
+                garlandPts.push(tx + Math.cos(ang) * len * 0.7 * t, 2.5 + len * 0.8 * t, tz + Math.sin(ang) * len * 0.7 * t);
+              }
+            }
+          });
+        }
+      }
+      const gGeo = new THREE.BufferGeometry();
+      gGeo.setAttribute('position', new THREE.Float32BufferAttribute(garlandPts, 3));
+      g.add(new THREE.Points(gGeo, new THREE.PointsMaterial({ color: 0xffd27a, size: 0.24, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false })));
+
+      (osm.junctions || []).forEach(([jx, jz], idx) => {
+        buildTrafficLight(g, jx + 7.5, jz + 7.5, idx % 2);
+        buildTrafficLight(g, jx - 7.5, jz - 7.5, (idx + 1) % 2);
+      });
+      (osm.stops || []).forEach(st => buildBusStop(g, st.x, st.z, st.yaw));
+      const kJets = buildBoulevardAndArch(g, wallPBR, pavePBR, osm.fountains || []);
+      fountainJets.push(...kJets);
+      buildLampHalos(g);
+      buildStreetMicroDetails(g, osm.crossings || [], osm.junctions || [], {
+        red: tlRedMeshes, yellow: tlYellowMeshes, green: tlGreenMeshes,
+      });
+      traffic = spawnCityTraffic(g, osm.roads);
+      spawnParkedCars(g, osm.roads, osm.junctions, osm.crossings);
+      buildBoulevardTreesAndBenches(g, osm.parks);
+
+      const blvdTrees = [];
+      for (let s = -220; s <= 220; s += 26) {
+        if (Math.abs(s) < 22) continue;
+        blvdTrees.push([-s * axSin - 10.2 * axCos, s * axCos - 10.2 * axSin, 0.88]);
+        blvdTrees.push([-s * axSin + 10.2 * axCos, s * axCos + 10.2 * axSin, 0.88]);
+      }
+      spawnRealTrees(g, gltfLoader, blvdTrees).catch(() => {});
+      return g;
+    })
+    .catch(err => {
+      console.error('Failed to mount Krasnaya Hero district:', err);
+      krasnayaLoadPromise = null;
+      return null;
+    });
+  return krasnayaLoadPromise;
 }
 
 function makeCarInstance(template, bodyHex, isHero) {
@@ -351,14 +516,6 @@ function makeCarInstance(template, bodyHex, isHero) {
       if (n.includes('fl') || n.includes('fr')) frontWheels.push(obj);
     }
   });
-  if (!isHero) {
-    [-0.68, 0.68].forEach(x => {
-      const tl = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), tailMat);
-      tl.position.set(x, 0.80, 2.04); car.add(tl);
-      const hl = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.06, 0.06), headMat);
-      hl.position.set(x * 0.95, 0.65, -2.06); car.add(hl);
-    });
-  }
   if (isHero) {
     const tailGlow = new THREE.PointLight(0xff1e10, 12, 12, 1.8);
     tailGlow.position.set(0, 0.72, 2.45); car.add(tailGlow);
@@ -370,122 +527,89 @@ function makeCarInstance(template, bodyHex, isHero) {
   return { car, wheels, frontWheels };
 }
 
-const draco = new DRACOLoader();
-draco.setDecoderPath('./vendor/draco/');
-const gltfLoader = new GLTFLoader();
-gltfLoader.setDRACOLoader(draco);
+function updateActiveTab(wx, wz) {
+  const tSol = document.getElementById('tabSolnechny');
+  const tKras = document.getElementById('tabKrasnaya');
+  const tGal = document.getElementById('tabGalitsky');
+  [tSol, tKras, tGal].forEach(el => el?.classList.remove('active'));
+  if (isNearPark(wx, wz)) tSol?.classList.add('active');
+  else if (Math.hypot(wx - KRASNAYA_WORLD_X, wz - KRASNAYA_WORLD_Z) < 1300) tKras?.classList.add('active');
+  else if (Math.hypot(wx - (-1826), wz - (-3978 + PARK_TO_WORLD_Z)) < 1100) tGal?.classList.add('active');
+}
 
-const DATA_URL = IS_PARK ? './assets/solnechny-real-osm.json' : './assets/krasnaya-real-osm.json';
+async function teleportTo({ x, z, yaw = 0, name = '', mode = null, time = null }) {
+  autoCruise = false;
+  speed = 0;
+  camOrbit = 0;
+  if (mode === 'foot') onFoot = true;
+  else if (mode === 'car') onFoot = false;
 
-Promise.all([
-  fetch(DATA_URL).then(r => r.json()),
-  new Promise((res, rej) => gltfLoader.load('./assets/ferrari.glb', res, undefined, rej)),
-]).then(([osm, gltf]) => {
-  osmData = osm;
+  rebaseOriginIfNeeded(x, z, true);
+  const gy = groundYAt(x, z);
 
-  if (IS_PARK) {
-    const res = buildSolnechnyDistrict(scene, osm, wallPBR, asphPBR, pavePBR, gltfLoader);
-    bBoxes = res.bBoxes;
-    fountainJets = res.animated.fountainJets;
-    ferrisRotor = res.animated.ferrisWheel;
-    ferrisCabins = res.animated.ferrisCabins || [];
-    parkWater = res.animated.water;
-    parkStream = res.animated.parkStream || null;
-    parkActors = res.animated.parkActors || null;
-    applyTimeOfDay(timeMode);
+  if (onFoot) {
+    walker.x = x;
+    walker.z = z;
+    walker.yaw = yaw;
+    // Keep hero car nearby (except when inside Solnechny Island where car stays before bridge)
+    if (!isNearPark(x, z)) {
+      hero.position.set(x + Math.cos(yaw) * 3.0, gy, z - Math.sin(yaw) * 3.0);
+      hero.rotation.set(0, yaw, 0);
+    }
   } else {
-    // 1. Detailed REAL OSM buildings + real Krasnaya storefronts & retail bays
-    bBoxes = buildDistrictBuildings(scene, osm.buildings, wallPBR);
-    buildKrasnayaStorefronts(scene, osm.storefronts);
-    buildStreetfrontRetailBays(scene, osm.buildings, osm.storefronts);
-
-    // 2. Separate REAL OSM surfaces
-    const asph = asphPBR;
-    const pave = pavePBR;
-    const roadGeos = [], curbGeos = [], markGeos = [], walkGeos = [], crossGeos = [], parkGeos = [];
-    for (const r of osm.roads) {
-      roadGeos.push(buildRibbon(r.pts, r.w, 0.024, 0.14));
-      if (r.w >= 7.5) {
-        markGeos.push(buildRibbon(r.pts, 0.18, 0.032, 0.1));
-        curbGeos.push(...buildCurbEdges(r.pts, r.w));
-      }
-    }
-    if (roadGeos.length) {
-      const rMat = new THREE.MeshStandardMaterial({
-        map: asph.map, normalMap: asph.normalMap, normalScale: new THREE.Vector2(1.3, 1.3),
-        roughnessMap: asph.roughnessMap, roughness: 0.20, metalness: 0.22,
-        color: 0x3b424e, transparent: true, opacity: 0.68,
-      });
-      scene.add(new THREE.Mesh(mergeGeometries(roadGeos, false), rMat));
-    }
-    if (curbGeos.length) {
-      scene.add(new THREE.Mesh(mergeGeometries(curbGeos, false), new THREE.MeshStandardMaterial({ color: 0x625e59, roughness: 0.52 })));
-    }
-    if (markGeos.length) {
-      scene.add(new THREE.Mesh(mergeGeometries(markGeos, false), new THREE.MeshStandardMaterial({ color: 0xe6ebf2, roughness: 0.34, transparent: true, opacity: 0.78 })));
-    }
-    for (const w of osm.walks) walkGeos.push(buildRibbon(w.pts, w.w, 0.030, 0.24));
-    if (walkGeos.length) {
-      const wMat = new THREE.MeshStandardMaterial({
-        map: pave.map, normalMap: pave.normalMap, normalScale: new THREE.Vector2(1.2, 1.2),
-        roughnessMap: pave.roughnessMap, roughness: 0.34, metalness: 0.10,
-        color: 0x686460, transparent: true, opacity: 0.84,
-      });
-      scene.add(new THREE.Mesh(mergeGeometries(walkGeos, false), wMat));
-    }
-    for (const cr of osm.crossings) crossGeos.push(buildRibbon(cr.pts, cr.w, 0.036, 0.25));
-    if (crossGeos.length) {
-      const zCan = document.createElement('canvas'); zCan.width = 64; zCan.height = 64;
-      const zCtx = zCan.getContext('2d');
-      zCtx.fillStyle = 'rgba(0,0,0,0)'; zCtx.fillRect(0, 0, 64, 64);
-      zCtx.fillStyle = '#edf1f7'; zCtx.fillRect(0, 0, 32, 64);
-      const zTex = new THREE.CanvasTexture(zCan); zTex.wrapS = zTex.wrapT = THREE.RepeatWrapping;
-      scene.add(new THREE.Mesh(mergeGeometries(crossGeos, false), new THREE.MeshStandardMaterial({ map: zTex, transparent: true, opacity: 0.86, roughness: 0.3 })));
-    }
-    for (const pts of osm.parks) {
-      if (pts.length < 3) continue;
-      const sh = new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, -z)));
-      const pg = new THREE.ShapeGeometry(sh); pg.rotateX(-Math.PI / 2); pg.translate(0, 0.016, 0);
-      parkGeos.push(pg);
-    }
-    if (parkGeos.length) {
-      scene.add(new THREE.Mesh(mergeGeometries(parkGeos, false), new THREE.MeshStandardMaterial({ color: 0x162618, roughness: 0.86 })));
-    }
-
-    (osm.junctions || []).forEach(([jx, jz], idx) => {
-      buildTrafficLight(jx + 7.5, jz + 7.5, idx % 2);
-      buildTrafficLight(jx - 7.5, jz - 7.5, (idx + 1) % 2);
-    });
-    (osm.stops || []).forEach(st => buildBusStop(st.x, st.z, st.yaw));
-    fountainJets = buildBoulevardAndArch(scene, wallPBR, pavePBR, osm.fountains || []);
-    buildLampHalos(scene);
-    buildStreetMicroDetails(scene, osm.crossings || [], osm.junctions || [], {
-      red: tlRedMeshes, yellow: tlYellowMeshes, green: tlGreenMeshes,
-    });
-    traffic = spawnCityTraffic(scene, osm.roads);
-    spawnParkedCars(scene, osm.roads, osm.junctions, osm.crossings);
-    buildBoulevardTreesAndBenches(scene, osm.parks);
-    // Real Poly Haven CC0 3D trees flanking Alexandrovsky Boulevard
-    const blvdTrees = [];
-    const axC = Math.cos(0.23), axS = Math.sin(0.23);
-    for (let s = -220; s <= 220; s += 26) {
-      if (Math.abs(s) < 22) continue;
-      blvdTrees.push([-s * axS - 10.2 * axC, s * axC - 10.2 * axS, 0.88]);
-      blvdTrees.push([-s * axS + 10.2 * axC, s * axC + 10.2 * axS, 0.88]);
-    }
-    spawnRealTrees(scene, gltfLoader, blvdTrees).catch(() => {});
+    hero.position.set(x, gy, z);
+    hero.rotation.set(0, yaw, 0);
+    walker.x = x;
+    walker.z = z;
+    walker.yaw = yaw;
   }
 
-  // Hero GLB Car
-  const carTemplate = gltf.scene.children[0];
-  const hInst = makeCarInstance(carTemplate, 0x16448a, true);
-  hero.add(hInst.car);
-  heroWheels = hInst.wheels;
-  heroFrontWheels = hInst.frontWheels;
+  currentStartPose = { x, z, yaw, mode: onFoot ? 'foot' : 'car' };
+  const btn = document.getElementById('modeBtn');
+  if (btn) btn.textContent = onFoot ? 'E · В машину' : 'E · Пешком';
+  if (name) {
+    lastKnownPlace = name;
+    document.getElementById('streetName').textContent = name;
+  }
+  const altEl = document.getElementById('altVal');
+  if (altEl) altEl.textContent = `${gy >= 0 ? '+' : ''}${gy.toFixed(1)} м рельеф`;
+  updateActiveTab(x, z);
 
-  document.getElementById('loading').classList.add('hide');
-  window.__demoReady = true;
+  if (time && TIME_MODES.includes(time)) applyTimeOfDay(time);
+  if (Math.hypot(x - KRASNAYA_WORLD_X, z - KRASNAYA_WORLD_Z) < 1500) {
+    await ensureKrasnayaHero();
+  }
+  await parkStream.ensureReadyAround(x, z, 2200);
+}
+
+function teleportById(id) {
+  const tp = CITY_TELEPORTS.find(t => t.id === id);
+  if (!tp) return Promise.resolve();
+  return teleportTo({
+    x: tp.parkX,
+    z: tp.parkZ + PARK_TO_WORLD_Z,
+    yaw: tp.yaw,
+    name: tp.name,
+    mode: tp.mode,
+  });
+}
+
+const cityMap = createCityMapOverlay({
+  onTeleport: target => { teleportTo(target); },
+  getPlayerPose: () => (onFoot
+    ? { x: walker.x, z: walker.z, yaw: walker.yaw }
+    : { x: hero.position.x, z: hero.position.z, yaw: hero.rotation.y }),
 });
+
+// Top nav & quick teleport bindings
+document.getElementById('tabSolnechny')?.addEventListener('click', () => teleportById('park-entrance'));
+document.getElementById('tabKrasnaya')?.addEventListener('click', () => teleportById('city-alexandrovsky'));
+document.getElementById('tabGalitsky')?.addEventListener('click', () => teleportById('city-galitsky'));
+document.getElementById('mapBtn')?.addEventListener('click', () => cityMap.toggle());
+document.getElementById('minimapBox')?.addEventListener('click', () => cityMap.toggle());
+
+const tpButtons = Array.from(document.querySelectorAll('#tpBar button[data-tp]'));
+tpButtons.forEach(b => b.addEventListener('click', () => teleportById(b.dataset.tp)));
 
 function toggleWalkMode() {
   autoCruise = false;
@@ -497,6 +621,11 @@ function toggleWalkMode() {
     walker.yaw = hero.rotation.y;
     speed = 0;
   } else {
+    // Summon car to walker if car is far away (e.g. walked across island or teleported on foot)
+    if (Math.hypot(hero.position.x - walker.x, hero.position.z - walker.z) > 120) {
+      hero.position.set(walker.x, groundYAt(walker.x, walker.z), walker.z);
+      hero.rotation.set(0, walker.yaw, 0);
+    }
     onFoot = false;
   }
   const btn = document.getElementById('modeBtn');
@@ -512,7 +641,7 @@ function applyTimeOfDay(mode) {
 
   if (mode === 'day') {
     scene.fog.color.setHex(0xa8c8e8);
-    scene.fog.density = 0.0016;
+    scene.fog.density = 0.0011;
     hemiLight.color.setHex(0xb8dcff); hemiLight.groundColor.setHex(0x4c5844); hemiLight.intensity = 1.25;
     moon.color.setHex(0xfff6e4); moon.intensity = 2.15;
     renderer.toneMappingExposure = 1.04;
@@ -520,7 +649,7 @@ function applyTimeOfDay(mode) {
     rainLines.visible = false;
   } else if (mode === 'sunset') {
     scene.fog.color.setHex(0x523b44);
-    scene.fog.density = 0.0024;
+    scene.fog.density = 0.0016;
     hemiLight.color.setHex(0xffb484); hemiLight.groundColor.setHex(0x2e2624); hemiLight.intensity = 0.92;
     moon.color.setHex(0xffb468); moon.intensity = 1.65;
     renderer.toneMappingExposure = 1.02;
@@ -528,18 +657,18 @@ function applyTimeOfDay(mode) {
     rainLines.visible = false;
   } else {
     scene.fog.color.setHex(0x0b1529);
-    scene.fog.density = 0.0042;
+    scene.fog.density = 0.0024;
     hemiLight.color.setHex(0x2e4c88); hemiLight.groundColor.setHex(0x16100a); hemiLight.intensity = 0.48;
     moon.color.setHex(0x88a8e6); moon.intensity = 0.48;
     renderer.toneMappingExposure = 0.92;
-    bloom.strength = IS_PARK ? 0.22 : 0.36;
+    bloom.strength = 0.30;
     rainLines.visible = true;
   }
   if (parkWater) {
     parkWater.material.uniforms['waterColor'].value.setHex(mode === 'day' ? 0x164a6c : mode === 'sunset' ? 0x162a3e : 0x0b2236);
     parkWater.material.uniforms['sunColor'].value.setHex(mode === 'day' ? 0xffffff : mode === 'sunset' ? 0xffb86c : 0x88a8d8);
   }
-  if (parkStream) parkStream.setTimeMode(mode);
+  parkStream.setTimeMode(mode);
   const tBtn = document.getElementById('timeBtn');
   if (tBtn) tBtn.textContent = TIME_LABELS[mode];
 }
@@ -548,95 +677,213 @@ document.getElementById('timeBtn')?.addEventListener('click', () => {
 });
 applyTimeOfDay(timeMode);
 
+const draco = new DRACOLoader();
+draco.setDecoderPath('./vendor/draco/');
+const gltfLoader = new GLTFLoader();
+gltfLoader.setDRACOLoader(draco);
+
+// Boot unified Krasnodar world
+Promise.all([
+  fetch('./assets/solnechny-real-osm.json').then(r => r.json()),
+  new Promise((res, rej) => gltfLoader.load('./assets/ferrari.glb', res, undefined, rej)),
+  parkStream.init(),
+]).then(async ([parkOsm, gltf, streamMeta]) => {
+  parkOsmData = parkOsm;
+  elevation = streamMeta.elevation;
+  if (streamMeta.cityManifest) cityMap.setManifest(streamMeta.cityManifest);
+
+  // Build Solnechny Island district inside worldRoot
+  const res = buildSolnechnyDistrict(worldRoot, parkOsm, wallPBR, asphPBR, pavePBR, gltfLoader);
+  parkBBoxes = res.bBoxes;
+  fountainJets.push(...res.animated.fountainJets);
+  ferrisRotor = res.animated.ferrisWheel;
+  ferrisCabins = res.animated.ferrisCabins || [];
+  parkWater = res.animated.water;
+  parkActors = res.animated.parkActors || null;
+
+  // Hero GLB Car
+  const carTemplate = gltf.scene.children[0];
+  const hInst = makeCarInstance(carTemplate, 0x16448a, true);
+  hero.add(hInst.car);
+  heroWheels = hInst.wheels;
+  heroFrontWheels = hInst.frontWheels;
+
+  // Initial spawn point (supports ?place=..., ?district=krasnaya, or default Solnechny Island)
+  if (INITIAL_PLACE && CITY_TELEPORTS.some(t => t.id === INITIAL_PLACE)) {
+    await teleportById(INITIAL_PLACE);
+  } else if (START_AT_KRASNAYA) {
+    await teleportById('city-alexandrovsky');
+    autoCruise = true;
+  } else {
+    hero.position.set(-14.2, groundYAt(-14.2, -120.0), -120.0);
+    hero.rotation.set(0, 3.347, 0);
+    await teleportById('park-entrance');
+  }
+
+  applyTimeOfDay(timeMode);
+  document.getElementById('loading').classList.add('hide');
+  window.__demoReady = true;
+});
+
+// Expose debug/testing hooks
+window.__teleportTo = idOrObj => (typeof idOrObj === 'string' ? teleportById(idOrObj) : teleportTo(idOrObj));
+window.__toggleMap = () => cityMap.toggle();
+window.__cityState = () => ({
+  onFoot,
+  timeMode,
+  origin: [originX, originZ],
+  pos: onFoot
+    ? [walker.x, groundYAt(walker.x, walker.z), walker.z]
+    : [hero.position.x, hero.position.y, hero.position.z],
+  residentChunks: parkStream.resident.size,
+  residentCityTiles: parkStream.cityGrid.size,
+  krasnayaLoaded: !!krasnayaGroup,
+  elevationLoaded: !!elevation,
+  mapOpen: cityMap.isOpen(),
+});
+
 const keys = {};
 const audioSys = createAudioSystem();
 bindTouchControls(keys);
-document.getElementById('muteBtn')?.addEventListener('click', () => {
+function toggleMuteUi() {
   const m = audioSys.toggleMute();
   const el = document.getElementById('muteBtn');
-  if (el) el.textContent = m ? 'M · Без звука' : 'M · Звук';
-});
-let camOrbit = 0, speed = 0, steer = 0, autoCruise = true;
+  if (el) el.textContent = m ? 'V · Без звука' : 'V · Звук';
+}
+document.getElementById('muteBtn')?.addEventListener('click', toggleMuteUi);
+
 window.addEventListener('keydown', e => {
+  if (e.code === 'Escape' && cityMap.isOpen()) {
+    cityMap.close();
+    return;
+  }
+  if (e.code === 'KeyM') {
+    cityMap.toggle();
+    return;
+  }
+  if (cityMap.isOpen()) return;
+
   keys[e.code] = true;
   if (['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)) autoCruise = false;
   if (e.code === 'KeyE') toggleWalkMode();
-  if (e.code === 'KeyM') {
-    const m = audioSys.toggleMute();
-    const el = document.getElementById('muteBtn');
-    if (el) el.textContent = m ? 'M · Без звука' : 'M · Звук';
-  }
+  if (e.code === 'KeyV') toggleMuteUi();
   if (e.code === 'KeyT') applyTimeOfDay(TIME_MODES[(TIME_MODES.indexOf(timeMode) + 1) % TIME_MODES.length]);
-  if (IS_PARK && e.code.startsWith('Digit')) {
+  if (e.code.startsWith('Digit')) {
     const n = Number(e.code.slice(5)) - 1;
-    if (n >= 0 && n < PARK_TELEPORTS.length) teleportPark(n);
+    if (n >= 0 && n < tpButtons.length) teleportById(tpButtons[n].dataset.tp);
   }
   if (e.code === 'KeyR') {
-    onFoot = false;
-    const btn = document.getElementById('modeBtn');
-    if (btn) btn.textContent = 'E · Пешком';
-    hero.position.set(START_POS.x, 0, START_POS.z); hero.rotation.y = START_POS.yaw; speed = 0;
+    teleportTo(currentStartPose);
   }
 });
-window.addEventListener('keyup', e => keys[e.code] = false);
+window.addEventListener('keyup', e => { keys[e.code] = false; });
+
 let drag = false, lastX = 0;
-window.addEventListener('pointerdown', e => { drag = true; lastX = e.clientX; });
-window.addEventListener('pointerup', () => drag = false);
-window.addEventListener('pointermove', e => { if (drag) { camOrbit -= (e.clientX - lastX) * 0.005; lastX = e.clientX; } });
+window.addEventListener('pointerdown', e => {
+  if (cityMap.isOpen() || e.target.closest('nav, button, .minimap, .tp-bar, .touch-pad')) return;
+  drag = true; lastX = e.clientX;
+});
+window.addEventListener('pointerup', () => { drag = false; });
+window.addEventListener('pointermove', e => {
+  if (drag) { camOrbit -= (e.clientX - lastX) * 0.005; lastX = e.clientX; }
+});
 
 const mmCtx = document.getElementById('mm').getContext('2d');
-function drawMM() {
-  mmCtx.fillStyle = '#09101e'; mmCtx.fillRect(0, 0, 160, 160);
-  if (!osmData) return;
+function drawMM(activeX, activeZ, activeYaw) {
+  mmCtx.fillStyle = '#09101e';
+  mmCtx.fillRect(0, 0, 160, 160);
   mmCtx.save();
   mmCtx.translate(80, 80);
-  mmCtx.rotate(hero.rotation.y);
-  const sc = 0.52;
-  mmCtx.fillStyle = '#1b263b';
-  for (const b of osmData.buildings) {
-    const p0 = b.pts[0];
-    if (Math.abs(p0[0] - hero.position.x) > 170 || Math.abs(p0[1] - hero.position.z) > 170) continue;
-    mmCtx.beginPath();
-    b.pts.forEach(([x, z], i) => {
-      const mx = (x - hero.position.x) * sc, my = (z - hero.position.z) * sc;
-      if (i === 0) mmCtx.moveTo(mx, my); else mmCtx.lineTo(mx, my);
-    });
-    mmCtx.closePath(); mmCtx.fill();
+  mmCtx.rotate(activeYaw);
+  const sc = 0.45;
+
+  // 1. City-wide CTY3 ground raster (works everywhere across 54 km^2)
+  parkStream.drawCityMinimap(mmCtx, activeX, activeZ, sc);
+
+  // 2. Solnechny Island vector overlay when near the park
+  if (parkOsmData && isNearPark(activeX, activeZ)) {
+    mmCtx.fillStyle = '#1d3247';
+    for (const b of parkOsmData.buildings) {
+      const p0 = b.pts[0];
+      if (Math.abs(p0[0] - activeX) > 190 || Math.abs(p0[1] - activeZ) > 190) continue;
+      mmCtx.beginPath();
+      b.pts.forEach(([x, z], i) => {
+        const mx = (x - activeX) * sc, my = (z - activeZ) * sc;
+        if (i === 0) mmCtx.moveTo(mx, my); else mmCtx.lineTo(mx, my);
+      });
+      mmCtx.closePath(); mmCtx.fill();
+    }
+    mmCtx.strokeStyle = '#5a7896'; mmCtx.lineCap = 'round';
+    for (const r of parkOsmData.roads) {
+      const p0 = r.pts[0];
+      if (Math.abs(p0[0] - activeX) > 220 && Math.abs(p0[1] - activeZ) > 220) continue;
+      mmCtx.lineWidth = Math.max(1.5, r.w * sc * 0.65);
+      mmCtx.beginPath();
+      r.pts.forEach(([x, z], i) => {
+        const mx = (x - activeX) * sc, my = (z - activeZ) * sc;
+        if (i === 0) mmCtx.moveTo(mx, my); else mmCtx.lineTo(mx, my);
+      });
+      mmCtx.stroke();
+    }
   }
-  mmCtx.strokeStyle = '#475c7d'; mmCtx.lineCap = 'round';
-  for (const r of osmData.roads) {
-    const p0 = r.pts[0];
-    if (Math.abs(p0[0] - hero.position.x) > 220 && Math.abs(p0[1] - hero.position.z) > 220) continue;
-    mmCtx.lineWidth = Math.max(1.5, r.w * sc * 0.65);
-    mmCtx.beginPath();
-    r.pts.forEach(([x, z], i) => {
-      const mx = (x - hero.position.x) * sc, my = (z - hero.position.z) * sc;
-      if (i === 0) mmCtx.moveTo(mx, my); else mmCtx.lineTo(mx, my);
-    });
-    mmCtx.stroke();
+
+  // 3. Hero Krasnaya vector overlay & traffic when near Krasnaya Street
+  if (krasnayaOsmData && isNearKrasnaya(activeX, activeZ)) {
+    const lx = activeX - KRASNAYA_WORLD_X;
+    const lz = activeZ - KRASNAYA_WORLD_Z;
+    mmCtx.fillStyle = '#243550';
+    for (const b of krasnayaOsmData.buildings) {
+      const p0 = b.pts[0];
+      if (Math.abs(p0[0] - lx) > 190 || Math.abs(p0[1] - lz) > 190) continue;
+      mmCtx.beginPath();
+      b.pts.forEach(([x, z], i) => {
+        const mx = (x - lx) * sc, my = (z - lz) * sc;
+        if (i === 0) mmCtx.moveTo(mx, my); else mmCtx.lineTo(mx, my);
+      });
+      mmCtx.closePath(); mmCtx.fill();
+    }
+    mmCtx.strokeStyle = '#5c759a'; mmCtx.lineCap = 'round';
+    for (const r of krasnayaOsmData.roads) {
+      const p0 = r.pts[0];
+      if (Math.abs(p0[0] - lx) > 220 && Math.abs(p0[1] - lz) > 220) continue;
+      mmCtx.lineWidth = Math.max(1.5, r.w * sc * 0.65);
+      mmCtx.beginPath();
+      r.pts.forEach(([x, z], i) => {
+        const mx = (x - lx) * sc, my = (z - lz) * sc;
+        if (i === 0) mmCtx.moveTo(mx, my); else mmCtx.lineTo(mx, my);
+      });
+      mmCtx.stroke();
+    }
+    mmCtx.fillStyle = '#ff5442';
+    for (const tr of traffic) {
+      const mx = (tr.mesh.position.x - lx) * sc, my = (tr.mesh.position.z - lz) * sc;
+      if (mx * mx + my * my < 76 * 76) {
+        mmCtx.beginPath(); mmCtx.arc(mx, my, 2.4, 0, Math.PI * 2); mmCtx.fill();
+      }
+    }
   }
-  mmCtx.fillStyle = '#ff5442';
-  for (const tr of traffic) {
-    const mx = (tr.mesh.position.x - hero.position.x) * sc, my = (tr.mesh.position.z - hero.position.z) * sc;
-    if (mx*mx + my*my < 76*76) { mmCtx.beginPath(); mmCtx.arc(mx, my, 2.6, 0, Math.PI*2); mmCtx.fill(); }
-  }
+
   mmCtx.restore();
   mmCtx.fillStyle = '#53b6ff';
-  mmCtx.beginPath(); mmCtx.moveTo(80, 71); mmCtx.lineTo(74, 86); mmCtx.lineTo(86, 86); mmCtx.closePath(); mmCtx.fill();
+  mmCtx.beginPath();
+  mmCtx.moveTo(80, 71); mmCtx.lineTo(74, 86); mmCtx.lineTo(86, 86);
+  mmCtx.closePath(); mmCtx.fill();
 }
 
 const clock = new THREE.Clock();
 let frames = 0, fpsAcc = 0, streetAcc = 0;
+
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(0.05, clock.getDelta());
   const t = clock.elapsedTime;
   frames++; fpsAcc += dt; streetAcc += dt;
+
   if (fpsAcc >= 0.5) {
-    const label = IS_PARK && parkStream
-      ? `${parkStream.resident.size} мешей парка · ${Math.round(frames / fpsAcc)} FPS`
-      : `${osmData ? osmData.buildings.length : 933} зданий OSM · ${Math.round(frames / fpsAcc)} FPS`;
-    document.getElementById('fpsBadge').textContent = label;
+    const fps = Math.round(frames / fpsAcc);
+    const cityN = parkStream.cityGrid.size;
+    const totalN = parkStream.resident.size;
+    document.getElementById('fpsBadge').textContent = `${totalN} чанков (${cityN} гор.) · ${fps} FPS`;
     frames = 0; fpsAcc = 0;
   }
 
@@ -648,6 +895,7 @@ function animate() {
     tlYellowMeshes[i].mat.color.setHex((ph >= 5.5 && ph < 6.5) || ph >= 11.2 ? 0xffb824 : 0x261c04);
     tlGreenMeshes[i].mat.color.setHex(ph >= 6.5 && ph < 11.2 ? 0x1ee870 : 0x062412);
   }
+
   // Fountain water jets
   for (const fj of fountainJets) {
     const arr = fj.geo.attributes.position.array;
@@ -666,9 +914,8 @@ function animate() {
     ferrisRotor.rotation.z += dt * 0.14;
     for (const c of ferrisCabins) c.rotation.z = -ferrisRotor.rotation.z;
   }
-  if (parkWater) parkWater.material.uniforms['time'].value += dt * 0.45;
+  if (parkWater && parkWater.visible) parkWater.material.uniforms['time'].value += dt * 0.45;
   if (parkActors) parkActors.update(dt, t);
-  audioSys.update(dt, { onFoot, speed, isPark: IS_PARK, timeMode });
 
   let fx = -Math.sin(hero.rotation.y), fz = -Math.cos(hero.rotation.y);
   let activeX = hero.position.x, activeZ = hero.position.z, activeYaw = hero.rotation.y;
@@ -676,19 +923,20 @@ function animate() {
   if (onFoot) {
     const turn = (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0);
     walker.yaw += turn * dt * 2.1;
-    const walkSp = (keys.ShiftLeft || keys.ShiftRight ? 4.2 : 2.1);
+    const walkSp = (keys.ShiftLeft || keys.ShiftRight ? 5.2 : 2.3);
     const move = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
     fx = -Math.sin(walker.yaw); fz = -Math.cos(walker.yaw);
     const nx = walker.x + fx * move * walkSp * dt, nz = walker.z + fz * move * walkSp * dt;
-    const hit = bBoxes.some(b => nx > b.minX && nx < b.maxX && nz > b.minZ && nz < b.maxZ);
-    if (!hit && Math.abs(nx) < 6200 && Math.abs(nz) < 4600) { walker.x = nx; walker.z = nz; }
+    if (!isBlockedWorld(nx, nz)) {
+      walker.x = nx; walker.z = nz;
+    }
     speed = move * walkSp;
     activeX = walker.x; activeZ = walker.z; activeYaw = walker.yaw;
   } else {
-    const maxSp = keys.ShiftLeft || keys.ShiftRight ? 26 : 16;
-    if (keys.KeyW || keys.ArrowUp) speed = Math.min(maxSp, speed + dt * 11);
-    else if (keys.KeyS || keys.ArrowDown) speed = Math.max(-7, speed - dt * 15);
-    else if (autoCruise) speed += ((IS_PARK ? 6.2 : 8.8) - speed) * dt * 1.4;
+    const maxSp = keys.ShiftLeft || keys.ShiftRight ? 34 : 18;
+    if (keys.KeyW || keys.ArrowUp) speed = Math.min(maxSp, speed + dt * 13);
+    else if (keys.KeyS || keys.ArrowDown) speed = Math.max(-8, speed - dt * 16);
+    else if (autoCruise) speed += (8.8 - speed) * dt * 1.4;
     else speed *= Math.max(0, 1 - dt * 1.8);
 
     const steerTarget = (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0);
@@ -698,88 +946,142 @@ function animate() {
     }
     fx = -Math.sin(hero.rotation.y); fz = -Math.cos(hero.rotation.y);
     const nx = hero.position.x + fx * speed * dt, nz = hero.position.z + fz * speed * dt;
-    const hit = bBoxes.some(b => nx > b.minX && nx < b.maxX && nz > b.minZ && nz < b.maxZ);
-    if (!hit && Math.abs(nx) < 6200 && Math.abs(nz) < 4600) {
+    if (!isBlockedWorld(nx, nz)) {
       hero.position.x = nx; hero.position.z = nz;
     } else {
       speed *= -0.25;
     }
-    if (autoCruise && ((!IS_PARK && hero.position.z < -160) || (IS_PARK && hero.position.z > 20))) {
-      hero.position.set(START_POS.x, 0, START_POS.z); hero.rotation.y = START_POS.yaw;
+    const gyCar = groundYAt(hero.position.x, hero.position.z);
+    hero.position.y += (gyCar - hero.position.y) * Math.min(1, dt * 14);
+    if (elevation && !isOnSolnechnyBridge(hero.position.x, hero.position.z)) {
+      const { dhdx, dhdz } = elevation.slopeWorld(hero.position.x, hero.position.z);
+      const slopeFwd = dhdx * fx + dhdz * fz;
+      const targetPitch = Math.max(-0.20, Math.min(0.20, Math.atan(slopeFwd)));
+      hero.rotation.x += (targetPitch - hero.rotation.x) * Math.min(1, dt * 8);
+    } else {
+      hero.rotation.x *= Math.max(0, 1 - dt * 8);
+    }
+
+    if (autoCruise && Math.hypot(hero.position.x - KRASNAYA_WORLD_X, hero.position.z - KRASNAYA_WORLD_Z) > 220) {
+      hero.position.set(KRASNAYA_WORLD_X + 18, groundYAt(KRASNAYA_WORLD_X + 18, KRASNAYA_WORLD_Z + 36), KRASNAYA_WORLD_Z + 36);
+      hero.rotation.set(0, -0.23, 0);
     }
     for (const w of heroWheels) w.rotation.x -= speed * dt * 2.8;
     for (const fw of heroFrontWheels) fw.rotation.y = steer * 0.35;
     activeX = hero.position.x; activeZ = hero.position.z; activeYaw = hero.rotation.y;
   }
 
+  // Rebase floating origin & stream chunks/tiles + lazy-load Krasnaya Hero when approaching center
+  rebaseOriginIfNeeded(activeX, activeZ);
+  parkStream.update(activeX, activeZ);
+
+  const distKras = Math.hypot(activeX - KRASNAYA_WORLD_X, activeZ - KRASNAYA_WORLD_Z);
+  const distPark = Math.hypot(activeX, activeZ);
+  if (distKras < 1350 && !krasnayaLoadPromise) ensureKrasnayaHero();
+  if (krasnayaReflector) krasnayaReflector.visible = distKras < 920;
+  if (parkWater) parkWater.visible = distPark < 920;
+
+  const activeY = groundYAt(activeX, activeZ);
+  const relX = activeX - originX;
+  const relZ = activeZ - originZ;
+
+  audioSys.update(dt, { onFoot, speed, isPark: distPark < 550, timeMode });
+
   for (let i = 0; i < followLamps.length; i++) {
     const ahead = (i - 1) * 18;
-    followLamps[i].position.set(activeX + fx * ahead, 7.6, activeZ + fz * ahead);
+    followLamps[i].position.set(relX + fx * ahead, activeY + 7.6, relZ + fz * ahead);
+    followLamps[i].intensity = timeMode === 'night' ? (distKras < 900 ? 24 : 12) : 0;
   }
-  moon.position.set(activeX + 45, 72, activeZ + 55);
-  moon.target.position.set(activeX, 0, activeZ);
-  if (parkStream) parkStream.update(activeX, activeZ);
+  moon.position.set(relX + 45, activeY + 72, relZ + 55);
+  moon.target.position.set(relX, activeY, relZ);
 
-  for (const tr of traffic) {
-    tr.dist = (tr.dist + tr.dir * tr.speed * dt + tr.len) % tr.len;
-    const p = samplePolylineOffset(tr.pts, tr.dist, tr.laneOff || 0);
-    tr.mesh.position.set(p.x, 0, p.z);
-    tr.mesh.rotation.y = p.yaw + (tr.dir < 0 ? Math.PI : 0);
-    for (const w of tr.wheels) w.rotation.x -= tr.speed * dt * 2.8;
+  // Animate Krasnaya local traffic when nearby
+  if (krasnayaGroup && distKras < 1100) {
+    for (const tr of traffic) {
+      tr.dist = (tr.dist + tr.dir * tr.speed * dt + tr.len) % tr.len;
+      const p = samplePolylineOffset(tr.pts, tr.dist, tr.laneOff || 0);
+      tr.mesh.position.set(p.x, 0, p.z);
+      tr.mesh.rotation.y = p.yaw + (tr.dir < 0 ? Math.PI : 0);
+      for (const w of tr.wheels) w.rotation.x -= tr.speed * dt * 2.8;
+    }
   }
 
-  if (osmData && streetAcc > 0.4) {
+  // Update street / district HUD label
+  if (streetAcc > 0.45) {
     streetAcc = 0;
-    let bestName = 'Красная улица', bestD = 1e9;
-    for (const r of osmData.roads) {
-      if (!r.name) continue;
-      for (const [x, z] of r.pts) {
-        const d = (x - hero.position.x)**2 + (z - hero.position.z)**2;
-        if (d < bestD) { bestD = d; bestName = r.name; }
+    updateActiveTab(activeX, activeZ);
+    let label = lastKnownPlace;
+    if (krasnayaOsmData && distKras < 860) {
+      const lx = activeX - KRASNAYA_WORLD_X, lz = activeZ - KRASNAYA_WORLD_Z;
+      let bestD = 900;
+      for (const r of krasnayaOsmData.roads) {
+        if (!r.name) continue;
+        for (const [x, z] of r.pts) {
+          const d = (x - lx) ** 2 + (z - lz) ** 2;
+          if (d < bestD) { bestD = d; label = r.name; }
+        }
+      }
+    } else if (distPark < 480) {
+      label = isOnSolnechnyBridge(activeX, activeZ)
+        ? 'Мост через Старую Кубань · Выезд на Ставропольскую'
+        : 'Парк «Солнечный остров»';
+    } else {
+      let bestD = 1e9;
+      for (const tp of CITY_TELEPORTS) {
+        const d = Math.hypot(tp.parkX - activeX, (tp.parkZ + PARK_TO_WORLD_Z) - activeZ);
+        if (d < bestD) { bestD = d; label = tp.name; }
       }
     }
-    document.getElementById('streetName').textContent = bestName;
+    document.getElementById('streetName').textContent = label;
+    const altEl = document.getElementById('altVal');
+    if (altEl) altEl.textContent = `${activeY >= 0 ? '+' : ''}${activeY.toFixed(1)} м рельеф`;
   }
 
-  const rp = rainGeo.attributes.position.array;
-  for (let i = 0; i < rainN; i++) {
-    let y = rp[i * 6 + 1] - dt * 18;
-    if (y < 0) y = 20;
-    rp[i * 6 + 1] = y; rp[i * 6 + 4] = y - 0.62;
+  // Rain around camera (render-relative)
+  if (rainLines.visible) {
+    const rp = rainGeo.attributes.position.array;
+    for (let i = 0; i < rainN; i++) {
+      let y = rp[i * 6 + 1] - dt * 18;
+      if (y < 0) y = 20;
+      rp[i * 6 + 1] = y; rp[i * 6 + 4] = y - 0.62;
+    }
+    rainGeo.attributes.position.needsUpdate = true;
+    rainLines.position.set(relX, activeY, relZ);
   }
-  rainGeo.attributes.position.needsUpdate = true;
-  rainLines.position.set(hero.position.x, 0, hero.position.z);
 
+  // Tire spray (world coords inside worldRoot)
   const rx = Math.cos(hero.rotation.y), rz = -Math.sin(hero.rotation.y);
   const sp = sprayGeo.attributes.position.array;
+  const carY = hero.position.y;
   for (let i = 0; i < sprayN; i++) {
     const side = i % 2 === 0 ? -0.82 : 0.82;
     const life = (t * 3.4 + i * 0.13) % 1;
     const back = 1.85 + life * (1.8 + Math.abs(speed) * 0.16);
     sp[i * 3] = hero.position.x + rx * side - fx * back;
-    sp[i * 3 + 1] = Math.abs(speed) > 1.5 ? (0.12 + life * 0.68 - life * life * 0.5) : -5;
+    sp[i * 3 + 1] = (!onFoot && Math.abs(speed) > 1.5) ? (carY + 0.12 + life * 0.68 - life * life * 0.5) : -50;
     sp[i * 3 + 2] = hero.position.z + rz * side - fz * back;
   }
   sprayGeo.attributes.position.needsUpdate = true;
 
+  // Camera in render-relative space (always within +-512m of 0,0 -> zero float32 jitter!)
   if (onFoot) {
     const cyaw = activeYaw + camOrbit;
     const bob = Math.abs(speed) > 0.2 ? Math.sin(t * 9) * 0.05 : 0;
-    const baseEye = (IS_PARK && activeZ > -115 && activeZ < -16 && Math.abs(activeX) < 16) ? 2.15 : 1.72;
-    camera.position.set(activeX, baseEye + bob, activeZ);
-    camera.lookAt(activeX - Math.sin(cyaw) * 14, baseEye - 0.10, activeZ - Math.cos(cyaw) * 14);
+    const eyeH = activeY + 1.72 + bob;
+    camera.position.set(relX, eyeH, relZ);
+    camera.lookAt(relX - Math.sin(cyaw) * 14, eyeH - 0.10, relZ - Math.cos(cyaw) * 14);
   } else {
     const dist = 6.2;
     const cyaw = activeYaw + camOrbit;
-    camera.position.set(activeX + Math.sin(cyaw) * dist, 2.2, activeZ + Math.cos(cyaw) * dist);
-    camera.lookAt(activeX + fx * 14, 1.2, activeZ + fz * 14);
+    camera.position.set(relX + Math.sin(cyaw) * dist, hero.position.y + 2.25, relZ + Math.cos(cyaw) * dist);
+    camera.lookAt(relX + fx * 14, hero.position.y + 1.2, relZ + fz * 14);
   }
 
   const kmh = Math.round(Math.abs(speed) * 3.6);
   document.getElementById('spVal').textContent = kmh;
-  document.getElementById('spBar').style.width = Math.min(100, Math.round(kmh / 90 * 100)) + '%';
-  drawMM();
-  skyDome.position.set(activeX, 0, activeZ);
+  document.getElementById('spBar').style.width = Math.min(100, Math.round(kmh / 110 * 100)) + '%';
+  drawMM(activeX, activeZ, activeYaw);
+  skyDome.position.set(relX, activeY, relZ);
   skyDome.rotation.y += dt * 0.0025;
   composer.render();
 }

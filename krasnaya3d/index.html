@@ -3,45 +3,47 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Краснодар 1:1 · Солнечный остров и ул. Красная</title>
+<title>Краснодар 1:1 · Солнечный остров и весь город</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%23ffbe55'/%3E%3C/svg%3E">
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { width: 100%; height: 100%; overflow: hidden; background: #04070f; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #f6efe2; }
   canvas { display: block; width: 100%; height: 100%; }
-  .hud-top { position: fixed; top: 16px; left: 16px; background: rgba(7,11,20,.74); backdrop-filter: blur(10px);
-    border: 1px solid rgba(255,214,140,.28); border-radius: 14px; padding: 12px 16px; pointer-events: none; max-width: 360px; }
-  .hud-top h1 { font-size: 15px; font-weight: 700; color: #ffdca0; }
+  .hud-top { position: fixed; top: 66px; left: 16px; background: rgba(7,11,20,.74); backdrop-filter: blur(10px);
+    border: 1px solid rgba(255,214,140,.28); border-radius: 14px; padding: 10px 14px; pointer-events: none; max-width: 310px; z-index: 9; }
+  .hud-top h1 { font-size: 14px; font-weight: 700; color: #ffdca0; }
   .hud-top .street { font-size: 13px; color: #fff; margin-top: 3px; font-weight: 600; }
-  .hud-top p { font-size: 11px; color: rgba(246,239,226,.68); margin-top: 4px; }
-  .nav-bar { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; align-items: center;
-    background: rgba(7,11,20,.78); backdrop-filter: blur(10px); border: 1px solid rgba(255,214,140,.28);
-    border-radius: 999px; padding: 5px 7px; z-index: 10; }
-  .nav-bar a, .nav-bar button { appearance: none; border: 0; background: transparent; color: rgba(246,239,226,.82);
+  .hud-top p { font-size: 11px; color: rgba(246,239,226,.68); margin-top: 4px; line-height: 1.35; }
+  .nav-bar { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); display: flex; gap: 4px; align-items: center;
+    background: rgba(7,11,20,.80); backdrop-filter: blur(10px); border: 1px solid rgba(255,214,140,.28);
+    border-radius: 999px; padding: 5px 7px; z-index: 10; max-width: calc(100vw - 32px); overflow-x: auto; }
+  .nav-bar a, .nav-bar button { appearance: none; border: 0; background: transparent; color: rgba(246,239,226,.84);
     font: 600 12px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    padding: 7px 12px; border-radius: 999px; cursor: pointer; text-decoration: none; transition: background .15s, color .15s; white-space: nowrap; }
+    padding: 7px 11px; border-radius: 999px; cursor: pointer; text-decoration: none; transition: background .15s, color .15s; white-space: nowrap; }
   .nav-bar a:hover, .nav-bar button:hover { background: rgba(255,214,140,.14); color: #fff; }
-  .nav-bar a.active { background: rgba(255,190,85,.24); color: #ffe5b0; border: 1px solid rgba(255,190,85,.45); }
-  .nav-bar .sep { width: 1px; height: 16px; background: rgba(255,255,255,.16); margin: 0 2px; }
+  .nav-bar button.active { background: rgba(255,190,85,.24); color: #ffe5b0; border: 1px solid rgba(255,190,85,.45); }
+  .nav-bar button.map-btn { background: rgba(83,182,255,.18); color: #bfe5ff; border: 1px solid rgba(83,182,255,.38); }
+  .nav-bar button.map-btn:hover { background: rgba(83,182,255,.30); color: #fff; }
+  .nav-bar .sep { width: 1px; height: 16px; background: rgba(255,255,255,.16); margin: 0 2px; flex-shrink: 0; }
   .nav-bar .classic { color: rgba(246,239,226,.52); font-weight: 500; }
   .speed { position: fixed; right: 20px; bottom: 20px; background: rgba(7,11,20,.76); backdrop-filter: blur(10px);
     border: 1px solid rgba(255,214,140,.30); border-radius: 14px; padding: 12px 18px; text-align: right; pointer-events: none;
-    min-width: 132px; box-shadow: 0 10px 30px rgba(0,0,0,.55); font-variant-numeric: tabular-nums; }
+    min-width: 132px; box-shadow: 0 10px 30px rgba(0,0,0,.55); font-variant-numeric: tabular-nums; z-index: 9; }
   .speed .v { font-size: 38px; font-weight: 800; line-height: 1; }
   .speed .u { font-size: 11px; letter-spacing: .12em; color: rgba(246,239,226,.65); margin-left: 4px; }
+  .speed .alt { font-size: 11px; color: rgba(255,220,160,.75); margin-top: 3px; }
   .speed .bar { height: 4px; background: rgba(255,255,255,.12); border-radius: 2px; margin-top: 8px; overflow: hidden; }
   .speed .bar i { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, #ffbe55, #ff4b3a); }
   .minimap { position: fixed; left: 20px; bottom: 20px; width: 138px; height: 138px; border-radius: 50%;
     border: 2px solid rgba(255,214,140,.5); background: rgba(8,14,26,.88); overflow: hidden;
-    box-shadow: 0 8px 28px rgba(0,0,0,.65); pointer-events: none; }
+    box-shadow: 0 8px 28px rgba(0,0,0,.65); cursor: pointer; z-index: 9; }
   .minimap canvas { width: 100%; height: 100%; }
   .badge { position: fixed; top: 16px; right: 16px; background: rgba(7,11,20,.74); border: 1px solid rgba(255,190,85,.42);
-    color: #ffe2a8; border-radius: 999px; padding: 6px 13px; font-size: 12px; font-weight: 600; pointer-events: none; }
-  .osm-attr { position: fixed; left: 170px; bottom: 24px; font-size: 11px; color: rgba(246,239,226,.52); pointer-events: none; }
-  .tp-bar { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); display: none; gap: 6px;
+    color: #ffe2a8; border-radius: 999px; padding: 6px 13px; font-size: 12px; font-weight: 600; pointer-events: none; z-index: 9; }
+  .osm-attr { position: fixed; left: 170px; bottom: 24px; font-size: 11px; color: rgba(246,239,226,.52); pointer-events: none; z-index: 9; }
+  .tp-bar { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); display: flex; gap: 5px;
     background: rgba(7,11,20,.76); backdrop-filter: blur(10px); border: 1px solid rgba(255,214,140,.28);
     border-radius: 999px; padding: 5px 8px; z-index: 10; }
-  .tp-bar.show { display: flex; }
   .tp-bar button { appearance: none; border: 0; background: transparent; color: rgba(246,239,226,.82);
     font: 600 11px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     padding: 6px 10px; border-radius: 999px; cursor: pointer; white-space: nowrap; }
@@ -52,47 +54,107 @@
     background: rgba(7,11,20,.68); backdrop-filter: blur(8px); color: #ffe5b0; font-size: 20px; font-weight: 700;
     user-select: none; -webkit-user-select: none; touch-action: none; }
   .touch-pad button:active { background: rgba(255,190,85,.32); }
+
+  /* Full-screen interactive Krasnodar City Map (M) */
+  .map-modal { position: fixed; inset: 0; background: rgba(3,6,14,.78); backdrop-filter: blur(12px);
+    display: none; align-items: center; justify-content: center; z-index: 30; padding: 20px; }
+  .map-modal.show { display: flex; }
+  .map-shell { width: min(1080px, 96vw); height: min(680px, 88vh); background: rgba(9,15,27,.95);
+    border: 1px solid rgba(255,214,140,.32); border-radius: 18px; overflow: hidden;
+    display: grid; grid-template-columns: 1fr 310px; box-shadow: 0 24px 60px rgba(0,0,0,.75); }
+  .map-left { display: flex; flex-direction: column; padding: 14px; gap: 10px; min-width: 0; }
+  .map-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .map-header h2 { font-size: 15px; font-weight: 700; color: #ffdca0; }
+  .map-header .coords { font-size: 12px; color: rgba(246,239,226,.72); font-variant-numeric: tabular-nums; }
+  .map-canvas-wrap { flex: 1; min-height: 0; border-radius: 12px; overflow: hidden; border: 1px solid rgba(255,255,255,.10); background: #070d19; }
+  .map-canvas-wrap canvas { width: 100%; height: 100%; cursor: crosshair; }
+  .map-right { border-left: 1px solid rgba(255,255,255,.10); padding: 14px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
+  .map-right-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+  .map-right-top span { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: rgba(255,220,160,.82); }
+  .map-close { appearance: none; border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.06); color: #fff;
+    border-radius: 8px; padding: 4px 10px; font-size: 12px; font-weight: 600; cursor: pointer; }
+  .map-close:hover { background: rgba(255,190,85,.24); }
+  .map-group-title { font-size: 11px; font-weight: 700; color: rgba(145,190,235,.85); margin-top: 8px; margin-bottom: 2px; text-transform: uppercase; letter-spacing: .05em; }
+  .map-place-btn { width: 100%; text-align: left; appearance: none; border: 1px solid rgba(255,255,255,.08);
+    background: rgba(255,255,255,.04); color: #f6efe2; border-radius: 10px; padding: 8px 10px;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer; font-size: 12px; font-weight: 500; transition: background .12s, border-color .12s; }
+  .map-place-btn:hover { background: rgba(255,190,85,.18); border-color: rgba(255,190,85,.45); }
+  .map-place-btn.hero { border-color: rgba(255,190,85,.35); background: rgba(255,190,85,.08); }
+  .map-place-btn small { font-size: 10px; color: rgba(246,239,226,.58); flex-shrink: 0; }
+
+  @media (max-width: 820px) {
+    .map-shell { grid-template-columns: 1fr; grid-template-rows: 1fr 240px; }
+    .map-right { border-left: 0; border-top: 1px solid rgba(255,255,255,.10); }
+    .tp-bar { display: none; }
+  }
   @media (pointer: coarse) { .touch-pad { display: flex; } .hud-top p { display: none; } }
   #loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
-    background: #04070f; color: #ffdca0; font-size: 15px; z-index: 20; transition: opacity .35s; }
+    background: #04070f; color: #ffdca0; font-size: 15px; z-index: 40; transition: opacity .35s; }
   #loading.hide { opacity: 0; pointer-events: none; }
 </style>
 </head>
 <body>
-<div id="loading">Загрузка Краснодара 1:1 (PBR + OSM + GLB)…</div>
+<div id="loading">Загрузка единого Краснодара 1:1 (PBR + OSM + Рельеф)…</div>
 <div class="hud-top">
-  <h1 id="districtTitle">Краснодар 1:1 · ул. Красная</h1>
-  <div class="street" id="streetName">Красная улица · Триумфальная арка</div>
-  <p>WASD – движение · E – пешком/машина · T – день/закат/ночь · Мышь – обзор · R – старт</p>
+  <h1 id="districtTitle">Краснодар 1:1 · Единый мир (54 км²)</h1>
+  <div class="street" id="streetName">Парк «Солнечный остров» · Веранда</div>
+  <p>WASD – движение · E – пешком/машина · M – карта города · T – время суток · 1-6 – телепорты</p>
 </div>
-<nav class="nav-bar" aria-label="Районы Краснодара">
-  <a id="tabSolnechny" href="?district=solnechny">Солнечный остров</a>
-  <a id="tabKrasnaya" href="?district=krasnaya">ул. Красная</a>
+<nav class="nav-bar" aria-label="Навигация по Краснодару">
+  <button id="tabSolnechny" type="button" class="active">Солнечный остров</button>
+  <button id="tabKrasnaya" type="button">ул. Красная</button>
+  <button id="tabGalitsky" type="button">Парк Галицкого</button>
   <span class="sep"></span>
-  <button id="modeBtn" type="button">E · Пешком</button>
+  <button id="mapBtn" type="button" class="map-btn">M · Карта (54 км²)</button>
+  <button id="modeBtn" type="button">E · В машину</button>
   <button id="timeBtn" type="button">T · Закат</button>
-  <button id="muteBtn" type="button">M · Звук</button>
+  <button id="muteBtn" type="button">V · Звук</button>
   <span class="sep"></span>
-  <a class="classic" href="../park.html">Классика (WebGL2)</a>
+  <a class="classic" href="../park.html">Классика</a>
 </nav>
 <div class="badge" id="fpsBadge">60 FPS</div>
-<div class="minimap"><canvas id="mm" width="160" height="160"></canvas></div>
-<div class="osm-attr">карта © участники OpenStreetMap</div>
+<div class="minimap" id="minimapBox" title="Открыть карту города (M)"><canvas id="mm" width="160" height="160"></canvas></div>
+<div class="osm-attr">карта © OpenStreetMap · рельеф GEDTM30</div>
 <div class="tp-bar" id="tpBar">
-  <button data-tp="0">1 · Веранда</button>
-  <button data-tp="1">2 · Мост и река</button>
-  <button data-tp="2">3 · Паровозик</button>
-  <button data-tp="3">4 · Колесо</button>
-  <button data-tp="4">5 · Зоопарк</button>
+  <button data-tp="park-entrance">1 · Веранда</button>
+  <button data-tp="park-bridge">2 · Мост</button>
+  <button data-tp="park-wheel">3 · Колесо</button>
+  <button data-tp="city-kubanskaya">4 · Ставропольская</button>
+  <button data-tp="city-alexandrovsky">5 · Красная</button>
+  <button data-tp="city-galitsky">6 · Галицкого</button>
 </div>
 <div class="speed">
   <div><span class="v" id="spVal">0</span><span class="u" id="spUnit">КМ/Ч</span></div>
+  <div class="alt" id="altVal">0.0 м н.у.о.</div>
   <div class="bar"><i id="spBar"></i></div>
 </div>
 <div class="touch-pad" aria-label="Мобильное управление">
   <div class="grp"><button id="tcLeft">◀</button><button id="tcRight">▶</button></div>
   <div class="grp"><button id="tcDown">▼</button><button id="tcUp">▲</button></div>
 </div>
+
+<div class="map-modal" id="mapModal" role="dialog" aria-modal="true" aria-label="Карта Краснодара">
+  <div class="map-shell">
+    <div class="map-left">
+      <div class="map-header">
+        <h2>Карта Краснодара 1:1 · 154 тайла (54 км²)</h2>
+        <span class="coords" id="mapHoverCoords">Наведи или кликни на карту</span>
+      </div>
+      <div class="map-canvas-wrap">
+        <canvas id="cityMapCanvas" width="760" height="580"></canvas>
+      </div>
+    </div>
+    <div class="map-right">
+      <div class="map-right-top">
+        <span>Районы и телепорты</span>
+        <button id="mapCloseBtn" class="map-close" type="button">Esc · Закрыть</button>
+      </div>
+      <div id="mapPlaceList"></div>
+    </div>
+  </div>
+</div>
+
+<script src="../park-city.js"></script>
 <script src="../park-ticket-office.js"></script>
 <script src="../park-transylvania.js"></script>
 <script src="../park-house-surroundings.js"></script>
