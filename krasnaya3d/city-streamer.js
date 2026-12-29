@@ -343,6 +343,8 @@ export class CityStreamerV3 {
       detailGroup,
       boxes: msg.boxes || new Float32Array(0),
       storefronts: sfList,
+      driveRoads: msg.driveRoads || [],
+      walkPaths: msg.walkPaths || [],
       names: msg.names || [],
     };
     this.resident.set(entry.id, rec);

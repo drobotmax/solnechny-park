@@ -369,7 +369,9 @@ function buildTileGeometry(tile) {
     }
   }
 
-  // 2. Roads, alleys, sidewalks, curbs, and lane markings
+  // 2. Roads, alleys, sidewalks, curbs, and lane markings (+ extract driving & walking paths for city traffic & pedestrians)
+  const driveRoads = [];
+  const walkPaths = [];
   for (const rd of (tile.rd || [])) {
     const [pts, w, cls] = rd;
     if (!pts || pts.length < 2) continue;
@@ -382,10 +384,13 @@ function buildTileGeometry(tile) {
       if (w >= 7.2) {
         buildRibbonTerrain(buckets.marking, pts, 0.18, cx, cz, 0.072, 0.12);
       }
+      if (driveRoads.length < 20) driveRoads.push(pts);
     } else if (cls === 3 || cls === 4) {
       buildRibbonTerrain(buckets.roadMinor, pts, w, cx, cz, 0.048, 0.16);
+      if (cls === 3 && driveRoads.length < 24) driveRoads.push(pts);
     } else {
       buildRibbonTerrain(buckets.walk, pts, w, cx, cz, 0.062, 0.25);
+      if (walkPaths.length < 24) walkPaths.push(pts);
     }
   }
 
@@ -452,6 +457,8 @@ function buildTileGeometry(tile) {
     jnsArr,
     boxesArr,
     storefronts,
+    driveRoads,
+    walkPaths,
     names: tile.names || [],
     transfer,
   };
@@ -487,6 +494,8 @@ self.onmessage = async ev => {
           junctions: built.jnsArr,
           boxes: built.boxesArr,
           storefronts: built.storefronts,
+          driveRoads: built.driveRoads,
+          walkPaths: built.walkPaths,
           names: built.names,
         },
         built.transfer

@@ -18,6 +18,7 @@ import { buildBoulevardTreesAndBenches } from './living-street.js';
 import { buildNightSkyDome, makeSkyTexture, buildLampHalos, buildStreetMicroDetails } from './atmosphere.js';
 import { buildSolnechnyDistrict, spawnRealTrees } from './solnechny-district.js';
 import { buildKrasnodarLandmarks } from './landmarks.js';
+import { CityLifeManager } from './city-life.js';
 import { ParkStreamLoader } from './park-stream-loader.js';
 import { CityStreamerV3 } from './city-streamer.js';
 import { createAudioSystem, bindTouchControls } from './audio-mobile.js';
@@ -248,6 +249,7 @@ let ferrisCabins = [];
 let parkWater = null;
 let parkActors = null;
 let cityLandmarks = null;
+let cityLife = null;
 let elevation = null;
 
 // CityTile v3 Web Worker streamer (8 Krasnodar PBR styles + 3-level LOD + 2.5km LOD2 skyline)
@@ -694,6 +696,7 @@ function applyTimeOfDay(mode) {
   parkStream.setTimeMode(mode);
   cityV3.setTimeMode(mode);
   if (cityLandmarks) cityLandmarks.setTimeMode(mode);
+  if (cityLife) cityLife.setTimeMode(mode);
   const tBtn = document.getElementById('timeBtn');
   if (tBtn) tBtn.textContent = TIME_LABELS[mode];
 }
@@ -729,6 +732,11 @@ Promise.all([
 
   cityLandmarks = buildKrasnodarLandmarks(worldRoot, elevation, wallPBR);
   fountainJets.push(...cityLandmarks.fountainJets);
+
+  cityLife = new CityLifeManager(worldRoot, elevation);
+  if (streamMeta.cityManifest?.tramRoutes) cityLife.initTrams(streamMeta.cityManifest.tramRoutes);
+  cityLife.initPools(24, 34);
+  cityV3.onTileChange = () => { if (cityLife) cityLife.roadPoolDirty = true; };
 
   // Hero GLB Car
   const carTemplate = gltf.scene.children[0];
@@ -769,6 +777,7 @@ window.__cityState = () => ({
   v3Tiles: cityV3.resident.size,
   v3Storefronts: cityV3.totalStorefronts,
   v3Lod2Blocks: cityV3.lod2Transforms.length,
+  life: cityLife ? cityLife.stats() : null,
   krasnayaLoaded: !!krasnayaGroup,
   elevationLoaded: !!elevation,
   mapOpen: cityMap.isOpen(),
@@ -1007,6 +1016,7 @@ function animate() {
   rebaseOriginIfNeeded(activeX, activeZ);
   parkStream.update(activeX, activeZ);
   cityV3.update(activeX, activeZ);
+  if (cityLife) cityLife.update(dt, t, activeX, activeZ, cityV3);
 
   const distKras = Math.hypot(activeX - KRASNAYA_WORLD_X, activeZ - KRASNAYA_WORLD_Z);
   const distPark = Math.hypot(activeX, activeZ);
