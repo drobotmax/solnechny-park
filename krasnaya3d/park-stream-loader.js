@@ -139,16 +139,16 @@ function createPbrMaterials() {
 
   return {
     matte: new THREE.MeshStandardMaterial({
-      vertexColors: true, roughness: 0.78, metalness: 0.04, envMapIntensity: 0.45,
+      vertexColors: true, roughness: 0.88, metalness: 0.02, envMapIntensity: 0.22,
     }),
     metal: new THREE.MeshStandardMaterial({
-      vertexColors: true, roughness: 0.28, metalness: 0.68, envMapIntensity: 0.90,
+      vertexColors: true, roughness: 0.62, metalness: 0.14, envMapIntensity: 0.28,
     }),
     glass: new THREE.MeshPhysicalMaterial({
-      vertexColors: true, roughness: 0.08, metalness: 0.18, clearcoat: 1.0, clearcoatRoughness: 0.06, envMapIntensity: 1.35,
+      vertexColors: true, roughness: 0.14, metalness: 0.12, clearcoat: 0.45, clearcoatRoughness: 0.16, envMapIntensity: 0.55,
     }),
     bark: new THREE.MeshStandardMaterial({
-      color: 0x3b2d22, bumpMap: barkTex, bumpScale: 0.16, roughness: 0.92, metalness: 0.02, envMapIntensity: 0.22,
+      color: 0x3b2d22, bumpMap: barkTex, bumpScale: 0.16, roughness: 0.94, metalness: 0.0, envMapIntensity: 0.12,
     }),
     emissive: new THREE.MeshBasicMaterial({ vertexColors: true }),
     ticket: makeAtlasMat(window.ParkTicketOffice?.atlas?.()),

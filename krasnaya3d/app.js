@@ -85,7 +85,7 @@ composer.addPass(new OutputPass());
 const pmrem = new THREE.PMREMGenerator(renderer);
 new RGBELoader().load('./assets/night_city.hdr', hdr => {
   scene.environment = pmrem.fromEquirectangular(hdr).texture;
-  scene.environmentIntensity = 0.92;
+  scene.environmentIntensity = timeMode === 'night' ? 0.85 : timeMode === 'sunset' ? 0.36 : 0.28;
   hdr.dispose();
   pmrem.dispose();
 });
@@ -642,26 +642,32 @@ function applyTimeOfDay(mode) {
   if (mode === 'day') {
     scene.fog.color.setHex(0xa8c8e8);
     scene.fog.density = 0.0011;
-    hemiLight.color.setHex(0xb8dcff); hemiLight.groundColor.setHex(0x4c5844); hemiLight.intensity = 1.25;
-    moon.color.setHex(0xfff6e4); moon.intensity = 2.15;
-    renderer.toneMappingExposure = 1.04;
-    bloom.strength = 0.08;
+    scene.environmentIntensity = 0.28;
+    hemiLight.color.setHex(0xb8dcff); hemiLight.groundColor.setHex(0x4c5844); hemiLight.intensity = 1.15;
+    moon.color.setHex(0xfff6e4); moon.intensity = 1.65;
+    renderer.toneMappingExposure = 0.98;
+    bloom.strength = 0.04;
+    bloom.threshold = 0.95;
     rainLines.visible = false;
   } else if (mode === 'sunset') {
     scene.fog.color.setHex(0x523b44);
     scene.fog.density = 0.0016;
-    hemiLight.color.setHex(0xffb484); hemiLight.groundColor.setHex(0x2e2624); hemiLight.intensity = 0.92;
-    moon.color.setHex(0xffb468); moon.intensity = 1.65;
-    renderer.toneMappingExposure = 1.02;
-    bloom.strength = 0.22;
+    scene.environmentIntensity = 0.36;
+    hemiLight.color.setHex(0xffb484); hemiLight.groundColor.setHex(0x2e2624); hemiLight.intensity = 0.88;
+    moon.color.setHex(0xffb468); moon.intensity = 1.32;
+    renderer.toneMappingExposure = 0.98;
+    bloom.strength = 0.14;
+    bloom.threshold = 0.92;
     rainLines.visible = false;
   } else {
     scene.fog.color.setHex(0x0b1529);
     scene.fog.density = 0.0024;
+    scene.environmentIntensity = 0.85;
     hemiLight.color.setHex(0x2e4c88); hemiLight.groundColor.setHex(0x16100a); hemiLight.intensity = 0.48;
     moon.color.setHex(0x88a8e6); moon.intensity = 0.48;
     renderer.toneMappingExposure = 0.92;
-    bloom.strength = 0.30;
+    bloom.strength = 0.32;
+    bloom.threshold = 0.85;
     rainLines.visible = true;
   }
   if (parkWater) {
