@@ -81,7 +81,6 @@ function triangulate2D(pts) {
   if (n < 3) return [];
   if (n === 3) return [0, 1, 2];
 
-  // Ensure CCW winding in (x, z) where signedArea = sum(x1*z2 - x2*z1) < 0 means CCW in Three.js XZ (+X right, +Z down)
   let area = 0;
   for (let i = 0; i < n; i++) {
     const a = pts[i], b = pts[(i + 1) % n];
@@ -106,7 +105,7 @@ function triangulate2D(pts) {
       const i1 = idx[i];
       const i2 = idx[(i + 1) % m];
       const a = pts[i0], b = pts[i1], c = pts[i2];
-      if (cross(a, b, c) >= -1e-6) continue; // reflex or collinear
+      if (cross(a, b, c) >= -1e-6) continue;
       let hasInside = false;
       for (let j = 0; j < m; j++) {
         const k = idx[j];
@@ -121,7 +120,6 @@ function triangulate2D(pts) {
       }
     }
     if (!clipped) {
-      // Degenerate fallback fan
       out.push(idx[0], idx[1], idx[2]);
       idx.splice(1, 1);
     }
@@ -130,7 +128,7 @@ function triangulate2D(pts) {
   return out;
 }
 
-function buildRibbonTerrain(bucket, pts, width, cx, cz, yOff, uvScale) {
+function buildRibbonTerrain(bucket, pts, width, cx, cz, yOff, uvScale, uRepeat = true) {
   const half = width * 0.5;
   let dist = 0;
   for (let i = 0; i < pts.length - 1; i++) {
@@ -140,7 +138,6 @@ function buildRibbonTerrain(bucket, pts, width, cx, cz, yOff, uvScale) {
     if (len < 0.15) continue;
     const nx = (-dz / len) * half, nz = (dx / len) * half;
 
-    // Subdivide long road segments every ~14m so asphalt hugs Krasnodar hills smoothly
     const steps = Math.max(1, Math.ceil(len / 14.0));
     for (let s = 0; s < steps; s++) {
       const t0 = s / steps, t1 = (s + 1) / steps;
@@ -159,34 +156,101 @@ function buildRibbonTerrain(bucket, pts, width, cx, cz, yOff, uvScale) {
       const y11 = heightPark(cx + bx1, cz + bz1) + yOff;
 
       const v0 = dist * uvScale, v1 = (dist + segLen) * uvScale;
-      const u1 = width * uvScale;
+      const u1 = uRepeat ? width * uvScale : 1;
 
+      // CCW winding when viewed from +Y so roads, markings & sidewalks face UP (+Y)!
       pushQuad(
         bucket,
         ax0, y00, az0,
-        bx0, y10, bz0,
-        bx1, y11, bz1,
         ax1, y01, az1,
+        bx1, y11, bz1,
+        bx0, y10, bz0,
         0, 1, 0,
-        0, v0, u1, v1
+        0, v0, u1, v0
       );
+      // Fix UVs for ax0(0,v0), ax1(u1,v0), bx1(u1,v1), bx0(0,v1)
+      const ul = bucket.uv.length;
+      bucket.uv[ul - 12] = 0;  bucket.uv[ul - 11] = v0;
+      bucket.uv[ul - 10] = u1; bucket.uv[ul - 9]  = v0;
+      bucket.uv[ul - 8]  = u1; bucket.uv[ul - 7]  = v1;
+      bucket.uv[ul - 6]  = 0;  bucket.uv[ul - 5]  = v0;
+      bucket.uv[ul - 4]  = u1; bucket.uv[ul - 3]  = v1;
+      bucket.uv[ul - 2]  = 0;  bucket.uv[ul - 1]  = v1;
       dist += segLen;
     }
   }
 }
 
-function buildCurbsTerrain(bucket, pts, roadW, cx, cz) {
-  const off = roadW * 0.5 + 0.18;
+/** Shift polyline laterally by `offset` meters */
+function offsetPolyline(pts, offset) {
+  return pts.map((pt, i) => {
+    const prev = pts[Math.max(0, i - 1)];
+    const next = pts[Math.min(pts.length - 1, i + 1)];
+    const dx = next[0] - prev[0], dz = next[1] - prev[1];
+    const l = Math.hypot(dx, dz) || 1;
+    return [pt[0] + (-dz / l) * offset, pt[1] + (dx / l) * offset];
+  });
+}
+
+/** Raised 3D granite curbs (top cap + vertical road-facing riser!) along major roads */
+function buildRaisedCurbsTerrain(bucket, pts, roadW, cx, cz) {
+  const halfRoad = roadW * 0.5;
+  const curbW = 0.30;
+  const curbH = 0.19;
+  const baseOff = 0.06;
+
   for (const side of [-1, 1]) {
-    const shifted = pts.map((pt, i) => {
-      const prev = pts[Math.max(0, i - 1)];
-      const next = pts[Math.min(pts.length - 1, i + 1)];
-      const dx = next[0] - prev[0], dz = next[1] - prev[1];
-      const l = Math.hypot(dx, dz) || 1;
-      return [pt[0] + (-dz / l) * off * side, pt[1] + (dx / l) * off * side];
-    });
-    buildRibbonTerrain(bucket, shifted, 0.30, cx, cz, 0.085, 0.25);
+    const inner = offsetPolyline(pts, (halfRoad + 0.02) * side);
+    const outer = offsetPolyline(pts, (halfRoad + 0.02 + curbW) * side);
+
+    for (let i = 0; i < pts.length - 1; i++) {
+      const aIn = inner[i], bIn = inner[i + 1];
+      const aOut = outer[i], bOut = outer[i + 1];
+      const dx = bIn[0] - aIn[0], dz = bIn[1] - aIn[1];
+      const len = Math.hypot(dx, dz);
+      if (len < 0.2) continue;
+      // Road-facing normal points toward centerline (-side)
+      const rnx = (dz / len) * side, rnz = (-dx / len) * side;
+
+      const steps = Math.max(1, Math.ceil(len / 14.0));
+      for (let s = 0; s < steps; s++) {
+        const t0 = s / steps, t1 = (s + 1) / steps;
+        const ix0 = aIn[0] + (bIn[0] - aIn[0]) * t0, iz0 = aIn[1] + (bIn[1] - aIn[1]) * t0;
+        const ix1 = aIn[0] + (bIn[0] - aIn[0]) * t1, iz1 = aIn[1] + (bIn[1] - aIn[1]) * t1;
+        const ox0 = aOut[0] + (bOut[0] - aOut[0]) * t0, oz0 = aOut[1] + (bOut[1] - aOut[1]) * t0;
+        const ox1 = aOut[0] + (bOut[0] - aOut[0]) * t1, oz1 = aOut[1] + (bOut[1] - aOut[1]) * t1;
+
+        const y0 = heightPark(cx + ix0, cz + iz0) + baseOff;
+        const y1 = heightPark(cx + ix1, cz + iz1) + baseOff;
+
+        // Top horizontal granite cap (+Y normal) + vertical riser facing the road
+        if (side > 0) {
+          pushQuad(bucket, ix0, y0 + curbH, iz0, ox0, y0 + curbH, oz0, ox1, y1 + curbH, oz1, ix1, y1 + curbH, iz1, 0, 1, 0, 0, 0, 1, 1);
+          pushQuad(bucket, ix0, y0, iz0, ix1, y1, iz1, ix1, y1 + curbH, iz1, ix0, y0 + curbH, iz0, rnx, 0, rnz, 0, 0, 1, 1);
+        } else {
+          pushQuad(bucket, ox0, y0 + curbH, oz0, ix0, y0 + curbH, iz0, ix1, y1 + curbH, iz1, ox1, y1 + curbH, oz1, 0, 1, 0, 0, 0, 1, 1);
+          pushQuad(bucket, ix1, y1, iz1, ix0, y0, iz0, ix0, y0 + curbH, iz0, ix1, y1 + curbH, iz1, rnx, 0, rnz, 0, 0, 1, 1);
+        }
+      }
+    }
   }
+}
+
+/** Stamp a zebra crosswalk quad aligned to road heading */
+function pushCrosswalkQuad(bucket, x, z, tx, tz, roadW, cx, cz) {
+  const nx = -tz, nz = tx;
+  const hw = Math.min(12.0, roadW * 0.46);
+  const hl = 1.9;
+  const ax = x - nx * hw - tx * hl, az = z - nz * hw - tz * hl;
+  const bx = x + nx * hw - tx * hl, bz = z + nz * hw - tz * hl;
+  const cx2 = x + nx * hw + tx * hl, cz2 = z + nz * hw + tz * hl;
+  const dx = x - nx * hw + tx * hl, dz = z - nz * hw + tz * hl;
+  const yOff = 0.135;
+  const ya = heightPark(cx + ax, cz + az) + yOff;
+  const yb = heightPark(cx + bx, cz + bz) + yOff;
+  const yc = heightPark(cx + cx2, cz + cz2) + yOff;
+  const yd = heightPark(cx + dx, cz + dz) + yOff;
+  pushQuad(bucket, ax, ya, az, bx, yb, bz, cx2, yc, cz2, dx, yd, dz, 0, 1, 0, 0, 0, 1, 1);
 }
 
 function buildPolygonFlat(bucket, pts, cx, cz, yOff, uvScale = 0.08) {
@@ -227,23 +291,28 @@ function buildTileGeometry(tile) {
     roofFlat: makeBucket(),
     roofPitched: makeBucket(),
     trim: makeBucket(),
+    plinth: makeBucket(),
+    detailDark: makeBucket(),
+    detailLight: makeBucket(),
     roadMajor: makeBucket(),
     roadMinor: makeBucket(),
     walk: makeBucket(),
     curb: makeBucket(),
     marking: makeBucket(),
+    crosswalk: makeBucket(),
     grass: makeBucket(),
     parking: makeBucket(),
     water: makeBucket(),
   };
   for (const s of Object.keys(STYLE_UV_SCALE)) buckets[`w_${s}`] = makeBucket();
 
-  const bBoxes = [];
+  // Exact polygonal collider buffer: [minX, maxX, minZ, maxZ, count, x0, z0, x1, z1, ...]
+  const polyColliders = [];
 
-  // 1. Buildings (8 architectural styles + 3D pitched roofs + cornices + balconies)
+  // 1. Buildings (8 styles + plinths + parapets + rooftop HVAC/elevator rooms + 3D balconies + canopies + AC units + yard fences)
+  let bIdx = 0;
   for (const bld of (tile.b || [])) {
     if (!bld.p || bld.p.length < 3) continue;
-    // Skip buildings inside Hero Krasnaya 3D district (no double buildings!)
     let sumX = 0, sumZ = 0, minX = 1e9, maxX = -1e9, minZ = 1e9, maxZ = -1e9;
     for (const [x, z] of bld.p) {
       sumX += x; sumZ += z;
@@ -254,18 +323,23 @@ function buildTileGeometry(tile) {
     const bcz = sumZ / bld.p.length;
     if (insideHero(cx + bcx, cz + bcz)) continue;
 
-    bBoxes.push(minX - 0.6, maxX + 0.6, minZ - 0.6, maxZ + 0.6);
-
     const ring = ensureCCW(bld.p);
+    // Pack exact building polygon for zero-false-positive diagonal street collisions!
+    polyColliders.push(minX - 1.15, maxX + 1.15, minZ - 1.15, maxZ + 1.15, ring.length);
+    for (let k = 0; k < ring.length; k++) {
+      polyColliders.push(ring[k][0], ring[k][1]);
+    }
+
     const style = STYLE_UV_SCALE[bld.s] ? bld.s : 'khrushchev';
     const [tileW, tileH] = STYLE_UV_SCALE[style];
     const wallBucket = buckets[`w_${style}`];
 
-    // Extend foundation 1.8m below terrain so sloped ground never leaves floating corners
     const baseY = typeof bld.y === 'number' ? bld.y : heightPark(cx + bcx, cz + bcz);
     const botY = baseY - 1.8;
     const topY = baseY + bld.h;
     const fullH = topY - botY;
+    const isPitched = bld.r === 1 && ring.length <= 12 && (maxX - minX) < 28 && (maxZ - minZ) < 28;
+    const spanX = maxX - minX, spanZ = maxZ - minZ;
 
     for (let i = 0; i < ring.length; i++) {
       const a = ring[i], c = ring[(i + 1) % ring.length];
@@ -273,10 +347,10 @@ function buildTileGeometry(tile) {
       const len = Math.hypot(dx, dz);
       if (len < 0.25) continue;
       const tx = dx / len, tz = dz / len;
-      const nx = dz / len, nz = -dx / len;
+      // For CCW ring in Three.js XZ (+X right, +Z down), outward normal is (-dz/len, dx/len)
+      const nx = -dz / len, nz = dx / len;
 
       const u1 = len / tileW;
-      const v0 = 0;
       const v1 = fullH / tileH;
 
       pushQuad(
@@ -286,50 +360,113 @@ function buildTileGeometry(tile) {
         c[0], topY, c[1],
         a[0], topY, a[1],
         nx, 0, nz,
-        0, v0, u1, v1
+        0, 0, u1, v1
       );
 
-      // Architectural trim: cornice + balconies on larger walls
+      const mx = (a[0] + c[0]) * 0.5;
+      const mz = (a[1] + c[1]) * 0.5;
+
+      // Granite ground plinth around multi-story facades
+      if (len >= 3.2 && bld.h >= 5.2 && style !== 'utility') {
+        pushBox(buckets.plinth, mx + nx * 0.08, baseY + 0.48, mz + nz * 0.08, tx, tz, nx, nz, len + 0.22, 1.05, 0.22);
+      }
+
+      // Roofline parapet rim on flat-roofed buildings (gives real silhouette depth!)
+      if (!isPitched && len >= 3.0 && style !== 'utility') {
+        pushBox(buckets.trim, mx - nx * 0.14, topY + 0.34, mz - nz * 0.14, tx, tz, nx, nz, len + 0.28, 0.72, 0.36);
+      }
+
+      // Cornice belts, 3D balconies with railings, entrance canopies & split-system AC units
       if (len >= 5.5 && style !== 'utility' && style !== 'private') {
-        const mx = (a[0] + c[0]) * 0.5;
-        const mz = (a[1] + c[1]) * 0.5;
         if (style === 'stalinist' || style === 'historic' || style === 'khrushchev') {
-          pushBox(buckets.trim, mx, topY + 0.14, mz, tx, tz, nx, nz, len + 0.4, 0.34, 0.55);
-          if (bld.h >= 9.5) {
-            pushBox(buckets.trim, mx, baseY + 3.6, mz, tx, tz, nx, nz, len + 0.2, 0.22, 0.32);
+          pushBox(buckets.trim, mx + nx * 0.14, topY + 0.08, mz + nz * 0.14, tx, tz, nx, nz, len + 0.45, 0.34, 0.56);
+          if (bld.h >= 9.0) {
+            pushBox(buckets.trim, mx + nx * 0.10, baseY + 3.65, mz + nz * 0.10, tx, tz, nx, nz, len + 0.25, 0.24, 0.34);
           }
         }
-        // Balconies on taller residential blocks (stalinist / panel / modern)
-        if ((style === 'stalinist' || style === 'panel' || style === 'modern') && bld.h >= 12.0 && len >= 12.0) {
-          const floors = Math.min(4, Math.floor((bld.h - 5.0) / 5.5));
-          const cols = Math.min(3, Math.floor((len - 4.0) / 6.5));
+
+        // Ground-floor 3D entrance canopies (козырьки) & dark recessed doors every ~18m
+        if (len >= 10.5 && bld.h >= 7.0 && (i % 2 === 0)) {
+          const doors = Math.min(3, Math.floor((len - 3.0) / 16.0) + 1);
+          for (let d = 0; d < doors; d++) {
+            const along = ((d + 0.5) / doors - 0.5) * (len - 5.5);
+            const ex = mx + tx * along;
+            const ez = mz + tz * along;
+            // Recessed dark door + concrete stoop + dark steel canopy visor
+            pushBox(buckets.detailDark, ex + nx * 0.06, baseY + 1.15, ez + nz * 0.06, tx, tz, nx, nz, 1.55, 2.25, 0.18);
+            pushBox(buckets.plinth, ex + nx * 0.55, baseY + 0.12, ez + nz * 0.55, tx, tz, nx, nz, 2.3, 0.26, 1.15);
+            pushBox(buckets.detailDark, ex + nx * 0.65, baseY + 2.48, ez + nz * 0.65, tx, tz, nx, nz, 2.45, 0.16, 1.35);
+          }
+        }
+
+        // 3D Balconies (concrete floor slab + dark steel railing + corner posts)
+        if ((style === 'stalinist' || style === 'panel' || style === 'modern' || style === 'khrushchev') && bld.h >= 9.0 && len >= 11.0) {
+          const floors = Math.min(5, Math.floor((bld.h - 4.4) / 3.4));
+          const cols = Math.min(4, Math.floor((len - 3.6) / 6.2));
           for (let f = 0; f < floors; f++) {
-            const fy = baseY + 5.0 + f * 5.2;
+            const fy = baseY + 4.2 + f * 3.35;
+            if (fy + 1.4 > topY) break;
             for (let k = 0; k < cols; k++) {
-              const along = ((k + 0.5) / cols - 0.5) * (len - 4.0);
-              const bx = mx + tx * along + nx * 0.45;
-              const bz = mz + tz * along + nz * 0.45;
-              pushBox(buckets.trim, bx, fy + 0.35, bz, tx, tz, nx, nz, 2.8, 0.95, 0.95);
+              const along = ((k + 0.5) / cols - 0.5) * (len - 4.2);
+              const bx = mx + tx * along;
+              const bz = mz + tz * along;
+              // Concrete balcony floor slab
+              pushBox(buckets.trim, bx + nx * 0.56, fy, bz + nz * 0.56, tx, tz, nx, nz, 3.0, 0.18, 1.12);
+              // Front & side railing parapet / steel balustrade
+              if (style === 'panel' || style === 'modern') {
+                pushBox(buckets.trim, bx + nx * 1.04, fy + 0.52, bz + nz * 1.04, tx, tz, nx, nz, 2.96, 0.88, 0.12);
+                pushBox(buckets.detailDark, bx + nx * 1.04, fy + 0.98, bz + nz * 1.04, tx, tz, nx, nz, 3.04, 0.08, 0.16);
+              } else {
+                // Dark wrought-iron rail + top handrail
+                pushBox(buckets.detailDark, bx + nx * 1.05, fy + 0.92, bz + nz * 1.05, tx, tz, nx, nz, 3.0, 0.09, 0.10);
+                pushBox(buckets.detailDark, bx + nx * 1.05, fy + 0.46, bz + nz * 1.05, tx, tz, nx, nz, 2.92, 0.64, 0.06);
+              }
+              // Side end panels
+              for (const sgn of [-1, 1]) {
+                pushBox(buckets.detailDark, bx + tx * (sgn * 1.46) + nx * 0.56, fy + 0.48, bz + tz * (sgn * 1.46) + nz * 0.56, tx, tz, nx, nz, 0.08, 0.88, 1.08);
+              }
             }
           }
         }
+
+        // Iconic Krasnodar split-system AC outdoor units dotted across sunny facades
+        if ((style === 'khrushchev' || style === 'panel' || style === 'stalinist' || style === 'historic') && bld.h >= 6.5 && len >= 8.0) {
+          const acCount = Math.min(4, Math.floor(len / 7.5));
+          for (let aIdx = 0; aIdx < acCount; aIdx++) {
+            if (((bIdx + i + aIdx) % 3) === 0) continue; // organic placement
+            const along = ((aIdx + 0.35) / acCount - 0.5) * (len - 3.5);
+            const flr = 1 + ((bIdx + aIdx) % Math.max(1, Math.min(4, Math.floor(bld.h / 3.2) - 1)));
+            const ay = baseY + flr * 3.1 + 0.45;
+            if (ay + 0.6 >= topY) continue;
+            const ax = mx + tx * along + nx * 0.18;
+            const az = mz + tz * along + nz * 0.18;
+            pushBox(buckets.detailLight, ax, ay, az, tx, tz, nx, nz, 0.78, 0.54, 0.32);
+          }
+        }
+      }
+
+      // Low yard fence segment along the longest street-facing side of Kuban private houses
+      if (style === 'private' && len >= 6.5 && i === 0) {
+        const fx = mx + nx * 1.35;
+        const fz = mz + nz * 1.35;
+        pushBox(buckets.detailDark, fx, baseY + 0.72, fz, tx, tz, nx, nz, len + 1.4, 1.45, 0.10);
+        pushBox(buckets.plinth, fx, baseY + 0.16, fz, tx, tz, nx, nz, len + 1.5, 0.34, 0.20);
       }
     }
 
-    // Roofs: genuine 3D pitched/hipped roofs for Kuban private houses & historic mansions!
-    if (bld.r === 1 && ring.length <= 12 && (maxX - minX) < 28 && (maxZ - minZ) < 28) {
-      const span = Math.min(maxX - minX, maxZ - minZ);
-      const peakH = Math.max(1.3, Math.min(3.4, span * 0.24));
+    // Roofs: 3D pitched Kuban tile roofs + chimney OR flat roof + rooftop elevator/vent penthouse
+    if (isPitched) {
+      const span = Math.min(spanX, spanZ);
+      const peakH = Math.max(1.3, Math.min(3.5, span * 0.25));
       const peakY = topY + peakH;
       for (let i = 0; i < ring.length; i++) {
         const a = ring[i], c = ring[(i + 1) % ring.length];
-        // Slight 0.32m eave overhang outward from centroid
         const daLen = Math.hypot(a[0] - bcx, a[1] - bcz) || 1;
         const dcLen = Math.hypot(c[0] - bcx, c[1] - bcz) || 1;
-        const ax = a[0] + ((a[0] - bcx) / daLen) * 0.35;
-        const az = a[1] + ((a[1] - bcz) / daLen) * 0.35;
-        const cx2 = c[0] + ((c[0] - bcx) / dcLen) * 0.35;
-        const cz2 = c[1] + ((c[1] - bcz) / dcLen) * 0.35;
+        const ax = a[0] + ((a[0] - bcx) / daLen) * 0.38;
+        const az = a[1] + ((a[1] - bcz) / daLen) * 0.38;
+        const cx2 = c[0] + ((c[0] - bcx) / dcLen) * 0.38;
+        const cz2 = c[1] + ((c[1] - bcz) / dcLen) * 0.38;
 
         const ux = cx2 - ax, uy = 0, uz = cz2 - az;
         const vx = bcx - ax, vy = peakY - (topY - 0.08), vz = bcz - az;
@@ -350,8 +487,9 @@ function buildTileGeometry(tile) {
           0, 0, eLen * 0.35, 0, eLen * 0.175, peakH * 0.55
         );
       }
+      // Brick chimney stack near roof ridge
+      pushBox(buckets.plinth, bcx + span * 0.14, topY + peakH * 0.72, bcz, 1, 0, 0, 1, 0.62, 1.45, 0.62);
     } else {
-      // Flat roof via ear-clipping triangulation
       const tris = triangulate2D(ring);
       for (let i = 0; i < tris.length; i += 3) {
         const a = ring[tris[i]], b = ring[tris[i + 1]], c = ring[tris[i + 2]];
@@ -366,12 +504,19 @@ function buildTileGeometry(tile) {
           c[0] * 0.1, c[1] * 0.1
         );
       }
+      // Rooftop elevator penthouse & HVAC vents on multi-story flat roofs
+      if (bld.h >= 9.0 && Math.min(spanX, spanZ) >= 9.5) {
+        pushBox(buckets.detailLight, bcx, topY + 1.15, bcz, 1, 0, 0, 1, 3.6, 2.3, 3.0);
+        pushBox(buckets.detailDark, bcx + 3.2, topY + 0.55, bcz - 1.8, 1, 0, 0, 1, 1.6, 1.1, 1.4);
+      }
     }
+    bIdx++;
   }
 
-  // 2. Roads, alleys, sidewalks, curbs, and lane markings (+ extract driving & walking paths for city traffic & pedestrians)
+  // 2. Roads, raised 3D granite curbs, dashed lane markings & zebra crosswalks at junctions
   const driveRoads = [];
   const walkPaths = [];
+  const majorSegs = [];
   for (const rd of (tile.rd || [])) {
     const [pts, w, cls] = rd;
     if (!pts || pts.length < 2) continue;
@@ -379,18 +524,48 @@ function buildTileGeometry(tile) {
     if (insideHero(cx + mid[0], cz + mid[1])) continue;
 
     if (cls <= 2) {
-      buildRibbonTerrain(buckets.roadMajor, pts, w, cx, cz, 0.055, 0.14);
-      buildCurbsTerrain(buckets.curb, pts, w, cx, cz);
+      buildRibbonTerrain(buckets.roadMajor, pts, w, cx, cz, 0.085, 0.14);
+      buildRaisedCurbsTerrain(buckets.curb, pts, w, cx, cz);
       if (w >= 7.2) {
-        buildRibbonTerrain(buckets.marking, pts, 0.18, cx, cz, 0.072, 0.12);
+        if (w >= 11.5) {
+          buildRibbonTerrain(buckets.marking, offsetPolyline(pts, -0.18), 0.15, cx, cz, 0.118, 0.16, false);
+          buildRibbonTerrain(buckets.marking, offsetPolyline(pts,  0.18), 0.15, cx, cz, 0.118, 0.16, false);
+          buildRibbonTerrain(buckets.marking, offsetPolyline(pts, -3.4), 0.13, cx, cz, 0.116, 0.14, false);
+          buildRibbonTerrain(buckets.marking, offsetPolyline(pts,  3.4), 0.13, cx, cz, 0.116, 0.14, false);
+        } else {
+          buildRibbonTerrain(buckets.marking, pts, 0.16, cx, cz, 0.116, 0.15, false);
+        }
       }
-      if (driveRoads.length < 20) driveRoads.push(pts);
+      if (driveRoads.length < 22) driveRoads.push(pts);
+      majorSegs.push({ pts, w });
     } else if (cls === 3 || cls === 4) {
-      buildRibbonTerrain(buckets.roadMinor, pts, w, cx, cz, 0.048, 0.16);
-      if (cls === 3 && driveRoads.length < 24) driveRoads.push(pts);
+      buildRibbonTerrain(buckets.roadMinor, pts, w, cx, cz, 0.072, 0.16);
+      if (cls === 3 && driveRoads.length < 26) driveRoads.push(pts);
     } else {
-      buildRibbonTerrain(buckets.walk, pts, w, cx, cz, 0.062, 0.25);
+      buildRibbonTerrain(buckets.walk, pts, w, cx, cz, 0.095, 0.25);
       if (walkPaths.length < 24) walkPaths.push(pts);
+    }
+  }
+
+  // Stamp zebra crosswalks near road junctions aligned to nearest major road segment
+  const rawJns = (tile.jn || []).filter(([x, , z]) => !insideHero(cx + x, cz + z));
+  for (let j = 0; j < Math.min(8, rawJns.length); j++) {
+    const [jx, , jz] = rawJns[j];
+    let bestD = 1e9, bestTx = 1, bestTz = 0, bestW = 9.0;
+    for (const ms of majorSegs) {
+      for (let i = 0; i < ms.pts.length - 1; i++) {
+        const a = ms.pts[i], b = ms.pts[i + 1];
+        const mx = (a[0] + b[0]) * 0.5, mz = (a[1] + b[1]) * 0.5;
+        const d = Math.hypot(mx - jx, mz - jz);
+        if (d < bestD) {
+          const dl = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+          bestD = d; bestTx = (b[0] - a[0]) / dl; bestTz = (b[1] - a[1]) / dl; bestW = ms.w;
+        }
+      }
+    }
+    if (bestD < 45) {
+      pushCrosswalkQuad(buckets.crosswalk, jx + bestTx * 6.5, jz + bestTz * 6.5, bestTx, bestTz, bestW, cx, cz);
+      pushCrosswalkQuad(buckets.crosswalk, jx - bestTx * 6.5, jz - bestTz * 6.5, bestTx, bestTz, bestW, cx, cz);
     }
   }
 
@@ -416,8 +591,63 @@ function buildTileGeometry(tile) {
     transfer.push(pos.buffer, norm.buffer, uv.buffer);
   }
 
-  // Filter trees & lamps outside Hero Krasnaya
   const rawTrees = (tile.tr || []).filter(([x, , z]) => !insideHero(cx + x, cz + z));
+
+  // Helper: quick AABB check against building colliders so procedural avenue trees never clip into houses
+  const hitsBuildingBox = (tx, tz, pad) => {
+    let i = 0;
+    while (i + 5 <= polyColliders.length) {
+      const cnt = polyColliders[i + 4] | 0;
+      if (tx >= polyColliders[i] - pad && tx <= polyColliders[i + 1] + pad &&
+          tz >= polyColliders[i + 2] - pad && tz <= polyColliders[i + 3] + pad) {
+        return true;
+      }
+      i += 5 + cnt * 2;
+    }
+    return false;
+  };
+
+  // Line Krasnodar major avenues (like Stavropolskaya) with lush sidewalk boulevard trees!
+  if (rawTrees.length < 52 && majorSegs.length) {
+    let treeSeq = 0;
+    for (const ms of majorSegs) {
+      if (rawTrees.length >= 56) break;
+      const sideOff = ms.w * 0.5 + 2.6;
+      let acc = 12;
+      for (let i = 0; i < ms.pts.length - 1 && rawTrees.length < 56; i++) {
+        const a = ms.pts[i], b = ms.pts[i + 1];
+        const dx = b[0] - a[0], dz = b[1] - a[1];
+        const len = Math.hypot(dx, dz);
+        if (len < 1.0) continue;
+        const nx = -dz / len, nz = dx / len;
+        let d = acc;
+        while (d < len && rawTrees.length < 56) {
+          const px = a[0] + (dx / len) * d;
+          const pz = a[1] + (dz / len) * d;
+          for (const side of [-1, 1]) {
+            if (rawTrees.length >= 56) break;
+            const tx = px + nx * sideOff * side;
+            const tz = pz + nz * sideOff * side;
+            if (Math.abs(tx) > 122 || Math.abs(tz) > 122) continue;
+            if (insideHero(cx + tx, cz + tz)) continue;
+            if (hitsBuildingBox(tx, tz, 1.4)) continue;
+            // Skip near road junctions
+            let nearJn = false;
+            for (const jn of rawJns) {
+              if (Math.hypot(jn[0] - tx, jn[2] - tz) < 12) { nearJn = true; break; }
+            }
+            if (nearJn) continue;
+            const ty = heightPark(cx + tx, cz + tz);
+            rawTrees.push([tx, ty, tz, 0.88 + (treeSeq % 4) * 0.11]);
+            treeSeq++;
+          }
+          d += 24;
+        }
+        acc = Math.max(4, d - len);
+      }
+    }
+  }
+
   const treesArr = new Float32Array(rawTrees.length * 4);
   for (let i = 0; i < rawTrees.length; i++) {
     treesArr[i * 4]     = rawTrees[i][0];
@@ -436,7 +666,6 @@ function buildTileGeometry(tile) {
   }
   transfer.push(lampsArr.buffer);
 
-  const rawJns = (tile.jn || []).filter(([x, , z]) => !insideHero(cx + x, cz + z));
   const jnsArr = new Float32Array(rawJns.length * 3);
   for (let i = 0; i < rawJns.length; i++) {
     jnsArr[i * 3]     = rawJns[i][0];
@@ -445,8 +674,8 @@ function buildTileGeometry(tile) {
   }
   transfer.push(jnsArr.buffer);
 
-  const boxesArr = new Float32Array(bBoxes);
-  transfer.push(boxesArr.buffer);
+  const collidersArr = new Float32Array(polyColliders);
+  transfer.push(collidersArr.buffer);
 
   const storefronts = (tile.sf || []).filter(sf => !insideHero(cx + sf.x, cz + sf.z));
 
@@ -455,7 +684,7 @@ function buildTileGeometry(tile) {
     treesArr,
     lampsArr,
     jnsArr,
-    boxesArr,
+    collidersArr,
     storefronts,
     driveRoads,
     walkPaths,
@@ -492,7 +721,7 @@ self.onmessage = async ev => {
           trees: built.treesArr,
           lamps: built.lampsArr,
           junctions: built.jnsArr,
-          boxes: built.boxesArr,
+          colliders: built.collidersArr,
           storefronts: built.storefronts,
           driveRoads: built.driveRoads,
           walkPaths: built.walkPaths,

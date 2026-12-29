@@ -2,8 +2,36 @@ import * as THREE from './vendor/three-bundle.js';
 import { mergeGeometries } from './vendor/three-bundle.js';
 import { makeGlowTexture } from './atmosphere.js';
 
+/** Iconic Russian blue/yellow pedestrian crosswalk road sign (5.19.1) */
+function makeCrosswalkSignTex() {
+  const s = 128;
+  const c = document.createElement('canvas'); c.width = s; c.height = s;
+  const ctx = c.getContext('2d');
+  // Fluorescent yellow outer safety border
+  ctx.fillStyle = '#f4d41c';
+  ctx.fillRect(0, 0, s, s);
+  ctx.fillStyle = '#15549c';
+  ctx.fillRect(10, 10, s - 20, s - 20);
+  // White triangle + silhouette
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.moveTo(64, 22); ctx.lineTo(106, 104); ctx.lineTo(22, 104);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#161b22';
+  // Walking figure + zebra stripes
+  ctx.beginPath(); ctx.arc(64, 48, 6, 0, Math.PI * 2); ctx.fill();
+  ctx.fillRect(60, 56, 8, 18);
+  ctx.fillRect(54, 72, 6, 18);
+  ctx.fillRect(68, 72, 6, 18);
+  for (let i = 0; i < 4; i++) ctx.fillRect(36 + i * 16, 94, 10, 6);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
 export function createStreetDetailAssets() {
-  // Bench geometry (wood slats + metal frame)
+  // 1. Bench + trash bin geometry (wood slats + metal frame)
   const seat = new THREE.BoxGeometry(1.75, 0.08, 0.48);
   seat.translate(0, 0.48, 0);
   const back = new THREE.BoxGeometry(1.75, 0.36, 0.07);
@@ -15,15 +43,41 @@ export function createStreetDetailAssets() {
   const bin = new THREE.CylinderGeometry(0.18, 0.15, 0.62, 7); bin.translate(1.18, 0.31, 0);
   const metalGeo = mergeGeometries([legL, legR, bin], false);
 
-  // Traffic light template (pole + signal box)
-  const tlPole = new THREE.CylinderGeometry(0.07, 0.10, 5.2, 6); tlPole.translate(0, 2.6, 0);
-  const tlHead = new THREE.BoxGeometry(0.36, 0.98, 0.32); tlHead.translate(0, 4.95, 0);
+  // 2. Traffic light template (pole + signal housing + 3 lenses)
+  const tlPole = new THREE.CylinderGeometry(0.07, 0.11, 5.4, 6); tlPole.translate(0, 2.7, 0);
+  const tlHead = new THREE.BoxGeometry(0.38, 1.06, 0.34); tlHead.translate(0, 5.05, 0);
   const tlBodyGeo = mergeGeometries([tlPole, tlHead], false);
-  const tlLensGeo = new THREE.SphereGeometry(0.11, 6, 6); tlLensGeo.translate(0, 5.18, 0.17);
+  const tlRedGeo = new THREE.SphereGeometry(0.10, 6, 6); tlRedGeo.translate(0, 5.34, 0.18);
+  const tlGreenGeo = new THREE.SphereGeometry(0.10, 6, 6); tlGreenGeo.translate(0, 4.76, 0.18);
+
+  // 3. Glass-and-steel Krasnodar bus/tram transit shelter (2 instanced draw calls: frame + glass)
+  const shRoof = new THREE.BoxGeometry(4.4, 0.16, 1.8); shRoof.translate(0, 2.62, 0);
+  const shPostL = new THREE.CylinderGeometry(0.06, 0.06, 2.62, 6); shPostL.translate(-2.05, 1.31, -0.75);
+  const shPostR = new THREE.CylinderGeometry(0.06, 0.06, 2.62, 6); shPostR.translate(2.05, 1.31, -0.75);
+  const shPostM = new THREE.CylinderGeometry(0.06, 0.06, 2.62, 6); shPostM.translate(0, 1.31, -0.75);
+  const shBench = new THREE.BoxGeometry(2.8, 0.10, 0.48); shBench.translate(0, 0.52, -0.38);
+  const shelterFrameGeo = mergeGeometries([shRoof, shPostL, shPostR, shPostM, shBench], false);
+
+  const shBack = new THREE.BoxGeometry(4.06, 2.15, 0.06); shBack.translate(0, 1.42, -0.75);
+  const shSide = new THREE.BoxGeometry(0.06, 2.15, 1.55); shSide.translate(-2.05, 1.42, 0);
+  const shelterGlassGeo = mergeGeometries([shBack, shSide], false);
+
+  // 4. Pedestrian crosswalk road sign (pole + square blue/yellow sign)
+  const signPoleGeo = new THREE.CylinderGeometry(0.045, 0.055, 3.2, 6);
+  signPoleGeo.translate(0, 1.6, 0);
+  const signPlateGeo = new THREE.BoxGeometry(0.72, 0.72, 0.05);
+  signPlateGeo.translate(0, 3.15, 0);
 
   const woodMat = new THREE.MeshStandardMaterial({ color: 0x704c2e, roughness: 0.78 });
-  const metalMat = new THREE.MeshStandardMaterial({ color: 0x252c36, roughness: 0.48, metalness: 0.62 });
-  const tlLensMat = new THREE.MeshBasicMaterial({ color: 0x22e874 });
+  const metalMat = new THREE.MeshStandardMaterial({ color: 0x252c36, roughness: 0.44, metalness: 0.66 });
+  const shelterGlassMat = new THREE.MeshStandardMaterial({
+    color: 0x92b8d4, roughness: 0.12, metalness: 0.18, transparent: true, opacity: 0.46, envMapIntensity: 0.8,
+  });
+  const tlRedMat = new THREE.MeshBasicMaterial({ color: 0xff2c1c });
+  const tlGreenMat = new THREE.MeshBasicMaterial({ color: 0x22e874 });
+  const crosswalkSignMat = new THREE.MeshStandardMaterial({
+    map: makeCrosswalkSignTex(), roughness: 0.36, metalness: 0.12,
+  });
 
   const haloMat = new THREE.PointsMaterial({
     map: makeGlowTexture('rgba(255, 224, 152, 0.72)', 'rgba(255, 168, 72, 0.18)'),
@@ -51,45 +105,58 @@ export function createStreetDetailAssets() {
     woodGeo,
     metalGeo,
     tlBodyGeo,
-    tlLensGeo,
+    tlRedGeo,
+    tlGreenGeo,
+    shelterFrameGeo,
+    shelterGlassGeo,
+    signPoleGeo,
+    signPlateGeo,
     woodMat,
     metalMat,
-    tlLensMat,
+    shelterGlassMat,
+    tlRedMat,
+    tlGreenMat,
+    crosswalkSignMat,
     haloMat,
-    sharedGeos: new Set([woodGeo, metalGeo, tlBodyGeo, tlLensGeo]),
+    sharedGeos: new Set([
+      woodGeo, metalGeo, tlBodyGeo, tlRedGeo, tlGreenGeo,
+      shelterFrameGeo, shelterGlassGeo, signPoleGeo, signPlateGeo,
+    ]),
     setTimeMode,
   };
 }
 
 /**
  * Add batched LOD0 street micro-details for a CityTile v3:
- * - Warm night/sunset lamp halos (1 Points draw call)
- * - Instanced traffic lights at OSM road junctions
+ * - Warm night/sunset lamp halos
+ * - Instanced traffic lights + Russian blue/yellow pedestrian crossing signs at junctions
+ * - Instanced glass-and-steel Krasnodar transit stops along avenues
  * - Instanced benches & trash bins along main avenues
- * - Blue Krasnodar street-name plaques using the shared DynamicSignAtlas
+ * - Blue Krasnodar street-name plaques using DynamicSignAtlas
  */
 export function buildTileStreetDetails({ lamps, junctions, names }, assets, signAtlas) {
   const group = new THREE.Group();
   const dummy = new THREE.Object3D();
 
-  // 1. Streetlight halos (1 Points call)
+  // 1. Streetlight halos + benches/bins + glass transit shelter
   if (lamps && lamps.length >= 3) {
     const n = lamps.length / 3;
     const pos = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) {
       pos[i * 3]     = lamps[i * 3];
-      pos[i * 3 + 1] = lamps[i * 3 + 1] + 6.85;
+      pos[i * 3 + 1] = lamps[i * 3 + 1] + 6.70;
       pos[i * 3 + 2] = lamps[i * 3 + 2];
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     group.add(new THREE.Points(g, assets.haloMat));
 
-    // 2. Benches + trash bins beside every 2nd streetlamp
     const benchCount = Math.min(18, Math.floor(n / 2));
     if (benchCount > 0) {
       const woodInst = new THREE.InstancedMesh(assets.woodGeo, assets.woodMat, benchCount);
       const metalInst = new THREE.InstancedMesh(assets.metalGeo, assets.metalMat, benchCount);
+      woodInst.castShadow = true;
+      metalInst.castShadow = true;
       for (let i = 0; i < benchCount; i++) {
         const idx = i * 2;
         dummy.position.set(lamps[idx * 3] + 1.2, lamps[idx * 3 + 1], lamps[idx * 3 + 2] + 0.8);
@@ -104,28 +171,70 @@ export function buildTileStreetDetails({ lamps, junctions, names }, assets, sign
       group.add(woodInst);
       group.add(metalInst);
     }
+
+    // 1-2 Krasnodar glass transit stops anchored near avenue streetlamps
+    const stopCount = n >= 8 ? 2 : n >= 4 ? 1 : 0;
+    if (stopCount > 0) {
+      const frameInst = new THREE.InstancedMesh(assets.shelterFrameGeo, assets.metalMat, stopCount);
+      const glassInst = new THREE.InstancedMesh(assets.shelterGlassGeo, assets.shelterGlassMat, stopCount);
+      frameInst.castShadow = true;
+      for (let i = 0; i < stopCount; i++) {
+        const idx = Math.min(n - 1, Math.floor((i + 0.4) * (n / stopCount)));
+        const nextIdx = Math.min(n - 1, idx + 1);
+        const dx = lamps[nextIdx * 3] - lamps[idx * 3];
+        const dz = lamps[nextIdx * 3 + 2] - lamps[idx * 3 + 2];
+        const yaw = Math.hypot(dx, dz) > 0.5 ? Math.atan2(dx, dz) : 0;
+        dummy.position.set(lamps[idx * 3] + 1.6, lamps[idx * 3 + 1], lamps[idx * 3 + 2] + 1.6);
+        dummy.rotation.set(0, yaw, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        frameInst.setMatrixAt(i, dummy.matrix);
+        glassInst.setMatrixAt(i, dummy.matrix);
+      }
+      frameInst.instanceMatrix.needsUpdate = true;
+      glassInst.instanceMatrix.needsUpdate = true;
+      group.add(frameInst);
+      group.add(glassInst);
+    }
   }
 
-  // 3. Traffic lights at OSM road junctions
+  // 2. Traffic lights + Russian blue/yellow pedestrian crossing signs at OSM junctions
   if (junctions && junctions.length >= 3) {
     const n = Math.min(8, junctions.length / 3);
     const bodyInst = new THREE.InstancedMesh(assets.tlBodyGeo, assets.metalMat, n);
-    const lensInst = new THREE.InstancedMesh(assets.tlLensGeo, assets.tlLensMat, n);
+    const redInst = new THREE.InstancedMesh(assets.tlRedGeo, assets.tlRedMat, n);
+    const greenInst = new THREE.InstancedMesh(assets.tlGreenGeo, assets.tlGreenMat, n);
+    const sPoleInst = new THREE.InstancedMesh(assets.signPoleGeo, assets.metalMat, n);
+    const sPlateInst = new THREE.InstancedMesh(assets.signPlateGeo, assets.crosswalkSignMat, n);
+    bodyInst.castShadow = true;
+    sPoleInst.castShadow = true;
+
     for (let i = 0; i < n; i++) {
-      dummy.position.set(junctions[i * 3] + 4.4, junctions[i * 3 + 1], junctions[i * 3 + 2] + 4.4);
+      const jx = junctions[i * 3], jy = junctions[i * 3 + 1], jz = junctions[i * 3 + 2];
+      dummy.position.set(jx + 4.4, jy, jz + 4.4);
       dummy.rotation.set(0, (i * Math.PI) * 0.5, 0);
       dummy.scale.set(1, 1, 1);
       dummy.updateMatrix();
       bodyInst.setMatrixAt(i, dummy.matrix);
-      lensInst.setMatrixAt(i, dummy.matrix);
+      redInst.setMatrixAt(i, dummy.matrix);
+      greenInst.setMatrixAt(i, dummy.matrix);
+
+      // Opposite corner pedestrian crosswalk sign
+      dummy.position.set(jx - 4.8, jy, jz - 4.4);
+      dummy.rotation.set(0, (i * Math.PI) * 0.5 + 0.4, 0);
+      dummy.updateMatrix();
+      sPoleInst.setMatrixAt(i, dummy.matrix);
+      sPlateInst.setMatrixAt(i, dummy.matrix);
     }
     bodyInst.instanceMatrix.needsUpdate = true;
-    lensInst.instanceMatrix.needsUpdate = true;
-    group.add(bodyInst);
-    group.add(lensInst);
+    redInst.instanceMatrix.needsUpdate = true;
+    greenInst.instanceMatrix.needsUpdate = true;
+    sPoleInst.instanceMatrix.needsUpdate = true;
+    sPlateInst.instanceMatrix.needsUpdate = true;
+    group.add(bodyInst, redInst, greenInst, sPoleInst, sPlateInst);
   }
 
-  // 4. Real Krasnodar blue street-name sign on the first junction or lamp
+  // 3. Real Krasnodar blue street-name sign on the first junction or lamp
   if (names && names.length && signAtlas) {
     const streetLabel = names[0].toUpperCase().slice(0, 24);
     let sx = 0, sy = 0, sz = 0, hasAnchor = false;
@@ -140,7 +249,6 @@ export function buildTileStreetDetails({ lamps, junctions, names }, assets, sign
       const pw = 2.4, ph = 0.62;
       const g = new THREE.PlaneGeometry(pw, ph);
       const uv = g.attributes.uv;
-      // flipY=false canvas
       uv.setXY(0, u0, v0);
       uv.setXY(1, u1, v0);
       uv.setXY(2, u0, v1);

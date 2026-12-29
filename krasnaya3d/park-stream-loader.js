@@ -22,19 +22,43 @@ const SIGN_MAP = {
 
 // Ground cell category colors for CTY3 elevation-displaced city terrain
 const CELL_RGB = {
-  1:  [68, 96, 56],   // LAWN
-  2:  [136, 130, 122],// PATH / sidewalk
-  3:  [50, 56, 66],   // ROAD asphalt
-  4:  [22, 58, 86],   // WATER
-  5:  [74, 70, 66],   // BUILDING footprint
-  6:  [178, 158, 124],// SAND
-  8:  [48, 74, 42],   // WOOD
-  9:  [68, 74, 84],   // PARKING
-  10: [76, 94, 66],   // OUTSIDE (urban soil / courtyards / verges outside park bounds)
-  13: [92, 88, 82],   // FENCE
-  40: [80, 84, 92],   // ASPHALT_PATH
-  41: [142, 138, 130],// CONCRETE_PATH
+  1:  [62, 92, 50],   // LAWN
+  2:  [132, 128, 120],// PATH / sidewalk
+  3:  [48, 54, 64],   // ROAD asphalt
+  4:  [20, 56, 84],   // WATER
+  5:  [66, 64, 60],   // BUILDING footprint
+  6:  [174, 154, 120],// SAND
+  8:  [44, 72, 38],   // WOOD
+  9:  [64, 70, 80],   // PARKING
+  10: [68, 86, 58],   // OUTSIDE (urban soil / courtyards / verges outside park bounds)
+  13: [88, 84, 78],   // FENCE
+  40: [76, 80, 88],   // ASPHALT_PATH
+  41: [138, 134, 126],// CONCRETE_PATH
 };
+
+let sharedGroundDetailBump = null;
+function getGroundDetailBump() {
+  if (sharedGroundDetailBump) return sharedGroundDetailBump;
+  const s = 256;
+  const c = document.createElement('canvas'); c.width = s; c.height = s;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = 'rgb(128,128,128)';
+  ctx.fillRect(0, 0, s, s);
+  let rng = 55109;
+  const rand = () => { rng = (rng * 1664525 + 1013904223) >>> 0; return rng / 4294967296; };
+  // Tactile grass/earth/gravel micro-grain so 512m CTY3 tiles look crisp up close
+  for (let i = 0; i < 4200; i++) {
+    const v = Math.round(70 + rand() * 130);
+    ctx.fillStyle = `rgb(${v},${v},${v})`;
+    ctx.fillRect(rand() * s, rand() * s, 1 + rand() * 3, 1 + rand() * 3);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(72, 72);
+  t.anisotropy = 4;
+  sharedGroundDetailBump = t;
+  return t;
+}
 
 // Exact Solnechny Island Park bounds minus parkCut (park coordinates from park.json + city/manifest.json)
 function isInsideParkBounds(px, pz) {
@@ -331,7 +355,7 @@ function buildCityTileGround(cells, appearance, pixels, tileX0, tileZ0, tileSize
   tex.anisotropy = 8;
   tex.needsUpdate = true;
 
-  const segs = 32;
+  const segs = 48;
   const geo = new THREE.PlaneGeometry(tileSize, tileSize, segs, segs);
   geo.rotateX(-Math.PI / 2);
 
@@ -346,7 +370,8 @@ function buildCityTileGround(cells, appearance, pixels, tileX0, tileZ0, tileSize
     const lz = pos.getZ(i);
     const px = cx + lx;
     const pz = cz + lz;
-    const y = elevation ? elevation.heightPark(px, pz) - 0.03 : -0.03;
+    // Sit slightly beneath CityTile v3 PBR roads/sidewalks/tram ballast so coarse terrain never pokes through asphalt!
+    const y = elevation ? elevation.heightPark(px, pz) - 0.22 : -0.22;
     pos.setXYZ(i, lx, y, lz);
     uv.setXY(i, (px - tileX0) / tileSize, (pz - tileZ0) / tileSize);
   }
@@ -356,8 +381,10 @@ function buildCityTileGround(cells, appearance, pixels, tileX0, tileZ0, tileSize
 
   const mat = new THREE.MeshStandardMaterial({
     map: tex,
-    roughness: 0.88,
-    metalness: 0.04,
+    bumpMap: getGroundDetailBump(),
+    bumpScale: 0.14,
+    roughness: 0.90,
+    metalness: 0.03,
     alphaTest: 0.5,
   });
   const mesh = new THREE.Mesh(geo, mat);

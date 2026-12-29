@@ -98,12 +98,13 @@ scene.add(hemiLight);
 const moon = new THREE.DirectionalLight(0xffd6a6, 0.85);
 moon.position.set(45, 72, 55);
 moon.castShadow = true;
-moon.shadow.mapSize.set(1024, 1024);
+moon.shadow.mapSize.set(2048, 2048);
 moon.shadow.camera.near = 10;
 moon.shadow.camera.far = 280;
-moon.shadow.camera.left = -95; moon.shadow.camera.right = 95;
-moon.shadow.camera.top = 95; moon.shadow.camera.bottom = -95;
-moon.shadow.bias = -0.0005;
+moon.shadow.camera.left = -85; moon.shadow.camera.right = 85;
+moon.shadow.camera.top = 85; moon.shadow.camera.bottom = -85;
+moon.shadow.bias = -0.0004;
+moon.shadow.normalBias = 0.04;
 scene.add(moon);
 scene.add(moon.target);
 
@@ -343,7 +344,13 @@ function isBlockedWorld(wx, wz) {
     return false;
   }
 
-  if (cityV3.isBlockedWorld(wx, wz)) return true;
+  if (cityV3.coversParkPoint(wx, wz - PARK_TO_WORLD_Z)) {
+    if (cityV3.isBlockedWorld(wx, wz, onFoot ? 0.55 : 0.95)) return true;
+    // Inside CityTile v3 coverage, rely on exact polygonal buildings + water only (no coarse CTY3 AABB/fence ghost walls!)
+    return parkStream.sampleCityCellWorld(wx, wz) === 4;
+  }
+
+  if (cityV3.isBlockedWorld(wx, wz, onFoot ? 0.55 : 0.95)) return true;
   return parkStream.isBlockedWorld(wx, wz);
 }
 
@@ -765,6 +772,7 @@ Promise.all([
 // Expose debug/testing hooks
 window.__teleportTo = idOrObj => (typeof idOrObj === 'string' ? teleportById(idOrObj) : teleportTo(idOrObj));
 window.__toggleMap = () => cityMap.toggle();
+window.__isBlockedWorld = (wx, wz) => isBlockedWorld(wx, wz);
 window.__cityState = () => ({
   onFoot,
   timeMode,
@@ -970,6 +978,10 @@ function animate() {
     const nx = walker.x + fx * move * walkSp * dt, nz = walker.z + fz * move * walkSp * dt;
     if (!isBlockedWorld(nx, nz)) {
       walker.x = nx; walker.z = nz;
+    } else if (!isBlockedWorld(nx, walker.z)) {
+      walker.x = nx;
+    } else if (!isBlockedWorld(walker.x, nz)) {
+      walker.z = nz;
     }
     speed = move * walkSp;
     activeX = walker.x; activeZ = walker.z; activeYaw = walker.yaw;
@@ -989,8 +1001,14 @@ function animate() {
     const nx = hero.position.x + fx * speed * dt, nz = hero.position.z + fz * speed * dt;
     if (!isBlockedWorld(nx, nz)) {
       hero.position.x = nx; hero.position.z = nz;
+    } else if (!isBlockedWorld(nx, hero.position.z)) {
+      hero.position.x = nx;
+      speed *= 0.86;
+    } else if (!isBlockedWorld(hero.position.x, nz)) {
+      hero.position.z = nz;
+      speed *= 0.86;
     } else {
-      speed *= -0.25;
+      speed *= -0.18;
     }
     const gyCar = groundYAt(hero.position.x, hero.position.z);
     hero.position.y += (gyCar - hero.position.y) * Math.min(1, dt * 14);

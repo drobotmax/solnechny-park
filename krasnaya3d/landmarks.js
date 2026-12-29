@@ -27,6 +27,135 @@ function makeLandmarkSignTex(title, sub, bgHex = '#1b3556', fgHex = '#fff6e0', b
   return tex;
 }
 
+/** Procedural multi-story classical stone/modernist window facade PBR material for Hero Landmarks */
+function makeLandmarkFacadeMat({
+  baseHex = '#ddd6c8',
+  trimHex = '#f2ece0',
+  cols = 6,
+  rows = 4,
+  arched = false,
+  ribbed = false,
+  repeatX = 2,
+  repeatY = 1,
+}) {
+  const w = 512, h = 512;
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const ctx = c.getContext('2d');
+  const em = document.createElement('canvas'); em.width = w; em.height = h;
+  const ectx = em.getContext('2d');
+  const b = document.createElement('canvas'); b.width = w; b.height = h;
+  const bctx = b.getContext('2d');
+
+  ctx.fillStyle = baseHex; ctx.fillRect(0, 0, w, h);
+  ectx.fillStyle = '#000000'; ectx.fillRect(0, 0, w, h);
+  bctx.fillStyle = 'rgb(160,160,160)'; bctx.fillRect(0, 0, w, h);
+
+  // Subtle ashlar stone block joints or Soviet modernist vertical stone flutes
+  if (ribbed) {
+    for (let x = 0; x < w; x += 16) {
+      ctx.fillStyle = 'rgba(20,18,16,0.16)'; ctx.fillRect(x, 0, 5, h);
+      ctx.fillStyle = 'rgba(255,252,246,0.18)'; ctx.fillRect(x + 5, 0, 4, h);
+      bctx.fillStyle = 'rgb(88,88,88)'; bctx.fillRect(x, 0, 5, h);
+      bctx.fillStyle = 'rgb(232,232,232)'; bctx.fillRect(x + 5, 0, 9, h);
+    }
+  } else {
+    for (let y = 0; y < h; y += 24) {
+      ctx.fillStyle = 'rgba(22,18,14,0.08)'; ctx.fillRect(0, y, w, 2);
+      bctx.fillStyle = 'rgb(122,122,122)'; bctx.fillRect(0, y, w, 2);
+    }
+    const cw = w / cols, rh = h / rows;
+    for (let r = 0; r < rows; r++) {
+      const y0 = r * rh;
+      // Floor cornice belt
+      ctx.fillStyle = trimHex; ctx.fillRect(0, y0, w, 7);
+      ctx.fillStyle = 'rgba(18,14,10,0.22)'; ctx.fillRect(0, y0 + 7, w, 5);
+      bctx.fillStyle = 'rgb(238,238,238)'; bctx.fillRect(0, y0, w, 7);
+
+      for (let col = 0; col < cols; col++) {
+        const x0 = col * cw;
+        const px = 14, py = 18;
+        const ww = cw - px * 2, wh = rh - py * 2;
+
+        // Stone surround + sill
+        ctx.fillStyle = trimHex; ctx.fillRect(x0 + px - 5, y0 + py - 6, ww + 10, wh + 12);
+        ctx.fillStyle = 'rgba(18,14,10,0.28)'; ctx.fillRect(x0 + px - 6, y0 + py + wh + 6, ww + 12, 4);
+        bctx.fillStyle = 'rgb(236,236,236)'; bctx.fillRect(x0 + px - 5, y0 + py - 6, ww + 10, wh + 12);
+
+        // Recessed glass pane (warm lit or sky-reflective dark)
+        const lit = ((r * 7 + col * 3) % 5) !== 0;
+        const drawPane = (target, fill) => {
+          target.fillStyle = fill;
+          if (arched) {
+            const rad = ww * 0.5;
+            target.beginPath();
+            target.arc(x0 + px + rad, y0 + py + rad, rad, Math.PI, 0);
+            target.lineTo(x0 + px + ww, y0 + py + wh);
+            target.lineTo(x0 + px, y0 + py + wh);
+            target.closePath();
+            target.fill();
+          } else {
+            target.fillRect(x0 + px, y0 + py, ww, wh);
+          }
+        };
+        if (lit) {
+          const g = ctx.createLinearGradient(0, y0 + py, 0, y0 + py + wh);
+          g.addColorStop(0, '#ffe8ba'); g.addColorStop(0.65, '#cfa05e'); g.addColorStop(1, '#5c3f20');
+          drawPane(ctx, g);
+          drawPane(ectx, '#d69c46');
+        } else {
+          drawPane(ctx, '#203246');
+        }
+        drawPane(bctx, 'rgb(30,30,30)');
+
+        // Crisp window mullions
+        ctx.fillStyle = trimHex; ectx.fillStyle = '#000000';
+        ctx.fillRect(x0 + cw * 0.5 - 2, y0 + py, 4, wh);
+        ectx.fillRect(x0 + cw * 0.5 - 2, y0 + py, 4, wh);
+        ctx.fillRect(x0 + px, y0 + py + wh * 0.42, ww, 3);
+        ectx.fillRect(x0 + px, y0 + py + wh * 0.42, ww, 3);
+      }
+    }
+  }
+
+  const mk = (canvas, srgb) => {
+    const t = new THREE.CanvasTexture(canvas);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(repeatX, repeatY);
+    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 8;
+    return t;
+  };
+  return new THREE.MeshStandardMaterial({
+    map: mk(c, true),
+    emissiveMap: mk(em, true),
+    emissive: new THREE.Color(0xffffff),
+    emissiveIntensity: 0.42,
+    bumpMap: mk(b, false),
+    bumpScale: 0.22,
+    roughness: 0.68,
+    metalness: 0.06,
+    envMapIntensity: 0.26,
+  });
+}
+
+function makeCinemaPosterTex(title, bg1, bg2) {
+  const c = document.createElement('canvas'); c.width = 160; c.height = 240;
+  const ctx = c.getContext('2d');
+  const g = ctx.createLinearGradient(0, 0, 0, 240);
+  g.addColorStop(0, bg1); g.addColorStop(1, bg2);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 160, 240);
+  ctx.strokeStyle = '#ffe8a8'; ctx.lineWidth = 6; ctx.strokeRect(8, 8, 144, 224);
+  ctx.fillStyle = '#fff8e8'; ctx.textAlign = 'center';
+  ctx.font = '800 22px -apple-system, sans-serif';
+  ctx.fillText(title, 80, 128, 126);
+  ctx.font = '600 14px -apple-system, sans-serif';
+  ctx.fillStyle = '#ffd57a';
+  ctx.fillText('КИНО · СЕГОДНЯ', 80, 198);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
 function makeClockFaceTex() {
   const s = 128;
   const c = document.createElement('canvas'); c.width = s; c.height = s;
@@ -432,99 +561,208 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
   }
 
   // =========================================================================
-  // 5. KUBAN STATE UNIVERSITY (KubSU on Stavropolskaya)
+  // 5. KUBAN STATE UNIVERSITY (KubSU on Stavropolskaya, 149 - Full Architectural Upgrade)
   // =========================================================================
   {
     const [wx, wy, wz] = toWorld(-1830.8, -1362.7);
     const ku = new THREE.Group();
-    ku.position.set(wx, wy - 0.5, wz);
+    ku.position.set(wx, wy - 0.4, wz);
     ku.rotation.y = 0.28;
     root.add(ku);
 
-    const body = new THREE.Mesh(new THREE.BoxGeometry(60, 17.0, 28), limestone);
-    body.position.y = 8.5; ku.add(body);
-    const lobby = new THREE.Mesh(new THREE.BoxGeometry(24, 12.0, 1.0), foyerGlassMat);
-    lobby.position.set(0, 6.5, 14.1); ku.add(lobby);
+    const kuFacadeMat = makeLandmarkFacadeMat({
+      baseHex: '#dbd4c6', trimHex: '#f2ece0', cols: 8, rows: 4, repeatX: 2.2, repeatY: 1,
+    });
+    glowMats.push(kuFacadeMat);
 
-    // Classical 8-column front portico facing Stavropolskaya (+Z)
-    for (let i = 0; i < 8; i++) {
-      const cx = -12 + (i / 7) * 24;
-      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.52, 15.0, 10), creamPlaster);
-      col.position.set(cx, 8.2, 16.2); ku.add(col);
+    // Granite plinth & ceremonial entrance steps (sunk -1.6m below datum so sloped Krasnodar terrain never shows gaps)
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(62, 3.4, 30), granite);
+    plinth.position.y = 0.1; plinth.castShadow = true; plinth.receiveShadow = true; ku.add(plinth);
+    for (let s = 0; s < 4; s++) {
+      const step = new THREE.Mesh(new THREE.BoxGeometry(27 + s * 1.4, 1.5, 3.6 + s * 1.1), granite);
+      step.position.set(0, -0.35 + (3 - s) * 0.36, 16.4 + s * 0.55);
+      step.receiveShadow = true; ku.add(step);
     }
-    const pediment = new THREE.Mesh(new THREE.BoxGeometry(28, 2.2, 4.5), creamPlaster);
-    pediment.position.set(0, 16.5, 15.0); ku.add(pediment);
 
-    const sign = makeSignMesh('КУБАНСКИЙ ГОСУДАРСТВЕННЫЙ УНИВЕРСИТЕТ', 'КубГУ · СТАВРОПОЛЬСКАЯ, 149', 24, 3.2, '#1c3a62', '#fff8e8', '#d8b464', signMats);
-    sign.position.set(0, 16.6, 17.35); ku.add(sign);
+    // Main textured 4-story university building + cornice + roof balustrade
+    const body = new THREE.Mesh(new THREE.BoxGeometry(60, 16.4, 28), kuFacadeMat);
+    body.position.y = 1.6 + 8.2; body.castShadow = true; body.receiveShadow = true; ku.add(body);
+    const roofCornice = new THREE.Mesh(new THREE.BoxGeometry(61.4, 0.85, 29.4), limestone);
+    roofCornice.position.y = 18.2; ku.add(roofCornice);
+    const roofParapet = new THREE.Mesh(new THREE.BoxGeometry(60.6, 0.9, 28.6), creamPlaster);
+    roofParapet.position.y = 19.0; ku.add(roofParapet);
 
-    // Campus fountain in front of KubSU
-    const fRim = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.6, 0.7, 20), granite);
-    fRim.position.set(0, 0.4, 24.0); ku.add(fRim);
-    const fW = new THREE.Mesh(new THREE.CylinderGeometry(3.8, 3.8, 0.1, 20), waterPoolMat);
-    fW.position.set(0, 0.72, 24.0); ku.add(fW);
-    addFountainJets(ku, 0, 0.85, 24.0, 32, 1.8);
+    // Illuminated panoramic lobby + dark steel vertical mullions
+    const lobby = new THREE.Mesh(new THREE.BoxGeometry(24, 12.2, 1.0), foyerGlassMat);
+    lobby.position.set(0, 7.6, 14.1); ku.add(lobby);
+    for (let m = -10; m <= 10; m += 2.5) {
+      const mul = new THREE.Mesh(new THREE.BoxGeometry(0.16, 12.4, 1.18), darkSteel);
+      mul.position.set(m, 7.6, 14.15); ku.add(mul);
+    }
+    for (const ty of [4.8, 8.6, 12.0]) {
+      const trans = new THREE.Mesh(new THREE.BoxGeometry(24.2, 0.18, 1.18), darkSteel);
+      trans.position.set(0, ty, 14.15); ku.add(trans);
+    }
+
+    // Classical 8-column portico with bases, shafts & sculpted capitals facing Stavropolskaya (+Z)
+    for (let i = 0; i < 8; i++) {
+      const cx = -12.6 + (i / 7) * 25.2;
+      const baseB = new THREE.Mesh(new THREE.BoxGeometry(1.35, 1.1, 1.35), granite);
+      baseB.position.set(cx, 2.0, 16.4); ku.add(baseB);
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.50, 13.8, 12), creamPlaster);
+      col.position.set(cx, 9.4, 16.4); col.castShadow = true; ku.add(col);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(1.28, 0.65, 1.28), limestone);
+      cap.position.set(cx, 16.45, 16.4); ku.add(cap);
+    }
+    const entablature = new THREE.Mesh(new THREE.BoxGeometry(29.2, 2.6, 5.2), creamPlaster);
+    entablature.position.set(0, 17.8, 15.2); entablature.castShadow = true; ku.add(entablature);
+
+    const sign = makeSignMesh('КУБАНСКИЙ ГОСУДАРСТВЕННЫЙ УНИВЕРСИТЕТ', 'КубГУ · СТАВРОПОЛЬСКАЯ, 149', 24.5, 3.1, '#1c3a62', '#fff8e8', '#d8b464', signMats);
+    sign.position.set(0, 17.8, 17.88); ku.add(sign);
+
+    // Paved campus plaza + granite fountain + decorative blue spruces (flush with sloped terrain)
+    const plaza = new THREE.Mesh(new THREE.CylinderGeometry(14.5, 15.2, 1.4, 32), granite);
+    plaza.position.set(0, -0.82, 24.5); plaza.receiveShadow = true; ku.add(plaza);
+    const fRim = new THREE.Mesh(new THREE.CylinderGeometry(4.6, 5.1, 1.5, 24), granite);
+    fRim.position.set(0, 0.12, 24.5); fRim.castShadow = true; ku.add(fRim);
+    const fW = new THREE.Mesh(new THREE.CylinderGeometry(4.1, 4.1, 0.12, 24), waterPoolMat);
+    fW.position.set(0, 0.84, 24.5); ku.add(fW);
+    addFountainJets(ku, 0, 0.96, 24.5, 42, 2.1);
+
+    const spruceMat = new THREE.MeshStandardMaterial({ color: 0x264c42, roughness: 0.88 });
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x423124, roughness: 0.92 });
+    for (const [sx, sz] of [[-18, 20], [-14, 24], [14, 24], [18, 20]]) {
+      const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.24, 3.0, 6), trunkMat);
+      tr.position.set(sx, 0.3, sz); ku.add(tr);
+      for (let tier = 0; tier < 4; tier++) {
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(2.0 - tier * 0.38, 2.1 - tier * 0.2, 7), spruceMat);
+        cone.position.set(sx, 2.0 + tier * 1.15, sz); cone.rotation.y = tier * 0.5; cone.castShadow = true; ku.add(cone);
+      }
+    }
   }
 
   // =========================================================================
-  // 6. BULGARIA CINEMA (Stavropolskaya Soviet Modernism)
+  // 6. BULGARIA CINEMA (Stavropolskaya Soviet Modernism - Full Architectural Upgrade)
   // =========================================================================
   {
     const [wx, wy, wz] = toWorld(-1327.4, -1200.1);
     const bg = new THREE.Group();
-    bg.position.set(wx, wy - 0.5, wz);
+    bg.position.set(wx, wy - 0.4, wz);
     bg.rotation.y = -0.24;
     root.add(bg);
 
-    const hall = new THREE.Mesh(new THREE.BoxGeometry(34, 13.0, 44), limestone);
-    hall.position.y = 6.5; bg.add(hall);
-    const glassFront = new THREE.Mesh(new THREE.BoxGeometry(30, 8.5, 1.2), foyerGlassMat);
-    glassFront.position.set(0, 4.8, 22.1); bg.add(glassFront);
-    const canopy = new THREE.Mesh(new THREE.BoxGeometry(36, 1.4, 8.5), creamPlaster);
-    canopy.position.set(0, 10.6, 24.2); bg.add(canopy);
-    const sign = makeSignMesh('БОЛГАРИЯ', 'КИНОТЕАТР · СТАВРОПОЛЬСКАЯ', 18, 3.2, '#1d2d44', '#ffe8a8', '#e8a848', signMats);
-    sign.position.set(0, 12.6, 26.8); bg.add(sign);
+    const bgRibMat = makeLandmarkFacadeMat({
+      baseHex: '#dbd2c2', trimHex: '#f0e8d8', ribbed: true, repeatX: 5, repeatY: 1,
+    });
+
+    // Stepped granite forecourt & wide entrance staircase
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(38, 1.4, 52), granite);
+    plinth.position.set(0, 0.7, 2.0); plinth.receiveShadow = true; bg.add(plinth);
+
+    // Ribbed Soviet-modernist cinema auditorium hall
+    const hall = new THREE.Mesh(new THREE.BoxGeometry(34, 13.0, 44), bgRibMat);
+    hall.position.y = 7.4; hall.castShadow = true; hall.receiveShadow = true; bg.add(hall);
+    const roofBand = new THREE.Mesh(new THREE.BoxGeometry(35.2, 1.0, 45.2), darkSteel);
+    roofBand.position.y = 14.1; bg.add(roofBand);
+
+    // Panoramic two-story glowing glass foyer + dark aluminum vertical mullions
+    const glassFront = new THREE.Mesh(new THREE.BoxGeometry(30.6, 8.8, 1.2), foyerGlassMat);
+    glassFront.position.set(0, 5.6, 22.1); bg.add(glassFront);
+    for (let x = -14; x <= 14; x += 2.8) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.16, 9.0, 1.35), darkSteel);
+      m.position.set(x, 5.6, 22.15); bg.add(m);
+    }
+    const midBar = new THREE.Mesh(new THREE.BoxGeometry(30.8, 0.22, 1.38), darkSteel);
+    midBar.position.set(0, 5.6, 22.15); bg.add(midBar);
+
+    // Dramatic cantilevered modernist canopy + slim support columns
+    const canopy = new THREE.Mesh(new THREE.BoxGeometry(36.8, 1.35, 9.2), creamPlaster);
+    canopy.position.set(0, 10.6, 24.4); canopy.castShadow = true; bg.add(canopy);
+    for (const sx of [-15.5, -5.2, 5.2, 15.5]) {
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 9.4, 8), darkSteel);
+      col.position.set(sx, 5.4, 27.8); col.castShadow = true; bg.add(col);
+    }
+
+    // Illuminated Cinema Poster Lightboxes under the canopy!
+    const posters = [
+      { title: 'ПРЕМЬЕРА', c1: '#8e1c28', c2: '#221018', x: -11.5 },
+      { title: 'КРАСНОДАР', c1: '#1a4c78', c2: '#0f2036', x: 0 },
+      { title: 'ФЕСТИВАЛЬ', c1: '#7e4e18', c2: '#24180c', x: 11.5 },
+    ];
+    for (const p of posters) {
+      const pTex = makeCinemaPosterTex(p.title, p.c1, p.c2);
+      const pMat = new THREE.MeshStandardMaterial({
+        map: pTex, emissiveMap: pTex, emissive: new THREE.Color(0xffffff), emissiveIntensity: 0.62, roughness: 0.22,
+      });
+      signMats.push(pMat);
+      const box = new THREE.Mesh(new THREE.BoxGeometry(2.4, 3.4, 0.25), darkSteel);
+      box.position.set(p.x, 3.6, 23.2); bg.add(box);
+      const face = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 3.1), pMat);
+      face.position.set(p.x, 3.6, 23.36); bg.add(face);
+    }
+
+    const sign = makeSignMesh('БОЛГАРИЯ', 'КИНОТЕАТР · СТАВРОПОЛЬСКАЯ', 19, 3.2, '#1d2d44', '#ffe8a8', '#e8a848', signMats);
+    sign.position.set(0, 12.6, 29.1); bg.add(sign);
   }
 
   // =========================================================================
-  // 7. KRASNODAR-1 RAILWAY STATION (Stalinist Terminal + 32m Clock Spire)
+  // 7. KRASNODAR-1 RAILWAY STATION (Stalinist Terminal + 32m Clock Spire - Upgraded)
   // =========================================================================
   {
     const [wx, wy, wz] = toWorld(-5168.8, -1247.8);
     const k1 = new THREE.Group();
-    k1.position.set(wx, wy - 0.5, wz);
+    k1.position.set(wx, wy - 0.4, wz);
     k1.rotation.y = 0.52;
     root.add(k1);
 
-    const mainWing = new THREE.Mesh(new THREE.BoxGeometry(108, 14.5, 24), creamPlaster);
-    mainWing.position.y = 7.25; k1.add(mainWing);
-    const centerBlock = new THREE.Mesh(new THREE.BoxGeometry(32, 18.5, 28), creamPlaster);
-    centerBlock.position.y = 9.25; k1.add(centerBlock);
+    const k1WingMat = makeLandmarkFacadeMat({
+      baseHex: '#e4d6ba', trimHex: '#f5efe2', cols: 10, rows: 3, arched: true, repeatX: 3.5, repeatY: 1,
+    });
+    const k1CenterMat = makeLandmarkFacadeMat({
+      baseHex: '#e4d6ba', trimHex: '#f5efe2', cols: 4, rows: 4, arched: true, repeatX: 1.4, repeatY: 1,
+    });
+    glowMats.push(k1WingMat, k1CenterMat);
 
-    // Illuminated triple entrance arches facing Station Square (-Z)
-    for (const ax of [-7.5, 0, 7.5]) {
-      const arch = new THREE.Mesh(new THREE.BoxGeometry(5.2, 9.5, 1.0), foyerGlassMat);
-      arch.position.set(ax, 4.9, -14.1); k1.add(arch);
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(110, 1.5, 29), granite);
+    plinth.position.y = 0.75; plinth.receiveShadow = true; k1.add(plinth);
+    const mainWing = new THREE.Mesh(new THREE.BoxGeometry(108, 14.2, 24), k1WingMat);
+    mainWing.position.y = 1.4 + 7.1; mainWing.castShadow = true; mainWing.receiveShadow = true; k1.add(mainWing);
+    const wingCornice = new THREE.Mesh(new THREE.BoxGeometry(109.6, 0.9, 25.4), limestone);
+    wingCornice.position.y = 15.8; k1.add(wingCornice);
+
+    const centerBlock = new THREE.Mesh(new THREE.BoxGeometry(32, 18.2, 28), k1CenterMat);
+    centerBlock.position.y = 1.4 + 9.1; centerBlock.castShadow = true; centerBlock.receiveShadow = true; k1.add(centerBlock);
+
+    // Illuminated triple Stalinist entrance arches + limestone pilasters facing Station Square (-Z)
+    for (const ax of [-11.5, -3.8, 3.8, 11.5]) {
+      const pil = new THREE.Mesh(new THREE.BoxGeometry(1.2, 17.5, 1.2), limestone);
+      pil.position.set(ax, 10.2, -14.2); k1.add(pil);
+    }
+    for (const ax of [-7.6, 0, 7.6]) {
+      const arch = new THREE.Mesh(new THREE.BoxGeometry(5.2, 10.0, 1.0), foyerGlassMat);
+      arch.position.set(ax, 6.2, -14.1); k1.add(arch);
     }
 
-    // Central clock tower + golden spire (32m tall!)
-    const tower = new THREE.Mesh(new THREE.BoxGeometry(10.5, 10.0, 10.5), creamPlaster);
-    tower.position.y = 18.5 + 5.0; k1.add(tower);
+    // Central clock tower + golden spire (33m tall!)
+    const tower = new THREE.Mesh(new THREE.BoxGeometry(10.8, 10.2, 10.8), creamPlaster);
+    tower.position.y = 19.6 + 5.1; tower.castShadow = true; k1.add(tower);
+    const towerCap = new THREE.Mesh(new THREE.BoxGeometry(11.8, 0.8, 11.8), limestone);
+    towerCap.position.y = 29.8; k1.add(towerCap);
     const spire = new THREE.Mesh(new THREE.ConeGeometry(2.6, 9.5, 8), goldMat);
-    spire.position.y = 28.5 + 4.75; k1.add(spire);
+    spire.position.y = 30.2 + 4.75; k1.add(spire);
 
     const clockTex = makeClockFaceTex();
     const clockMat = new THREE.MeshStandardMaterial({
       map: clockTex, emissiveMap: clockTex, emissive: new THREE.Color(0xfff2cc), emissiveIntensity: 0.65, roughness: 0.25,
     });
     signMats.push(clockMat);
-    const clockFace = new THREE.Mesh(new THREE.CircleGeometry(2.8, 24), clockMat);
-    clockFace.position.set(0, 23.8, -5.35);
+    const clockFace = new THREE.Mesh(new THREE.CircleGeometry(2.9, 24), clockMat);
+    clockFace.position.set(0, 24.8, -5.52);
     clockFace.rotation.y = Math.PI;
     k1.add(clockFace);
 
-    const sign = makeSignMesh('КРАСНОДАР-1', 'ЖЕЛЕЗНОДОРОЖНЫЙ ВОКЗАЛ', 22, 3.6, '#1f3452', '#fff8e2', '#e2bc62', signMats);
-    sign.position.set(0, 16.5, -14.2);
+    const sign = makeSignMesh('КРАСНОДАР-1', 'ЖЕЛЕЗНОДОРОЖНЫЙ ВОКЗАЛ', 22.5, 3.6, '#1f3452', '#fff8e2', '#e2bc62', signMats);
+    sign.position.set(0, 17.6, -14.4);
     sign.rotation.y = Math.PI;
     k1.add(sign);
   }

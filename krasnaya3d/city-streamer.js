@@ -15,45 +15,133 @@ function makeGeoFromArrays(pos, norm, uv) {
   return g;
 }
 
+/** Branching 3D tree template (tapered trunk + 6 angled limbs + 16 painted leaf frond clusters in 2 draw calls!) */
 function buildTreeTemplateGeos() {
-  const trunk = new THREE.CylinderGeometry(0.11, 0.22, 3.6, 6);
-  trunk.translate(0, 1.8, 0);
+  const barkGeos = [];
+  const trunk = new THREE.CylinderGeometry(0.13, 0.25, 4.2, 7);
+  trunk.translate(0, 2.1, 0);
+  barkGeos.push(trunk);
 
-  // 4 crossed foliage cards forming a lush volumetric crown (only 8 triangles per tree!)
-  const fronds = [];
-  for (let i = 0; i < 4; i++) {
-    const p = new THREE.PlaneGeometry(4.4, 4.4);
-    p.rotateY((i / 4) * Math.PI);
-    p.rotateX((i % 2 === 0 ? 0.14 : -0.14));
-    p.translate(0, 4.6 + (i % 2) * 0.25, 0);
-    fronds.push(p);
+  const frondPos = [], frondNorm = [], frondUv = [];
+  const pushFrond = (cx, cy, cz, sz, ry, rx) => {
+    const hs = sz * 0.5;
+    const cyA = Math.cos(ry), syA = Math.sin(ry), cxA = Math.cos(rx), sxA = Math.sin(rx);
+    const pts = [[-hs, -hs], [hs, -hs], [hs, hs], [-hs, hs]].map(([lx, ly]) => {
+      const y1 = ly * cxA, z1 = ly * sxA;
+      return [cx + lx * cyA + z1 * syA, cy + y1, cz - lx * syA + z1 * cyA];
+    });
+    frondPos.push(...pts[0], ...pts[1], ...pts[2], ...pts[0], ...pts[2], ...pts[3]);
+    for (let k = 0; k < 6; k++) frondNorm.push(0, 1, 0);
+    frondUv.push(0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1);
+  };
+
+  for (let b = 0; b < 6; b++) {
+    const ang = (b / 6) * Math.PI * 2 + 0.35;
+    const blen = 2.15 + (b % 2) * 0.45;
+    const tilt = 0.58 + (b % 3) * 0.08;
+    const br = new THREE.CylinderGeometry(0.045, 0.10, blen, 5);
+    br.translate(0, blen * 0.5, 0);
+    br.rotateZ(tilt);
+    br.rotateY(ang);
+    const by = 2.75 + (b % 3) * 0.42;
+    br.translate(0, by, 0);
+    barkGeos.push(br);
+
+    const tipR = Math.sin(tilt) * blen;
+    const tipY = by + Math.cos(tilt) * blen;
+    const fx = Math.cos(-ang) * tipR, fz = Math.sin(-ang) * tipR;
+    pushFrond(fx, tipY, fz, 2.9, ang, 0.24);
+    pushFrond(fx, tipY, fz, 2.9, ang + Math.PI * 0.5, -0.22);
   }
-  const crown = mergeGeometries(fronds, false);
-  return { trunk, crown };
+  for (let k = 0; k < 2; k++) {
+    const a = (k / 2) * Math.PI + 0.4;
+    pushFrond(0, 5.15 + k * 0.38, 0, 3.5, a, 0.16);
+    pushFrond(0, 5.15 + k * 0.38, 0, 3.5, a + Math.PI * 0.5, -0.16);
+  }
+
+  const trunkGeo = mergeGeometries(barkGeos, false);
+  const crownGeo = new THREE.BufferGeometry();
+  crownGeo.setAttribute('position', new THREE.Float32BufferAttribute(frondPos, 3));
+  crownGeo.setAttribute('normal', new THREE.Float32BufferAttribute(frondNorm, 3));
+  crownGeo.setAttribute('uv', new THREE.Float32BufferAttribute(frondUv, 2));
+  crownGeo.computeBoundingSphere();
+
+  return { trunk: trunkGeo, crown: crownGeo };
 }
 
 function buildLampTemplateGeos() {
-  const pole = new THREE.CylinderGeometry(0.06, 0.10, 6.8, 6);
-  pole.translate(0, 3.4, 0);
-  const bulb = new THREE.SphereGeometry(0.22, 7, 6);
-  bulb.translate(0, 6.85, 0);
-  return { pole, bulb };
+  const pole = new THREE.CylinderGeometry(0.06, 0.11, 7.0, 6);
+  pole.translate(0, 3.5, 0);
+  const arm = new THREE.BoxGeometry(0.09, 0.09, 1.35);
+  arm.translate(0, 6.82, 0.62);
+  const housing = new THREE.BoxGeometry(0.28, 0.12, 0.52);
+  housing.translate(0, 6.76, 1.24);
+  const poleFull = mergeGeometries([pole, arm, housing], false);
+  const bulb = new THREE.SphereGeometry(0.18, 7, 6);
+  bulb.translate(0, 6.66, 1.24);
+  return { pole: poleFull, bulb };
+}
+
+/** Exact 2D point-in-polygon + edge clearance check against packed Float32Array colliders */
+function pointHitsPackedColliders(buf, lx, lz, pad) {
+  const padSq = pad * pad;
+  let i = 0;
+  const n = buf.length;
+  while (i + 5 <= n) {
+    const minX = buf[i];
+    const maxX = buf[i + 1];
+    const minZ = buf[i + 2];
+    const maxZ = buf[i + 3];
+    const count = buf[i + 4] | 0;
+    const ptsStart = i + 5;
+    i = ptsStart + count * 2;
+    if (count < 3) continue;
+    if (lx < minX || lx > maxX || lz < minZ || lz > maxZ) continue;
+
+    let inside = false;
+    let prevX = buf[ptsStart + (count - 1) * 2];
+    let prevZ = buf[ptsStart + (count - 1) * 2 + 1];
+    for (let k = 0; k < count; k++) {
+      const curX = buf[ptsStart + k * 2];
+      const curZ = buf[ptsStart + k * 2 + 1];
+
+      // 1. Point-to-segment distance check (gives exact `pad` buffer around angled walls)
+      const dx = curX - prevX, dz = curZ - prevZ;
+      const lenSq = dx * dx + dz * dz;
+      let t = lenSq > 1e-6 ? ((lx - prevX) * dx + (lz - prevZ) * dz) / lenSq : 0;
+      if (t < 0) t = 0; else if (t > 1) t = 1;
+      const px = prevX + t * dx - lx;
+      const pz = prevZ + t * dz - lz;
+      if (px * px + pz * pz < padSq) return true;
+
+      // 2. Ray-casting even-odd point-in-polygon test
+      if (((curZ > lz) !== (prevZ > lz)) &&
+          (lx < ((prevX - curX) * (lz - curZ)) / ((prevZ - curZ) || 1e-9) + curX)) {
+        inside = !inside;
+      }
+      prevX = curX;
+      prevZ = curZ;
+    }
+    if (inside) return true;
+  }
+  return false;
 }
 
 const ZERO_MAT = new THREE.Matrix4().makeScale(0, 0, 0);
 
 /**
  * 3-Level LOD CityTile v3 Streamer backed by a pool of Web Workers:
- * - LOD0 (0..380m): Full 8-style Krasnodar PBR facades, balconies, cornices, 3D pitched roofs, roads, sidewalks, instanced trees & lamps
- * - LOD1 (380..720m): Batched PBR buildings + roads (micro-details hidden automatically)
- * - LOD2 (0..2500m): Global 1-draw-call InstancedMesh skyline across all 54 km^2 (2,447 blocks), auto-masked where LOD0/1 tiles are loaded
+ * - LOD0 (0..320m): Full 8-style Krasnodar PBR facades (bump + roughness), plinths, parapets, 3D balconies,
+ *   entrance canopies, AC units, raised curbs, dashed lanes, crosswalks, branching 3D trees, storefronts & street furniture
+ * - LOD1 (320..520m): Batched PBR buildings + roads
+ * - LOD2 (0..2500m): Global 1-draw-call InstancedMesh skyline across all 54 km^2
  */
 export class CityStreamerV3 {
   constructor(parent, wallPBR, asphPBR, pavePBR, {
     offsetX = 0,
     offsetZ = PARK_TO_WORLD_Z,
     loadRadius = 520,
-    lod0Radius = 310,
+    lod0Radius = 330,
     workerCount = 2,
   } = {}) {
     this.parent = parent;
@@ -80,22 +168,20 @@ export class CityStreamerV3 {
     this.manifest = null;
     this.tileSize = 256;
     this.entries = [];
-    this.coveredSet = new Set(); // "ix,iz" of 256x256m tiles present in v3 manifest
-    this.resident = new Map();   // id -> { entry, group, detailGroup, boxes, storefronts, names }
+    this.coveredSet = new Set();
+    this.resident = new Map();
     this.pending = new Set();
     this.failed = new Set();
     this.ready = false;
 
-    // Global LOD2 skyline InstancedMesh
     this.lod2Mesh = null;
-    this.lod2Transforms = [];    // original Matrix4 per instance
-    this.lod2ByTile = new Map(); // "ix,iz" -> [instanceIdx, ...]
+    this.lod2Transforms = [];
+    this.lod2ByTile = new Map();
 
-    // Worker pool
     this.workers = [];
     this.workerNext = 0;
     this.workerCount = workerCount;
-    this.inflight = new Map(); // id -> entry
+    this.inflight = new Map();
     this.onTileChange = null;
   }
 
@@ -137,7 +223,6 @@ export class CityStreamerV3 {
       });
     }
 
-    // Boot Web Worker pool with shared elevation grid
     const elevPayload = elevation ? {
       cm: elevation.cm,
       cols: elevation.cols,
@@ -155,7 +240,6 @@ export class CityStreamerV3 {
       this.workers.push(w);
     }
 
-    // Load global LOD2 skyline in background (33 KB -> 2,447 blocks in 1 draw call!)
     if (manifest.lod2?.src) {
       this._loadLod2Skyline(`../park/city-v3/${manifest.lod2.src}`).catch(() => {});
     }
@@ -180,12 +264,12 @@ export class CityStreamerV3 {
     const dummy = new THREE.Object3D();
     const col = new THREE.Color();
     const styleTint = {
-      m: 0xd0d6de, // modern
-      p: 0xa6aeb8, // panel
-      k: 0xb69c8a, // khrushchev
-      s: 0xc8b99e, // stalinist
-      h: 0xb47e6a, // historic
-      l: 0x627890, // mall
+      m: 0xd0d6de,
+      p: 0xa6aeb8,
+      k: 0xb69c8a,
+      s: 0xc8b99e,
+      h: 0xb47e6a,
+      l: 0x627890,
     };
 
     for (let i = 0; i < blocks.length; i++) {
@@ -249,47 +333,56 @@ export class CityStreamerV3 {
     group.add(detailGroup);
 
     const geom = msg.geom || {};
-    const addMesh = (key, mat, target, receiveShadow = false) => {
+    const addMesh = (key, mat, target, castShadow = false, receiveShadow = false) => {
       const b = geom[key];
       if (!b || !b.pos.length) return;
       const g = makeGeoFromArrays(b.pos, b.norm, b.uv);
       const m = new THREE.Mesh(g, mat);
-      m.castShadow = false;
+      m.castShadow = castShadow;
       m.receiveShadow = receiveShadow;
       target.add(m);
     };
 
+    // Grounded buildings cast and receive crisp PCF shadows!
     for (const style of ARCH_STYLES) {
-      addMesh(`w_${style}`, this.mats.walls[style], group, false);
+      addMesh(`w_${style}`, this.mats.walls[style], group, true, true);
     }
-    addMesh('roofFlat', this.mats.roofFlat, group, false);
-    addMesh('roofPitched', this.mats.roofPitched, group, false);
-    addMesh('roadMajor', this.mats.roadMajor, group, true);
-    addMesh('roadMinor', this.mats.roadMinor, group, true);
-    addMesh('walk', this.mats.walk, group, true);
-    addMesh('grass', this.mats.grass, group, false);
-    addMesh('parking', this.mats.parking, group, false);
-    addMesh('water', this.mats.water, group, false);
+    addMesh('roofFlat', this.mats.roofFlat, group, true, true);
+    addMesh('roofPitched', this.mats.roofPitched, group, true, true);
+    addMesh('roadMajor', this.mats.roadMajor, group, false, true);
+    addMesh('roadMinor', this.mats.roadMinor, group, false, true);
+    addMesh('walk', this.mats.walk, group, false, true);
+    addMesh('grass', this.mats.grass, group, false, true);
+    addMesh('parking', this.mats.parking, group, false, true);
+    addMesh('water', this.mats.water, group, false, false);
 
-    // LOD0 detail sub-meshes (hidden automatically beyond lod0Radius)
-    addMesh('trim', this.mats.trim, detailGroup, false);
-    addMesh('curb', this.mats.curb, detailGroup, false);
-    addMesh('marking', this.mats.marking, detailGroup, false);
+    // LOD0 architectural micro-geometry & street markings
+    addMesh('plinth', this.mats.plinth, detailGroup, true, true);
+    addMesh('trim', this.mats.trim, detailGroup, true, true);
+    addMesh('detailDark', this.mats.detailDark, detailGroup, true, true);
+    addMesh('detailLight', this.mats.detailLight, detailGroup, true, true);
+    addMesh('curb', this.mats.curb, detailGroup, false, true);
+    addMesh('marking', this.mats.marking, detailGroup, false, true);
+    addMesh('crosswalk', this.mats.crosswalk, detailGroup, false, true);
 
-    // Instanced 3D trees in LOD0 detailGroup
+    // Branching 3D trees with real castShadow in LOD0 detailGroup
     if (msg.trees && msg.trees.length >= 4) {
       const n = msg.trees.length / 4;
       const trunkInst = new THREE.InstancedMesh(this.treeGeo.trunk, this.mats.treeTrunk, n);
       const leafInst = new THREE.InstancedMesh(this.treeGeo.crown, this.mats.treeLeaf, n);
+      trunkInst.castShadow = true;
+      trunkInst.receiveShadow = true;
+      leafInst.castShadow = true;
+      leafInst.receiveShadow = true;
       const dummy = new THREE.Object3D();
       for (let i = 0; i < n; i++) {
         const tx = msg.trees[i * 4];
         const ty = msg.trees[i * 4 + 1];
         const tz = msg.trees[i * 4 + 2];
-        const sc = msg.trees[i * 4 + 3] || 1.0;
+        const sc = (msg.trees[i * 4 + 3] || 1.0) * 1.08;
         dummy.position.set(tx, ty - 0.1, tz);
         dummy.rotation.set(0, (i * 2.399) % (Math.PI * 2), 0);
-        dummy.scale.set(sc, sc * (0.9 + (i % 3) * 0.08), sc);
+        dummy.scale.set(sc, sc * (0.90 + (i % 3) * 0.08), sc);
         dummy.updateMatrix();
         trunkInst.setMatrixAt(i, dummy.matrix);
         leafInst.setMatrixAt(i, dummy.matrix);
@@ -300,15 +393,16 @@ export class CityStreamerV3 {
       detailGroup.add(leafInst);
     }
 
-    // Instanced streetlamps in LOD0 detailGroup
+    // Instanced streetlamps with cantilevered arms in LOD0 detailGroup
     if (msg.lamps && msg.lamps.length >= 3) {
       const n = msg.lamps.length / 3;
       const poleInst = new THREE.InstancedMesh(this.lampGeo.pole, this.mats.lampPole, n);
       const bulbInst = new THREE.InstancedMesh(this.lampGeo.bulb, this.mats.lampBulb, n);
+      poleInst.castShadow = true;
       const dummy = new THREE.Object3D();
       for (let i = 0; i < n; i++) {
         dummy.position.set(msg.lamps[i * 3], msg.lamps[i * 3 + 1] - 0.1, msg.lamps[i * 3 + 2]);
-        dummy.rotation.set(0, 0, 0);
+        dummy.rotation.set(0, (i * 1.57) % (Math.PI * 2), 0);
         dummy.scale.set(1, 1, 1);
         dummy.updateMatrix();
         poleInst.setMatrixAt(i, dummy.matrix);
@@ -320,13 +414,13 @@ export class CityStreamerV3 {
       detailGroup.add(bulbInst);
     }
 
-    // Batched real storefronts, backlit signs, awnings & outdoor cafe patios (4 draw calls per tile)
+    // Batched real storefronts, backlit signs, awnings & outdoor cafe patios
     const sfGroup = buildTileStorefronts(msg.storefronts, this.signAtlas, this.sfMats);
     if (sfGroup) detailGroup.add(sfGroup);
 
-    // Street micro-details: night lamp halos, traffic lights, benches, trash bins, blue street-name plaques
+    // Street micro-details: halos, traffic lights, glass transit stops, road signs, benches, trash bins, street plaques
     const stGroup = buildTileStreetDetails(
-      { lamps: msg.lamps, junctions: msg.junctions, names: msg.names },
+      { lamps: msg.lamps, junctions: msg.junctions, names: msg.names, driveRoads: msg.driveRoads },
       this.streetAssets,
       this.signAtlas
     );
@@ -341,7 +435,7 @@ export class CityStreamerV3 {
       entry,
       group,
       detailGroup,
-      boxes: msg.boxes || new Float32Array(0),
+      colliders: msg.colliders || new Float32Array(0),
       storefronts: sfList,
       driveRoads: msg.driveRoads || [],
       walkPaths: msg.walkPaths || [],
@@ -351,24 +445,20 @@ export class CityStreamerV3 {
     if (this.onTileChange) this.onTileChange('add', rec);
   }
 
-  /** Fast AABB building collision check against resident CityTile v3 tiles */
-  isBlockedWorld(wx, wz) {
+  /** Exact polygonal building collision check against resident CityTile v3 tiles (zero false walls on diagonal streets!) */
+  isBlockedWorld(wx, wz, pad = 0.95) {
     const px = wx - this.offsetX;
     const pz = wz - this.offsetZ;
     const ix = Math.floor(px / this.tileSize);
     const iz = Math.floor(pz / this.tileSize);
-    // Check own tile + immediate neighbor if near edge
     for (let dz = -1; dz <= 1; dz++) {
       for (let dx = -1; dx <= 1; dx++) {
         const rec = this.resident.get(`v3_${ix + dx}_${iz + dz}`);
-        if (!rec || !rec.boxes.length) continue;
+        if (!rec || !rec.colliders.length) continue;
         const lx = wx - rec.entry.lx;
         const lz = wz - rec.entry.lz;
         if (Math.abs(lx) > this.tileSize * 0.65 || Math.abs(lz) > this.tileSize * 0.65) continue;
-        const b = rec.boxes;
-        for (let i = 0; i < b.length; i += 4) {
-          if (lx > b[i] && lx < b[i + 1] && lz > b[i + 2] && lz < b[i + 3]) return true;
-        }
+        if (pointHitsPackedColliders(rec.colliders, lx, lz, pad)) return true;
       }
     }
     return false;
@@ -396,7 +486,6 @@ export class CityStreamerV3 {
   update(playerX, playerZ) {
     if (!this.ready) return;
 
-    // 1. Evict far tiles & update LOD0/LOD1 visibility
     const evictR = this.loadRadius + 180;
     for (const [id, rec] of this.resident.entries()) {
       const d = Math.hypot(rec.entry.lx - playerX, rec.entry.lz - playerZ);
@@ -416,7 +505,6 @@ export class CityStreamerV3 {
       }
     }
 
-    // 2. Dispatch closest missing tiles to Web Workers
     const maxPending = this.workerCount * 4;
     if (this.pending.size >= maxPending) return;
 
