@@ -851,10 +851,18 @@ self.onmessage = async ev => {
   }
   if (msg.type === 'build') {
     try {
-      const res = await fetch(msg.url);
+      const res = await fetch(msg.url, { credentials: 'same-origin' });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const ds = new DecompressionStream('gzip');
-      const text = await new Response(res.body.pipeThrough(ds)).text();
+      // Read ArrayBuffer first (avoids Firefox/Safari 304 cached ReadableStream pipeThrough bug inside Workers!)
+      const rawBuf = await res.arrayBuffer();
+      const bytes = new Uint8Array(rawBuf);
+      let text;
+      if (bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b) {
+        const ds = new DecompressionStream('gzip');
+        text = await new Response(new Blob([rawBuf]).stream().pipeThrough(ds)).text();
+      } else {
+        text = new TextDecoder('utf-8').decode(bytes);
+      }
       const tile = JSON.parse(text);
       const built = buildTileGeometry(tile);
       self.postMessage(
@@ -878,7 +886,7 @@ self.onmessage = async ev => {
         built.transfer
       );
     } catch (err) {
-      self.postMessage({ type: 'error', id: msg.id, error: String(err) });
+      self.postMessage({ type: 'error', id: msg.id, error: String(err && err.stack ? err.stack : err) });
     }
   }
 };

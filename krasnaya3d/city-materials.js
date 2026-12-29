@@ -604,8 +604,29 @@ export function createCityMaterials(wallPBR, asphPBR, pavePBR) {
   const lampPole = new THREE.MeshStandardMaterial({ color: 0x242a32, roughness: 0.44, metalness: 0.68 });
   const lampBulb = new THREE.MeshBasicMaterial({ color: 0xffe0a0 });
 
+  // Textured distant-horizon skyline facade so even 1-2.5km LOD2 towers always have realistic windows!
+  const lod2Tex = (() => {
+    const s = 256, c = document.createElement('canvas'); c.width = s; c.height = s;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#c4c9d0'; ctx.fillRect(0, 0, s, s);
+    for (let r = 0; r < 8; r++) {
+      const y = r * 32;
+      ctx.fillStyle = 'rgba(20,26,34,0.12)'; ctx.fillRect(0, y, s, 3);
+      for (let col = 0; col < 6; col++) {
+        const x = col * 42 + 7;
+        ctx.fillStyle = ((r + col) % 5 === 0) ? '#46607a' : '#2b3d52';
+        ctx.fillRect(x, y + 6, 28, 20);
+      }
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(2, 2);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  })();
+
   const lod2Skyline = new THREE.MeshStandardMaterial({
-    color: 0x8e95a0, roughness: 0.88, metalness: 0.05, envMapIntensity: 0.20,
+    map: lod2Tex, color: 0xc2c8d0, roughness: 0.84, metalness: 0.08, envMapIntensity: 0.22,
   });
 
   function setTimeMode(mode) {

@@ -237,7 +237,7 @@ export class CityStreamerV3 {
     } : null;
 
     for (let i = 0; i < this.workerCount; i++) {
-      const w = new Worker('./city-worker.js', { type: 'module' });
+      const w = new Worker('./city-worker.js?v=5', { type: 'module', credentials: 'same-origin' });
       w.onmessage = ev => this._onWorkerMessage(ev.data);
       w.onerror = err => console.error('CityWorker error:', err);
       w.postMessage({ type: 'init', elevation: elevPayload, heroInner: KRASNAYA_HERO_INNER, tramRoutes });
@@ -253,10 +253,17 @@ export class CityStreamerV3 {
   }
 
   async _loadLod2Skyline(url) {
-    const res = await fetch(url);
+    const res = await fetch(url, { credentials: 'same-origin' });
     if (!res.ok) return;
-    const ds = new DecompressionStream('gzip');
-    const text = await new Response(res.body.pipeThrough(ds)).text();
+    const rawBuf = await res.arrayBuffer();
+    const bytes = new Uint8Array(rawBuf);
+    let text;
+    if (bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b) {
+      const ds = new DecompressionStream('gzip');
+      text = await new Response(new Blob([rawBuf]).stream().pipeThrough(ds)).text();
+    } else {
+      text = new TextDecoder('utf-8').decode(bytes);
+    }
     const data = JSON.parse(text);
     const blocks = data.blocks || [];
     if (!blocks.length) return;
@@ -318,6 +325,7 @@ export class CityStreamerV3 {
 
   _onWorkerMessage(msg) {
     if (msg.type === 'error') {
+      console.error('CityWorker tile error:', msg.id, msg.error);
       this.pending.delete(msg.id);
       this.inflight.delete(msg.id);
       this.failed.add(msg.id);
@@ -330,130 +338,137 @@ export class CityStreamerV3 {
     this.inflight.delete(msg.id);
     if (!entry) return;
 
-    const group = new THREE.Group();
-    group.position.set(entry.lx, 0, entry.lz);
+    try {
+      const group = new THREE.Group();
+      group.position.set(entry.lx, 0, entry.lz);
 
-    const detailGroup = new THREE.Group();
-    group.add(detailGroup);
+      const detailGroup = new THREE.Group();
+      group.add(detailGroup);
 
-    const geom = msg.geom || {};
-    const addMesh = (key, mat, target, castShadow = false, receiveShadow = false) => {
-      const b = geom[key];
-      if (!b || !b.pos.length) return;
-      const g = makeGeoFromArrays(b.pos, b.norm, b.uv);
-      const m = new THREE.Mesh(g, mat);
-      m.castShadow = castShadow;
-      m.receiveShadow = receiveShadow;
-      target.add(m);
-    };
+      const geom = msg.geom || {};
+      const addMesh = (key, mat, target, castShadow = false, receiveShadow = false) => {
+        const b = geom[key];
+        if (!b || !b.pos.length) return;
+        const g = makeGeoFromArrays(b.pos, b.norm, b.uv);
+        const m = new THREE.Mesh(g, mat);
+        m.castShadow = castShadow;
+        m.receiveShadow = receiveShadow;
+        target.add(m);
+      };
 
-    // Grounded buildings cast and receive crisp PCF shadows!
-    for (const style of ARCH_STYLES) {
-      addMesh(`w_${style}`, this.mats.walls[style], group, true, true);
-    }
-    addMesh('roofFlat', this.mats.roofFlat, group, true, true);
-    addMesh('roofPitched', this.mats.roofPitched, group, true, true);
-    addMesh('roadMajor', this.mats.roadMajor, group, false, true);
-    addMesh('roadMinor', this.mats.roadMinor, group, false, true);
-    addMesh('walk', this.mats.walk, group, false, true);
-    addMesh('grass', this.mats.grass, group, false, true);
-    addMesh('parking', this.mats.parking, group, false, true);
-    addMesh('water', this.mats.water, group, false, false);
-
-    // LOD0 architectural micro-geometry & street markings
-    addMesh('plinth', this.mats.plinth, detailGroup, true, true);
-    addMesh('trim', this.mats.trim, detailGroup, true, true);
-    addMesh('detailDark', this.mats.detailDark, detailGroup, true, true);
-    addMesh('detailLight', this.mats.detailLight, detailGroup, true, true);
-    addMesh('curb', this.mats.curb, detailGroup, false, true);
-    addMesh('marking', this.mats.marking, detailGroup, false, true);
-    addMesh('crosswalk', this.mats.crosswalk, detailGroup, false, true);
-
-    // Branching 3D trees with real castShadow in LOD0 detailGroup
-    if (msg.trees && msg.trees.length >= 4) {
-      const n = msg.trees.length / 4;
-      const trunkInst = new THREE.InstancedMesh(this.treeGeo.trunk, this.mats.treeTrunk, n);
-      const leafInst = new THREE.InstancedMesh(this.treeGeo.crown, this.mats.treeLeaf, n);
-      trunkInst.castShadow = true;
-      trunkInst.receiveShadow = true;
-      leafInst.castShadow = true;
-      leafInst.receiveShadow = true;
-      const dummy = new THREE.Object3D();
-      for (let i = 0; i < n; i++) {
-        const tx = msg.trees[i * 4];
-        const ty = msg.trees[i * 4 + 1];
-        const tz = msg.trees[i * 4 + 2];
-        const sc = (msg.trees[i * 4 + 3] || 1.0) * 1.08;
-        dummy.position.set(tx, ty - 0.1, tz);
-        dummy.rotation.set(0, (i * 2.399) % (Math.PI * 2), 0);
-        dummy.scale.set(sc, sc * (0.90 + (i % 3) * 0.08), sc);
-        dummy.updateMatrix();
-        trunkInst.setMatrixAt(i, dummy.matrix);
-        leafInst.setMatrixAt(i, dummy.matrix);
+      for (const style of ARCH_STYLES) {
+        addMesh(`w_${style}`, this.mats.walls[style], group, true, true);
       }
-      trunkInst.instanceMatrix.needsUpdate = true;
-      leafInst.instanceMatrix.needsUpdate = true;
-      detailGroup.add(trunkInst);
-      detailGroup.add(leafInst);
-    }
+      addMesh('roofFlat', this.mats.roofFlat, group, true, true);
+      addMesh('roofPitched', this.mats.roofPitched, group, true, true);
+      addMesh('roadMajor', this.mats.roadMajor, group, false, true);
+      addMesh('roadMinor', this.mats.roadMinor, group, false, true);
+      addMesh('walk', this.mats.walk, group, false, true);
+      addMesh('grass', this.mats.grass, group, false, true);
+      addMesh('parking', this.mats.parking, group, false, true);
+      addMesh('water', this.mats.water, group, false, false);
 
-    // Instanced streetlamps with cantilevered arms in LOD0 detailGroup
-    if (msg.lamps && msg.lamps.length >= 3) {
-      const n = msg.lamps.length / 3;
-      const poleInst = new THREE.InstancedMesh(this.lampGeo.pole, this.mats.lampPole, n);
-      const bulbInst = new THREE.InstancedMesh(this.lampGeo.bulb, this.mats.lampBulb, n);
-      poleInst.castShadow = true;
-      const dummy = new THREE.Object3D();
-      for (let i = 0; i < n; i++) {
-        dummy.position.set(msg.lamps[i * 3], msg.lamps[i * 3 + 1] - 0.1, msg.lamps[i * 3 + 2]);
-        dummy.rotation.set(0, (i * 1.57) % (Math.PI * 2), 0);
-        dummy.scale.set(1, 1, 1);
-        dummy.updateMatrix();
-        poleInst.setMatrixAt(i, dummy.matrix);
-        bulbInst.setMatrixAt(i, dummy.matrix);
+      addMesh('plinth', this.mats.plinth, detailGroup, true, true);
+      addMesh('trim', this.mats.trim, detailGroup, true, true);
+      addMesh('detailDark', this.mats.detailDark, detailGroup, true, true);
+      addMesh('detailLight', this.mats.detailLight, detailGroup, true, true);
+      addMesh('curb', this.mats.curb, detailGroup, false, true);
+      addMesh('marking', this.mats.marking, detailGroup, false, true);
+      addMesh('crosswalk', this.mats.crosswalk, detailGroup, false, true);
+
+      if (msg.trees && msg.trees.length >= 4) {
+        const n = msg.trees.length / 4;
+        const trunkInst = new THREE.InstancedMesh(this.treeGeo.trunk, this.mats.treeTrunk, n);
+        const leafInst = new THREE.InstancedMesh(this.treeGeo.crown, this.mats.treeLeaf, n);
+        trunkInst.castShadow = true;
+        trunkInst.receiveShadow = true;
+        leafInst.castShadow = true;
+        leafInst.receiveShadow = true;
+        const dummy = new THREE.Object3D();
+        for (let i = 0; i < n; i++) {
+          const tx = msg.trees[i * 4];
+          const ty = msg.trees[i * 4 + 1];
+          const tz = msg.trees[i * 4 + 2];
+          const sc = (msg.trees[i * 4 + 3] || 1.0) * 1.08;
+          dummy.position.set(tx, ty - 0.1, tz);
+          dummy.rotation.set(0, (i * 2.399) % (Math.PI * 2), 0);
+          dummy.scale.set(sc, sc * (0.90 + (i % 3) * 0.08), sc);
+          dummy.updateMatrix();
+          trunkInst.setMatrixAt(i, dummy.matrix);
+          leafInst.setMatrixAt(i, dummy.matrix);
+        }
+        trunkInst.instanceMatrix.needsUpdate = true;
+        leafInst.instanceMatrix.needsUpdate = true;
+        detailGroup.add(trunkInst);
+        detailGroup.add(leafInst);
       }
-      poleInst.instanceMatrix.needsUpdate = true;
-      bulbInst.instanceMatrix.needsUpdate = true;
-      detailGroup.add(poleInst);
-      detailGroup.add(bulbInst);
-    }
 
-    // Batched real storefronts, backlit signs, awnings & outdoor cafe patios
-    const sfGroup = buildTileStorefronts(msg.storefronts, this.signAtlas, this.sfMats);
-    if (sfGroup) detailGroup.add(sfGroup);
-
-    // Street micro-details: halos, traffic lights, glass transit stops, road signs, benches, trash bins, street plaques
-    const stGroup = buildTileStreetDetails(
-      { lamps: msg.lamps, junctions: msg.junctions, names: msg.names, driveRoads: msg.driveRoads },
-      this.streetAssets,
-      this.signAtlas
-    );
-    if (stGroup) detailGroup.add(stGroup);
-
-    this.parent.add(group);
-    this._setLod2TileVisible(entry.key, false);
-
-    const sfList = msg.storefronts || [];
-    this.totalStorefronts += sfList.length;
-    const jnWorld = [];
-    if (msg.junctions && msg.junctions.length >= 3) {
-      for (let i = 0; i < msg.junctions.length; i += 3) {
-        jnWorld.push({ wx: entry.lx + msg.junctions[i], wz: entry.lz + msg.junctions[i + 2] });
+      if (msg.lamps && msg.lamps.length >= 3) {
+        const n = msg.lamps.length / 3;
+        const poleInst = new THREE.InstancedMesh(this.lampGeo.pole, this.mats.lampPole, n);
+        const bulbInst = new THREE.InstancedMesh(this.lampGeo.bulb, this.mats.lampBulb, n);
+        poleInst.castShadow = true;
+        const dummy = new THREE.Object3D();
+        for (let i = 0; i < n; i++) {
+          dummy.position.set(msg.lamps[i * 3], msg.lamps[i * 3 + 1] - 0.1, msg.lamps[i * 3 + 2]);
+          dummy.rotation.set(0, (i * 1.57) % (Math.PI * 2), 0);
+          dummy.scale.set(1, 1, 1);
+          dummy.updateMatrix();
+          poleInst.setMatrixAt(i, dummy.matrix);
+          bulbInst.setMatrixAt(i, dummy.matrix);
+        }
+        poleInst.instanceMatrix.needsUpdate = true;
+        bulbInst.instanceMatrix.needsUpdate = true;
+        detailGroup.add(poleInst);
+        detailGroup.add(bulbInst);
       }
+
+      try {
+        const sfGroup = buildTileStorefronts(msg.storefronts, this.signAtlas, this.sfMats);
+        if (sfGroup) detailGroup.add(sfGroup);
+      } catch (e) {
+        console.error('Storefront mount error:', entry.id, e);
+      }
+
+      try {
+        const stGroup = buildTileStreetDetails(
+          { lamps: msg.lamps, junctions: msg.junctions, names: msg.names, driveRoads: msg.driveRoads },
+          this.streetAssets,
+          this.signAtlas
+        );
+        if (stGroup) detailGroup.add(stGroup);
+      } catch (e) {
+        console.error('StreetDetails mount error:', entry.id, e);
+      }
+
+      this.parent.add(group);
+      this._setLod2TileVisible(entry.key, false);
+
+      const sfList = msg.storefronts || [];
+      this.totalStorefronts += sfList.length;
+      const jnWorld = [];
+      if (msg.junctions && msg.junctions.length >= 3) {
+        for (let i = 0; i < msg.junctions.length; i += 3) {
+          jnWorld.push({ wx: entry.lx + msg.junctions[i], wz: entry.lz + msg.junctions[i + 2] });
+        }
+      }
+      const rec = {
+        entry,
+        group,
+        detailGroup,
+        colliders: msg.colliders || new Float32Array(0),
+        storefronts: sfList,
+        driveRoads: msg.driveRoads || [],
+        walkPaths: msg.walkPaths || [],
+        junctions: jnWorld,
+        names: msg.names || [],
+      };
+      this.resident.set(entry.id, rec);
+      if (this.onTileChange) this.onTileChange('add', rec);
+    } catch (err) {
+      console.error('CityStreamer mount error:', entry.id, err);
+      this.failed.add(entry.id);
     }
-    const rec = {
-      entry,
-      group,
-      detailGroup,
-      colliders: msg.colliders || new Float32Array(0),
-      storefronts: sfList,
-      driveRoads: msg.driveRoads || [],
-      walkPaths: msg.walkPaths || [],
-      junctions: jnWorld,
-      names: msg.names || [],
-    };
-    this.resident.set(entry.id, rec);
-    if (this.onTileChange) this.onTileChange('add', rec);
   }
 
   /** Exact polygonal building collision check against resident CityTile v3 tiles (zero false walls on diagonal streets!) */
