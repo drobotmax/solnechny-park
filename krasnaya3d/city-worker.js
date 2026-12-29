@@ -1,16 +1,26 @@
 // Web Worker: asynchronously fetches, gunzips, and builds Transferable PBR geometry
 // for CityTile v3 (256x256m) tiles so main thread stays locked at 60 FPS while driving.
 
-const STYLE_UV_SCALE = {
-  private:    [9.0,  6.4],
-  historic:   [11.2, 10.2],
-  stalinist:  [12.8, 14.0],
-  khrushchev: [11.5, 12.2],
-  panel:      [12.0, 12.0],
-  modern:     [14.5, 12.4],
-  mall:       [15.0, 14.0],
-  utility:    [10.0, 6.5],
+// Exact floor/bay grid synced 1:1 with city-materials.js (eliminates cut-off ground/corner windows!)
+const STYLE_GRID = {
+  private:    { cols: 3, rows: 2, bayW: 3.60, floorH: 3.05, plinthH: 0.65 },
+  historic:   { cols: 4, rows: 3, bayW: 3.10, floorH: 3.35, plinthH: 0.95 },
+  stalinist:  { cols: 4, rows: 4, bayW: 3.30, floorH: 3.35, plinthH: 1.00 },
+  khrushchev: { cols: 4, rows: 4, bayW: 3.15, floorH: 2.95, plinthH: 0.95 },
+  panel:      { cols: 4, rows: 4, bayW: 3.20, floorH: 2.95, plinthH: 0.95 },
+  modern:     { cols: 4, rows: 4, bayW: 3.35, floorH: 3.10, plinthH: 0.85 },
+  mall:       { cols: 6, rows: 4, bayW: 2.60, floorH: 3.50, plinthH: 0.35 },
+  utility:    { cols: 3, rows: 2, bayW: 3.40, floorH: 3.20, plinthH: 0.40 },
 };
+
+// Authentic Krasnodar pitched roof palette (chocolate brown, dark slate, terracotta, Kuban green, deep burgundy)
+const ROOF_PALETTES = [
+  [0.42, 0.31, 0.26], // chocolate metal tile
+  [0.42, 0.45, 0.49], // Soviet grey slate / zinc
+  [0.64, 0.36, 0.28], // classic terracotta
+  [0.29, 0.45, 0.34], // Kuban forest green
+  [0.54, 0.28, 0.30], // deep burgundy
+];
 
 // Authentic Krasnodar street-level retail catalog for major avenues where OSM lacks shop nodes
 const AVENUE_SHOPS = [
@@ -176,10 +186,14 @@ function pushQuad(b, ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz, nx, ny, nz,
   }
 }
 
-function pushTri(b, ax, ay, az, bx, by, bz, cx, cy, cz, nx, ny, nz, u0, v0, u1, v1, u2, v2) {
+function pushTri(b, ax, ay, az, bx, by, bz, cx, cy, cz, nx, ny, nz, u0, v0, u1, v1, u2, v2, rgb = null) {
   b.pos.push(ax, ay, az, bx, by, bz, cx, cy, cz);
   b.norm.push(nx, ny, nz, nx, ny, nz, nx, ny, nz);
   b.uv.push(u0, v0, u1, v1, u2, v2);
+  if (b.col) {
+    const c = rgb || [1, 1, 1];
+    b.col.push(c[0], c[1], c[2], c[0], c[1], c[2], c[0], c[1], c[2]);
+  }
 }
 
 function pushBox(b, cx, cy, cz, tx, tz, nx, nz, w, h, d, rgb = null) {
@@ -462,7 +476,7 @@ function buildTileGeometry(tile) {
 
   const buckets = {
     roofFlat: makeBucket(),
-    roofPitched: makeBucket(),
+    roofPitched: makeBucket(true),
     trim: makeBucket(),
     plinth: makeBucket(),
     detailDark: makeBucket(),
@@ -480,7 +494,7 @@ function buildTileGeometry(tile) {
     parking: makeBucket(),
     water: makeBucket(),
   };
-  for (const s of Object.keys(STYLE_UV_SCALE)) buckets[`w_${s}`] = makeBucket(true);
+  for (const s of Object.keys(STYLE_GRID)) buckets[`w_${s}`] = makeBucket(true);
 
   // Exact polygonal collider buffer: [minX, maxX, minZ, maxZ, count, x0, z0, x1, z1, ...]
   const polyColliders = [];
@@ -508,14 +522,20 @@ function buildTileGeometry(tile) {
       polyColliders.push(ring[k][0], ring[k][1]);
     }
 
-    const style = STYLE_UV_SCALE[bld.s] ? bld.s : 'khrushchev';
-    const [tileW, tileH] = STYLE_UV_SCALE[style];
+    const style = STYLE_GRID[bld.s] ? bld.s : 'khrushchev';
+    const grid = STYLE_GRID[style];
     const wallBucket = buckets[`w_${style}`];
 
     const baseY = typeof bld.y === 'number' ? bld.y : heightPark(cx + bcx, cz + bcz);
     const botY = baseY - 1.8;
     const topY = baseY + bld.h;
-    const fullH = topY - botY;
+    const wallBotY = Math.min(topY - 2.2, baseY + grid.plinthH);
+    const wallH = Math.max(2.2, topY - wallBotY);
+    // Exact integer floor count so windows NEVER slice into ground or roofline & 3D balconies lock 1:1 to floors!
+    const numFloors = Math.max(1, Math.round(wallH / grid.floorH));
+    const actualFloorH = wallH / numFloors;
+    const v1 = numFloors / grid.rows;
+
     const spanX = maxX - minX, spanZ = maxZ - minZ;
     const minSpan = Math.min(spanX, spanZ);
     // Authentic Cheryomushki 5-story brick Khrushchevkas also have 4-slope pitched roofs!
@@ -526,7 +546,7 @@ function buildTileGeometry(tile) {
     const pal = STYLE_PALETTES[style] || STYLE_PALETTES.khrushchev;
     const bHash = Math.abs(((tile.ix || 0) * 73856093) ^ ((tile.iz || 0) * 19349663) ^ (bIdx * 83492791));
     const tint = pal[bHash % pal.length];
-    const cBot = [tint[0] * 0.80, tint[1] * 0.80, tint[2] * 0.80];
+    const cBot = [tint[0] * 0.86, tint[1] * 0.86, tint[2] * 0.86];
     const cTop = [tint[0], tint[1], tint[2]];
 
     for (let i = 0; i < ring.length; i++) {
@@ -538,13 +558,27 @@ function buildTileGeometry(tile) {
       // For CCW ring in Three.js XZ (+X right, +Z down), outward normal is (-dz/len, dx/len)
       const nx = -dz / len, nz = dx / len;
 
-      const u1 = len / tileW;
-      const v1 = fullH / tileH;
+      // Exact integer window-bay quantization -> ZERO chopped half-windows at building corners!
+      const numBays = Math.max(1, Math.round(len / grid.bayW));
+      const actualBayW = len / numBays;
+      const u1 = numBays / grid.cols;
 
+      // 1a. Solid stone/concrete foundation socle from underground (-1.8m) up to wallBotY (ZERO underground windows!)
+      pushQuad(
+        buckets.plinth,
+        a[0] + nx * 0.04, botY, a[1] + nz * 0.04,
+        c[0] + nx * 0.04, botY, c[1] + nz * 0.04,
+        c[0] + nx * 0.04, wallBotY + 0.04, c[1] + nz * 0.04,
+        a[0] + nx * 0.04, wallBotY + 0.04, a[1] + nz * 0.04,
+        nx, 0, nz,
+        0, 0, len * 0.35, 1
+      );
+
+      // 1b. Above-ground floor-locked & bay-locked textured facade wall (wallBotY .. topY)
       pushQuad(
         wallBucket,
-        a[0], botY, a[1],
-        c[0], botY, c[1],
+        a[0], wallBotY, a[1],
+        c[0], wallBotY, c[1],
         c[0], topY, c[1],
         a[0], topY, a[1],
         nx, 0, nz,
@@ -555,9 +589,18 @@ function buildTileGeometry(tile) {
       const mx = (a[0] + c[0]) * 0.5;
       const mz = (a[1] + c[1]) * 0.5;
 
-      // Granite ground plinth around multi-story facades
-      if (len >= 3.2 && bld.h >= 5.2 && style !== 'utility') {
-        pushBox(buckets.plinth, mx + nx * 0.08, baseY + 0.48, mz + nz * 0.08, tx, tz, nx, nz, len + 0.22, 1.05, 0.22);
+      // Crisp stone socle water-table ledge separating basement plinth from 1st-floor wall
+      if (len >= 3.2 && style !== 'utility') {
+        pushBox(buckets.trim, mx + nx * 0.09, wallBotY + 0.02, mz + nz * 0.09, tx, tz, nx, nz, len + 0.16, 0.14, 0.18);
+      }
+
+      // Small recessed dark basement vents along residential plinths
+      if (len >= 9.0 && bld.h >= 8.0 && (style === 'khrushchev' || style === 'panel' || style === 'stalinist')) {
+        for (let b = 1; b < numBays - 1; b += 3) {
+          const vx = a[0] + tx * ((b + 0.5) * actualBayW) + nx * 0.08;
+          const vz = a[1] + tz * ((b + 0.5) * actualBayW) + nz * 0.08;
+          pushBox(buckets.detailDark, vx, baseY + 0.38, vz, tx, tz, nx, nz, 0.72, 0.32, 0.08);
+        }
       }
 
       // Record street-frontable multi-story facade walls for avenue retail, address plaques & rooftop signs
@@ -565,124 +608,137 @@ function buildTileGeometry(tile) {
         facadeWalls.push({ ax: a[0], az: a[1], tx, tz, nx, nz, len, baseY, topY, h: bld.h, isPitched, style, bIdx });
       }
 
-      // Roofline parapet rim on flat-roofed buildings (gives real silhouette depth!)
+      // Roofline parapet rim on flat-roofed buildings OR white eaves soffit trim on pitched roofs!
       if (!isPitched && len >= 3.0 && style !== 'utility') {
         pushBox(buckets.trim, mx - nx * 0.14, topY + 0.34, mz - nz * 0.14, tx, tz, nx, nz, len + 0.28, 0.72, 0.36);
+      } else if (isPitched && len >= 3.0) {
+        pushBox(buckets.detailLight, mx + nx * 0.22, topY - 0.06, mz + nz * 0.22, tx, tz, nx, nz, len + 0.58, 0.22, 0.44);
       }
 
       // Vertical rainwater downspout pipe at residential building corners (водосточные трубы)
       if (len >= 9.0 && bld.h >= 6.0 && style !== 'utility' && style !== 'mall') {
-        const px = a[0] + tx * 0.55 + nx * 0.14;
-        const pz = a[1] + tz * 0.55 + nz * 0.14;
-        pushBox(buckets.detailDark, px, baseY + bld.h * 0.5, pz, tx, tz, nx, nz, 0.13, bld.h, 0.13);
+        const px = a[0] + tx * 0.45 + nx * 0.12;
+        const pz = a[1] + tz * 0.45 + nz * 0.12;
+        pushBox(buckets.detailDark, px, baseY + bld.h * 0.5, pz, tx, tz, nx, nz, 0.11, bld.h, 0.11);
       }
 
-      // Cornice belts, glazed/open 3D Russian balconies, stairwell shafts, entrance porches & AC units
+      // Cornice belts, floor-locked 3D Russian balconies, stairwell shafts, entrance porches & AC units
       if (len >= 5.5 && style !== 'utility' && style !== 'private') {
         if (style === 'stalinist' || style === 'historic' || style === 'khrushchev') {
-          pushBox(buckets.trim, mx + nx * 0.16, topY + 0.08, mz + nz * 0.16, tx, tz, nx, nz, len + 0.45, 0.34, 0.58);
-          if (bld.h >= 9.0) {
-            pushBox(buckets.trim, mx + nx * 0.10, baseY + 3.55, mz + nz * 0.10, tx, tz, nx, nz, len + 0.25, 0.22, 0.34);
+          pushBox(buckets.trim, mx + nx * 0.16, topY + 0.04, mz + nz * 0.16, tx, tz, nx, nz, len + 0.42, 0.30, 0.52);
+          if (numFloors >= 3) {
+            pushBox(buckets.trim, mx + nx * 0.09, wallBotY + actualFloorH, mz + nz * 0.09, tx, tz, nx, nz, len + 0.20, 0.18, 0.28);
           }
         }
 
-        // Ground-floor 3D entrance porches (подъезды) + steel intercom door + angled canopy + vertical stairwell glass shaft!
-        if (len >= 11.5 && bld.h >= 7.5 && (i % 2 === 0)) {
-          const doors = Math.min(3, Math.floor((len - 3.5) / 16.5) + 1);
+        // Track stairwell bay indices so balconies never collide with stairwells!
+        const stairwellBays = new Set();
+
+        // Ground-floor 3D entrance porches (подъезды) + steel intercom door + concrete canopy + vertical stairwell glass shaft!
+        if (len >= 12.0 && numFloors >= 3 && (i % 2 === 0)) {
+          const doors = Math.min(3, Math.floor((len - 4.0) / 17.5) + 1);
           for (let d = 0; d < doors; d++) {
-            const along = ((d + 0.5) / doors - 0.5) * (len - 6.0);
-            const ex = mx + tx * along;
-            const ez = mz + tz * along;
+            const bayIdx = Math.max(1, Math.min(numBays - 2, Math.floor(((d + 0.5) / doors) * numBays)));
+            stairwellBays.add(bayIdx);
+            const ex = a[0] + tx * ((bayIdx + 0.5) * actualBayW);
+            const ez = a[1] + tz * ((bayIdx + 0.5) * actualBayW);
             // Recessed dark steel intercom door + twin concrete steps + concrete porch canopy + twin support struts
-            pushBox(buckets.detailDark, ex + nx * 0.06, baseY + 1.12, ez + nz * 0.06, tx, tz, nx, nz, 1.48, 2.20, 0.18);
-            pushBox(buckets.plinth, ex + nx * 0.52, baseY + 0.14, ez + nz * 0.52, tx, tz, nx, nz, 2.45, 0.28, 1.18);
-            pushBox(buckets.trim, ex + nx * 0.68, baseY + 2.48, ez + nz * 0.68, tx, tz, nx, nz, 2.55, 0.16, 1.42);
+            pushBox(buckets.detailDark, ex + nx * 0.06, baseY + 1.12, ez + nz * 0.06, tx, tz, nx, nz, 1.44, 2.18, 0.18);
+            pushBox(buckets.plinth, ex + nx * 0.52, baseY + 0.14, ez + nz * 0.52, tx, tz, nx, nz, 2.40, 0.28, 1.15);
+            pushBox(buckets.trim, ex + nx * 0.68, baseY + 2.46, ez + nz * 0.68, tx, tz, nx, nz, 2.50, 0.15, 1.38);
             for (const sgn of [-1, 1]) {
-              pushBox(buckets.detailDark, ex + tx * (sgn * 1.05) + nx * 1.18, baseY + 1.32, ez + tz * (sgn * 1.05) + nz * 1.18, tx, tz, nx, nz, 0.08, 2.22, 0.08);
+              pushBox(buckets.detailDark, ex + tx * (sgn * 1.02) + nx * 1.16, baseY + 1.30, ez + tz * (sgn * 1.02) + nz * 1.16, tx, tz, nx, nz, 0.07, 2.20, 0.07);
             }
-            // Vertical offset stairwell window shaft rising up residential Khrushchevka / Panel / Stalinist facades!
+            // Vertical offset stairwell window shaft aligned to floor landings!
             if (style === 'khrushchev' || style === 'panel' || style === 'stalinist') {
-              const stFloors = Math.min(8, Math.floor((bld.h - 3.4) / 3.0));
-              for (let sf = 0; sf < stFloors; sf++) {
-                const sy = baseY + 3.8 + sf * 3.0;
-                if (sy + 1.5 > topY - 0.4) break;
-                pushBox(buckets.trim, ex + nx * 0.08, sy, ez + nz * 0.08, tx, tz, nx, nz, 1.65, 2.05, 0.16);
-                pushBox(buckets.balconyGlass, ex + nx * 0.14, sy, ez + nz * 0.14, tx, tz, nx, nz, 1.36, 1.78, 0.08);
+              const stFloors = Math.min(9, numFloors - 1);
+              for (let sf = 1; sf <= stFloors; sf++) {
+                const sy = wallBotY + sf * actualFloorH + actualFloorH * 0.12;
+                if (sy + 1.2 > topY - 0.35) break;
+                pushBox(buckets.trim, ex + nx * 0.07, sy, ez + nz * 0.07, tx, tz, nx, nz, 1.54, actualFloorH * 0.62, 0.14);
+                pushBox(buckets.balconyGlass, ex + nx * 0.12, sy, ez + nz * 0.12, tx, tz, nx, nz, 1.30, actualFloorH * 0.54, 0.07);
               }
             }
           }
         }
 
-        // Authentic Russian Cheryomushki 3D Balconies (mix of PVC glazed loggias, colorful siding & slim open iron railings!)
-        if ((style === 'stalinist' || style === 'panel' || style === 'modern' || style === 'khrushchev') && bld.h >= 8.5 && len >= 10.5) {
-          const maxFloors = style === 'modern' ? 7 : 6;
-          const floors = Math.min(maxFloors, Math.floor((bld.h - 4.0) / 3.15));
-          const cols = Math.min(5, Math.floor((len - 3.4) / 5.6));
-          for (let f = 0; f < floors; f++) {
-            const fy = baseY + 3.9 + f * 3.15;
-            if (fy + 2.4 > topY + 0.2) break;
-            for (let k = 0; k < cols; k++) {
-              const along = ((k + 0.5) / cols - 0.5) * (len - 4.0);
-              const bx = mx + tx * along;
-              const bz = mz + tz * along;
+        // Exact FLOOR-LOCKED & BAY-LOCKED 3D Balconies & Modern Krasnodar ЖК Recessed Loggia Columns!
+        if ((style === 'stalinist' || style === 'panel' || style === 'modern' || style === 'khrushchev') && numFloors >= 3 && numBays >= 3) {
+          const maxF = style === 'modern' ? Math.min(12, numFloors) : Math.min(8, numFloors);
+          const balW = Math.min(2.90, actualBayW * 0.88);
+          const halfBal = balW * 0.5;
+          for (let k = 1; k < numBays - 1; k += 2) {
+            if (stairwellBays.has(k)) continue;
+            const bx = a[0] + tx * ((k + 0.5) * actualBayW);
+            const bz = a[1] + tz * ((k + 0.5) * actualBayW);
+
+            // Modern Krasnodar ЖК (ref_facade_1.jpg): continuous vertical brick-monolith pilasters flanking each loggia column!
+            if (style === 'modern') {
+              const colH = (maxF - 1) * actualFloorH;
+              const colCy = wallBotY + actualFloorH + colH * 0.5;
+              const pilCol = (k % 4 === 1) ? [0.76, 0.46, 0.34] : [0.90, 0.84, 0.74];
+              for (const sgn of [-1, 1]) {
+                pushBox(buckets.balconySiding, bx + tx * (sgn * (halfBal + 0.10)) + nx * 0.46, colCy, bz + tz * (sgn * (halfBal + 0.10)) + nz * 0.46, tx, tz, nx, nz, 0.22, colH + 0.2, 0.96, pilCol);
+              }
+            }
+
+            for (let f = 1; f < maxF; f++) {
+              const fy = wallBotY + f * actualFloorH; // MILLIMETER-EXACT floor slab height!
               const aptHash = (bHash + f * 31 + k * 17 + i * 7) >>> 0;
               const bCol = BALCONY_COLORS[aptHash % BALCONY_COLORS.length];
 
-              // Concrete balcony floor slab
-              pushBox(buckets.trim, bx + nx * 0.58, fy, bz + nz * 0.58, tx, tz, nx, nz, 3.05, 0.16, 1.16);
-
               if (style === 'modern') {
-                // Modern Krasnodar ЖК: full glazed panoramic loggia bay with crisp white/cream parapet & mullions
-                pushBox(buckets.balconySiding, bx + nx * 1.06, fy + 0.50, bz + nz * 1.06, tx, tz, nx, nz, 3.02, 0.92, 0.12, bCol);
-                pushBox(buckets.balconyGlass, bx + nx * 1.02, fy + 1.66, bz + nz * 1.02, tx, tz, nx, nz, 2.96, 1.42, 0.08);
-                pushBox(buckets.trim, bx + nx * 0.58, fy + 2.42, bz + nz * 0.58, tx, tz, nx, nz, 3.08, 0.14, 1.16);
+                // Continuous recessed glazed ЖК loggia bay: cream floor slab + muted terracotta/cream spandrel + dark reflective glazing!
+                const spCol = (bHash % 2 === 0) ? [0.92, 0.88, 0.81] : [0.82, 0.58, 0.46];
+                pushBox(buckets.trim, bx + nx * 0.48, fy + 0.06, bz + nz * 0.48, tx, tz, nx, nz, balW + 0.28, 0.14, 1.02);
+                pushBox(buckets.balconySiding, bx + nx * 0.90, fy + 0.56, bz + nz * 0.90, tx, tz, nx, nz, balW, 0.94, 0.12, spCol);
+                pushBox(buckets.balconyGlass, bx + nx * 0.84, fy + 1.03 + (actualFloorH - 1.15) * 0.5, bz + nz * 0.84, tx, tz, nx, nz, balW - 0.06, actualFloorH - 1.15, 0.08);
+                continue;
+              }
+
+              // Khrushchevka / Panel / Stalinist concrete floor slab locked to exact floor line
+              pushBox(buckets.trim, bx + nx * 0.52, fy + 0.06, bz + nz * 0.52, tx, tz, nx, nz, balW + 0.06, 0.15, 1.06);
+
+              if ((aptHash % 10) < 5) {
+                // 50% Glazed Russian PVC loggia: realistic corrugated siding lower screen + dark shaded 3-pane PVC glass + slim white visor
+                const glassH = Math.min(1.38, actualFloorH - 1.24);
+                pushBox(buckets.balconySiding, bx + nx * 0.98, fy + 0.58, bz + nz * 0.98, tx, tz, nx, nz, balW, 0.96, 0.10, bCol);
+                pushBox(buckets.balconyGlass, bx + nx * 0.94, fy + 1.06 + glassH * 0.5, bz + nz * 0.94, tx, tz, nx, nz, balW - 0.06, glassH, 0.08);
                 for (const sgn of [-1, 1]) {
-                  pushBox(buckets.trim, bx + tx * (sgn * 1.48) + nx * 0.58, fy + 1.22, bz + tz * (sgn * 1.48) + nz * 0.58, tx, tz, nx, nz, 0.12, 2.38, 1.12);
+                  pushBox(buckets.balconySiding, bx + tx * (sgn * (halfBal - 0.04)) + nx * 0.52, fy + 0.58, bz + tz * (sgn * (halfBal - 0.04)) + nz * 0.52, tx, tz, nx, nz, 0.08, 0.96, 1.00, bCol);
+                  pushBox(buckets.balconyGlass, bx + tx * (sgn * (halfBal - 0.04)) + nx * 0.52, fy + 1.06 + glassH * 0.5, bz + tz * (sgn * (halfBal - 0.04)) + nz * 0.52, tx, tz, nx, nz, 0.08, glassH, 0.98);
                 }
-              } else if ((aptHash % 10) < 6) {
-                // 60% Glazed Russian PVC loggia (corrugated siding screen + 3-pane reflective white PVC glass enclosure!)
-                pushBox(buckets.balconySiding, bx + nx * 1.06, fy + 0.52, bz + nz * 1.06, tx, tz, nx, nz, 3.0, 0.96, 0.10, bCol);
-                pushBox(buckets.balconyGlass, bx + nx * 1.03, fy + 1.62, bz + nz * 1.03, tx, tz, nx, nz, 2.94, 1.26, 0.08);
-                // Side panels (siding lower + glass upper) + small pitched white PVC roof cap
-                for (const sgn of [-1, 1]) {
-                  pushBox(buckets.balconySiding, bx + tx * (sgn * 1.46) + nx * 0.58, fy + 0.52, bz + tz * (sgn * 1.46) + nz * 0.58, tx, tz, nx, nz, 0.08, 0.96, 1.08, bCol);
-                  pushBox(buckets.balconyGlass, bx + tx * (sgn * 1.46) + nx * 0.58, fy + 1.62, bz + tz * (sgn * 1.46) + nz * 0.58, tx, tz, nx, nz, 0.08, 1.24, 1.06);
-                }
-                pushBox(buckets.detailLight, bx + nx * 0.62, fy + 2.32, bz + nz * 0.62, tx, tz, nx, nz, 3.12, 0.10, 1.26);
+                pushBox(buckets.detailLight, bx + nx * 0.56, fy + 1.10 + glassH, bz + nz * 0.56, tx, tz, nx, nz, balW + 0.14, 0.08, 1.16);
               } else {
-                // 40% Open classic Krasnodar balcony with slim wrought-iron handrails & vertical balusters (NOT a thick black slab!)
-                pushBox(buckets.detailDark, bx + nx * 1.06, fy + 0.96, bz + nz * 1.06, tx, tz, nx, nz, 3.02, 0.06, 0.07);
-                pushBox(buckets.detailDark, bx + nx * 1.06, fy + 0.16, bz + nz * 1.06, tx, tz, nx, nz, 3.00, 0.05, 0.05);
-                // Slim vertical wrought-iron pickets
-                for (let p = -1.35; p <= 1.36; p += 0.54) {
-                  pushBox(buckets.detailDark, bx + tx * p + nx * 1.06, fy + 0.56, bz + tz * p + nz * 1.06, tx, tz, nx, nz, 0.045, 0.80, 0.045);
+                // 50% Open Krasnodar balcony: REAL recessed dark balcony door behind it + slim iron railing & optional side screen!
+                pushBox(buckets.balconyGlass, bx + nx * 0.05, fy + 1.15, bz + nz * 0.05, tx, tz, nx, nz, Math.min(1.85, balW * 0.68), Math.min(2.15, actualFloorH - 0.55), 0.06);
+                pushBox(buckets.detailDark, bx + nx * 0.98, fy + 1.00, bz + nz * 0.98, tx, tz, nx, nz, balW, 0.05, 0.06);
+                pushBox(buckets.detailDark, bx + nx * 0.98, fy + 0.20, bz + nz * 0.98, tx, tz, nx, nz, balW - 0.04, 0.04, 0.04);
+                for (let p = -halfBal + 0.14; p <= halfBal - 0.10; p += 0.48) {
+                  pushBox(buckets.detailDark, bx + tx * p + nx * 0.98, fy + 0.60, bz + tz * p + nz * 0.98, tx, tz, nx, nz, 0.036, 0.80, 0.036);
                 }
-                // Side open rail bars
                 for (const sgn of [-1, 1]) {
-                  pushBox(buckets.detailDark, bx + tx * (sgn * 1.47) + nx * 0.58, fy + 0.96, bz + tz * (sgn * 1.47) + nz * 0.58, tx, tz, nx, nz, 0.05, 0.06, 1.08);
-                  pushBox(buckets.detailDark, bx + tx * (sgn * 1.47) + nx * 0.58, fy + 0.56, bz + tz * (sgn * 1.47) + nz * 0.58, tx, tz, nx, nz, 0.045, 0.80, 0.045);
+                  pushBox(buckets.detailDark, bx + tx * (sgn * (halfBal - 0.02)) + nx * 0.52, fy + 1.00, bz + tz * (sgn * (halfBal - 0.02)) + nz * 0.52, tx, tz, nx, nz, 0.045, 0.05, 1.00);
+                  pushBox(buckets.detailDark, bx + tx * (sgn * (halfBal - 0.02)) + nx * 0.52, fy + 0.60, bz + tz * (sgn * (halfBal - 0.02)) + nz * 0.52, tx, tz, nx, nz, 0.036, 0.80, 0.036);
                 }
-                // Optional decorative balcony flowerbox on open railing!
                 if ((aptHash % 3) === 0) {
-                  pushBox(buckets.balconySiding, bx + nx * 1.12, fy + 0.90, bz + nz * 1.12, tx, tz, nx, nz, 1.05, 0.20, 0.22, [0.36, 0.62, 0.30]);
+                  pushBox(buckets.balconySiding, bx + nx * 1.04, fy + 0.92, bz + nz * 1.04, tx, tz, nx, nz, 0.95, 0.18, 0.20, [0.34, 0.58, 0.28]);
                 }
               }
             }
           }
         }
 
-        // Iconic Krasnodar split-system AC outdoor units dotted across sunny facades
-        if ((style === 'khrushchev' || style === 'panel' || style === 'stalinist' || style === 'historic') && bld.h >= 6.5 && len >= 8.0) {
-          const acCount = Math.min(4, Math.floor(len / 7.5));
-          for (let aIdx = 0; aIdx < acCount; aIdx++) {
-            if (((bIdx + i + aIdx) % 3) === 0) continue; // organic placement
-            const along = ((aIdx + 0.35) / acCount - 0.5) * (len - 3.5);
-            const flr = 1 + ((bIdx + aIdx) % Math.max(1, Math.min(4, Math.floor(bld.h / 3.2) - 1)));
-            const ay = baseY + flr * 3.1 + 0.45;
-            if (ay + 0.6 >= topY) continue;
-            const ax = mx + tx * along + nx * 0.18;
-            const az = mz + tz * along + nz * 0.18;
-            pushBox(buckets.detailLight, ax, ay, az, tx, tz, nx, nz, 0.78, 0.54, 0.32);
+        // Iconic Krasnodar split-system AC outdoor units neatly mounted under window sills
+        if ((style === 'khrushchev' || style === 'panel' || style === 'stalinist' || style === 'historic') && numFloors >= 2 && numBays >= 3) {
+          for (let k = 0; k < numBays; k += 2) {
+            if (((bIdx + i + k) % 3) !== 1) continue;
+            const flr = 1 + ((bIdx + k) % Math.max(1, numFloors - 1));
+            const ay = wallBotY + flr * actualFloorH + 0.52;
+            if (ay + 0.5 >= topY) continue;
+            const ax = a[0] + tx * ((k + 0.78) * actualBayW) + nx * 0.16;
+            const az = a[1] + tz * ((k + 0.78) * actualBayW) + nz * 0.16;
+            pushBox(buckets.detailLight, ax, ay, az, tx, tz, nx, nz, 0.72, 0.48, 0.28);
           }
         }
       }
@@ -696,19 +752,22 @@ function buildTileGeometry(tile) {
       }
     }
 
-    // Roofs: 3D pitched Kuban tile roofs + chimney OR flat roof + rooftop elevator/vent penthouse
+    // Roofs: 3D pitched Krasnodar metal-tile/slate roofs with per-house color variety OR flat roof + penthouse
     if (isPitched) {
       const span = Math.min(spanX, spanZ);
-      const peakH = Math.max(1.3, Math.min(3.5, span * 0.25));
+      const peakH = Math.max(1.3, Math.min(3.4, span * 0.23));
       const peakY = topY + peakH;
+      const roofCol = isKhrushPitched
+        ? (bHash % 2 === 0 ? [0.46, 0.48, 0.51] : [0.54, 0.36, 0.28])
+        : ROOF_PALETTES[(bHash >> 3) % ROOF_PALETTES.length];
       for (let i = 0; i < ring.length; i++) {
         const a = ring[i], c = ring[(i + 1) % ring.length];
         const daLen = Math.hypot(a[0] - bcx, a[1] - bcz) || 1;
         const dcLen = Math.hypot(c[0] - bcx, c[1] - bcz) || 1;
-        const ax = a[0] + ((a[0] - bcx) / daLen) * 0.38;
-        const az = a[1] + ((a[1] - bcz) / daLen) * 0.38;
-        const cx2 = c[0] + ((c[0] - bcx) / dcLen) * 0.38;
-        const cz2 = c[1] + ((c[1] - bcz) / dcLen) * 0.38;
+        const ax = a[0] + ((a[0] - bcx) / daLen) * 0.44;
+        const az = a[1] + ((a[1] - bcz) / daLen) * 0.44;
+        const cx2 = c[0] + ((c[0] - bcx) / dcLen) * 0.44;
+        const cz2 = c[1] + ((c[1] - bcz) / dcLen) * 0.44;
 
         const ux = cx2 - ax, uy = 0, uz = cz2 - az;
         const vx = bcx - ax, vy = peakY - (topY - 0.08), vz = bcz - az;
@@ -722,11 +781,12 @@ function buildTileGeometry(tile) {
         const eLen = Math.hypot(ux, uz);
         pushTri(
           buckets.roofPitched,
-          ax, topY - 0.08, az,
-          cx2, topY - 0.08, cz2,
+          ax, topY - 0.06, az,
+          cx2, topY - 0.06, cz2,
           bcx, peakY, bcz,
           nx, ny, nz,
-          0, 0, eLen * 0.35, 0, eLen * 0.175, peakH * 0.55
+          0, 0, eLen * 0.35, 0, eLen * 0.175, peakH * 0.55,
+          roofCol
         );
       }
       // Brick chimney stack near roof ridge

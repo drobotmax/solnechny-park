@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three-bundle.js';
-import { CityElevation, PARK_TO_WORLD_Z } from './elevation.js?v=13';
+import { CityElevation, PARK_TO_WORLD_Z } from './elevation.js?v=15';
 
 const MAGIC_1 = 0x3148534d; // 'MSH1' (20-byte stride)
 const MAGIC_2 = 0x3248534d; // 'MSH2' (28-byte stride)
@@ -69,10 +69,15 @@ function isInsideParkBounds(px, pz) {
 }
 
 async function fetchGunzip(url, signal) {
-  const res = await fetch(url, { signal });
+  const res = await fetch(url, { signal, credentials: 'same-origin' });
   if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
-  const ds = new DecompressionStream('gzip');
-  return await new Response(res.body.pipeThrough(ds)).arrayBuffer();
+  const rawBuf = await res.arrayBuffer();
+  const bytes = new Uint8Array(rawBuf);
+  if (bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b) {
+    const ds = new DecompressionStream('gzip');
+    return await new Response(new Blob([rawBuf]).stream().pipeThrough(ds)).arrayBuffer();
+  }
+  return rawBuf;
 }
 
 /** Painted organic multi-leaf cluster sprite (replaces uniform round dots on PCP1 tree canopies) */
@@ -515,8 +520,8 @@ export class ParkStreamLoader {
 
   async init() {
     const [manifest, cityManifest] = await Promise.all([
-      fetch('../park/stream-manifest.json').then(r => r.json()),
-      fetch('../park/city/manifest.json').then(r => r.json()).catch(() => null),
+      fetch('../park/stream-manifest.json', { credentials: 'same-origin' }).then(r => r.json()),
+      fetch('../park/city/manifest.json', { credentials: 'same-origin' }).then(r => r.json()).catch(() => null),
     ]);
     this.cityManifest = cityManifest;
 
@@ -692,7 +697,7 @@ export class ParkStreamLoader {
       let texSize = 0;
       if (entry.streamType === 'cloud') {
         const cutFilter = this.isCoveredByV3
-          ? (px, pz) => (px < -148.0 && pz < -386.0 && this.isCoveredByV3(px, pz))
+          ? (px, pz) => (!isInsideParkBounds(px, pz) && this.isCoveredByV3(px, pz))
           : null;
         obj = decodePcpToPoints(buf, this.mats.foliage, this.offsetX, this.offsetZ, cutFilter);
       } else if (entry.streamType === 'city') {
@@ -706,9 +711,11 @@ export class ParkStreamLoader {
           texSize = res.texSize;
         }
       } else {
-        // Clip legacy park-opposite-bank meshes inside parkCut where CityTile v3 takes over
+        // Clip legacy city street/facade meshes & everything outside Solnechny Island where CityTile v3 takes over
+        const isLegacyCityMesh = typeof entry.id === 'string' &&
+          (entry.id.startsWith('street:') || entry.id.startsWith('facades-'));
         const cutFilter = this.isCoveredByV3
-          ? (px, pz) => (px < -148.0 && pz < -386.0 && this.isCoveredByV3(px, pz))
+          ? (px, pz) => ((isLegacyCityMesh || !isInsideParkBounds(px, pz)) && this.isCoveredByV3(px, pz))
           : null;
         obj = decodeMshBuffer(buf, 0, buf.byteLength, this.mats, this.offsetX, this.offsetZ, {
           isCity: false,

@@ -1,10 +1,10 @@
 import * as THREE from './vendor/three-bundle.js';
 import { mergeGeometries } from './vendor/three-bundle.js';
-import { ARCH_STYLES, createCityMaterials } from './city-materials.js?v=13';
-import { DynamicSignAtlas } from './sign-atlas.js?v=13';
-import { createStorefrontMaterials, buildTileStorefronts } from './city-storefronts.js?v=13';
-import { createStreetDetailAssets, buildTileStreetDetails } from './street-details.js?v=13';
-import { PARK_TO_WORLD_Z, KRASNAYA_HERO_INNER } from './elevation.js?v=13';
+import { ARCH_STYLES, createCityMaterials } from './city-materials.js?v=15';
+import { DynamicSignAtlas } from './sign-atlas.js?v=15';
+import { createStorefrontMaterials, buildTileStorefronts } from './city-storefronts.js?v=15';
+import { createStreetDetailAssets, buildTileStreetDetails } from './street-details.js?v=15';
+import { PARK_TO_WORLD_Z, KRASNAYA_HERO_INNER } from './elevation.js?v=15';
 
 function makeGeoFromArrays(pos, norm, uv, col = null) {
   const g = new THREE.BufferGeometry();
@@ -211,7 +211,7 @@ export class CityStreamerV3 {
   }
 
   async init(elevation, tramRoutes = []) {
-    const manifest = await fetch('../park/city-v3/manifest.json').then(r => (r.ok ? r.json() : null)).catch(() => null);
+    const manifest = await fetch('../park/city-v3/manifest.json', { credentials: 'same-origin' }).then(r => (r.ok ? r.json() : null)).catch(() => null);
     if (!manifest || !Array.isArray(manifest.tiles)) return null;
 
     this.manifest = manifest;
@@ -245,7 +245,8 @@ export class CityStreamerV3 {
     } : null;
 
     for (let i = 0; i < this.workerCount; i++) {
-      const w = new Worker('./city-worker.js?v=13', { type: 'module', credentials: 'same-origin' });
+      // Classic Worker (no ES imports in city-worker.js): 100% Safari/iPadOS compatible & always sends same-origin cookies
+      const w = new Worker('./city-worker.js?v=15');
       w.onmessage = ev => this._onWorkerMessage(ev.data);
       w.onerror = err => console.error('CityWorker error:', err);
       w.postMessage({ type: 'init', elevation: elevPayload, heroInner: KRASNAYA_HERO_INNER, tramRoutes });

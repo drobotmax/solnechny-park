@@ -12,15 +12,15 @@ export const ARCH_STYLES = [
 ];
 
 const STYLE_CONFIG = {
-  // Neutral bright base tones for vertex-colored per-building Krasnodar residential diversity!
-  private:    { bg: '#e8e0d2', trim: '#f6f0e4', cols: 3, rows: 2, lit: 0.45, band: '#b8a48c', wallRough: 222, tileW: 9.8,  tileH: 6.6 },
-  historic:   { bg: '#d4b4a2', trim: '#f2eadc', cols: 4, rows: 3, lit: 0.50, band: '#e6dac6', wallRough: 218, tileW: 11.4, tileH: 10.4 },
-  stalinist:  { bg: '#e2d4ba', trim: '#f5eee0', cols: 4, rows: 4, lit: 0.46, band: '#ede2ce', wallRough: 214, tileW: 12.8, tileH: 14.0 },
-  khrushchev: { bg: '#d8ccc0', trim: '#ece6dc', cols: 4, rows: 4, lit: 0.42, band: '#bdb2a6', wallRough: 228, tileW: 11.6, tileH: 11.8 },
-  panel:      { bg: '#d4d8de', trim: '#e4e8ee', cols: 4, rows: 4, lit: 0.38, band: '#a8b0ba', wallRough: 228, tileW: 12.2, tileH: 12.0 },
-  modern:     { bg: '#e4e2dc', trim: '#4b5563', cols: 5, rows: 4, lit: 0.48, band: '#6c7582', wallRough: 168, tileW: 14.8, tileH: 12.6 },
-  mall:       { bg: '#1e2f42', trim: '#6e88a4', cols: 6, rows: 4, lit: 0.68, band: '#2e4660', wallRough: 82,  tileW: 15.0, tileH: 14.0 },
-  utility:    { bg: '#86857f', trim: '#585854', cols: 3, rows: 2, lit: 0.14, band: '#686762', wallRough: 236, tileW: 10.0, tileH: 6.5 },
+  // Exact real-world bay & floor proportions (matched to Krasnodar photos: 1 tile = cols bays x rows floors!)
+  private:    { bg: '#e6ded0', trim: '#f2ece2', cols: 3, rows: 2, lit: 0.36, band: '#c4b8a6', wallRough: 226, bayW: 3.60, floorH: 3.05 },
+  historic:   { bg: '#d4b8a6', trim: '#f0e8da', cols: 4, rows: 3, lit: 0.44, band: '#e4d8c4', wallRough: 220, bayW: 3.10, floorH: 3.35 },
+  stalinist:  { bg: '#e2d6c0', trim: '#f4ede0', cols: 4, rows: 4, lit: 0.42, band: '#eae0cc', wallRough: 216, bayW: 3.30, floorH: 3.35 },
+  khrushchev: { bg: '#d8cec2', trim: '#eae5dc', cols: 4, rows: 4, lit: 0.38, band: '#c2b9ad', wallRough: 232, bayW: 3.15, floorH: 2.95 },
+  panel:      { bg: '#d6dade', trim: '#e4e7ec', cols: 4, rows: 4, lit: 0.36, band: '#aeb5be', wallRough: 232, bayW: 3.20, floorH: 2.95 },
+  modern:     { bg: '#dfd4c4', trim: '#c27a58', cols: 4, rows: 4, lit: 0.42, band: '#ece6dc', wallRough: 196, bayW: 3.35, floorH: 3.10 },
+  mall:       { bg: '#1e2f42', trim: '#6e88a4', cols: 6, rows: 4, lit: 0.65, band: '#2e4660', wallRough: 88,  bayW: 2.60, floorH: 3.50 },
+  utility:    { bg: '#86857f', trim: '#585854', cols: 3, rows: 2, lit: 0.12, band: '#686762', wallRough: 236, bayW: 3.40, floorH: 3.20 },
 };
 
 function seededRand(seed) {
@@ -64,36 +64,37 @@ function makeStyleAtlas(style, seed) {
   bctx.fillStyle = 'rgb(156,156,156)';
   bctx.fillRect(0, 0, W, H);
 
-  // Masonry / brick / panel relief in BOTH diffuse & bump/roughness maps
-  if (style === 'historic' || style === 'khrushchev') {
-    bctx.fillStyle = 'rgb(108,108,108)';
+  // Masonry / brick / panel relief in BOTH diffuse & bump/roughness maps (realistic subtle micro-texture!)
+  if (style === 'historic' || style === 'khrushchev' || style === 'modern') {
+    // Subtle realistic brick courses (Krasnodar silicate/clay brick or brick-monolith ЖК!)
+    bctx.fillStyle = 'rgb(124,124,124)';
     bctx.fillRect(0, 0, W, H);
-    // Faint mortar lines + individual brick shade variation (silicate / clay brick Cheryomushki masonry)
-    for (let y = 0; y < H; y += 8) {
-      const off = ((y / 8) % 2) ? 10 : 0;
-      for (let x = -10; x < W; x += 20) {
-        const d = Math.round((rand() - 0.5) * 28);
-        ctx.fillStyle = d > 0 ? `rgba(255,248,238,${(d / 210).toFixed(3)})` : `rgba(24,18,14,${(-d / 185).toFixed(3)})`;
-        ctx.fillRect(x + off, y, 18.5, 6.8);
-        const bh = 162 + Math.round((rand() - 0.5) * 22);
+    const stepY = style === 'modern' ? 7 : 6;
+    const stepX = style === 'modern' ? 18 : 16;
+    for (let y = 0; y < H; y += stepY) {
+      const off = ((y / stepY) % 2) ? (stepX * 0.5) : 0;
+      for (let x = -stepX; x < W; x += stepX) {
+        const d = Math.round((rand() - 0.5) * 18);
+        ctx.fillStyle = d > 0 ? `rgba(255,250,242,${(d / 240).toFixed(3)})` : `rgba(28,20,14,${(-d / 210).toFixed(3)})`;
+        ctx.fillRect(x + off, y, stepX - 1.2, stepY - 1.0);
+        const bh = 158 + Math.round((rand() - 0.5) * 16);
         bctx.fillStyle = `rgb(${bh},${bh},${bh})`;
-        bctx.fillRect(x + off + 0.6, y + 0.6, 17.8, 6.0);
+        bctx.fillRect(x + off + 0.5, y + 0.5, stepX - 1.6, stepY - 1.4);
       }
     }
-    // Subtle vertical weathering stains under cornices/sills
-    for (let i = 0; i < 40; i++) {
-      const sx = rand() * W, sy = rand() * H;
-      ctx.fillStyle = 'rgba(26,22,18,0.035)';
-      ctx.fillRect(sx, sy, 4 + rand() * 14, 16 + rand() * 44);
+    // Soft realistic urban patina / subtle weathering streaks
+    for (let i = 0; i < 48; i++) {
+      ctx.fillStyle = rand() > 0.4 ? 'rgba(26,22,18,0.025)' : 'rgba(255,252,246,0.025)';
+      ctx.fillRect(rand() * W, rand() * H, 6 + rand() * 20, 14 + rand() * 52);
     }
-  } else if (style === 'panel' || style === 'modern') {
-    // Realistic Soviet precast panel seams (vertical + horizontal caulked joints) or ventilated facade cassette grid
-    const subX = style === 'modern' ? W / (cfg.cols * 2) : W / cfg.cols;
-    const subY = style === 'modern' ? H / (cfg.rows * 3) : H / cfg.rows;
-    ctx.strokeStyle = style === 'modern' ? 'rgba(30,36,46,0.22)' : 'rgba(24,28,34,0.44)';
-    ctx.lineWidth = style === 'modern' ? 1.5 : 3.2;
-    bctx.strokeStyle = 'rgb(64,64,64)';
-    bctx.lineWidth = style === 'modern' ? 2.0 : 4.2;
+  } else if (style === 'panel') {
+    // Realistic Soviet precast panel caulked joints (subtle, NOT black marker lines!)
+    const subX = W / cfg.cols;
+    const subY = H / cfg.rows;
+    ctx.strokeStyle = 'rgba(32,36,42,0.24)';
+    ctx.lineWidth = 2.0;
+    bctx.strokeStyle = 'rgb(88,88,88)';
+    bctx.lineWidth = 2.6;
     for (let y = 0; y < H; y += subY) {
       ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
       bctx.beginPath(); bctx.moveTo(0, y); bctx.lineTo(W, y); bctx.stroke();
@@ -102,20 +103,20 @@ function makeStyleAtlas(style, seed) {
       ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
       bctx.beginPath(); bctx.moveTo(x, 0); bctx.lineTo(x, H); bctx.stroke();
     }
-    // Subtle precast concrete aggregate / ceramic tile grain
-    for (let i = 0; i < 520; i++) {
-      const gx = rand() * W, gy = rand() * H, gw = 3 + rand() * 12, gh = 3 + rand() * 9;
-      ctx.fillStyle = rand() > 0.5 ? 'rgba(255,255,255,0.04)' : 'rgba(18,22,28,0.05)';
+    // Subtle precast concrete aggregate grain
+    for (let i = 0; i < 700; i++) {
+      const gx = rand() * W, gy = rand() * H, gw = 2 + rand() * 10, gh = 2 + rand() * 8;
+      ctx.fillStyle = rand() > 0.5 ? 'rgba(255,255,255,0.032)' : 'rgba(20,24,30,0.038)';
       ctx.fillRect(gx, gy, gw, gh);
     }
   } else {
     // Subtle Kuban plaster / stucco grain + bump noise
-    for (let i = 0; i < 820; i++) {
+    for (let i = 0; i < 900; i++) {
       const gx = rand() * W, gy = rand() * H, gw = 3 + rand() * 14, gh = 3 + rand() * 14;
       const hi = rand() > 0.5;
-      ctx.fillStyle = hi ? 'rgba(255,250,240,0.05)' : 'rgba(28,22,16,0.055)';
+      ctx.fillStyle = hi ? 'rgba(255,250,240,0.042)' : 'rgba(28,22,16,0.045)';
       ctx.fillRect(gx, gy, gw, gh);
-      bctx.fillStyle = hi ? 'rgb(172,172,172)' : 'rgb(142,142,142)';
+      bctx.fillStyle = hi ? 'rgb(168,168,168)' : 'rgb(144,144,144)';
       bctx.fillRect(gx, gy, gw * 0.7, gh * 0.7);
     }
   }
@@ -123,41 +124,46 @@ function makeStyleAtlas(style, seed) {
   const cols = cfg.cols, rows = cfg.rows;
   const cw = W / cols, rh = H / rows;
 
+  // Modern Krasnodar brick-monolith ЖК (ref_facade_1.jpg): vertical terracotta-brown brick pilasters & light cream floor slabs!
+  if (style === 'modern') {
+    for (let c = 0; c < cols; c++) {
+      const x0 = c * cw;
+      // Warm terracotta-brown vertical masonry pilaster pier separating bays
+      ctx.fillStyle = (c % 2 === 0) ? 'rgba(156, 94, 68, 0.42)' : 'rgba(182, 134, 98, 0.24)';
+      ctx.fillRect(x0, 0, cw * 0.22, H);
+      ctx.fillRect(x0 + cw * 0.78, 0, cw * 0.22, H);
+      bctx.fillStyle = 'rgb(198,198,198)';
+      bctx.fillRect(x0, 0, cw * 0.16, H);
+    }
+  }
+
   for (let r = 0; r < rows; r++) {
     const y0 = r * rh;
 
-    // Horizontal cornice / floor belt + contact shadow + raised bump
+    // Subtle floor belt / concrete slab edge + soft AO beneath
     if (r > 0) {
-      const bh = (style === 'stalinist' || style === 'historic') ? 8 : style === 'khrushchev' ? 4 : 5;
-      ctx.fillStyle = cfg.band;
+      const bh = (style === 'stalinist' || style === 'historic') ? 7 : style === 'modern' ? 8 : 3;
+      ctx.fillStyle = style === 'modern' ? '#ece6dc' : cfg.band;
       ctx.fillRect(0, y0, W, bh);
-      const ao = ctx.createLinearGradient(0, y0 + bh, 0, y0 + bh + 11);
-      ao.addColorStop(0, 'rgba(12,10,8,0.26)');
-      ao.addColorStop(1, 'rgba(12,10,8,0.0)');
+      const ao = ctx.createLinearGradient(0, y0 + bh, 0, y0 + bh + 9);
+      ao.addColorStop(0, 'rgba(14,12,10,0.20)');
+      ao.addColorStop(1, 'rgba(14,12,10,0.0)');
       ctx.fillStyle = ao;
-      ctx.fillRect(0, y0 + bh, W, 11);
-      bctx.fillStyle = 'rgb(228,228,228)';
+      ctx.fillRect(0, y0 + bh, W, 9);
+      bctx.fillStyle = 'rgb(220,220,220)';
       bctx.fillRect(0, y0, W, bh);
     }
 
     // Rusticated stone base on ground row of stalinist/historic buildings
     if ((style === 'stalinist' || style === 'historic') && r === rows - 1) {
-      ctx.fillStyle = 'rgba(20,16,12,0.12)';
+      ctx.fillStyle = 'rgba(20,16,12,0.10)';
       ctx.fillRect(0, y0, W, rh);
       for (let ry = y0 + 14; ry < y0 + rh; ry += 16) {
-        ctx.fillStyle = 'rgba(18,14,10,0.16)';
+        ctx.fillStyle = 'rgba(18,14,10,0.14)';
         ctx.fillRect(0, ry, W, 2);
-        bctx.fillStyle = 'rgb(110,110,110)';
+        bctx.fillStyle = 'rgb(112,112,112)';
         bctx.fillRect(0, ry, W, 2);
       }
-    }
-
-    // Modern Krasnodar ЖК: alternating architectural facade bands (cream + slate/terracotta accent)
-    if (style === 'modern' && r % 2 === 1) {
-      ctx.fillStyle = 'rgba(56, 66, 78, 0.28)';
-      ctx.fillRect(0, y0 + 4, W, rh - 4);
-      rctx.fillStyle = 'rgb(142,142,142)';
-      rctx.fillRect(0, y0 + 4, W, rh - 4);
     }
 
     for (let c = 0; c < cols; c++) {
@@ -187,94 +193,99 @@ function makeStyleAtlas(style, seed) {
         continue;
       }
 
-      // Authentic Krasnodar window proportions (proper brick/concrete wall piers — NOT oversized cartoon holes!)
+      // Photo-matched real Krasnodar window-to-wall ratios (solid brick/plaster piers around crisp recessed windows!)
       const isShopRow = (style === 'historic' || style === 'stalinist' || style === 'mall') && r === rows - 1;
-      const px = isShopRow ? 10 : style === 'mall' ? 6 : style === 'modern' ? 14 : style === 'private' ? 42 : style === 'khrushchev' ? 24 : 22;
-      const py = isShopRow ? 12 : style === 'mall' ? 9 : style === 'modern' ? 16 : style === 'private' ? 44 : style === 'khrushchev' ? 24 : 22;
+      const px = isShopRow ? 10 : style === 'mall' ? 6 : style === 'modern' ? 24 : style === 'private' ? 54 : style === 'khrushchev' ? 32 : 30;
+      const py = isShopRow ? 12 : style === 'mall' ? 10 : style === 'modern' ? 22 : style === 'private' ? 64 : style === 'khrushchev' ? 30 : 28;
       const ww = cw - px * 2;
       const wh = rh - py * 2;
 
-      // Window surround / architectural pediment / stone lintel & projecting sill
-      if (style === 'historic' || style === 'stalinist' || style === 'private') {
+      // Window architectural surround / deep 40cm brick reveal & metallic drip sill (отлив)
+      if (style === 'historic' || style === 'stalinist') {
         ctx.fillStyle = cfg.trim;
-        ctx.fillRect(x0 + px - 7, y0 + py - 8, ww + 14, wh + 14);
+        ctx.fillRect(x0 + px - 6, y0 + py - 7, ww + 12, wh + 12);
         bctx.fillStyle = 'rgb(228,228,228)';
-        bctx.fillRect(x0 + px - 7, y0 + py - 8, ww + 14, wh + 14);
-
-        // Top lintel cornice + dark shadow beneath
-        ctx.fillStyle = 'rgba(24,16,10,0.34)';
-        ctx.fillRect(x0 + px - 9, y0 + py - 12, ww + 18, 4);
-        bctx.fillStyle = 'rgb(250,250,250)';
-        bctx.fillRect(x0 + px - 9, y0 + py - 10, ww + 18, 5);
-
-        // Projecting window sill + under-sill shadow
+        bctx.fillRect(x0 + px - 6, y0 + py - 7, ww + 12, wh + 12);
+        ctx.fillStyle = 'rgba(20,16,12,0.28)';
+        ctx.fillRect(x0 + px - 8, y0 + py - 10, ww + 16, 3);
         ctx.fillStyle = cfg.trim;
-        ctx.fillRect(x0 + px - 9, y0 + py + wh + 3, ww + 18, 6);
-        ctx.fillStyle = 'rgba(18,14,10,0.32)';
-        ctx.fillRect(x0 + px - 8, y0 + py + wh + 9, ww + 16, 4);
-        bctx.fillStyle = 'rgb(252,252,252)';
-        bctx.fillRect(x0 + px - 9, y0 + py + wh + 3, ww + 18, 6);
-
-        // Kuban private house painted wooden shutters
-        if (style === 'private') {
-          ctx.fillStyle = (c + r) % 2 === 0 ? '#365842' : '#5c4230';
-          ctx.fillRect(x0 + px - 18, y0 + py - 2, 12, wh + 4);
-          ctx.fillRect(x0 + px + ww + 6, y0 + py - 2, 12, wh + 4);
-          bctx.fillStyle = 'rgb(212,212,212)';
-          bctx.fillRect(x0 + px - 18, y0 + py - 2, 12, wh + 4);
-          bctx.fillRect(x0 + px + ww + 6, y0 + py - 2, 12, wh + 4);
-        }
+        ctx.fillRect(x0 + px - 8, y0 + py + wh + 3, ww + 16, 5);
+        ctx.fillStyle = 'rgba(18,14,10,0.26)';
+        ctx.fillRect(x0 + px - 7, y0 + py + wh + 8, ww + 14, 4);
       } else {
-        // Deep concrete recess reveal + stone sill
-        ctx.fillStyle = 'rgba(14,18,24,0.48)';
-        ctx.fillRect(x0 + px - 4, y0 + py - 4, ww + 8, wh + 8);
-        ctx.fillStyle = '#c8c4bc';
-        ctx.fillRect(x0 + px - 4, y0 + py + wh + 1, ww + 8, 5);
-        ctx.fillStyle = 'rgba(10,12,16,0.34)';
-        ctx.fillRect(x0 + px - 3, y0 + py + wh + 6, ww + 6, 4);
-        bctx.fillStyle = 'rgb(88,88,88)';
-        bctx.fillRect(x0 + px - 4, y0 + py - 4, ww + 8, wh + 8);
-        bctx.fillStyle = 'rgb(240,240,240)';
-        bctx.fillRect(x0 + px - 4, y0 + py + wh + 1, ww + 8, 5);
+        // Real recessed masonry/concrete wall opening (deep shadow at top & sides + light galvanized drip sill below!)
+        // Light plastered window reveal bevel on right & bottom; deep shadow on top & left (sunlight depth!)
+        ctx.fillStyle = 'rgba(232,228,220,0.62)';
+        ctx.fillRect(x0 + px - 3, y0 + py - 3, ww + 6, wh + 6);
+        ctx.fillStyle = 'rgba(18,20,24,0.52)';
+        ctx.fillRect(x0 + px - 3, y0 + py - 3, ww + 6, 6); // deep lintel shadow
+        ctx.fillRect(x0 + px - 3, y0 + py - 3, 4, wh + 6); // left reveal shadow
+        // Subtle pale metal sill + soft under-sill shadow
+        ctx.fillStyle = '#d8d6d0';
+        ctx.fillRect(x0 + px - 4, y0 + py + wh + 1, ww + 8, 3.5);
+        ctx.fillStyle = 'rgba(14,16,20,0.26)';
+        ctx.fillRect(x0 + px - 3, y0 + py + wh + 4.5, ww + 6, 4);
+        bctx.fillStyle = 'rgb(72,72,72)';
+        bctx.fillRect(x0 + px - 3, y0 + py - 3, ww + 6, wh + 6);
+        bctx.fillStyle = 'rgb(236,236,236)';
+        bctx.fillRect(x0 + px - 4, y0 + py + wh + 1, ww + 8, 4);
       }
 
-      // Recessed window pane in bump & glossy reflective glass in roughnessMap!
-      bctx.fillStyle = 'rgb(22,22,22)';
+      // Recessed window pane in bump & glossy reflective glass in roughnessMap
+      bctx.fillStyle = 'rgb(20,20,20)';
       bctx.fillRect(x0 + px, y0 + py, ww, wh);
-      const glassR = (style === 'mall' || style === 'modern') ? 22 : 34;
+      const glassR = (style === 'mall' || style === 'modern') ? 20 : 30;
       rctx.fillStyle = `rgb(${glassR},${glassR},${glassR})`;
       rctx.fillRect(x0 + px, y0 + py, ww, wh);
 
-      // Realistic daylight glass on diffuse map + warm interior glow on emissiveMap (so daytime windows are reflective glass, NOT yellow!)
+      // Photorealistic daylight interior glass: deep dark charcoal-slate interior (NOT bright cartoon blue!)
       const lit = rand() < (isShopRow ? 0.85 : cfg.lit);
-      const dg = ctx.createLinearGradient(x0 + px, y0 + py, x0 + px + ww, y0 + py + wh);
+      const dg = ctx.createLinearGradient(x0 + px, y0 + py, x0 + px, y0 + py + wh);
       if (isShopRow) {
-        dg.addColorStop(0, '#3a4b5c'); dg.addColorStop(0.55, '#5c5246'); dg.addColorStop(1, '#262b32');
-      } else if (style === 'mall' || style === 'modern') {
-        dg.addColorStop(0, '#44688e'); dg.addColorStop(0.45, '#1e3248'); dg.addColorStop(0.60, '#345272'); dg.addColorStop(1, '#142232');
+        dg.addColorStop(0, '#2a333c'); dg.addColorStop(0.55, '#463f36'); dg.addColorStop(1, '#1d2126');
+      } else if (style === 'mall') {
+        dg.addColorStop(0, '#3a5674'); dg.addColorStop(0.50, '#1c2b3c'); dg.addColorStop(1, '#121b26');
       } else {
-        dg.addColorStop(0, '#2c4158'); dg.addColorStop(0.48, '#192736'); dg.addColorStop(0.58, '#2b3f54'); dg.addColorStop(1, '#141e2a');
+        // Real photo daylight apartment glass: subtle cool sky tint near top, dark shaded room depth below!
+        dg.addColorStop(0.0, '#2c3844');
+        dg.addColorStop(0.32, '#1b232c');
+        dg.addColorStop(0.70, '#151a20');
+        dg.addColorStop(1.0, '#1d242b');
       }
       ctx.fillStyle = dg;
       ctx.fillRect(x0 + px, y0 + py, ww, wh);
 
-      // Subtle diagonal sky reflection sheen on glass
-      ctx.fillStyle = 'rgba(210,232,255,0.14)';
+      // Deep lintel shadow cast INSIDE upper 18% of glass (gives real 3D recessed window depth!)
+      const topSh = ctx.createLinearGradient(0, y0 + py, 0, y0 + py + wh * 0.24);
+      topSh.addColorStop(0, 'rgba(6,8,10,0.68)');
+      topSh.addColorStop(1, 'rgba(6,8,10,0.0)');
+      ctx.fillStyle = topSh;
+      ctx.fillRect(x0 + px, y0 + py, ww, wh * 0.24);
+
+      // Subtle soft sky reflection band (low alpha so it reads like glass, NOT painted stripes!)
+      ctx.fillStyle = 'rgba(185,205,225,0.10)';
       ctx.beginPath();
-      ctx.moveTo(x0 + px + 3, y0 + py + wh * 0.42);
-      ctx.lineTo(x0 + px + ww * 0.44, y0 + py + 2);
-      ctx.lineTo(x0 + px + ww * 0.68, y0 + py + 2);
-      ctx.lineTo(x0 + px + 3, y0 + py + wh * 0.64);
+      ctx.moveTo(x0 + px + 2, y0 + py + wh * 0.36);
+      ctx.lineTo(x0 + px + ww * 0.42, y0 + py + 2);
+      ctx.lineTo(x0 + px + ww * 0.62, y0 + py + 2);
+      ctx.lineTo(x0 + px + 2, y0 + py + wh * 0.56);
       ctx.closePath();
       ctx.fill();
 
-      // Soft curtains / blinds behind glass visible even in daytime
-      if (!isShopRow && style !== 'mall' && rand() < 0.65) {
-        const curt = ww * (0.16 + rand() * 0.16);
-        const cCol = rand() > 0.5 ? 'rgba(225,218,204,0.34)' : 'rgba(42,36,34,0.44)';
-        ctx.fillStyle = cCol;
-        ctx.fillRect(x0 + px, y0 + py, curt, wh);
-        ctx.fillRect(x0 + px + ww - curt, y0 + py, curt, wh);
+      // Subtle real apartment interior hints (soft tulle curtain / horizontal blinds behind glass)
+      if (!isShopRow && style !== 'mall') {
+        const dec = rand();
+        if (dec < 0.42) {
+          // Sheer white/ivory tulle curtains on sides
+          const curt = ww * (0.18 + rand() * 0.14);
+          ctx.fillStyle = 'rgba(216,212,202,0.22)';
+          ctx.fillRect(x0 + px + 2, y0 + py + 4, curt, wh - 6);
+          ctx.fillRect(x0 + px + ww - curt - 2, y0 + py + 4, curt, wh - 6);
+        } else if (dec < 0.62) {
+          // Half-lowered venetian blinds at top of window
+          ctx.fillStyle = 'rgba(196,192,184,0.26)';
+          ctx.fillRect(x0 + px + 2, y0 + py + 4, ww - 4, wh * 0.32);
+        }
       }
 
       if (lit) {
@@ -284,7 +295,7 @@ function makeStyleAtlas(style, seed) {
           eg.addColorStop(0, '#ffe4ae'); eg.addColorStop(0.65, '#d88e34'); eg.addColorStop(1, '#583414');
         } else if (style === 'mall') {
           eg.addColorStop(0, '#b8d4f4'); eg.addColorStop(1, '#446894');
-        } else if (tone > 0.82) {
+        } else if (tone > 0.84) {
           eg.addColorStop(0, '#88b4f0'); eg.addColorStop(1, '#2c4878');
         } else if (tone > 0.38) {
           eg.addColorStop(0, '#ffc870'); eg.addColorStop(0.6, '#b8641e'); eg.addColorStop(1, '#381e0c');
@@ -301,42 +312,37 @@ function makeStyleAtlas(style, seed) {
         }
       }
 
-      // Crisp white PVC / aluminum window perimeter frame + mullions (iconic Russian double-pane windows!)
-      const frameCol = style === 'modern' || style === 'mall' ? '#2c3644' : '#f0ede6';
+      // Realistic THIN off-white PVC window casement frame & mullions (1.6-2px crisp, NOT chunky cartoon borders!)
+      const frameCol = style === 'mall' ? '#2c3644' : style === 'modern' ? '#d8d5ce' : '#e6e3dc';
       ctx.strokeStyle = frameCol;
-      ctx.lineWidth = 3.2;
-      ctx.strokeRect(x0 + px + 1.5, y0 + py + 1.5, ww - 3, wh - 3);
+      ctx.lineWidth = 2.0;
+      ctx.strokeRect(x0 + px + 1.0, y0 + py + 1.0, ww - 2, wh - 2);
       ectx.strokeStyle = '#000000';
-      ectx.lineWidth = 3.2;
-      ectx.strokeRect(x0 + px + 1.5, y0 + py + 1.5, ww - 3, wh - 3);
+      ectx.lineWidth = 2.2;
+      ectx.strokeRect(x0 + px + 1.0, y0 + py + 1.0, ww - 2, wh - 2);
       ctx.fillStyle = frameCol;
       ectx.fillStyle = '#000000';
       rctx.fillStyle = 'rgb(190,190,190)';
-      bctx.fillStyle = 'rgb(140,140,140)';
+      bctx.fillStyle = 'rgb(148,148,148)';
       if (style === 'mall') {
-        ctx.fillRect(x0 + px, y0 + py + wh * 0.5 - 1, ww, 3);
-        ectx.fillRect(x0 + px, y0 + py + wh * 0.5 - 1, ww, 3);
-        rctx.fillRect(x0 + px, y0 + py + wh * 0.5 - 1, ww, 3);
-        bctx.fillRect(x0 + px, y0 + py + wh * 0.5 - 1, ww, 3);
+        ctx.fillRect(x0 + px, y0 + py + wh * 0.5 - 1, ww, 2);
+        ectx.fillRect(x0 + px, y0 + py + wh * 0.5 - 1, ww, 2);
       } else {
-        // Vertical mullion + upper transom (classic Russian форточка / tilt-turn PVC sash)
-        ctx.fillRect(x0 + cw * 0.5 - 1.5, y0 + py, 3.2, wh);
-        ectx.fillRect(x0 + cw * 0.5 - 1.5, y0 + py, 3.2, wh);
-        rctx.fillRect(x0 + cw * 0.5 - 1.5, y0 + py, 3.2, wh);
-        bctx.fillRect(x0 + cw * 0.5 - 1.5, y0 + py, 3.2, wh);
-
-        ctx.fillRect(x0 + px, y0 + py + wh * 0.30, ww, 2.8);
-        ectx.fillRect(x0 + px, y0 + py + wh * 0.30, ww, 2.8);
-        rctx.fillRect(x0 + px, y0 + py + wh * 0.30, ww, 2.8);
-        bctx.fillRect(x0 + px, y0 + py + wh * 0.30, ww, 2.8);
-
-        // Occasional small window-sill flowerpot or blinds accent on residential windows
-        if ((style === 'khrushchev' || style === 'panel' || style === 'private') && rand() < 0.28) {
-          ctx.fillStyle = '#366832';
-          ctx.fillRect(x0 + px + ww * 0.22, y0 + py + wh - 10, ww * 0.24, 7);
-          ctx.fillStyle = '#9c4e32';
-          ctx.fillRect(x0 + px + ww * 0.24, y0 + py + wh - 5, ww * 0.20, 4);
+        // Real Russian 2-leaf or 3-leaf PVC window sash (asymmetric or symmetric vertical mullion + thin transom)
+        const isThreeLeaf = (style === 'khrushchev' || style === 'panel') && ww > 58;
+        if (isThreeLeaf) {
+          const x1 = x0 + px + ww * 0.33, x2 = x0 + px + ww * 0.67;
+          ctx.fillRect(x1 - 1, y0 + py, 2.0, wh);
+          ctx.fillRect(x2 - 1, y0 + py, 2.0, wh);
+          ectx.fillRect(x1 - 1, y0 + py, 2.2, wh);
+          ectx.fillRect(x2 - 1, y0 + py, 2.2, wh);
+        } else {
+          ctx.fillRect(x0 + cw * 0.5 - 1, y0 + py, 2.0, wh);
+          ectx.fillRect(x0 + cw * 0.5 - 1, y0 + py, 2.2, wh);
         }
+        // Subtle upper transom (форточка) on right sash
+        ctx.fillRect(x0 + cw * 0.5, y0 + py + wh * 0.28, ww * 0.5, 1.8);
+        ectx.fillRect(x0 + cw * 0.5, y0 + py + wh * 0.28, ww * 0.5, 2.0);
       }
     }
   }
@@ -390,16 +396,16 @@ function makePitchedRoofTex() {
   const b = document.createElement('canvas'); b.width = s; b.height = s;
   const bctx = b.getContext('2d');
 
-  // Classic Kuban terracotta metal tile roof + matching bump relief
-  ctx.fillStyle = '#823f2e';
+  // Neutral light metal-tile base for vertex-colored per-house Krasnodar roof variety (brown, slate, green, terracotta!)
+  ctx.fillStyle = '#c8c4be';
   ctx.fillRect(0, 0, s, s);
   bctx.fillStyle = 'rgb(145,145,145)';
   bctx.fillRect(0, 0, s, s);
 
   for (let y = 0; y < s; y += 16) {
-    ctx.fillStyle = 'rgba(18,8,6,0.32)';
+    ctx.fillStyle = 'rgba(18,14,12,0.28)';
     ctx.fillRect(0, y, s, 3);
-    ctx.fillStyle = 'rgba(255,215,185,0.12)';
+    ctx.fillStyle = 'rgba(255,250,244,0.12)';
     ctx.fillRect(0, y + 3, s, 3);
     bctx.fillStyle = 'rgb(65,65,65)';
     bctx.fillRect(0, y, s, 3);
@@ -520,26 +526,34 @@ export function createCityMaterials(wallPBR, asphPBR, pavePBR) {
     walls[style] = mat;
   });
 
-  // Authentic Russian PVC glazed balcony / stairwell window panel texture (3-pane white PVC frame + reflective glass)
+  // Photorealistic Russian PVC glazed loggia window panel (deep dark shaded interior + thin crisp white PVC mullions!)
   const balconyGlassTex = (() => {
     const w = 256, h = 128;
     const c = document.createElement('canvas'); c.width = w; c.height = h;
     const ctx = c.getContext('2d');
-    const g = ctx.createLinearGradient(0, 0, w, h);
-    g.addColorStop(0, '#54789c'); g.addColorStop(0.45, '#2b445e'); g.addColorStop(0.60, '#44688c'); g.addColorStop(1, '#1d2f42');
+    const g = ctx.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0.0, '#2a3642');
+    g.addColorStop(0.32, '#1b242e');
+    g.addColorStop(0.75, '#141a22');
+    g.addColorStop(1.0, '#1c242c');
     ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
-    // Subtle curtains inside glazed loggia
-    ctx.fillStyle = 'rgba(232,226,214,0.28)';
-    ctx.fillRect(10, 8, 34, h - 16);
-    ctx.fillRect(w - 44, 8, 34, h - 16);
-    // Diagonal daylight sky sheen
-    ctx.fillStyle = 'rgba(220,238,255,0.18)';
-    ctx.beginPath(); ctx.moveTo(40, 0); ctx.lineTo(105, 0); ctx.lineTo(65, h); ctx.lineTo(0, h); ctx.closePath(); ctx.fill();
-    // Crisp white PVC outer frame + 3 vertical mullions + top rail
-    ctx.strokeStyle = '#f2efe8'; ctx.lineWidth = 8; ctx.strokeRect(4, 4, w - 8, h - 8);
-    ctx.fillStyle = '#f2efe8';
-    ctx.fillRect(w * 0.33 - 3, 0, 6, h);
-    ctx.fillRect(w * 0.66 - 3, 0, 6, h);
+    // Top roof-slab shadow inside loggia
+    const ts = ctx.createLinearGradient(0, 0, 0, 32);
+    ts.addColorStop(0, 'rgba(5,7,10,0.65)'); ts.addColorStop(1, 'rgba(5,7,10,0)');
+    ctx.fillStyle = ts; ctx.fillRect(0, 0, w, 32);
+    // Subtle sheer tulle drape inside
+    ctx.fillStyle = 'rgba(218,214,204,0.18)';
+    ctx.fillRect(8, 8, 28, h - 16);
+    ctx.fillRect(w - 36, 8, 28, h - 16);
+    // Soft diagonal daylight reflection
+    ctx.fillStyle = 'rgba(190,210,232,0.10)';
+    ctx.beginPath(); ctx.moveTo(35, 0); ctx.lineTo(95, 0); ctx.lineTo(55, h); ctx.lineTo(0, h); ctx.closePath(); ctx.fill();
+    // Realistic THIN off-white PVC outer frame & 3 vertical casement mullions (3.5px, NOT thick white bars!)
+    ctx.strokeStyle = '#e4e1da'; ctx.lineWidth = 5; ctx.strokeRect(2.5, 2.5, w - 5, h - 5);
+    ctx.fillStyle = '#e4e1da';
+    ctx.fillRect(w * 0.25 - 1.5, 0, 3.2, h);
+    ctx.fillRect(w * 0.50 - 1.5, 0, 3.2, h);
+    ctx.fillRect(w * 0.75 - 1.5, 0, 3.2, h);
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = 4;
@@ -575,7 +589,8 @@ export function createCityMaterials(wallPBR, asphPBR, pavePBR) {
   });
   const roofPitched = new THREE.MeshStandardMaterial({
     map: pitchedTex.map, bumpMap: pitchedTex.bumpMap, bumpScale: 0.18,
-    roughness: 0.62, metalness: 0.18, envMapIntensity: 0.30,
+    vertexColors: true,
+    roughness: 0.64, metalness: 0.16, envMapIntensity: 0.28,
   });
   const trim = new THREE.MeshStandardMaterial({
     color: 0xdad2c4, normalMap: wallPBR?.normalMap || null, normalScale: new THREE.Vector2(0.35, 0.35),
