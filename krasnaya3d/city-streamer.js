@@ -1,6 +1,9 @@
 import * as THREE from './vendor/three-bundle.js';
 import { mergeGeometries } from './vendor/three-bundle.js';
 import { ARCH_STYLES, createCityMaterials } from './city-materials.js';
+import { DynamicSignAtlas } from './sign-atlas.js';
+import { createStorefrontMaterials, buildTileStorefronts } from './city-storefronts.js';
+import { createStreetDetailAssets, buildTileStreetDetails } from './street-details.js';
 import { PARK_TO_WORLD_Z, KRASNAYA_HERO_INNER } from './elevation.js';
 
 function makeGeoFromArrays(pos, norm, uv) {
@@ -60,8 +63,19 @@ export class CityStreamerV3 {
     this.lod0Radius = lod0Radius;
 
     this.mats = createCityMaterials(wallPBR, asphPBR, pavePBR);
+    this.signAtlas = new DynamicSignAtlas();
+    this.sfMats = createStorefrontMaterials(this.signAtlas);
+    this.streetAssets = createStreetDetailAssets();
     this.treeGeo = buildTreeTemplateGeos();
     this.lampGeo = buildLampTemplateGeos();
+    this.sharedGeos = new Set([
+      this.treeGeo.trunk,
+      this.treeGeo.crown,
+      this.lampGeo.pole,
+      this.lampGeo.bulb,
+      ...this.streetAssets.sharedGeos,
+    ]);
+    this.totalStorefronts = 0;
 
     this.manifest = null;
     this.tileSize = 256;
@@ -94,6 +108,8 @@ export class CityStreamerV3 {
 
   setTimeMode(mode) {
     this.mats.setTimeMode(mode);
+    this.sfMats.setTimeMode(mode);
+    this.streetAssets.setTimeMode(mode);
   }
 
   async init(elevation) {
@@ -304,15 +320,29 @@ export class CityStreamerV3 {
       detailGroup.add(bulbInst);
     }
 
+    // Batched real storefronts, backlit signs, awnings & outdoor cafe patios (4 draw calls per tile)
+    const sfGroup = buildTileStorefronts(msg.storefronts, this.signAtlas, this.sfMats);
+    if (sfGroup) detailGroup.add(sfGroup);
+
+    // Street micro-details: night lamp halos, traffic lights, benches, trash bins, blue street-name plaques
+    const stGroup = buildTileStreetDetails(
+      { lamps: msg.lamps, junctions: msg.junctions, names: msg.names },
+      this.streetAssets,
+      this.signAtlas
+    );
+    if (stGroup) detailGroup.add(stGroup);
+
     this.parent.add(group);
     this._setLod2TileVisible(entry.key, false);
 
+    const sfList = msg.storefronts || [];
+    this.totalStorefronts += sfList.length;
     const rec = {
       entry,
       group,
       detailGroup,
       boxes: msg.boxes || new Float32Array(0),
-      storefronts: msg.storefronts || [],
+      storefronts: sfList,
       names: msg.names || [],
     };
     this.resident.set(entry.id, rec);
@@ -371,11 +401,11 @@ export class CityStreamerV3 {
       if (d > evictR) {
         this.parent.remove(rec.group);
         rec.group.traverse(o => {
-          if (o.isMesh && o.geometry !== this.treeGeo.trunk && o.geometry !== this.treeGeo.crown &&
-              o.geometry !== this.lampGeo.pole && o.geometry !== this.lampGeo.bulb) {
+          if ((o.isMesh || o.isPoints) && !this.sharedGeos.has(o.geometry)) {
             o.geometry.dispose();
           }
         });
+        this.totalStorefronts = Math.max(0, this.totalStorefronts - rec.storefronts.length);
         this.resident.delete(id);
         this._setLod2TileVisible(rec.entry.key, true);
         if (this.onTileChange) this.onTileChange('remove', rec);

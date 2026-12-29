@@ -761,6 +761,7 @@ window.__cityState = () => ({
   residentChunks: parkStream.resident.size,
   residentCityTiles: parkStream.cityGrid.size,
   v3Tiles: cityV3.resident.size,
+  v3Storefronts: cityV3.totalStorefronts,
   v3Lod2Blocks: cityV3.lod2Transforms.length,
   krasnayaLoaded: !!krasnayaGroup,
   elevationLoaded: !!elevation,

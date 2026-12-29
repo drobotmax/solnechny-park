@@ -377,16 +377,20 @@ export function createCityMaterials(wallPBR, asphPBR, pavePBR) {
   });
 
   function setTimeMode(mode) {
-    const emVal = mode === 'day' ? 0.04 : mode === 'sunset' ? 0.42 : 0.76;
+    const emVal = mode === 'day' ? 0.04 : mode === 'sunset' ? 0.42 : 0.86;
     for (const style of ARCH_STYLES) {
       walls[style].emissiveIntensity = style === 'utility' ? emVal * 0.2 : emVal;
       walls[style].envMapIntensity = mode === 'night'
-        ? (style === 'mall' ? 0.80 : 0.28)
+        ? (style === 'mall' ? 0.48 : 0.07)
         : (style === 'mall' ? 0.50 : 0.18);
+      // Darken raw plaster/brick albedo slightly at night so lit windows & neon signs pop with real city contrast
+      walls[style].color.setHex(mode === 'night' ? 0x626c7e : 0xffffff);
     }
+    trim.color.setHex(mode === 'night' ? 0x525864 : 0xd8cfc0);
+    roofPitched.color.setHex(mode === 'night' ? 0x586070 : 0xffffff);
     roadMajor.roughness = mode === 'night' ? 0.26 : 0.62;
     lampBulb.color.setHex(mode === 'day' ? 0xc8ccd0 : 0xffe098);
-    lod2Skyline.color.setHex(mode === 'day' ? 0xb4bcc8 : mode === 'sunset' ? 0x8a7678 : 0x263246);
+    lod2Skyline.color.setHex(mode === 'day' ? 0xb4bcc8 : mode === 'sunset' ? 0x8a7678 : 0x1e2838);
   }
 
   return {

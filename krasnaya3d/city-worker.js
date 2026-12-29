@@ -431,6 +431,15 @@ function buildTileGeometry(tile) {
   }
   transfer.push(lampsArr.buffer);
 
+  const rawJns = (tile.jn || []).filter(([x, , z]) => !insideHero(cx + x, cz + z));
+  const jnsArr = new Float32Array(rawJns.length * 3);
+  for (let i = 0; i < rawJns.length; i++) {
+    jnsArr[i * 3]     = rawJns[i][0];
+    jnsArr[i * 3 + 1] = rawJns[i][1];
+    jnsArr[i * 3 + 2] = rawJns[i][2];
+  }
+  transfer.push(jnsArr.buffer);
+
   const boxesArr = new Float32Array(bBoxes);
   transfer.push(boxesArr.buffer);
 
@@ -440,6 +449,7 @@ function buildTileGeometry(tile) {
     geomOut,
     treesArr,
     lampsArr,
+    jnsArr,
     boxesArr,
     storefronts,
     names: tile.names || [],
@@ -474,6 +484,7 @@ self.onmessage = async ev => {
           geom: built.geomOut,
           trees: built.treesArr,
           lamps: built.lampsArr,
+          junctions: built.jnsArr,
           boxes: built.boxesArr,
           storefronts: built.storefronts,
           names: built.names,
