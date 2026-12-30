@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three-bundle.js';
-import { buildVehicle } from './vehicles.js?v=97';
+import { buildVehicle } from './vehicles.js?v=98';
 
 /**
- * GTA 6 Wanted Level & Krasnodar DPS 123 Police Pursuit System (?v=97):
+ * GTA 6 Wanted Level & Krasnodar DPS 123 Police Pursuit System (?v=98):
  * - 1..5 Wanted Stars triggered by traffic collisions, hitting police, or reckless speeding (>130 km/h)
  * - Live DPS 123 Interceptor sedans with flashing red/blue lightbars & road-cast strobe pools
  * - Distance-attenuated procedural Russian DPS wail/yelp siren
@@ -488,6 +488,21 @@ export class WantedChaseManager {
     }
 
     this.lastMinDist = minDist;
+    // Periodic atmospheric Krasnodar DPS 123 police scanner chatter during high-star chases!
+    this.chatterTimer = (this.chatterTimer || 0) - dt;
+    if (this.stars >= 2 && !this.evading && this.chatterTimer <= 0) {
+      this.chatterTimer = 14.0 + Math.random() * 6.0;
+      const lines = this.stars >= 4
+        ? [
+            `📻 Борт-123: «Цель идёт ${Math.round(kmh)} км/ч, держим в луче прожектора!»`,
+            '📻 Диспетчер ДПС: «Броневикам ОМОН перекрыть проспект впереди!»',
+          ]
+        : [
+            `📻 ДПС-123: «Нарушитель на суперкаре (${Math.round(kmh)} км/ч), всем постам перехват!»`,
+            '📻 Диспетчер-123: «Подключаем дополнительный экипаж к погоне!»',
+          ];
+      this.onToast(lines[Math.floor(Math.random() * lines.length)]);
+    }
     this._updateSiren(t, minDist);
     this._renderHud();
   }

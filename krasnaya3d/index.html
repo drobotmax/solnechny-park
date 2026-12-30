@@ -50,6 +50,12 @@
   .speed .foc-bar i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #ffb838, #48f4ff); transition: width .08s; }
   .speed .blinkers { display: flex; justify-content: space-between; font-size: 11px; font-weight: 900; margin-bottom: 2px; color: rgba(255,255,255,.14); }
   .speed .blinkers .on { color: #36ff88; text-shadow: 0 0 8px rgba(54,255,136,.85); }
+  .rpm-svg { display: block; width: 124px; height: 22px; margin: 0 auto 2px; overflow: visible; }
+  .enter-car-pill { position: fixed; left: 50%; bottom: 86px; transform: translateX(-50%); z-index: 21;
+    display: none; padding: 8px 16px; border-radius: 999px; font-size: 12.5px; font-weight: 800; color: #eef8ff;
+    background: rgba(10,16,28,.88); border: 1px solid rgba(56,224,255,.55); backdrop-filter: blur(10px);
+    box-shadow: 0 10px 28px rgba(0,0,0,.55); pointer-events: none; }
+  .enter-car-pill.show { display: block; }
   .help-modal { position: fixed; inset: 0; z-index: 44; display: none; align-items: center; justify-content: center;
     background: rgba(5, 9, 18, .78); backdrop-filter: blur(10px); padding: 18px; }
   .help-modal.open { display: flex; }
@@ -194,7 +200,7 @@
     color: #d4f4ff; border-radius: 7px; padding: 4px 6px; font-size: 10px; font-weight: 700; cursor: pointer; }
   .map-place-acts button:hover { background: rgba(56, 224, 255, .28); border-color: rgba(56, 224, 255, .58); color: #fff; }
 
-  .drift-pill { position: fixed; right: 16px; bottom: 132px; z-index: 16; padding: 7px 14px; border-radius: 999px;
+  .drift-pill { position: fixed; right: 16px; bottom: 178px; z-index: 16; padding: 7px 14px; border-radius: 999px;
     background: linear-gradient(135deg, rgba(255,190,46,.92), rgba(240,104,28,.92)); color: #161006;
     font-size: 13px; font-weight: 800; letter-spacing: .04em; box-shadow: 0 8px 24px rgba(255,150,30,.38);
     opacity: 0; transform: translateY(8px); transition: opacity .18s, transform .18s; pointer-events: none; }
@@ -546,7 +552,12 @@
   <span class="eq-bars"><i></i><i></i><i></i><i></i></span>
   <span id="radioMiniText">102.7 FM · Кубань Synthwave</span>
 </div>
+<div class="enter-car-pill" id="enterCarPill">E · Сесть в авто</div>
 <div class="speed">
+  <svg class="rpm-svg" viewBox="0 0 124 22" aria-hidden="true">
+    <path d="M 8 19 Q 62 1 116 19" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="4" stroke-linecap="round"/>
+    <path id="rpmArcPath" d="M 8 19 Q 62 1 116 19" fill="none" stroke="#38e0ff" stroke-width="4" stroke-linecap="round" stroke-dasharray="116" stroke-dashoffset="116"/>
+  </svg>
   <div class="blinkers"><span id="blL">◀</span><span class="tag" id="driveTag" style="margin:0">TURBO</span><span id="blR">▶</span></div>
   <div><span class="v" id="spVal">0</span><span class="u" id="spUnit">КМ/Ч</span><span class="u" id="gearVal" style="color:#ffd978;margin-left:8px;font-weight:800">N</span></div>
   <div class="alt" id="altVal">0.0 м н.у.о.</div>
@@ -718,6 +729,6 @@
 <script src="../park-house-surroundings.js"></script>
 <script src="../park-veranda.js"></script>
 <script src="../park-planetarium.js"></script>
-<script type="module" src="./app.js?v=97"></script>
+<script type="module" src="./app.js?v=98"></script>
 </body>
 </html>
