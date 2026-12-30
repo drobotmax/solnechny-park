@@ -107,6 +107,22 @@ export function createAudioSystem() {
     osc.stop(now + 0.78); sub.stop(now + 0.78);
   }
 
+  function playDriftMultUp(mult = 2) {
+    if (!ctx || muted || ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+    const base = 392 * Math.pow(1.18, Math.min(5, mult));
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(base, now);
+    osc.frequency.exponentialRampToValueAtTime(base * 1.32, now + 0.14);
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.11, now + 0.018);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+    osc.connect(g); g.connect(master);
+    osc.start(now); osc.stop(now + 0.20);
+  }
+
   function playArrivalChime() {
     if (!ctx || muted || ctx.state !== 'running') return;
     const now = ctx.currentTime;
@@ -364,6 +380,7 @@ export function createAudioSystem() {
       return muted;
     },
     playArrivalChime,
+    playDriftMultUp,
     playEngineStart,
     playBump,
     playHorn,
