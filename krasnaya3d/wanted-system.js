@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three-bundle.js';
-import { buildVehicle } from './vehicles.js?v=176';
+import { buildVehicle } from './vehicles.js?v=177';
 
 /**
- * GTA 6 Wanted Level & Krasnodar DPS 123 Police Pursuit System (?v=176):
+ * GTA 6 Wanted Level & Krasnodar DPS 123 Police Pursuit System (?v=177):
  * - 1..5 Wanted Stars triggered by traffic collisions, hitting police, or reckless speeding (>130 km/h)
  * - Live DPS 123 Interceptor sedans with flashing red/blue lightbars & road-cast strobe pools
  * - Distance-attenuated procedural Russian DPS wail/yelp siren
@@ -34,6 +34,7 @@ export class WantedChaseManager {
     this.cooldownGrace = 0;
 
     this.units = [];           // active DPS interceptor units
+    this.heli = null;          // 3★-5★ DPS/OMON chase helicopter with sweeping searchlight!
     this.group = new THREE.Group();
     this.root.add(this.group);
 
@@ -143,6 +144,7 @@ export class WantedChaseManager {
     for (const u of this.units) this.group.remove(u.mesh);
     this.units.length = 0;
     this._clearRoadblock();
+    this._clearHeli();
     this._updateSiren(0, 999);
     if (toastMsg) this.onToast(toastMsg);
     this._renderHud();
@@ -237,6 +239,104 @@ export class WantedChaseManager {
       this.group.remove(this.roadblock.group);
       this.roadblock = null;
     }
+  }
+
+  _clearHeli() {
+    if (this.heli) {
+      this.group.remove(this.heli.group);
+      this.group.remove(this.heli.spotPool);
+      this.heli = null;
+    }
+  }
+
+  _spawnHeli(px, pz) {
+    this._clearHeli();
+    const g = new THREE.Group();
+    const bodyMat = new THREE.MeshStandardMaterial({ color: 0x18263c, roughness: 0.35, metalness: 0.45 });
+    const stripeMat = new THREE.MeshStandardMaterial({ color: 0xf4f8ff, roughness: 0.3 });
+    const glassMat = new THREE.MeshStandardMaterial({ color: 0x52c8ff, emissive: 0x144c78, emissiveIntensity: 0.65, roughness: 0.15, metalness: 0.6 });
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x16181e, roughness: 0.5 });
+
+    // Fuselage + white DPS stripe + glazed nose canopy
+    const fuse = new THREE.Mesh(new THREE.BoxGeometry(2.5, 2.2, 7.6), bodyMat);
+    g.add(fuse);
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.56, 0.55, 7.4), stripeMat);
+    stripe.position.y = -0.1; g.add(stripe);
+    const nose = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.5, 2.4), glassMat);
+    nose.position.set(0, 0.1, -4.1); g.add(nose);
+    // Tail boom & stabilizer
+    const boom = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.65, 7.2), bodyMat);
+    boom.position.set(0, 0.35, 6.8); g.add(boom);
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.28, 2.2, 1.4), stripeMat);
+    fin.position.set(0, 1.1, 10.1); g.add(fin);
+    // Landing skids
+    for (const sx of [-1.25, 1.25]) {
+      const skid = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 6.2, 6), darkMat);
+      skid.rotation.x = Math.PI * 0.5; skid.position.set(sx, -1.65, -0.4); g.add(skid);
+    }
+    // Spinning 4-blade overhead main rotor
+    const mainRotor = new THREE.Group();
+    mainRotor.position.set(0, 1.55, -0.3);
+    const b1 = new THREE.Mesh(new THREE.BoxGeometry(12.4, 0.08, 0.44), darkMat);
+    const b2 = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.08, 12.4), darkMat);
+    mainRotor.add(b1, b2);
+    g.add(mainRotor);
+    // Spinning tail rotor
+    const tailRotor = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.4, 0.24), darkMat);
+    tailRotor.position.set(0.46, 1.1, 10.1);
+    g.add(tailRotor);
+    // Red/blue belly strobe bulbs
+    const redStrobe = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff2838 }));
+    redStrobe.position.set(-1.3, -0.95, 0);
+    const blueStrobe = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 6), new THREE.MeshBasicMaterial({ color: 0x3298ff }));
+    blueStrobe.position.set(1.3, -0.95, 0);
+    g.add(redStrobe, blueStrobe);
+
+    // Soft gradient volumetric searchlight cone pointing downward toward the player's supercar!
+    const beamPivot = new THREE.Group();
+    beamPivot.position.set(0, -1.1, -3.5);
+    const cg = document.createElement('canvas'); cg.width = 32; cg.height = 128;
+    const cctx = cg.getContext('2d');
+    const cgrad = cctx.createLinearGradient(0, 0, 0, 128);
+    cgrad.addColorStop(0.0, 'rgba(235,248,255,0.85)');
+    cgrad.addColorStop(0.55, 'rgba(185,232,255,0.38)');
+    cgrad.addColorStop(1.0, 'rgba(160,220,255,0.0)');
+    cctx.fillStyle = cgrad; cctx.fillRect(0, 0, 32, 128);
+    const coneGeo = new THREE.ConeGeometry(7.2, 42, 20, 1, true);
+    coneGeo.translate(0, -21, 0);
+    coneGeo.rotateX(-Math.PI * 0.5);
+    const coneMat = new THREE.MeshBasicMaterial({
+      map: new THREE.CanvasTexture(cg), color: 0xdcf4ff, transparent: true, opacity: 0.14,
+      side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false,
+    });
+    const beamCone = new THREE.Mesh(coneGeo, coneMat);
+    beamPivot.add(beamCone);
+    g.add(beamPivot);
+
+    // Bright additive searchlight ground pool sweeping over the player's supercar
+    const sc = document.createElement('canvas'); sc.width = 64; sc.height = 64;
+    const sctx = sc.getContext('2d');
+    const sg = sctx.createRadialGradient(32, 32, 2, 32, 32, 31);
+    sg.addColorStop(0.0, 'rgba(230,248,255,0.68)');
+    sg.addColorStop(0.55, 'rgba(180,232,255,0.22)');
+    sg.addColorStop(1.0, 'rgba(160,224,255,0)');
+    sctx.fillStyle = sg; sctx.fillRect(0, 0, 64, 64);
+    const spotPoolMat = new THREE.MeshBasicMaterial({
+      map: new THREE.CanvasTexture(sc), transparent: true, opacity: 0.42,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    });
+    const spotPool = new THREE.Mesh(new THREE.PlaneGeometry(15.5, 15.5), spotPoolMat);
+    spotPool.rotation.x = -Math.PI * 0.5;
+    this.group.add(spotPool);
+
+    const gy = this._groundY(px, pz);
+    g.position.set(px + 28, gy + 28, pz - 28);
+    this.group.add(g);
+    this.heli = {
+      group: g, mainRotor, tailRotor, redStrobe, blueStrobe,
+      beamPivot, coneMat, spotPool, spotPoolMat,
+      x: px + 28, y: gy + 28, z: pz - 28,
+    };
   }
 
   _spawnRoadblock(px, pz, pyaw) {
@@ -392,6 +492,38 @@ export class WantedChaseManager {
       }
     } else if (this.roadblock) {
       this._clearRoadblock();
+    }
+
+    // 3-5★ Police Chase Helicopter ("Борт-123") with spinning rotors & sweeping searchlight!
+    if (this.stars >= 3) {
+      if (!this.heli) this._spawnHeli(x, z);
+      const h = this.heli;
+      const orbAng = t * 0.52;
+      const leadX = x - Math.sin(yaw) * 20;
+      const leadZ = z - Math.cos(yaw) * 20;
+      const tx = leadX + Math.cos(orbAng) * 26;
+      const tz = leadZ + Math.sin(orbAng) * 26;
+      const gyP = this._groundY(x, z);
+      const ty = gyP + (this.evading ? 44 : 26) + Math.sin(t * 1.4) * 2.2;
+      h.x += (tx - h.x) * Math.min(1, dt * 1.8);
+      h.y += (ty - h.y) * Math.min(1, dt * 1.8);
+      h.z += (tz - h.z) * Math.min(1, dt * 1.8);
+      h.group.position.set(h.x, h.y, h.z);
+      const hYaw = Math.atan2(-(x - h.x), -(z - h.z));
+      h.group.rotation.set(0.14, hYaw, Math.sin(t * 0.9) * 0.12);
+      h.mainRotor.rotation.y += dt * 26.0;
+      h.tailRotor.rotation.x += dt * 34.0;
+      const hs = Math.sin(t * 14) > 0;
+      h.redStrobe.visible = hs;
+      h.blueStrobe.visible = !hs;
+      const sweepX = x + Math.sin(t * 1.7) * (this.evading ? 10.0 : 2.2);
+      const sweepZ = z + Math.cos(t * 1.3) * (this.evading ? 10.0 : 2.2);
+      h.beamPivot.lookAt(sweepX + this.root.position.x, gyP + 0.5, sweepZ + this.root.position.z);
+      h.spotPool.position.set(sweepX, gyP + 0.14, sweepZ);
+      h.spotPool.visible = !this.evading;
+      h.coneMat.opacity = this.evading ? 0.05 : 0.11;
+    } else if (this.heli) {
+      this._clearHeli();
     }
 
     const desiredUnits = this.stars >= 4 ? 3 : this.stars >= 2 ? 2 : 1;
@@ -577,6 +709,24 @@ export class WantedChaseManager {
         ctx.moveTo(rx - 6, ry);
         ctx.lineTo(rx + 6, ry);
         ctx.stroke();
+      }
+    }
+    if (this.heli) {
+      const hx = (this.heli.x - activeX) * sc;
+      const hy = (this.heli.z - activeZ) * sc;
+      if (hx * hx + hy * hy <= 76 * 76) {
+        ctx.save();
+        ctx.translate(hx, hy);
+        ctx.rotate(t * 14);
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(-6, 0); ctx.lineTo(6, 0);
+        ctx.moveTo(0, -6); ctx.lineTo(0, 6);
+        ctx.stroke();
+        ctx.fillStyle = redPhase ? '#ff2c40' : '#38a4ff';
+        ctx.beginPath(); ctx.arc(0, 0, 2.8, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
       }
     }
   }

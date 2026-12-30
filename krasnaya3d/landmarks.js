@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=176';
-import { createRealisticBlueSpruce } from './foliage-assets.js?v=176';
-import { createShimmerWaterMaterial } from './living-fx.js?v=176';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=177';
+import { createRealisticBlueSpruce } from './foliage-assets.js?v=177';
+import { createShimmerWaterMaterial } from './living-fx.js?v=177';
 
 function makeLandmarkSignTex(title, sub, bgHex = '#1b3556', fgHex = '#fff6e0', borderHex = '#e6c278') {
   const w = 512, h = 112;
@@ -1944,6 +1944,36 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
     kSign.position.set(0, 4.4, 0.39); kubsu.add(kSign);
     root.add(kubsu);
 
+    // Iconic 180m Krasnodar TV Tower (Телебашня на ул. Радио) with Animated Multi-Color Night LED Spire!
+    const [tvx, tvy, tvz] = toWorld(-5415, -2675);
+    const tvTower = new THREE.Group();
+    tvTower.position.set(tvx, tvy, tvz);
+    const tvRed = new THREE.MeshStandardMaterial({ color: 0xd82828, roughness: 0.42 });
+    const tvWht = new THREE.MeshStandardMaterial({ color: 0xf4f6fa, roughness: 0.42 });
+    for (let s = 0; s < 9; s++) {
+      const rBot = 9.5 * Math.pow(0.76, s);
+      const rTop = 9.5 * Math.pow(0.76, s + 1);
+      const seg = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, 16, 4), s % 2 === 0 ? tvRed : tvWht);
+      seg.position.y = 8 + s * 16;
+      tvTower.add(seg);
+      // Glowing horizontal LED accent ring between tower tiers
+      const ledMat = new THREE.MeshBasicMaterial({ color: 0x38e8ff });
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(rTop + 0.55, 0.28, 6, 16), ledMat);
+      ring.rotation.x = Math.PI * 0.5;
+      ring.position.y = 16 + s * 16;
+      tvTower.add(ring);
+      galitskyOrbs.push({ mesh: ring, mat: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x38e8ff, emissiveIntensity: 0.9 }), phase: s * 0.7, baseY: ring.position.y, ledRing: ledMat });
+    }
+    const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.85, 36, 8), tvWht);
+    spire.position.y = 144 + 18;
+    tvTower.add(spire);
+    const tvBknMat = new THREE.MeshBasicMaterial({ color: 0xff2828, transparent: true, opacity: 0.95 });
+    const tvBkn = new THREE.Mesh(new THREE.SphereGeometry(1.15, 8, 6), tvBknMat);
+    tvBkn.position.y = 180.5;
+    tvTower.add(tvBkn);
+    skyBeacons.push({ mat: tvBknMat, phase: 0.4 });
+    root.add(tvTower);
+
     // Iconic Illuminated «КРАСНОДАР · 123» Waterfront Landmark Monument at Kissing Bridge / Kuban Embankment!
     const [ex, ey, ez] = toWorld(-7022, -1495);
     const embSign = new THREE.Group();
@@ -2131,9 +2161,14 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
     for (const go of galitskyOrbs) {
       const hue = ((t * 0.05 + go.phase * 0.12) % 1 + 1) % 1;
       orbCol.setHSL(hue, 0.85, 0.62);
-      go.mat.emissive.copy(orbCol);
-      go.mat.emissiveIntensity = currentMode === 'day' ? 0.18 : currentMode === 'night' ? 1.15 : 0.72;
-      go.mesh.position.y = go.baseY + Math.sin(t * 1.8 + go.phase) * 0.14;
+      if (go.ledRing) {
+        go.ledRing.color.copy(orbCol);
+        go.mesh.visible = currentMode !== 'day';
+      } else {
+        go.mat.emissive.copy(orbCol);
+        go.mat.emissiveIntensity = currentMode === 'day' ? 0.18 : currentMode === 'night' ? 1.15 : 0.72;
+        go.mesh.position.y = go.baseY + Math.sin(t * 1.8 + go.phase) * 0.14;
+      }
     }
     if (krrJet) {
       // Smooth low-altitude takeoff & climb pass right over Airport KRR runway (yaw -0.92)!
