@@ -203,6 +203,14 @@
   .g-swatch { width: 28px; height: 28px; border-radius: 50%; border: 2px solid rgba(255,255,255,.28); cursor: pointer; transition: transform .12s; }
   .g-swatch:hover { transform: scale(1.12); }
   .g-swatch.active { border-color: #ffd870; box-shadow: 0 0 0 3px rgba(255,216,112,.35); transform: scale(1.12); }
+  .g-tune-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 6px; }
+  .g-tune { padding: 8px 9px; border-radius: 10px; background: rgba(56,200,255,.06); border: 1px solid rgba(86,214,255,.24);
+    display: flex; flex-direction: column; gap: 5px; justify-content: space-between; }
+  .g-tune.maxed { background: rgba(44,210,130,.08); border-color: rgba(68,236,154,.42); }
+  .g-tune-top { display: flex; justify-content: space-between; align-items: baseline; gap: 4px; }
+  .g-tune-name { font-size: 11px; font-weight: 800; color: #eef7ff; }
+  .g-tune-lvl { font-size: 10px; font-weight: 700; color: #7ce8ff; }
+  .g-tune-desc { font-size: 10px; color: #9eb4cc; line-height: 1.25; }
   .g-quest { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 11px; border-radius: 10px;
     background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); }
   .g-quest.done { border-color: rgba(68,236,154,.45); background: rgba(40,210,130,.10); }
@@ -302,7 +310,7 @@
 <div class="hud-top">
   <h1 id="districtTitle">Краснодар 1:1 · Большой город (250 км²)</h1>
   <div class="street" id="streetName">ул. Кубанская</div>
-  <p>WASD – езда · Shift – турбо · Space – дрифт · C – камера · G – заказ · M – GPS-карта</p>
+  <p>WASD – езда · Shift – N2O · Space – дрифт · C – вид · Z – назад · B – гараж · M – карта</p>
 </div>
 <div class="mission-hud" id="missionHud">
   <div class="mission-top">
@@ -430,6 +438,7 @@
     <div class="p-stat"><b id="phDistricts">0 / 16</b><span>Районы</span></div>
     <div class="p-stat"><b id="phJumps">0 / 14</b><span>Трамплины</span></div>
     <div class="p-stat"><b id="phTraps">0 / 12</b><span>Радары скорости</span></div>
+    <div class="p-stat" style="grid-column:span 2"><b id="phSuns">0 / 25</b><span>☀ Золотые Солнца Краснодара</span></div>
   </div>
   <div class="phone-btns">
     <button id="phNeonBtn" type="button">U · Неон: Выкл</button>
@@ -474,11 +483,16 @@
   <div class="garage-shell">
     <div class="garage-left">
       <div class="garage-head">
-        <h2>Гараж Краснодара · Автопарк 123</h2>
+        <h2>Гараж и Тюнинг-ателье · 123</h2>
         <span class="garage-bal" id="garageBalance">0 ₽</span>
       </div>
-      <div class="g-section-title"><span>Покраска кузова</span><span>Меняется сразу</span></div>
-      <div class="g-paints" id="garagePaints"></div>
+      <div class="g-section-title"><span>Покраска кузова и Неон днища</span><span>Меняется сразу</span></div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+        <div class="g-paints" id="garagePaints"></div>
+        <div class="g-paints" id="garageNeons"></div>
+      </div>
+      <div class="g-section-title"><span>Тюнинг-ателье (работает на всех авто)</span><span>Stage 1–3</span></div>
+      <div class="g-tune-grid" id="garageTuning"></div>
       <div class="garage-scroll" id="garageCars"></div>
     </div>
     <div class="garage-right">
@@ -511,6 +525,6 @@
 <script src="../park-house-surroundings.js"></script>
 <script src="../park-veranda.js"></script>
 <script src="../park-planetarium.js"></script>
-<script type="module" src="./app.js?v=43"></script>
+<script type="module" src="./app.js?v=44"></script>
 </body>
 </html>

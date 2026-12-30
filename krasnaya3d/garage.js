@@ -1,12 +1,51 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=43';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=44';
 
 /**
  * Krasnodar Garage, Studio PBR GLB Fleet Loader (5 High-Detail 3D Cars),
- * Live Clearcoat Paint Shop, Drift-Combo Scoring & 6-District Discovery Quest (?v=43).
+ * Performance Tuning Shop, Live Clearcoat Paint & Underglow Neon,
+ * Drift-Combo Scoring & 16-District Discovery Quest (?v=44).
  */
 
 const GARAGE_KEY = 'krasnodar3d_garage_v2';
+
+export const TUNING_UPGRADES = [
+  {
+    id: 'engine',
+    name: 'Чип-тюнинг ECU',
+    stages: ['Сток', 'Stage 1 (+10%)', 'Stage 2 (+20%)', 'Stage 3 (+32%)'],
+    prices: [0, 2000, 4500, 8500],
+    mults: [1.0, 1.10, 1.20, 1.32],
+    desc: 'Увеличивает макс. скорость и ускорение всех машин.',
+  },
+  {
+    id: 'nitro',
+    name: 'Баллон N2O Pro',
+    stages: ['Сток', 'Twin-Bottle', 'Cryo-N2O Max'],
+    prices: [0, 2000, 4500],
+    burnMults: [1.0, 0.74, 0.54],
+    regenMults: [1.0, 1.35, 1.80],
+    desc: 'Дольше держит турбо-нитро и быстрее заряжается в дрифте.',
+  },
+  {
+    id: 'drift',
+    name: 'Дрифт-подвеска',
+    stages: ['Сток', 'Pro-Angle Kit'],
+    prices: [0, 3000],
+    driftMults: [1.0, 1.18],
+    cashMults: [1.0, 1.35],
+    desc: 'Больше угол заноса и +35% к выплатам за дрифт-комбо.',
+  },
+];
+
+export const NEON_SWATCHES = [
+  { id: 'off',     name: 'Без неона',    css: 'repeating-linear-gradient(45deg,#1d2330,#1d2330 4px,#2b3344 4px,#2b3344 8px)' },
+  { id: 'cyan',    name: 'Неон-Циан',    css: '#24e8ff' },
+  { id: 'ruby',    name: 'Рубин',        css: '#ff2858' },
+  { id: 'gold',    name: 'Золото 123',   css: '#ffbe38' },
+  { id: 'emerald', name: 'Изумруд ФК',   css: '#22f088' },
+  { id: 'violet',  name: 'Ультрафиолет', css: '#a642ff' },
+];
 
 export const PAINT_COLORS = [
   { id: 'stock',    name: 'Заводской цвет',  hex: null,     css: 'linear-gradient(135deg,#2a3444,#b8c4d8)' },
@@ -129,6 +168,11 @@ function loadGarageState() {
         visited: Array.isArray(p.visited) ? p.visited : [],
         allBonusClaimed: Boolean(p.allBonusClaimed),
         bestDrift: Number(p.bestDrift) || 0,
+        tuning: {
+          engine: Math.max(0, Math.min(3, Number(p.tuning?.engine) || 0)),
+          nitro: Math.max(0, Math.min(2, Number(p.tuning?.nitro) || 0)),
+          drift: Math.max(0, Math.min(1, Number(p.tuning?.drift) || 0)),
+        },
       };
     }
   } catch {}
@@ -139,6 +183,7 @@ function loadGarageState() {
     visited: [],
     allBonusClaimed: false,
     bestDrift: 0,
+    tuning: { engine: 0, nitro: 0, drift: 0 },
   };
 }
 
@@ -299,10 +344,12 @@ export async function loadPlayableGlbCar(carId, paintHex, gltfLoader, ferrariTem
  * Manages Garage UI, car unlocks/test-drives, paint selection, live Drift-Combo banking & 6-District Quest!
  */
 export class GarageAndQuestManager {
-  constructor({ onSelectCar, onSelectPaint, onRouteDistrict, getMoney, addMoney, onToast, onChime }) {
+  constructor({ onSelectCar, onSelectPaint, onSelectNeon, getActiveNeonId, onRouteDistrict, getMoney, addMoney, onToast, onChime }) {
     this.state = loadGarageState();
     this.onSelectCar = onSelectCar;
     this.onSelectPaint = onSelectPaint;
+    this.onSelectNeon = onSelectNeon || (() => {});
+    this.getActiveNeonId = getActiveNeonId || (() => 'off');
     this.onRouteDistrict = onRouteDistrict;
     this.getMoney = getMoney;
     this.addMoney = addMoney;
@@ -322,8 +369,57 @@ export class GarageAndQuestManager {
     this.render();
   }
 
+  getTuningBonus() {
+    const t = this.state.tuning || { engine: 0, nitro: 0, drift: 0 };
+    const eng = TUNING_UPGRADES[0];
+    const nit = TUNING_UPGRADES[1];
+    const drf = TUNING_UPGRADES[2];
+    return {
+      engineMult: eng.mults[t.engine] || 1.0,
+      nitroBurnMult: nit.burnMults[t.nitro] || 1.0,
+      nitroRegenMult: nit.regenMults[t.nitro] || 1.0,
+      driftAngleMult: drf.driftMults[t.drift] || 1.0,
+      driftCashMult: drf.cashMults[t.drift] || 1.0,
+    };
+  }
+
   getActiveCarSpec() {
-    return GARAGE_CARS.find(c => c.id === this.state.carId) || GARAGE_CARS[0];
+    const base = GARAGE_CARS.find(c => c.id === this.state.carId) || GARAGE_CARS[0];
+    const b = this.getTuningBonus();
+    return {
+      ...base,
+      maxSpeed: base.maxSpeed * b.engineMult,
+      turboSpeed: base.turboSpeed * b.engineMult,
+      accel: base.accel * b.engineMult,
+      turboAccel: base.turboAccel * b.engineMult,
+      driftMult: base.driftMult * b.driftAngleMult,
+    };
+  }
+
+  buyUpgrade(upgradeId, freeTest = false) {
+    const up = TUNING_UPGRADES.find(u => u.id === upgradeId);
+    if (!up) return false;
+    const cur = this.state.tuning[upgradeId] || 0;
+    const next = cur + 1;
+    if (next >= up.stages.length) {
+      this.onToast(`${up.name}: уже установлен максимум (${up.stages[cur]})!`);
+      return false;
+    }
+    const cost = up.prices[next];
+    if (!freeTest) {
+      const bal = this.getMoney();
+      if (bal < cost) {
+        this.onToast(`Для «${up.stages[next]}» нужно ${cost.toLocaleString('ru-RU')} ₽ (у вас ${bal.toLocaleString('ru-RU')} ₽)`);
+        return false;
+      }
+      this.addMoney(-cost);
+    }
+    this.state.tuning[upgradeId] = next;
+    saveGarageState(this.state);
+    this.onChime();
+    this.onToast(`Тюнинг установлен: ${up.name} · ${up.stages[next]}!`);
+    this.render();
+    return true;
   }
 
   getActivePaintSpec() {
@@ -399,7 +495,8 @@ export class GarageAndQuestManager {
       if (this.driftIdle > 1.35) {
         const pts = Math.round(this.driftScore);
         if (pts >= 120) {
-          const payout = Math.max(50, Math.round((pts * 0.35) / 10) * 10);
+          const bonus = this.getTuningBonus().driftCashMult;
+          const payout = Math.max(50, Math.round((pts * 0.35 * bonus) / 10) * 10);
           this.addMoney(payout);
           if (pts > this.state.bestDrift) {
             this.state.bestDrift = pts;
@@ -459,11 +556,14 @@ export class GarageAndQuestManager {
     const balEl = document.getElementById('garageBalance');
     const carsEl = document.getElementById('garageCars');
     const paintsEl = document.getElementById('garagePaints');
+    const neonsEl = document.getElementById('garageNeons');
+    const tuneEl = document.getElementById('garageTuning');
     const questEl = document.getElementById('garageQuests');
     const questProgEl = document.getElementById('garageQuestProg');
     if (!carsEl || !paintsEl || !questEl) return;
 
     const money = this.getMoney();
+    const engMult = this.getTuningBonus().engineMult;
     if (balEl) balEl.textContent = `${money.toLocaleString('ru-RU')} ₽ · Рекорд дрифта: ${this.state.bestDrift}`;
     if (questProgEl) questProgEl.textContent = `${this.state.visited.length} / ${QUEST_DISTRICTS.length} районов`;
 
@@ -473,7 +573,7 @@ export class GarageAndQuestManager {
       const active = this.state.carId === c.id;
       const card = document.createElement('div');
       card.className = 'g-car' + (active ? ' active' : '');
-      const topKmh = Math.round(c.turboSpeed * 3.6);
+      const topKmh = Math.round(c.turboSpeed * engMult * 3.6);
       card.innerHTML = `
         <div class="g-car-top">
           <div><div class="g-car-name">${c.name}</div><div class="g-car-tag">${c.tag}</div></div>
@@ -515,6 +615,53 @@ export class GarageAndQuestManager {
       sw.title = p.name;
       sw.onclick = () => this.selectPaint(p.id);
       paintsEl.appendChild(sw);
+    }
+
+    if (neonsEl) {
+      neonsEl.innerHTML = '';
+      const activeNeon = this.getActiveNeonId();
+      for (const n of NEON_SWATCHES) {
+        const sw = document.createElement('button');
+        sw.type = 'button';
+        sw.className = 'g-swatch' + (activeNeon === n.id ? ' active' : '');
+        sw.style.background = n.css;
+        sw.title = n.name;
+        sw.onclick = () => {
+          this.onSelectNeon(n.id);
+          this.render();
+        };
+        neonsEl.appendChild(sw);
+      }
+    }
+
+    if (tuneEl) {
+      tuneEl.innerHTML = '';
+      for (const u of TUNING_UPGRADES) {
+        const lvl = this.state.tuning[u.id] || 0;
+        const maxLvl = u.stages.length - 1;
+        const card = document.createElement('div');
+        card.className = 'g-tune' + (lvl >= maxLvl ? ' maxed' : '');
+        card.innerHTML = `
+          <div class="g-tune-top">
+            <span class="g-tune-name">${u.name}</span>
+            <span class="g-tune-lvl">${u.stages[lvl]}</span>
+          </div>
+          <div class="g-tune-desc">${u.desc}</div>
+        `;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        if (lvl >= maxLvl) {
+          btn.className = 'g-btn active';
+          btn.textContent = '✓ МАКС';
+        } else {
+          const nextCost = u.prices[lvl + 1];
+          btn.className = 'g-btn primary';
+          btn.textContent = `${u.stages[lvl + 1]} · ${nextCost.toLocaleString('ru-RU')} ₽`;
+          btn.onclick = () => this.buyUpgrade(u.id, false);
+        }
+        card.appendChild(btn);
+        tuneEl.appendChild(card);
+      }
     }
 
     questEl.innerHTML = '';

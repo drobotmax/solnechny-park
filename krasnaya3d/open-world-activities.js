@@ -1,17 +1,47 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=43';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=44';
 
 /**
- * GTA 6 Open-World Activities, Living Sky & 3rd-Person Playable Walker (?v=43):
- * 1. 10 Stunt Jumps (Безумные прыжки) across Krasnodar with glowing launch ramps,
+ * GTA 6 Open-World Activities, Living Sky, Collectibles & 3rd-Person Playable Walker (?v=44):
+ * 1. 14 Stunt Jumps (Безумные прыжки) across Krasnodar with glowing launch ramps,
  *    physical airborne arcs, GTA slow-motion jump camera, air distance & cash payouts!
- * 2. 8 Roadside Speed Traps (Радары скорости) with record tracking & speed-flash rewards!
- * 3. Living Krasnodar Sky: circling Police/News Helicopter with spinning rotors & sweeping
+ * 2. 12 Roadside Speed Traps (Радары скорости) with record tracking & speed-flash rewards!
+ * 3. 25 Collectible «Золотых Солнц Краснодара» scattered at iconic city landmarks (+1 000 ₽ each, +25 000 ₽ bonus)!
+ * 4. Living Krasnodar Sky: circling Police/News Helicopter with spinning rotors & sweeping
  *    night searchlight (tracks player during >=3-star police chases!) + soaring bird flocks!
- * 4. Stylized 3rd-person animated player avatar when walking on foot (E).
+ * 5. Stylized 3rd-person animated player avatar when walking on foot (E).
  */
 
 const STORAGE_KEY = 'krasnodar3d_activities_v1';
+
+// 25 Collectible «Золотых Солнц Краснодара» across all 16 districts
+export const GOLDEN_SUNS = [
+  { id: 'sun-01', name: 'ул. Кубанская · Патрик&Мари',     px: -336.0,   pz: -636.0 },
+  { id: 'sun-02', name: 'Парк «Солнечный остров» · Мост',   px: -12.0,    pz: -468.0 },
+  { id: 'sun-03', name: 'Солнечный остров · Колесо',        px: 98.0,     pz: -118.0 },
+  { id: 'sun-04', name: 'Кинотеатр «Болгария»',             px: -1025.0,  pz: -992.0 },
+  { id: 'sun-05', name: 'КубГУ · Площадь у фонтана',        px: -1835.0,  pz: -1300.0 },
+  { id: 'sun-06', name: 'Вишняковский сквер',               px: -4185.0,  pz: -1488.0 },
+  { id: 'sun-07', name: 'Вокзал «Краснодар-1»',             px: -5180.0,  pz: -1296.0 },
+  { id: 'sun-08', name: 'Пушкинская площадь',               px: -6475.0,  pz: -1198.0 },
+  { id: 'sun-09', name: 'Мост Поцелуев · Набережная',       px: -7035.0,  pz: -1512.0 },
+  { id: 'sun-10', name: 'Театральная площадь · Арка',       px: -6180.0,  pz: -3190.0 },
+  { id: 'sun-11', name: 'ТРЦ «Галерея Краснодар»',          px: -6105.0,  pz: -3620.0 },
+  { id: 'sun-12', name: 'Кинотеатр «Аврора» · Бульвар',     px: -5985.0,  pz: -4540.0 },
+  { id: 'sun-13', name: 'Чистяковская роща · Арка',         px: -4545.0,  pz: -4210.0 },
+  { id: 'sun-14', name: 'Парк Галицкого · Стадион',         px: -1815.0,  pz: -3965.0 },
+  { id: 'sun-15', name: 'Японский сад · Озеро',             px: -1430.0,  pz: -4180.0 },
+  { id: 'sun-16', name: 'Храм Рождества Христова · ЮМР',    px: -10725.0, pz: -2825.0 },
+  { id: 'sun-17', name: 'СБС Мегамолл · Уральская',         px: 455.0,    pz: -2518.0 },
+  { id: 'sun-18', name: 'ТРК «Галактика»',                  px: 915.0,    pz: -2540.0 },
+  { id: 'sun-19', name: 'ФМР · ул. Атарбекова',             px: -7135.0,  pz: -5718.0 },
+  { id: 'sun-20', name: 'ГМР · ул. Благоева',               px: 2178.0,   pz: 685.0 },
+  { id: 'sun-21', name: 'ТРК «Красная Площадь»',            px: -5758.0,  pz: -10280.0 },
+  { id: 'sun-22', name: 'ЖК Панорама · Аллея',              px: -1440.0,  pz: -5820.0 },
+  { id: 'sun-23', name: 'Парк 30-летия Победы · Т-34',      px: -7755.0,  pz: -1158.0 },
+  { id: 'sun-24', name: 'OZ Молл · Восточный портал',       px: 5150.0,   pz: -715.0 },
+  { id: 'sun-25', name: 'ЖК Немецкая деревня · Ратуша',     px: -11290.0, pz: -7620.0 },
+];
 
 // Curated Stunt Jump ramps (park coords -> world via +PARK_TO_WORLD_Z)
 export const STUNT_JUMPS = [
@@ -85,6 +115,7 @@ export class OpenWorldActivitiesManager {
     this.state = this._loadState();
     this.ramps = [];
     this.traps = [];
+    this.suns = [];
     this.beaconMats = [];
 
     // Airborne jump physics state
@@ -97,6 +128,7 @@ export class OpenWorldActivitiesManager {
     this.jumpCooldown = 0;
 
     this._buildRampsAndTraps();
+    this._buildGoldenSuns();
     this.heli = this._buildHelicopter();
     this.birds = this._buildBirdFlock();
     this.avatar = this._buildPlayerAvatar();
@@ -111,10 +143,11 @@ export class OpenWorldActivitiesManager {
         return {
           jumps: p.jumps || {},
           traps: p.traps || {},
+          suns: Array.isArray(p.suns) ? p.suns : [],
         };
       }
     } catch {}
-    return { jumps: {}, traps: {} };
+    return { jumps: {}, traps: {}, suns: [] };
   }
 
   _saveState() {
@@ -140,6 +173,50 @@ export class OpenWorldActivitiesManager {
     for (const tr of this.traps) {
       const gy = this._groundY(tr.wx, tr.wz);
       tr.group.position.set(tr.wx, gy, tr.wz);
+    }
+    for (const s of this.suns) {
+      const gy = this._groundY(s.wx, s.wz);
+      s.group.position.set(s.wx, gy, s.wz);
+    }
+  }
+
+  _buildGoldenSuns() {
+    const coreMat = new THREE.MeshStandardMaterial({
+      color: 0xffd048, emissive: 0xff9d18, emissiveIntensity: 0.95,
+      roughness: 0.22, metalness: 0.85,
+    });
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0xffe47a, transparent: true, opacity: 0.85, side: THREE.DoubleSide,
+    });
+    const beamMat = new THREE.MeshBasicMaterial({
+      color: 0xffcc42, transparent: true, opacity: 0.09,
+      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+    });
+    const coreGeo = new THREE.OctahedronGeometry(0.56, 0);
+    const ringGeo = new THREE.TorusGeometry(0.88, 0.065, 8, 20);
+    const beamGeo = new THREE.CylinderGeometry(0.14, 0.52, 11.5, 10, 1, true);
+    beamGeo.translate(0, 5.75, 0);
+
+    for (const spec of GOLDEN_SUNS) {
+      const wx = spec.px;
+      const wz = spec.pz + PARK_TO_WORLD_Z;
+      const collected = this.state.suns.includes(spec.id);
+      const g = new THREE.Group();
+      g.position.set(wx, this._groundY(wx, wz), wz);
+      g.visible = !collected;
+
+      const spinner = new THREE.Group();
+      spinner.position.y = 1.65;
+      const core = new THREE.Mesh(coreGeo, coreMat);
+      const ring = new THREE.Mesh(ringGeo, ringMat);
+      spinner.add(core, ring);
+      g.add(spinner);
+
+      const beam = new THREE.Mesh(beamGeo, beamMat);
+      g.add(beam);
+
+      this.group.add(g);
+      this.suns.push({ spec, wx, wz, group: g, spinner, collected });
     }
   }
 
@@ -457,6 +534,35 @@ export class OpenWorldActivitiesManager {
       }
     }
 
+    // 3.5. Collectible «Золотых Солнц Краснодара» (25 golden spinning emblems!)
+    for (const s of this.suns) {
+      if (s.collected) continue;
+      const dx = x - s.wx, dz = z - s.wz;
+      const d2 = dx * dx + dz * dz;
+      if (d2 < 320 * 320) {
+        s.spinner.rotation.y = t * 2.1;
+        s.spinner.position.y = 1.65 + Math.sin(t * 3.0 + s.wx) * 0.25;
+      }
+      if (d2 < 18.5) {
+        s.collected = true;
+        s.group.visible = false;
+        if (!this.state.suns.includes(s.spec.id)) {
+          this.state.suns.push(s.spec.id);
+          this._saveState();
+        }
+        const n = this.state.suns.length;
+        const allDone = n >= GOLDEN_SUNS.length;
+        const reward = allDone ? 26000 : 1000;
+        this.addMoney(reward);
+        this.onChime();
+        this.onToast(
+          allDone
+            ? `☀ ВСЕ 25 ЗОЛОТЫХ СОЛНЦ КРАСНОДАРА СОБРАНЫ! Супербонус +26 000 ₽!`
+            : `☀ Золотое Солнце (${n}/${GOLDEN_SUNS.length}): ${s.spec.name} · +1 000 ₽!`
+        );
+      }
+    }
+
     // 4. Living Krasnodar Helicopter (circles nearby, or tracks player closely when Wanted >= 3★!)
     const h = this.heli;
     h.orbitAngle += dt * (wantedStars >= 3 ? 0.42 : 0.16);
@@ -524,6 +630,16 @@ export class OpenWorldActivitiesManager {
       if (mx * mx + my * my > 75 * 75) continue;
       ctx.fillStyle = '#ffbe42';
       ctx.beginPath(); ctx.arc(mx, my, 2.8, 0, Math.PI * 2); ctx.fill();
+    }
+    for (const s of this.suns) {
+      if (s.collected) continue;
+      const mx = (s.wx - activeX) * sc;
+      const my = (s.wz - activeZ) * sc;
+      if (mx * mx + my * my > 85 * 85) continue;
+      ctx.fillStyle = '#ffe55c';
+      ctx.strokeStyle = '#ff8a00';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath(); ctx.arc(mx, my, 3.3, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     }
   }
 }

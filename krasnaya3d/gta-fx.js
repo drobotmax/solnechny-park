@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
 
 /**
- * GTA 6 Visual Polish & Driving Juice Module (?v=43):
+ * GTA 6 Visual Polish & Driving Juice Module (?v=44):
  * 1. GtaAtmospherePass: Filmic Vice-City / Kuban split-tone color grading per time-of-day,
  *    subtle cinema vignette, turbo radial chromatic-edge speed sense, lens raindrops & storm flash.
  * 2. TireSkidmarkPool: Persistent asphalt rubber skidmarks laid beneath rear tires on drift/hard brake.
@@ -493,7 +493,7 @@ export class NitroAndStatsManager {
     return this.nitro > 4.0;
   }
 
-  update(dt, { x, z, speed, onFoot, isTurbo, isDrifting, nearestMovingDist = 999 }) {
+  update(dt, { x, z, speed, onFoot, isTurbo, isDrifting, nearestMovingDist = 999, burnMult = 1.0, regenMult = 1.0 }) {
     if (this.lastX !== null) {
       const d = Math.hypot(x - this.lastX, z - this.lastZ);
       if (d > 0.05 && d < 35) this.stats.totalKm += d / 1000;
@@ -502,7 +502,7 @@ export class NitroAndStatsManager {
     this.lastZ = z;
 
     const kmh = Math.round(Math.abs(speed) * 3.6);
-    if (!onFoot && kmh > this.stats.topKmh && kmh < 280) this.stats.topKmh = kmh;
+    if (!onFoot && kmh > this.stats.topKmh && kmh < 320) this.stats.topKmh = kmh;
 
     if (this.nearMissCooldown > 0) this.nearMissCooldown = Math.max(0, this.nearMissCooldown - dt);
     if (this.nearMissComboTimer > 0) {
@@ -510,11 +510,11 @@ export class NitroAndStatsManager {
       if (this.nearMissComboTimer <= 0) this.nearMissCombo = 0;
     }
 
-    // Burn / recharge Nitro N2O
+    // Burn / recharge Nitro N2O (scaled by Garage N2O Tuning!)
     if (!onFoot && isTurbo && Math.abs(speed) > 4.5 && this.nitro > 0) {
-      this.nitro = Math.max(0, this.nitro - dt * 20.0);
+      this.nitro = Math.max(0, this.nitro - dt * 20.0 * burnMult);
     } else {
-      const regen = (!onFoot && isDrifting) ? 20.0 : 4.2;
+      const regen = ((!onFoot && isDrifting) ? 20.0 : 4.2) * regenMult;
       this.nitro = Math.min(100, this.nitro + dt * regen);
     }
 
@@ -601,6 +601,155 @@ export class CrashSparkPool {
       }
     }
     if (any) this.geo.attributes.position.needsUpdate = true;
+  }
+}
+
+/** Volumetric billowing tire drift & burnout smoke sprites rising behind both rear wheels */
+export class DriftSmokePool {
+  constructor(parent, count = 44) {
+    const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+    const ctx = c.getContext('2d');
+    const g = ctx.createRadialGradient(64, 64, 8, 64, 64, 62);
+    g.addColorStop(0.0, 'rgba(235, 240, 248, 0.85)');
+    g.addColorStop(0.45, 'rgba(210, 218, 232, 0.42)');
+    g.addColorStop(1.0, 'rgba(195, 205, 220, 0.0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 128, 128);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+
+    this.puffs = [];
+    this.cursor = 0;
+    this.emitAcc = 0;
+    this.group = new THREE.Group();
+    parent.add(this.group);
+
+    for (let i = 0; i < count; i++) {
+      const mat = new THREE.SpriteMaterial({
+        map: tex,
+        color: 0xeaf0f8,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+      });
+      const sp = new THREE.Sprite(mat);
+      sp.visible = false;
+      this.group.add(sp);
+      this.puffs.push({ sp, mat, vx: 0, vy: 0, vz: 0, age: 99, maxAge: 1.0, baseScale: 0.7 });
+    }
+  }
+
+  _spawn(wx, wy, wz, vx, vy, vz, scale) {
+    const p = this.puffs[this.cursor];
+    this.cursor = (this.cursor + 1) % this.puffs.length;
+    p.sp.position.set(wx, wy, wz);
+    p.sp.scale.set(scale, scale, 1);
+    p.sp.visible = true;
+    p.vx = vx; p.vy = vy; p.vz = vz;
+    p.age = 0;
+    p.maxAge = 0.75 + Math.random() * 0.45;
+    p.baseScale = scale;
+    p.mat.opacity = 0.56;
+  }
+
+  update(dt, { wx, wy, wz, yaw, active, intensity = 1.0, isNight = false }) {
+    if (active) {
+      this.emitAcc += dt * (24 + intensity * 14);
+      const rx = Math.cos(yaw), rz = -Math.sin(yaw);
+      const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+      while (this.emitAcc >= 1) {
+        this.emitAcc -= 1;
+        for (const side of [-0.82, 0.82]) {
+          const px = wx - fx * 1.52 + rx * (side + (Math.random() - 0.5) * 0.16);
+          const pz = wz - fz * 1.52 + rz * (side + (Math.random() - 0.5) * 0.16);
+          this._spawn(
+            px, wy + 0.24, pz,
+            (Math.random() - 0.5) * 1.4 - fx * 0.8,
+            0.95 + Math.random() * 0.75,
+            (Math.random() - 0.5) * 1.4 - fz * 0.8,
+            0.65 + Math.random() * 0.35
+          );
+        }
+      }
+    }
+
+    const tint = isNight ? 0x8ea4c4 : 0xeef3fa;
+    for (const p of this.puffs) {
+      if (p.age >= p.maxAge) {
+        if (p.sp.visible) p.sp.visible = false;
+        continue;
+      }
+      p.age += dt;
+      const u = Math.min(1, p.age / p.maxAge);
+      p.sp.position.x += p.vx * dt;
+      p.sp.position.y += p.vy * dt;
+      p.sp.position.z += p.vz * dt;
+      p.vx *= 1 - dt * 1.8;
+      p.vz *= 1 - dt * 1.8;
+      const sc = p.baseScale * (1.0 + u * 2.15);
+      p.sp.scale.set(sc, sc, 1);
+      p.mat.color.setHex(tint);
+      p.mat.opacity = (1 - u) * (1 - u) * (isNight ? 0.28 : 0.38);
+    }
+  }
+}
+
+/** Visible Sun corona / Moon disc high in the Krasnodar sky (follows camera in render space) */
+export class CelestialDisc {
+  constructor(scene) {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+    const ctx = c.getContext('2d');
+    const g = ctx.createRadialGradient(128, 128, 14, 128, 128, 126);
+    g.addColorStop(0.0, 'rgba(255, 255, 245, 1.0)');
+    g.addColorStop(0.18, 'rgba(255, 242, 200, 0.96)');
+    g.addColorStop(0.38, 'rgba(255, 198, 118, 0.42)');
+    g.addColorStop(0.72, 'rgba(255, 152, 74, 0.12)');
+    g.addColorStop(1.0, 'rgba(255, 130, 50, 0.0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 256, 256);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+
+    this.mat = new THREE.SpriteMaterial({
+      map: tex,
+      color: 0xffd290,
+      transparent: true,
+      opacity: 0.95,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      fog: false,
+    });
+    this.sprite = new THREE.Sprite(this.mat);
+    this.sprite.scale.set(170, 170, 1);
+    this.dir = new THREE.Vector3(62, 58, 44).normalize();
+    scene.add(this.sprite);
+  }
+
+  setTimeMode(mode) {
+    if (mode === 'day') {
+      this.dir.set(0.54, 0.68, 0.49).normalize();
+      this.mat.color.setHex(0xfff4d4);
+      this.mat.opacity = 0.88;
+      this.sprite.scale.set(160, 160, 1);
+    } else if (mode === 'sunset') {
+      this.dir.set(-0.76, 0.24, -0.60).normalize();
+      this.mat.color.setHex(0xffa04a);
+      this.mat.opacity = 0.96;
+      this.sprite.scale.set(220, 220, 1);
+    } else {
+      this.dir.set(0.45, 0.62, 0.64).normalize();
+      this.mat.color.setHex(0xbcd8ff);
+      this.mat.opacity = 0.78;
+      this.sprite.scale.set(95, 95, 1);
+    }
+  }
+
+  update(camPos) {
+    this.sprite.position.set(
+      camPos.x + this.dir.x * 780,
+      camPos.y + this.dir.y * 780,
+      camPos.z + this.dir.z * 780
+    );
   }
 }
 
