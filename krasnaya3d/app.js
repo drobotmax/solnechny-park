@@ -10,27 +10,27 @@ import {
   UnrealBloomPass,
   OutputPass,
 } from './vendor/three-bundle.js';
-import { buildDistrictBuildings } from './facades.js?v=101';
-import { buildKrasnayaStorefronts, buildStreetfrontRetailBays } from './storefronts.js?v=101';
-import { buildBoulevardAndArch } from './boulevard.js?v=101';
-import { spawnCityTraffic, spawnParkedCars, samplePolylineOffset } from './vehicles.js?v=101';
-import { buildBoulevardTreesAndBenches } from './living-street.js?v=101';
-import { buildNightSkyDome, makeSkyTexture, buildLampHalos, buildStreetMicroDetails } from './atmosphere.js?v=101';
-import { buildSolnechnyDistrict, spawnRealTrees } from './solnechny-district.js?v=101';
-import { buildKrasnodarLandmarks } from './landmarks.js?v=101';
-import { buildStavropolskayaCmrDistrict } from './districts/stavropolskaya-cmr.js?v=101';
-import { buildStavropolskayaKubsuVishnyakiDistrict } from './districts/stavropolskaya-kubsu-vishnyaki.js?v=101';
-import { buildCenterK1KrasnayaDistrict } from './districts/center-k1-krasnaya.js?v=101';
-import { buildKrasnayaCenterDistrict } from './districts/krasnaya-center.js?v=101';
-import { buildParkGalitskogoDistrict } from './districts/park-galitskogo.js?v=101';
-import { buildChistyakovskayaSevernayaDistrict } from './districts/chistyakovskaya-severnaya.js?v=101';
-import { buildKubanEmbankmentDistrict } from './districts/kuban-embankment.js?v=101';
-import { buildKubanskayaStartDistrict } from './districts/kubanskaya-start.js?v=101';
-import { buildYumrSbsExpansionDistricts } from './districts/yumr-sbs-expansion.js?v=101';
-import { CityLifeManager } from './city-life.js?v=101';
-import { ParkStreamLoader } from './park-stream-loader.js?v=101';
-import { CityStreamerV3 } from './city-streamer.js?v=101';
-import { createAudioSystem, bindTouchControls } from './audio-mobile.js?v=101';
+import { buildDistrictBuildings } from './facades.js?v=102';
+import { buildKrasnayaStorefronts, buildStreetfrontRetailBays } from './storefronts.js?v=102';
+import { buildBoulevardAndArch } from './boulevard.js?v=102';
+import { spawnCityTraffic, spawnParkedCars, samplePolylineOffset } from './vehicles.js?v=102';
+import { buildBoulevardTreesAndBenches } from './living-street.js?v=102';
+import { buildNightSkyDome, makeSkyTexture, buildLampHalos, buildStreetMicroDetails } from './atmosphere.js?v=102';
+import { buildSolnechnyDistrict, spawnRealTrees } from './solnechny-district.js?v=102';
+import { buildKrasnodarLandmarks } from './landmarks.js?v=102';
+import { buildStavropolskayaCmrDistrict } from './districts/stavropolskaya-cmr.js?v=102';
+import { buildStavropolskayaKubsuVishnyakiDistrict } from './districts/stavropolskaya-kubsu-vishnyaki.js?v=102';
+import { buildCenterK1KrasnayaDistrict } from './districts/center-k1-krasnaya.js?v=102';
+import { buildKrasnayaCenterDistrict } from './districts/krasnaya-center.js?v=102';
+import { buildParkGalitskogoDistrict } from './districts/park-galitskogo.js?v=102';
+import { buildChistyakovskayaSevernayaDistrict } from './districts/chistyakovskaya-severnaya.js?v=102';
+import { buildKubanEmbankmentDistrict } from './districts/kuban-embankment.js?v=102';
+import { buildKubanskayaStartDistrict } from './districts/kubanskaya-start.js?v=102';
+import { buildYumrSbsExpansionDistricts } from './districts/yumr-sbs-expansion.js?v=102';
+import { CityLifeManager } from './city-life.js?v=102';
+import { ParkStreamLoader } from './park-stream-loader.js?v=102';
+import { CityStreamerV3 } from './city-streamer.js?v=102';
+import { createAudioSystem, bindTouchControls } from './audio-mobile.js?v=102';
 import {
   PARK_TO_WORLD_Z,
   KRASNAYA_PARK_X,
@@ -38,25 +38,25 @@ import {
   KRASNAYA_WORLD_X,
   KRASNAYA_WORLD_Z,
   KRASNAYA_HERO_INNER,
-} from './elevation.js?v=101';
-import { CITY_TELEPORTS, createCityMapOverlay } from './city-map.js?v=101';
-import { GpsNavigator } from './gps-nav.js?v=101';
-import { MissionManager } from './missions.js?v=101';
-import { FastSSAOPass } from './ssao-pass.js?v=101';
-import { createCarHeadlightRig, updateLivingWorldFX, setLivingWaterTimeMode } from './living-fx.js?v=101';
-import { GarageAndQuestManager, loadPlayableGlbCar } from './garage.js?v=101';
-import { PhotoModeManager } from './photo-mode.js?v=101';
-import { StreetRaceManager } from './street-races.js?v=101';
+} from './elevation.js?v=102';
+import { CITY_TELEPORTS, createCityMapOverlay } from './city-map.js?v=102';
+import { GpsNavigator } from './gps-nav.js?v=102';
+import { MissionManager } from './missions.js?v=102';
+import { FastSSAOPass } from './ssao-pass.js?v=102';
+import { createCarHeadlightRig, updateLivingWorldFX, setLivingWaterTimeMode } from './living-fx.js?v=102';
+import { GarageAndQuestManager, loadPlayableGlbCar } from './garage.js?v=102';
+import { PhotoModeManager } from './photo-mode.js?v=102';
+import { StreetRaceManager } from './street-races.js?v=102';
 import {
   GtaAtmospherePass, TireSkidmarkPool, ExhaustNitroRig, WeatherController, WEATHER_LABELS,
   UnderglowNeonRig, NitroAndStatsManager, CrashSparkPool, DriftSmokePool, CelestialDisc,
   SkyCloudLayer, AchievementManager, ACHIEVEMENTS, RainRipplePool, FireworkShowPool,
-} from './gta-fx.js?v=101';
-import { WantedChaseManager } from './wanted-system.js?v=101';
-import { KrasnodarRadio } from './radio-system.js?v=101';
-import { OpenWorldActivitiesManager } from './open-world-activities.js?v=101';
-import { ImpromptuDuelManager } from './street-duels.js?v=101';
-import { StoryContractManager, STORY_CONTRACTS } from './story-contracts.js?v=101';
+} from './gta-fx.js?v=102';
+import { WantedChaseManager } from './wanted-system.js?v=102';
+import { KrasnodarRadio } from './radio-system.js?v=102';
+import { OpenWorldActivitiesManager } from './open-world-activities.js?v=102';
+import { ImpromptuDuelManager } from './street-duels.js?v=102';
+import { StoryContractManager, STORY_CONTRACTS } from './story-contracts.js?v=102';
 
 const params = new URLSearchParams(location.search);
 const INITIAL_DISTRICT = params.get('district') === 'krasnaya' ? 'krasnaya' : 'solnechny';
@@ -785,6 +785,7 @@ async function mountHeroCar(carId, paintHex) {
     heroFrontWheels = heroCarInst.frontWheels;
     if (heroCarInst.setRim && typeof garage !== 'undefined') heroCarInst.setRim(garage.getActiveRimSpec());
     if (heroCarInst.setTint && typeof garage !== 'undefined') heroCarInst.setTint(garage.getActiveTintSpec());
+    if (heroCarInst.setFinish && typeof garage !== 'undefined') heroCarInst.setFinish(garage.getActiveFinishSpec());
     const pm = CAR_PLATE_MOUNTS[carId] || [0, 0.56, 2.34];
     heroPlateMesh.position.set(pm[0], pm[1], pm[2]);
     const lz = pm[2] - 0.05;
@@ -807,8 +808,12 @@ const garage = new GarageAndQuestManager({
   },
   onSelectPaint: paint => {
     if (heroCarInst && heroCarInst.setPaint) heroCarInst.setPaint(paint.hex);
+    if (heroCarInst && heroCarInst.setFinish) heroCarInst.setFinish(garage.getActiveFinishSpec());
     repairCar();
     wantedSys?.onRepaintCar?.();
+  },
+  onSelectFinish: fin => {
+    if (heroCarInst && heroCarInst.setFinish) heroCarInst.setFinish(fin);
   },
   onSelectRim: rim => {
     if (heroCarInst && heroCarInst.setRim) heroCarInst.setRim(rim);
@@ -1615,6 +1620,7 @@ function setCameraMode(mode) {
   if (!CAM_MODES.includes(mode)) return;
   camMode = mode;
   camOrbit = 0;
+  document.body.classList.toggle('cinema-bars', mode === 'cinematic');
   const el = document.getElementById('camBtn');
   if (el) el.textContent = CAM_LABELS[camMode];
 }
@@ -2587,6 +2593,7 @@ function animate() {
   audioSys.update(dt, {
     onFoot, speed, isPark: distPark < 550 || Math.hypot(activeX + 1820, activeZ + 3560) < 550, nearAirport, nearSea, timeMode,
     drifting: isDrifting, turbo: isTurbo && Math.abs(speed) > 4, weather: weatherCtrl.mode,
+    exhaust: garage.getActiveExhaustSpec(),
   });
 
   // GTA 6 Post-Process, Weather Lightning, Exhaust Nitro Flames & Persistent Drift Tire Skidmarks
@@ -2793,22 +2800,22 @@ function animate() {
     camera.position.set(relX + hFx * 0.35, hero.position.y + 1.26, relZ + hFz * 0.35);
     camera.lookAt(relX - Math.sin(cyaw) * 24, hero.position.y + 1.15, relZ - Math.cos(cyaw) * 24);
   } else if (camMode === 'cinematic') {
-    // GTA 6 Dynamic Multi-Angle Sweeping Cinematic Camera (cycles smoothly every 6 seconds!)
+    // GTA 6 Dynamic Multi-Angle Sweeping Cinematic Camera (road-corridor framed so trees never clip!)
     const shot = Math.floor(t / 6.0) % 3;
     if (shot === 0) {
-      // Dramatic low hero front-3/4 tracking shot
-      const a = activeYaw + Math.PI + 0.52 + Math.sin(t * 0.35) * 0.16;
-      camera.position.set(relX + Math.sin(a) * 5.6, hero.position.y + 1.08, relZ + Math.cos(a) * 5.6);
+      // Dramatic low hero front-3/4 tracking shot staying within lane width
+      const a = activeYaw + Math.PI + 0.36 + Math.sin(t * 0.35) * 0.10;
+      camera.position.set(relX + Math.sin(a) * 5.8, hero.position.y + 1.18, relZ + Math.cos(a) * 5.8);
       camera.lookAt(relX, hero.position.y + 0.85, relZ);
     } else if (shot === 1) {
-      // Low wheel-arch side action sweep
-      const a = activeYaw + Math.PI * 0.5 + Math.sin(t * 0.4) * 0.22;
-      camera.position.set(relX + Math.sin(a) * 4.4, hero.position.y + 0.78, relZ + Math.cos(a) * 4.4);
-      camera.lookAt(relX - Math.sin(activeYaw) * 4.5, hero.position.y + 0.92, relZ - Math.cos(activeYaw) * 4.5);
+      // Low rear-3/4 quarter-panel action chase sweep (stays cleanly on asphalt!)
+      const a = activeYaw - 0.34 + Math.sin(t * 0.4) * 0.12;
+      camera.position.set(relX + Math.sin(a) * 5.2, hero.position.y + 1.02, relZ + Math.cos(a) * 5.2);
+      camera.lookAt(relX - Math.sin(activeYaw) * 6.5, hero.position.y + 0.92, relZ - Math.cos(activeYaw) * 6.5);
     } else {
       // Sweeping elevated vice-city helicopter follow angle
-      const a = smoothCamYaw + 0.42 + Math.sin(t * 0.25) * 0.25;
-      camera.position.set(relX + Math.sin(a) * 14.5, hero.position.y + 7.2, relZ + Math.cos(a) * 14.5);
+      const a = smoothCamYaw + 0.30 + Math.sin(t * 0.25) * 0.18;
+      camera.position.set(relX + Math.sin(a) * 13.5, hero.position.y + 7.4, relZ + Math.cos(a) * 13.5);
       camera.lookAt(relX - Math.sin(activeYaw) * 8, hero.position.y + 1.0, relZ - Math.cos(activeYaw) * 8);
     }
   } else if (camMode === 'drone') {

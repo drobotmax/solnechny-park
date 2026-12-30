@@ -298,7 +298,7 @@ export function createAudioSystem() {
     playAirSuspensionHiss,
     playBackfirePop,
     playFireworkBoom,
-    update(dt, { onFoot, speed, isPark, nearAirport = false, nearSea = false, timeMode, drifting = false, turbo = false, weather = 'clear' }) {
+    update(dt, { onFoot, speed, isPark, nearAirport = false, nearSea = false, timeMode, drifting = false, turbo = false, weather = 'clear', exhaust = null }) {
       if (!ctx || ctx.state !== 'running') return;
       const now = ctx.currentTime;
       const absSp = Math.abs(speed);
@@ -326,13 +326,17 @@ export function createAudioSystem() {
 
       const rpmNorm = Math.max(0, Math.min(1, (kmh - gearMin) / Math.max(12, gearMax - gearMin)));
       if (engGain && engOsc && engOsc2 && engSub && engFilt) {
-        const targetGain = onFoot ? 0.0 : Math.min(0.26, 0.045 + rpmNorm * 0.14 + (turbo ? 0.06 : 0));
-        const baseFreq = 46 + rpmNorm * 112 + (turbo ? 16 : 0);
+        const pm = exhaust?.pitchMult || 1.0;
+        const h2 = exhaust?.harm2 || 1.498;
+        const fb = exhaust?.filtBoost || 0;
+        const gb = exhaust?.gainBoost || 0;
+        const targetGain = onFoot ? 0.0 : Math.min(0.32, 0.045 + gb + rpmNorm * 0.14 + (turbo ? 0.06 : 0));
+        const baseFreq = (46 + rpmNorm * 112 + (turbo ? 16 : 0)) * pm;
         engGain.gain.setTargetAtTime(targetGain, now, 0.06);
         engOsc.frequency.setTargetAtTime(baseFreq, now, 0.05);
-        engOsc2.frequency.setTargetAtTime(baseFreq * 1.498, now, 0.05);
+        engOsc2.frequency.setTargetAtTime(baseFreq * h2, now, 0.05);
         engSub.frequency.setTargetAtTime(baseFreq * 0.5, now, 0.05);
-        engFilt.frequency.setTargetAtTime(200 + rpmNorm * 950 + (turbo ? 420 : 0), now, 0.06);
+        engFilt.frequency.setTargetAtTime(200 + fb + rpmNorm * 950 + (turbo ? 420 : 0), now, 0.06);
       }
       if (driftGain) {
         const dTarget = (!onFoot && drifting && absSp > 6) ? Math.min(0.18, absSp * 0.0065) : 0.0;

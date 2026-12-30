@@ -1,10 +1,10 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=101';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=102';
 
 /**
  * Krasnodar Garage, Studio PBR GLB Fleet Loader (5 High-Detail 3D Cars),
  * Performance Tuning Shop, Live Clearcoat Paint & Underglow Neon,
- * Drift-Combo Scoring & 16-District Discovery Quest (?v=101).
+ * Drift-Combo Scoring & 16-District Discovery Quest (?v=102).
  */
 
 const GARAGE_KEY = 'krasnodar3d_garage_v2';
@@ -59,6 +59,19 @@ export const TINT_LEVELS = [
   { id: 'stock',  name: 'Аквариум',  color: 0x243448, opacity: 0.36, rough: 0.08 },
   { id: 'mid50',  name: 'Тонир 50%', color: 0x101620, opacity: 0.68, rough: 0.06 },
   { id: 'bunker', name: 'Бункер 5%', color: 0x05070a, opacity: 0.94, rough: 0.04 },
+];
+
+export const PAINT_FINISHES = [
+  { id: 'gloss',    name: 'Глянец',     metal: 0.52, rough: 0.14, clearcoat: 1.0,  ccRough: 0.05 },
+  { id: 'metallic', name: 'Металлик',   metal: 0.84, rough: 0.22, clearcoat: 0.95, ccRough: 0.08 },
+  { id: 'chrome',   name: 'Хром-Перл',  metal: 0.98, rough: 0.07, clearcoat: 1.0,  ccRough: 0.03 },
+  { id: 'matte',    name: 'Мат Сатин',  metal: 0.22, rough: 0.56, clearcoat: 0.08, ccRough: 0.48 },
+];
+
+export const EXHAUST_MODES = [
+  { id: 'stock',    name: 'Выхлоп: V8',      pitchMult: 1.0,  harm2: 1.498, filtBoost: 0,   gainBoost: 0.0 },
+  { id: 'straight', name: 'Выхлоп: Прямоток', pitchMult: 0.92, harm2: 1.333, filtBoost: 340, gainBoost: 0.045 },
+  { id: 'v12',      name: 'Выхлоп: V12 Титан',pitchMult: 1.24, harm2: 1.995, filtBoost: 520, gainBoost: 0.055 },
 ];
 
 export const RIM_FINISHES = [
@@ -205,6 +218,8 @@ function loadGarageState() {
         rimId: RIM_FINISHES.some(r => r.id === p.rimId) ? p.rimId : 'stock',
         tintId: TINT_LEVELS.some(t => t.id === p.tintId) ? p.tintId : 'stock',
         smokeId: SMOKE_COLORS.some(s => s.id === p.smokeId) ? p.smokeId : 'stock',
+        finishId: PAINT_FINISHES.some(f => f.id === p.finishId) ? p.finishId : 'gloss',
+        exhaustId: EXHAUST_MODES.some(e => e.id === p.exhaustId) ? p.exhaustId : 'stock',
         owned: Array.isArray(p.owned) ? Array.from(new Set(['ferrari', 'skyline', ...p.owned])) : ['ferrari', 'skyline'],
         visited: Array.isArray(p.visited) ? p.visited : [],
         allBonusClaimed: Boolean(p.allBonusClaimed),
@@ -223,6 +238,8 @@ function loadGarageState() {
     rimId: 'stock',
     tintId: 'stock',
     smokeId: 'stock',
+    finishId: 'gloss',
+    exhaustId: 'stock',
     owned: ['ferrari', 'skyline'],
     visited: [],
     allBonusClaimed: false,
@@ -273,9 +290,21 @@ export async function loadPlayableGlbCar(carId, paintHex, gltfLoader, ferrariTem
       const col = hex ?? defaultHex;
       inst.car.traverse(n => {
         if (n.isMesh && n.material && !Array.isArray(n.material)) {
-          if (n.material.clearcoat >= 0.8 && n.material.color && n.name.toLowerCase().includes('body')) {
+          if (n.material.color && n.name.toLowerCase().includes('body')) {
             n.material.color.setHex(col);
           }
+        }
+      });
+    };
+    inst.setFinish = fin => {
+      if (!fin) return;
+      inst.car.traverse(n => {
+        if (n.isMesh && n.material && !Array.isArray(n.material) && n.name.toLowerCase().includes('body')) {
+          if ('metalness' in n.material) n.material.metalness = fin.metal;
+          if ('roughness' in n.material) n.material.roughness = fin.rough;
+          if ('clearcoat' in n.material) n.material.clearcoat = fin.clearcoat;
+          if ('clearcoatRoughness' in n.material) n.material.clearcoatRoughness = fin.ccRough;
+          n.material.needsUpdate = true;
         }
       });
     };
@@ -455,6 +484,16 @@ export async function loadPlayableGlbCar(carId, paintHex, gltfLoader, ferrariTem
       if ('roughness' in m) m.roughness = tint.rough;
     }
   };
+  const setFinish = fin => {
+    if (!fin) return;
+    for (const m of paintMaterials) {
+      if ('metalness' in m) m.metalness = fin.metal;
+      if ('roughness' in m) m.roughness = fin.rough;
+      if ('clearcoat' in m) m.clearcoat = fin.clearcoat;
+      if ('clearcoatRoughness' in m) m.clearcoatRoughness = fin.ccRough;
+      m.needsUpdate = true;
+    }
+  };
 
   if (paintHex != null) setPaint(paintHex);
 
@@ -465,6 +504,7 @@ export async function loadPlayableGlbCar(carId, paintHex, gltfLoader, ferrariTem
     setPaint,
     setRim,
     setTint,
+    setFinish,
   };
 }
 
@@ -472,10 +512,11 @@ export async function loadPlayableGlbCar(carId, paintHex, gltfLoader, ferrariTem
  * Manages Garage UI, car unlocks/test-drives, paint & rim styling, live Drift-Combo banking & 25-District Quest!
  */
 export class GarageAndQuestManager {
-  constructor({ onSelectCar, onSelectPaint, onSelectRim, onSelectTint, onSelectNeon, getActiveNeonId, onRouteDistrict, getMoney, addMoney, onToast, onChime }) {
+  constructor({ onSelectCar, onSelectPaint, onSelectFinish, onSelectRim, onSelectTint, onSelectNeon, getActiveNeonId, onRouteDistrict, getMoney, addMoney, onToast, onChime }) {
     this.state = loadGarageState();
     this.onSelectCar = onSelectCar;
     this.onSelectPaint = onSelectPaint;
+    this.onSelectFinish = onSelectFinish || (() => {});
     this.onSelectRim = onSelectRim || (() => {});
     this.onSelectTint = onSelectTint || (() => {});
     this.onSelectNeon = onSelectNeon || (() => {});
@@ -568,6 +609,14 @@ export class GarageAndQuestManager {
     return (SMOKE_COLORS.find(s => s.id === this.state.smokeId) || SMOKE_COLORS[0]).hex;
   }
 
+  getActiveFinishSpec() {
+    return PAINT_FINISHES.find(f => f.id === this.state.finishId) || PAINT_FINISHES[0];
+  }
+
+  getActiveExhaustSpec() {
+    return EXHAUST_MODES.find(e => e.id === this.state.exhaustId) || EXHAUST_MODES[0];
+  }
+
   toggle(force) {
     this.open = typeof force === 'boolean' ? force : !this.open;
     if (this.modal) this.modal.classList.toggle('open', this.open);
@@ -654,6 +703,25 @@ export class GarageAndQuestManager {
     this.state.smokeId = smokeId;
     saveGarageState(this.state);
     this.onToast(s.name);
+    this.render();
+  }
+
+  selectFinish(finishId) {
+    const f = PAINT_FINISHES.find(x => x.id === finishId);
+    if (!f) return;
+    this.state.finishId = finishId;
+    saveGarageState(this.state);
+    this.onSelectFinish(f);
+    this.onToast(`Покрытие кузова: ${f.name}`);
+    this.render();
+  }
+
+  selectExhaust(exhaustId) {
+    const e = EXHAUST_MODES.find(x => x.id === exhaustId);
+    if (!e) return;
+    this.state.exhaustId = exhaustId;
+    saveGarageState(this.state);
+    this.onToast(`Звук мотора: ${e.name}`);
     this.render();
   }
 
@@ -869,6 +937,32 @@ export class GarageAndQuestManager {
         b.textContent = tl.name;
         b.onclick = () => this.selectTint(tl.id);
         tintsEl.appendChild(b);
+      }
+    }
+
+    const finEl = document.getElementById('garageFinishes');
+    if (finEl) {
+      finEl.innerHTML = '';
+      for (const f of PAINT_FINISHES) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'g-btn' + (this.state.finishId === f.id ? ' active' : '');
+        b.textContent = f.name;
+        b.onclick = () => this.selectFinish(f.id);
+        finEl.appendChild(b);
+      }
+    }
+
+    const exhEl = document.getElementById('garageExhausts');
+    if (exhEl) {
+      exhEl.innerHTML = '';
+      for (const ex of EXHAUST_MODES) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'g-btn' + (this.state.exhaustId === ex.id ? ' active' : '');
+        b.textContent = ex.name;
+        b.onclick = () => this.selectExhaust(ex.id);
+        exhEl.appendChild(b);
       }
     }
 
