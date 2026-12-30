@@ -1,10 +1,10 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=115';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=116';
 
 /**
  * Krasnodar Garage, Studio PBR GLB Fleet Loader (5 High-Detail 3D Cars),
  * Performance Tuning Shop, Live Clearcoat Paint & Underglow Neon,
- * Drift-Combo Scoring & 16-District Discovery Quest (?v=115).
+ * Drift-Combo Scoring & 16-District Discovery Quest (?v=116).
  */
 
 const GARAGE_KEY = 'krasnodar3d_garage_v2';
@@ -229,6 +229,7 @@ function loadGarageState() {
         finishId: PAINT_FINISHES.some(f => f.id === p.finishId) ? p.finishId : 'gloss',
         exhaustId: EXHAUST_MODES.some(e => e.id === p.exhaustId) ? p.exhaustId : 'stock',
         liveryId: LIVERY_STYLES.some(l => l.id === p.liveryId) ? p.liveryId : 'none',
+        spoilerOn: Boolean(p.spoilerOn),
         owned: Array.isArray(p.owned) ? Array.from(new Set(['ferrari', 'skyline', ...p.owned])) : ['ferrari', 'skyline'],
         visited: Array.isArray(p.visited) ? p.visited : [],
         allBonusClaimed: Boolean(p.allBonusClaimed),
@@ -250,6 +251,7 @@ function loadGarageState() {
     finishId: 'gloss',
     exhaustId: 'stock',
     liveryId: 'none',
+    spoilerOn: false,
     owned: ['ferrari', 'skyline'],
     visited: [],
     allBonusClaimed: false,
@@ -522,12 +524,13 @@ export async function loadPlayableGlbCar(carId, paintHex, gltfLoader, ferrariTem
  * Manages Garage UI, car unlocks/test-drives, paint & rim styling, live Drift-Combo banking & 25-District Quest!
  */
 export class GarageAndQuestManager {
-  constructor({ onSelectCar, onSelectPaint, onSelectFinish, onSelectLivery, onSelectRim, onSelectTint, onSelectNeon, getActiveNeonId, onRouteDistrict, getMoney, addMoney, onToast, onChime }) {
+  constructor({ onSelectCar, onSelectPaint, onSelectFinish, onSelectLivery, onToggleSpoiler, onSelectRim, onSelectTint, onSelectNeon, getActiveNeonId, onRouteDistrict, getMoney, addMoney, onToast, onChime }) {
     this.state = loadGarageState();
     this.onSelectCar = onSelectCar;
     this.onSelectPaint = onSelectPaint;
     this.onSelectFinish = onSelectFinish || (() => {});
     this.onSelectLivery = onSelectLivery || (() => {});
+    this.onToggleSpoiler = onToggleSpoiler || (() => {});
     this.onSelectRim = onSelectRim || (() => {});
     this.onSelectTint = onSelectTint || (() => {});
     this.onSelectNeon = onSelectNeon || (() => {});
@@ -747,6 +750,14 @@ export class GarageAndQuestManager {
     saveGarageState(this.state);
     this.onSelectLivery(l);
     this.onToast(`Винил / Полосы: ${l.name}`);
+    this.render();
+  }
+
+  toggleSpoiler() {
+    this.state.spoilerOn = !this.state.spoilerOn;
+    saveGarageState(this.state);
+    this.onToggleSpoiler(this.state.spoilerOn);
+    this.onToast(this.state.spoilerOn ? 'Аэродинамика: Карбон GT3 Спойлер установлен!' : 'Спойлер снят (Сток)');
     this.render();
   }
 
@@ -1002,6 +1013,12 @@ export class GarageAndQuestManager {
         b.onclick = () => this.selectLivery(lv.id);
         livEl.appendChild(b);
       }
+      const spBtn = document.createElement('button');
+      spBtn.type = 'button';
+      spBtn.className = 'g-btn' + (this.state.spoilerOn ? ' active' : '');
+      spBtn.textContent = this.state.spoilerOn ? '✓ Спойлер GT3' : '+ Спойлер GT3';
+      spBtn.onclick = () => this.toggleSpoiler();
+      livEl.appendChild(spBtn);
     }
 
     if (tuneEl) {

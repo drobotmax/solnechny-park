@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=115';
-import { createRealisticBlueSpruce } from './foliage-assets.js?v=115';
-import { createShimmerWaterMaterial } from './living-fx.js?v=115';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=116';
+import { createRealisticBlueSpruce } from './foliage-assets.js?v=116';
+import { createShimmerWaterMaterial } from './living-fx.js?v=116';
 
 function makeLandmarkSignTex(title, sub, bgHex = '#1b3556', fgHex = '#fff6e0', borderHex = '#e6c278') {
   const w = 512, h = 112;
@@ -1480,6 +1480,32 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
       cone.position.set(bx, by + 4, bz);
       root.add(cone);
       skyBeams.push({ mesh: cone, mat: bMat, phase: i * 1.35 });
+    }
+  }
+
+  // =========================================================================
+  // 18. ILLUMINATED RUSSIAN CITY ENTRANCE STELES (Black Sea & Caucasus Gateway!)
+  // =========================================================================
+  {
+    const steles = [
+      { px: -99965, pz: 31960, yaw: -0.84, title: 'НОВОРОССИЙСК', sub: 'ГОРОД-ГЕРОЙ · ЧЁРНОЕ МОРЕ', accent: '#38ecff' },
+      { px: -76895, pz: 49420, yaw:  1.55, title: 'ГЕЛЕНДЖИК',    sub: 'ЧЕРНОМОРСКАЯ РИВЬЕРА · 123', accent: '#ffd868' },
+      { px: -137145, pz: 12465, yaw: 1.55, title: 'АНАПА',        sub: 'ЗОЛОТЫЕ ПЛЯЖИ · КУРОРТ 123', accent: '#ffbe55' },
+      { px: 10945,  pz: 37490, yaw:  0.10, title: 'ГОРЯЧИЙ КЛЮЧ', sub: 'ПРЕДГОРЬЯ КАВКАЗА · М-4 ДОН', accent: '#58f7a6' },
+    ];
+    for (const st of steles) {
+      const [sx, sy, sz] = toWorld(st.px, st.pz);
+      const g = new THREE.Group();
+      g.position.set(sx, sy, sz);
+      g.rotation.y = st.yaw;
+      const base = new THREE.Mesh(new THREE.BoxGeometry(10.5, 1.4, 2.2), travertine);
+      base.position.y = 0.7; g.add(base);
+      const pylon = new THREE.Mesh(new THREE.BoxGeometry(1.1, 11.5, 1.1), darkSteel);
+      pylon.position.set(-4.2, 5.75, 0); g.add(pylon);
+      const board = makeSignMesh(st.title, st.sub, 9.2, 3.2, '#0e1d36', '#ffffff', st.accent, signMats);
+      board.position.set(0.6, 7.6, 0);
+      g.add(board);
+      root.add(g);
     }
   }
 
