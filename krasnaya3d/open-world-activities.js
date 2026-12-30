@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=128';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=129';
 
 /**
- * GTA 6 Open-World Activities, Living Sky, Collectibles & 3rd-Person Playable Walker (?v=128):
+ * GTA 6 Open-World Activities, Living Sky, Collectibles & 3rd-Person Playable Walker (?v=129):
  * 1. 14 Stunt Jumps (Безумные прыжки) across Krasnodar with glowing launch ramps,
  *    physical airborne arcs, GTA slow-motion jump camera, air distance & cash payouts!
  * 2. 12 Roadside Speed Traps (Радары скорости) with record tracking & speed-flash rewards!
@@ -940,6 +940,7 @@ export class OpenWorldActivitiesManager {
           this.airHeight = 0.85;
           this.jumpStartX = x;
           this.jumpStartZ = z;
+          this.jumpMaxH = 0.85;
           this.jumpCooldown = 3.2;
           this.onToast(`🚀 ${r.spec.name}!`);
           break;
@@ -956,6 +957,7 @@ export class OpenWorldActivitiesManager {
       } else {
         this.velY -= 16.5 * dt;
         this.airHeight += this.velY * dt;
+        if (this.airHeight > (this.jumpMaxH || 0)) this.jumpMaxH = this.airHeight;
         jumpPitch = Math.max(-0.28, Math.min(0.32, this.velY * 0.035));
         timeScale = 0.52; // GTA slow-motion stunt camera feel!
         if (this.airHeight <= 0) {
@@ -975,7 +977,8 @@ export class OpenWorldActivitiesManager {
             this.addMoney(reward);
             this.onChime();
             if (flyDist >= 42) this.onMegaJump(x, z);
-            this.onToast(`★ ${flyDist >= 42 ? 'МЕГА-ПРЫЖОК' : 'ПРЫЖОК'}: ${flyDist} м! +${reward.toLocaleString('ru-RU')} ₽ (${doneCount}/${STUNT_JUMPS.length})`);
+            const maxH = (this.jumpMaxH || 1.2).toFixed(1);
+            this.onToast(`★ ${flyDist >= 42 ? 'МЕГА-ПРЫЖОК' : 'ПРЫЖОК'}: ${flyDist} м · Высота ${maxH} м! +${reward.toLocaleString('ru-RU')} ₽ (${doneCount}/${STUNT_JUMPS.length})`);
           }
           this.activeJump = null;
         }

@@ -449,6 +449,11 @@
     cursor: pointer; text-align: center; transition: transform .12s, background .12s, border-color .12s; }
   .wheel-btn:hover { background: rgba(56, 212, 255, .28); border-color: #6ceeff; color: #fff;
     transform: translate(-50%,-50%) translate(var(--wx), var(--wy)) scale(1.08); }
+  .wheel-dock { position: absolute; bottom: 26px; left: 50%; transform: translateX(-50%); display: flex; flex-wrap: wrap;
+    justify-content: center; gap: 7px; max-width: 92vw; }
+  .wheel-dock button { border: 1px solid rgba(255,214,130,.42); background: rgba(10,18,34,.92); color: #ffe8b0;
+    border-radius: 999px; padding: 7px 13px; font: 700 11.5px/1 -apple-system, sans-serif; cursor: pointer; }
+  .wheel-dock button:hover { background: rgba(255,196,72,.24); border-color: #ffd870; color: #fff; }
 
   @media (max-width: 820px) {
     .map-shell { grid-template-columns: 1fr; grid-template-rows: 1fr 240px; }
@@ -528,6 +533,14 @@
     <button class="wheel-btn" data-w="weather"   style="--wx:-88px;--wy:88px">🌧 Погода</button>
     <button class="wheel-btn" data-w="radio"     style="--wx:-124px;--wy:0px">🎵 Радио FM</button>
     <button class="wheel-btn" data-w="photo"     style="--wx:-88px;--wy:-88px">📸 Открытка</button>
+  </div>
+  <div class="wheel-dock">
+    <button type="button" data-wd="drag402">🏁 Драг 402м KRR</button>
+    <button type="button" data-wd="convoy">🚗 Конвой 123</button>
+    <button type="button" data-wd="fso">🚨 Вспышки ФСО</button>
+    <button type="button" data-wd="donut">🍩 Пятаки</button>
+    <button type="button" data-wd="drone">🛸 FPV Дрон</button>
+    <button type="button" data-wd="riviera">🌴 Тур Ривьера</button>
   </div>
 </div>
 <div class="wanted-hud" id="wantedHud">
@@ -698,6 +711,7 @@
     <button id="phTelemBtn" type="button">📊 Телеметрия 123</button>
     <button id="phDroneBtn" type="button">🛸 Дрон-камера FPV</button>
     <button id="phHudBtn" type="button">🎛 H · Кино-HUD</button>
+    <button id="phQualBtn" type="button">💎 Графика: Ультра</button>
     <button id="phTourBtn" type="button" style="grid-column:span 2">🎬 Авто-экскурсия (Кино + Автопилот)</button>
     <button id="phConvoyBtn" type="button">🚗 Конвой 123 (2 GLB)</button>
     <button id="phRivieraBtn" type="button">🌴 Тур по Ривьере</button>
@@ -853,6 +867,6 @@
 <script src="../park-house-surroundings.js"></script>
 <script src="../park-veranda.js"></script>
 <script src="../park-planetarium.js"></script>
-<script type="module" src="./app.js?v=128"></script>
+<script type="module" src="./app.js?v=129"></script>
 </body>
 </html>
