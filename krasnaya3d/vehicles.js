@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three-bundle.js';
-import { makeGlowTexture } from './atmosphere.js?v=50';
+import { makeGlowTexture } from './atmosphere.js?v=51';
 
 const HEAD_POOL_MAT = new THREE.MeshBasicMaterial({
   map: makeGlowTexture('rgba(255, 242, 206, 0.55)', 'rgba(255, 224, 165, 0.16)'),
@@ -134,9 +134,9 @@ function makeProfileGeo(points, width, bevel = 0.13) {
     bevelSegments: 4,
     curveSegments: 14,
   });
-  // Extrude is in XY (+Z depth); rotate so profile X -> -Z (forward) and depth Z -> X (width)
+  // Extrude is in XY (+Z depth); rotateY(-PI/2) maps profile X -> +Z (-front .. +rear) and depth Z -> -X (width)!
   g.translate(0, 0, -innerW * 0.5);
-  g.rotateY(Math.PI / 2);
+  g.rotateY(-Math.PI / 2);
   g.computeVertexNormals();
   return g;
 }
@@ -237,8 +237,8 @@ function addWheels(group, xs, zs, y, isBus = false) {
 export function setVehicleTimeMode(mode) {
   const isNight = mode === 'night';
   const isSunset = mode === 'sunset';
-  HEAD_POOL_MAT.opacity = isNight ? 0.34 : isSunset ? 0.14 : 0.0;
-  TAIL_POOL_MAT.opacity = isNight ? 0.40 : isSunset ? 0.16 : 0.0;
+  HEAD_POOL_MAT.opacity = isNight ? 0.16 : isSunset ? 0.08 : 0.0;
+  TAIL_POOL_MAT.opacity = isNight ? 0.24 : isSunset ? 0.10 : 0.0;
   SHARED_BUS_WIN.emissiveIntensity = isNight ? 0.72 : isSunset ? 0.36 : 0.04;
 }
 
@@ -327,31 +327,46 @@ export function buildVehicle(kind, bodyHex, lightsOn = true) {
       tl.position.set(x, 1.04, 2.44); g.add(tl);
     });
     wheels = addWheels(g, [-0.94, 0.94], [-1.52, 1.56], 0.35);
-  } else if (kind === 'suv') {
-    g.add(new THREE.Mesh(SUV_BODY_GEO, paint));
+  } else if (kind === 'suv' || kind === 'omon') {
+    const isOmon = kind === 'omon';
+    g.add(new THREE.Mesh(SUV_BODY_GEO, isOmon ? getPaintMat(0x141820) : paint));
     const gl = new THREE.Mesh(SUV_GLASS_GEO, SHARED_GLASS);
-    gl.scale.set(1.16, 0.98, 1.01); g.add(gl);
+    gl.scale.set(1.16, 1.01, 1.02); g.add(gl);
     // SUV roof luggage rails, rear roof spoiler, chrome-slatted grille & black fender flares!
     for (const sx of [-0.68, 0.68]) {
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 2.05), SHARED_CHROME);
-      rail.position.set(sx, 1.79, 0.55); g.add(rail);
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 2.05), isOmon ? SHARED_TRIM : SHARED_CHROME);
+      rail.position.set(sx, 1.84, 0.45); g.add(rail);
+    }
+    if (isOmon) {
+      const barBase = new THREE.Mesh(new THREE.BoxGeometry(1.26, 0.08, 0.28), SHARED_TRIM);
+      barBase.position.set(0, 1.88, -0.15); g.add(barBase);
+      const redS = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.14, 0.26), POLICE_STROBE_RED);
+      redS.position.set(-0.34, 1.96, -0.15); g.add(redS);
+      const blueS = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.14, 0.26), POLICE_STROBE_BLUE);
+      blueS.position.set(0.34, 1.96, -0.15); g.add(blueS);
+      const bullbar = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.48, 0.14), SHARED_TRIM);
+      bullbar.position.set(0, 0.78, -2.44); g.add(bullbar);
     }
     const rSpoiler = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.09, 0.28), SHARED_TRIM);
-    rSpoiler.position.set(0, 1.70, 1.88); g.add(rSpoiler);
-    const grille = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.34, 0.09), SHARED_TRIM);
-    grille.position.set(0, 0.84, -2.31); g.add(grille);
-    const gBar = new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.06, 0.11), SHARED_CHROME);
-    gBar.position.set(0, 0.90, -2.32); g.add(gBar);
+    rSpoiler.position.set(0, 1.78, 1.94); g.add(rSpoiler);
+    const grille = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.34, 0.10), SHARED_TRIM);
+    grille.position.set(0, 0.84, -2.38); g.add(grille);
+    const gBar = new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.06, 0.12), isOmon ? SHARED_TRIM : SHARED_CHROME);
+    gBar.position.set(0, 0.90, -2.40); g.add(gBar);
     const skid = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.14, 0.10), SHARED_RIM);
-    skid.position.set(0, 0.46, -2.31); g.add(skid);
-    addCarMicroDetails(g, 0.97, 1.24, -0.82, 1.44, 0.22, 2.26, true);
+    skid.position.set(0, 0.46, -2.38); g.add(skid);
+    addCarMicroDetails(g, 0.99, 1.24, -0.82, 1.44, 0.22, 2.34, true);
     [-0.72, 0.72].forEach(x => {
-      const hl = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.13, 0.08), headMat);
-      hl.position.set(x, 0.94, -2.30); g.add(hl);
-      const tl = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 0.08), tailMat);
-      tl.position.set(x, 1.04, 2.26); g.add(tl);
+      const hl = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.14, 0.10), headMat);
+      hl.position.set(x, 0.96, -2.36); g.add(hl);
+      const tl = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.16, 0.10), tailMat);
+      tl.position.set(x, 1.06, 2.33); g.add(tl);
     });
-    wheels = addWheels(g, [-0.92, 0.92], [-1.42, 1.44], 0.36);
+    if (lightsOn) {
+      const suvBar = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.045, 0.08), tailMat);
+      suvBar.position.set(0, 1.06, 2.34); g.add(suvBar);
+    }
+    wheels = addWheels(g, [-0.94, 0.94], [-1.42, 1.44], 0.36);
   } else {
     const isTaxi = kind === 'taxi';
     const isPolice = kind === 'police';
@@ -389,19 +404,19 @@ export function buildVehicle(kind, bodyHex, lightsOn = true) {
       blueStrobe.position.set(0.30, 1.59, 0.04); g.add(blueStrobe);
     }
 
-    addCarMicroDetails(g, 0.91, 1.02, -0.78, 1.22, 0.12, 2.24, false);
+    addCarMicroDetails(g, 0.94, 1.02, -0.78, 1.22, 0.12, 2.31, false);
 
     [-0.66, 0.66].forEach(x => {
-      const hl = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.10, 0.08), headMat);
-      hl.position.set(x, 0.72, -2.24); g.add(hl);
-      const tl = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.11, 0.08), tailMat);
-      tl.position.set(x, 0.80, 2.24); g.add(tl);
+      const hl = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.11, 0.10), headMat);
+      hl.position.set(x, 0.72, -2.32); g.add(hl);
+      const tl = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.12, 0.10), tailMat);
+      tl.position.set(x, 0.80, 2.32); g.add(tl);
     });
     if (!isTaxi && !isPolice && lightsOn) {
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(1.44, 0.035, 0.06), tailMat);
-      bar.position.set(0, 0.80, 2.24); g.add(bar);
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.04, 0.08), tailMat);
+      bar.position.set(0, 0.80, 2.33); g.add(bar);
     }
-    wheels = addWheels(g, [-0.87, 0.87], [-1.38, 1.40], 0.34);
+    wheels = addWheels(g, [-0.89, 0.89], [-1.38, 1.40], 0.34);
   }
 
   // Cast shadows on vehicle hull + soft AO ground contact shadow + Krasnodar 123 RUS plates!
@@ -413,8 +428,8 @@ export function buildVehicle(kind, bodyHex, lightsOn = true) {
   shPlane.position.y = 0.032;
   g.add(shPlane);
 
-  const pzF = kind === 'bus' ? -5.14 : kind === 'van' ? -2.47 : kind === 'suv' ? -2.33 : -2.27;
-  const pzR = kind === 'bus' ?  5.12 : kind === 'van' ?  2.47 : kind === 'suv' ?  2.29 :  2.27;
+  const pzF = kind === 'bus' ? -5.18 : kind === 'van' ? -2.54 : (kind === 'suv' || kind === 'omon') ? -2.42 : -2.35;
+  const pzR = kind === 'bus' ?  5.16 : kind === 'van' ?  2.54 : (kind === 'suv' || kind === 'omon') ?  2.36 :  2.35;
   const pyP = kind === 'bus' ? 0.62 : 0.56;
   const pF = new THREE.Mesh(PLATE_GEO, PLATE_MAT);
   pF.position.set(0, pyP, pzF); pF.rotation.y = Math.PI; g.add(pF);

@@ -881,10 +881,12 @@ export function createCityMaterials(wallPBR, asphPBR, pavePBR) {
       walk.roughness = 0.46;
       walk.color.setHex(mode === 'night' ? 0x343b46 : 0x949ea9);
     } else {
-      roadMajor.roughness = mode === 'night' ? 0.44 : 0.74;
-      roadMajor.color.setHex(mode === 'night' ? 0x464c56 : 0xffffff);
-      roadMajor.envMapIntensity = mode === 'night' ? 0.32 : 0.22;
-      roadMinor.roughness = 0.82;
+      roadMajor.roughness = mode === 'night' ? 0.68 : 0.74;
+      roadMajor.color.setHex(mode === 'night' ? 0x262c36 : 0xffffff);
+      roadMajor.envMapIntensity = mode === 'night' ? 0.16 : 0.22;
+      roadMinor.roughness = mode === 'night' ? 0.72 : 0.82;
+      roadMinor.color.setHex(mode === 'night' ? 0x242a34 : 0xffffff);
+      roadMinor.envMapIntensity = mode === 'night' ? 0.14 : 0.18;
       roadMinor.color.setHex(mode === 'night' ? 0x424852 : 0xffffff);
       roadMinor.envMapIntensity = 0.20;
       walk.roughness = 0.74;

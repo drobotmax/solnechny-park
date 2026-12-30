@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three-bundle.js';
-import { buildVehicle } from './vehicles.js?v=50';
+import { buildVehicle } from './vehicles.js?v=51';
 
 /**
- * GTA 6 Wanted Level & Krasnodar DPS 123 Police Pursuit System (?v=50):
+ * GTA 6 Wanted Level & Krasnodar DPS 123 Police Pursuit System (?v=51):
  * - 1..5 Wanted Stars triggered by traffic collisions, hitting police, or reckless speeding (>130 km/h)
  * - Live DPS 123 Interceptor sedans with flashing red/blue lightbars & road-cast strobe pools
  * - Distance-attenuated procedural Russian DPS wail/yelp siren
@@ -18,6 +18,7 @@ export class WantedChaseManager {
     this.onToast = callbacks.onToast || (() => {});
     this.addMoney = callbacks.addMoney || (() => {});
     this.onChime = callbacks.onChime || (() => {});
+    this.onEscaped = callbacks.onEscaped || (() => {});
     this.getAudioContext = callbacks.getAudioContext || (() => null);
     this.getMasterNode = callbacks.getMasterNode || (() => null);
     this.isMuted = callbacks.isMuted || (() => false);
@@ -108,7 +109,12 @@ export class WantedChaseManager {
     this.evadeTimer = this.evadeDuration;
     this.bustedTimer = 0;
     if (raised && reason) {
-      this.onToast(`★ Розыск ДПС (${this.stars}★): ${reason}`);
+      const dispatch = this.stars >= 4
+        ? `📻 ДПС-123 (${this.stars}★): ${reason} · Вызван спецназ ОМОН и вертолёт!`
+        : this.stars >= 3
+          ? `📻 ДПС-123 (${this.stars}★): ${reason} · Поднят вертолёт перехвата!`
+          : `★ Розыск ДПС (${this.stars}★): ${reason}`;
+      this.onToast(dispatch);
     }
     this._renderHud();
   }
@@ -163,7 +169,8 @@ export class WantedChaseManager {
   }
 
   _spawnInterceptor(px, pz, pyaw) {
-    const v = buildVehicle('police', 0xf6f8fc, true);
+    const useOmon = this.stars >= 4 && this.units.length >= 1;
+    const v = buildVehicle(useOmon ? 'omon' : 'police', useOmon ? 0x141820 : 0xf6f8fc, true);
     const carMesh = v.car;
     // Add glowing red/blue strobe ground pools under the police interceptor
     const redGlow = new THREE.PointLight(0xff2030, 5.5, 16, 1.8);
@@ -349,6 +356,7 @@ export class WantedChaseManager {
         const bonus = this.stars * 500;
         this.addMoney(bonus);
         this.onChime();
+        this.onEscaped(this.stars);
         this.clearWanted(`Ушёл от погони ДПС! +${bonus.toLocaleString('ru-RU')} ₽`);
         return;
       }
