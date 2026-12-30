@@ -298,7 +298,7 @@ export function createAudioSystem() {
     playAirSuspensionHiss,
     playBackfirePop,
     playFireworkBoom,
-    update(dt, { onFoot, speed, isPark, nearAirport = false, timeMode, drifting = false, turbo = false, weather = 'clear' }) {
+    update(dt, { onFoot, speed, isPark, nearAirport = false, nearSea = false, timeMode, drifting = false, turbo = false, weather = 'clear' }) {
       if (!ctx || ctx.state !== 'running') return;
       const now = ctx.currentTime;
       const absSp = Math.abs(speed);
@@ -341,15 +341,16 @@ export function createAudioSystem() {
       if (ambGain && ambFilt) {
         const wet = weather === 'rain' || weather === 'storm';
         const jetBoost = nearAirport ? 0.14 : 0.0;
-        const rainBoost = (weather === 'storm' ? 0.52 : wet ? 0.38 : (timeMode === 'night' ? 0.24 : 0.14)) + jetBoost;
+        const surfWave = nearSea ? (0.14 + 0.12 * Math.sin(now * 1.15)) : 0.0;
+        const rainBoost = (weather === 'storm' ? 0.52 : wet ? 0.38 : (timeMode === 'night' ? 0.24 : 0.14)) + jetBoost + surfWave;
         ambGain.gain.setTargetAtTime(rainBoost, now, 0.25);
-        ambFilt.frequency.setTargetAtTime(wet ? 1650 : nearAirport ? 940 : 620, now, 0.25);
+        ambFilt.frequency.setTargetAtTime(wet ? 1650 : nearSea ? (480 + 260 * Math.sin(now * 1.15)) : nearAirport ? 940 : 620, now, 0.25);
       }
-      if (isPark && weather === 'clear') {
+      if ((isPark || nearSea) && weather === 'clear') {
         birdTimer -= dt;
         if (birdTimer <= 0) {
-          birdTimer = timeMode === 'night' ? (2.2 + Math.random() * 3.8) : (3.5 + Math.random() * 6.0);
-          if (timeMode === 'night') cricket();
+          birdTimer = timeMode === 'night' ? (2.2 + Math.random() * 3.8) : (3.2 + Math.random() * 5.2);
+          if (timeMode === 'night' && !nearSea) cricket();
           else chirp();
         }
       }
