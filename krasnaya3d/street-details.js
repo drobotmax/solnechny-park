@@ -1,6 +1,6 @@
 import * as THREE from './vendor/three-bundle.js';
 import { mergeGeometries } from './vendor/three-bundle.js';
-import { makeGlowTexture } from './atmosphere.js?v=155';
+import { makeGlowTexture } from './atmosphere.js?v=156';
 
 /**
  * Shared deterministic Russian traffic-light cycle (14s total):
@@ -170,8 +170,8 @@ export function createStreetDetailAssets() {
   });
   const citylightTex = makeCitylightTex();
   const shelterAdMat = new THREE.MeshStandardMaterial({
-    map: citylightTex, emissiveMap: citylightTex, emissive: new THREE.Color(0xffffff),
-    emissiveIntensity: 0.22, roughness: 0.25,
+    map: citylightTex, emissiveMap: citylightTex, emissive: new THREE.Color(0xfff4dc),
+    emissiveIntensity: 0.68, roughness: 0.22,
   });
   const shelterSignMat = new THREE.MeshStandardMaterial({
     map: makeStopSignTex(), roughness: 0.34, metalness: 0.12,

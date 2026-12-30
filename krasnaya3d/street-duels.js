@@ -1,10 +1,10 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=155';
-import { buildVehicle } from './vehicles.js?v=155';
-import { MISSION_HUBS } from './missions.js?v=155';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=156';
+import { buildVehicle } from './vehicles.js?v=156';
+import { MISSION_HUBS } from './missions.js?v=156';
 
 /**
- * GTA 6 / Midnight Club Impromptu 1v1 Street Duels (K · Дуэль 1 на 1) (?v=155):
+ * GTA 6 / Midnight Club Impromptu 1v1 Street Duels (K · Дуэль 1 на 1) (?v=156):
  * - Press K anywhere in Greater Krasnodar to challenge a live AI Rival Supercar!
  * - Picks a real Krasnodar landmark 1.4–3.4 km away along the real A* OSM road graph.
  * - Spawns a glowing magenta-underglow Rival AI racer that actually drives node-by-node

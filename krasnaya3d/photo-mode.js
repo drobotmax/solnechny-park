@@ -1,5 +1,5 @@
 /**
- * Cinematic Photo Mode & Krasnodar Postcard Studio (?v=155):
+ * Cinematic Photo Mode & Krasnodar Postcard Studio (?v=156):
  * - Free 360° orbit, height, zoom & lens FOV (28°..75°) around your car or walker
  * - Live Time-of-Day toggle (День / Закат / Ночь) right inside Photo Mode
  * - 4 color-grading presets (Оригинал / 35мм Плёнка / Тёплый Юг / Неон Ночь)
@@ -501,6 +501,21 @@ export class PhotoModeManager {
         this.previewEl?.classList.add('open');
       };
       this.albumEl.appendChild(img);
+    }
+    if (this.album.length) {
+      const clr = document.createElement('button');
+      clr.type = 'button';
+      clr.className = 'g-btn';
+      clr.style.fontSize = '10.5px';
+      clr.style.padding = '4px 9px';
+      clr.textContent = '🗑 Очистить';
+      clr.onclick = () => {
+        this.album = [];
+        saveAlbum([]);
+        this._renderAlbum();
+        this.onToast('Альбом открыток очищен');
+      };
+      this.albumEl.appendChild(clr);
     }
   }
 }
