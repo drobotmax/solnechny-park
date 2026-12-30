@@ -504,11 +504,14 @@ def main():
         box(28672, -14336, 36864, -4608),
         box(36864, -14336, 45056, -4608),
         box(16384, -28672, 28672, -21504),
+        # 3,665 km2 Krasnodar Krai & Adygea: Adygeysk, M-4 Don South Corridor, Shendzhiy & Enem South!
+        box(-16384, 6656, 18432, 18432),
+        box(6144, 2816, 18432, 8192),
     ])
     min_x = min(min_x, -32768)
     max_x = max(max_x, 45056)
     min_z = min(min_z, -28672)
-    max_z = max(max_z, 8192)
+    max_z = max(max_z, 18432)
     ix_min = int(math.floor(min_x / TILE_SIZE))
     ix_max = int(math.ceil(max_x / TILE_SIZE)) - 1
     iz_min = int(math.floor(min_z / TILE_SIZE))

@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=77';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=78';
 
 /**
- * Krasnodar Street Racing & Time-Trial Checkpoints (?v=77):
+ * Krasnodar Street Racing & Time-Trial Checkpoints (?v=78):
  * - 4 real road-snapped Krasnodar street circuits routed along the real A* OSM road graph!
  * - Giant glowing 3D holographic checkpoint arch gates + vertical sky-beam beacons
  * - 3-2-1-GO start countdown, live stopwatch, Gold/Silver/Bronze medals & Garage ruble payouts!
@@ -297,6 +297,21 @@ export const STREET_RACES = [
       { px:  -6185, pz:  -3102 },
       { px:   6627, pz:  -2966 },
       { px:  31002, pz: -12075 },
+    ],
+  },
+  {
+    id: 'm4_don_adygeysk',
+    name: 'М-4 «Дон» Юг: Краснодар → Адыгейск (25 км)',
+    sub: 'Скоростной прострел через дамбу Кубанского моря и Тлюстенхабль прямо в центр г. Адыгейска!',
+    timeOfDay: 'sunset',
+    goldSec: 540,
+    silverSec: 690,
+    bronzeSec: 860,
+    reward: 45000,
+    waypoints: [
+      { px: -2531, pz:   306 },
+      { px:  4085, pz:  5935 },
+      { px: 10597, pz: 13904 },
     ],
   },
 ];

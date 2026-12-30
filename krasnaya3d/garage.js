@@ -1,10 +1,10 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=77';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=78';
 
 /**
  * Krasnodar Garage, Studio PBR GLB Fleet Loader (5 High-Detail 3D Cars),
  * Performance Tuning Shop, Live Clearcoat Paint & Underglow Neon,
- * Drift-Combo Scoring & 16-District Discovery Quest (?v=77).
+ * Drift-Combo Scoring & 16-District Discovery Quest (?v=78).
  */
 
 const GARAGE_KEY = 'krasnodar3d_garage_v2';
@@ -156,6 +156,7 @@ export const QUEST_DISTRICTS = [
   { id: 'd16', name: '16. ЖК Немецкая деревня',           sub: 'Европея · Баварская ратуша · Западный обход', px: -11290, pz: -7620, rad: 1050 },
   { id: 'd17', name: '17. Аэропорт Краснодар (KRR)',      sub: 'Пашковский · Терминал и ВПП 3 км', px: 7400, pz: -2900, rad: 1650 },
   { id: 'd18', name: '18. МЕГА Адыгея и Яблоновский',     sub: 'Яблоновский мост · Новая Адыгея', px: -9200, pz: -200, rad: 1450 },
+  { id: 'd19', name: '19. г. Адыгейск и трасса М-4 «Дон»', sub: 'Дамба Кубанского моря · Южный выезд', px: 10597, pz: 13904, rad: 1550 },
 ];
 
 function loadGarageState() {
