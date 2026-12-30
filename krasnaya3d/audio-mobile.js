@@ -272,13 +272,22 @@ export function createAudioSystem() {
     });
   }
 
-  function playHorn(replyNearby = false) {
+  const CAR_AUDIO_PROFILES = {
+    ferrari: { pitch: 1.18, harm2: 1.500, filt: 220, horn: [520, 655] },
+    skyline: { pitch: 0.94, harm2: 1.335, filt: 120, horn: [410, 505] },
+    silvia:  { pitch: 1.04, harm2: 1.250, filt: 160, horn: [440, 540] },
+    porsche: { pitch: 1.12, harm2: 1.498, filt: 195, horn: [460, 580] },
+    lambo:   { pitch: 0.86, harm2: 1.502, filt: 260, horn: [485, 610] },
+  };
+
+  function playHorn(replyNearby = false, carId = 'ferrari') {
     ensureStarted();
     if (!ctx || muted || ctx.state !== 'running') return;
     const now = ctx.currentTime;
     if (now - lastHornAt < 0.32) return;
     lastHornAt = now;
-    [418, 524].forEach(freq => {
+    const hornFreqs = (CAR_AUDIO_PROFILES[carId] || CAR_AUDIO_PROFILES.ferrari).horn;
+    hornFreqs.forEach(freq => {
       const osc = ctx.createOscillator();
       const filt = ctx.createBiquadFilter();
       const g = ctx.createGain();
@@ -447,7 +456,7 @@ export function createAudioSystem() {
     playAirSuspensionHiss,
     playBackfirePop,
     playFireworkBoom,
-    update(dt, { onFoot, speed, isPark, nearAirport = false, nearSea = false, timeMode, drifting = false, turbo = false, weather = 'clear', exhaust = null }) {
+    update(dt, { onFoot, speed, isPark, nearAirport = false, nearSea = false, timeMode, drifting = false, turbo = false, weather = 'clear', exhaust = null, carId = 'ferrari' }) {
       if (!ctx || ctx.state !== 'running') return;
       const now = ctx.currentTime;
       const absSp = Math.abs(speed);
@@ -477,9 +486,10 @@ export function createAudioSystem() {
 
       const rpmNorm = Math.max(0, Math.min(1, (kmh - gearMin) / Math.max(12, gearMax - gearMin)));
       if (engGain && engOsc && engOsc2 && engSub && engFilt) {
-        const pm = exhaust?.pitchMult || 1.0;
-        const h2 = exhaust?.harm2 || 1.498;
-        const fb = exhaust?.filtBoost || 0;
+        const cp = CAR_AUDIO_PROFILES[carId] || CAR_AUDIO_PROFILES.ferrari;
+        const pm = (exhaust?.pitchMult || 1.0) * cp.pitch;
+        const h2 = (exhaust?.harm2 || cp.harm2);
+        const fb = (exhaust?.filtBoost || 0) + cp.filt;
         const gb = exhaust?.gainBoost || 0;
         const targetGain = onFoot ? 0.0 : Math.min(0.32, 0.045 + gb + rpmNorm * 0.14 + (turbo ? 0.06 : 0));
         const idleLope = (kmh < 4 && exhaust && exhaust.id !== 'stock') ? (1 + 0.022 * Math.sin(now * 24)) : 1.0;

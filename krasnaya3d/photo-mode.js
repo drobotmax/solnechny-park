@@ -1,5 +1,5 @@
 /**
- * Cinematic Photo Mode & Krasnodar Postcard Studio (?v=174):
+ * Cinematic Photo Mode & Krasnodar Postcard Studio (?v=175):
  * - Free 360° orbit, height, zoom & lens FOV (28°..75°) around your car or walker
  * - Live Time-of-Day toggle (День / Закат / Ночь) right inside Photo Mode
  * - 4 color-grading presets (Оригинал / 35мм Плёнка / Тёплый Юг / Неон Ночь)
@@ -88,6 +88,7 @@ export class PhotoModeManager {
     this.heightOff = 1.25;
     this.rollDeg = 0;
     this.autoOrbit = false;
+    this.vignette = true;
     this.filterId = 'none';
     this.frameId = 'postcard';
     this.dragging = false;
@@ -164,6 +165,10 @@ export class PhotoModeManager {
     });
     document.getElementById('photoAutoOrbitBtn')?.addEventListener('click', () => {
       this.autoOrbit = !this.autoOrbit;
+      this._syncControls();
+    });
+    document.getElementById('photoVigBtn')?.addEventListener('click', () => {
+      this.vignette = !this.vignette;
       this._syncControls();
     });
     document.getElementById('photoRoll')?.addEventListener('input', e => {
@@ -261,6 +266,11 @@ export class PhotoModeManager {
       aoBtn.classList.toggle('active', this.autoOrbit);
       aoBtn.textContent = this.autoOrbit ? '⏸ Орбита' : '↻ Орбита';
     }
+    const vigBtn = document.getElementById('photoVigBtn');
+    if (vigBtn) {
+      vigBtn.classList.toggle('active', this.vignette);
+      vigBtn.textContent = this.vignette ? '🎞 Виньетка' : '🎞 Без виньетки';
+    }
     document.querySelectorAll('#photoFilters button').forEach(b => b.classList.toggle('active', b.dataset.fid === this.filterId));
     document.querySelectorAll('#photoFrames button').forEach(b => b.classList.toggle('active', b.dataset.frid === this.frameId));
     const tBtn = document.getElementById('photoTimeBtn');
@@ -341,6 +351,17 @@ export class PhotoModeManager {
     ctx.filter = filt.css;
     ctx.drawImage(src, padX, padTop, sw, sh);
     ctx.restore();
+
+    if (this.vignette) {
+      const vg = ctx.createRadialGradient(
+        padX + sw * 0.5, padTop + sh * 0.5, Math.min(sw, sh) * 0.36,
+        padX + sw * 0.5, padTop + sh * 0.5, Math.hypot(sw, sh) * 0.56
+      );
+      vg.addColorStop(0, 'rgba(0,0,0,0)');
+      vg.addColorStop(1, 'rgba(5,8,16,0.46)');
+      ctx.fillStyle = vg;
+      ctx.fillRect(padX, padTop, sw, sh);
+    }
 
     const place = this.getPlaceName() || 'Краснодар 1:1';
     const carName = this.getCarName() || 'Краснодар 1:1';
