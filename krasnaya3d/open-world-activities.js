@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=51';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=52';
 
 /**
- * GTA 6 Open-World Activities, Living Sky, Collectibles & 3rd-Person Playable Walker (?v=51):
+ * GTA 6 Open-World Activities, Living Sky, Collectibles & 3rd-Person Playable Walker (?v=52):
  * 1. 14 Stunt Jumps (Безумные прыжки) across Krasnodar with glowing launch ramps,
  *    physical airborne arcs, GTA slow-motion jump camera, air distance & cash payouts!
  * 2. 12 Roadside Speed Traps (Радары скорости) with record tracking & speed-flash rewards!
@@ -155,6 +155,7 @@ export class OpenWorldActivitiesManager {
     this._buildRampsAndTraps();
     this._buildGoldenSuns();
     this._buildPitStopsAndDriftZones();
+    this.boats = this._buildRiverBoats();
     this.heli = this._buildHelicopter();
     this.birds = this._buildBirdFlock();
     this.avatar = this._buildPlayerAvatar();
@@ -417,6 +418,49 @@ export class OpenWorldActivitiesManager {
     }
   }
 
+  _buildRiverBoats() {
+    const hullMat = new THREE.MeshStandardMaterial({ color: 0xf4f7fb, roughness: 0.28, metalness: 0.22 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0x164a84, roughness: 0.34, metalness: 0.32 });
+    const deckMat = new THREE.MeshStandardMaterial({ color: 0xc2925a, roughness: 0.65 });
+    const winMat = new THREE.MeshStandardMaterial({
+      color: 0x182638, emissive: 0xffd27a, emissiveIntensity: 0.55, roughness: 0.16, metalness: 0.6,
+    });
+    const wakeMat = new THREE.MeshBasicMaterial({
+      color: 0xd8f4ff, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide,
+    });
+
+    // 4 real Kuban River & Staraya Kuban cruise tracks (park coords)
+    const tracks = [
+      { pts: [[-7220, -1420], [-7460, -1160], [-7820, -680], [-8160, -320]], speed: 5.8, phase: 0.0 },
+      { pts: [[-10820, -2520], [-10450, -2140], [-9820, -1980], [-9150, -2060]], speed: 6.4, phase: 0.35 },
+      { pts: [[-6620, -560], [-7020, -220], [-7480, 180], [-7880, 520]], speed: 5.2, phase: 0.7 },
+      { pts: [[-220, -180], [280, -360], [720, -180], [340, 220]], speed: 4.4, phase: 0.2 },
+    ];
+    const boats = [];
+    for (const tr of tracks) {
+      const b = new THREE.Group();
+      const hull = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.1, 9.2), hullMat);
+      hull.position.y = 0.55; hull.castShadow = true; b.add(hull);
+      const bow = new THREE.Mesh(new THREE.ConeGeometry(1.55, 2.8, 4), hullMat);
+      bow.rotation.x = -Math.PI * 0.5; bow.rotation.y = Math.PI * 0.25;
+      bow.scale.set(1.15, 1.0, 0.55); bow.position.set(0, 0.65, -5.8); b.add(bow);
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.88, 0.26, 9.25), trimMat);
+      stripe.position.y = 0.82; b.add(stripe);
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.12, 8.2), deckMat);
+      deck.position.y = 1.14; b.add(deck);
+      const cabin = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.25, 4.2), hullMat);
+      cabin.position.set(0, 1.78, -0.4); cabin.castShadow = true; b.add(cabin);
+      const wins = new THREE.Mesh(new THREE.BoxGeometry(2.16, 0.52, 3.6), winMat);
+      wins.position.set(0, 1.92, -0.4); b.add(wins);
+      const wake = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 12.0), wakeMat);
+      wake.rotation.x = -Math.PI * 0.5; wake.position.set(0, 0.08, 10.2); b.add(wake);
+
+      this.group.add(b);
+      boats.push({ group: b, pts: tr.pts, speed: tr.speed, phase: tr.phase, winMat });
+    }
+    return boats;
+  }
+
   _buildHelicopter() {
     const g = new THREE.Group();
     const bodyMat = new THREE.MeshStandardMaterial({ color: 0x1e2c44, roughness: 0.34, metalness: 0.55 });
@@ -563,6 +607,11 @@ export class OpenWorldActivitiesManager {
     this.heli.beam.visible = mode !== 'day';
     this.heli.beamMat.opacity = mode === 'night' ? 0.16 : 0.08;
     this.birds.group.visible = mode !== 'night';
+    if (this.boats) {
+      for (const bt of this.boats) {
+        bt.winMat.emissiveIntensity = mode === 'night' ? 1.15 : mode === 'sunset' ? 0.65 : 0.05;
+      }
+    }
   }
 
   /** Returns { airHeight, jumpPitch, timeScale, driftZoneText } to blend into hero car physics & camera! */
@@ -727,7 +776,28 @@ export class OpenWorldActivitiesManager {
       }
     }
 
-    // 4. Living Krasnodar Helicopter (circles nearby, or tracks player closely when Wanted >= 3★!)
+    // 4. Living Krasnodar River Boats & Cruise Yachts gliding along Kuban River & Staraya Kuban!
+    if (this.boats) {
+      for (const bt of this.boats) {
+        const pts = bt.pts;
+        const nSeg = pts.length - 1;
+        const cyc = (t * 0.022 * (bt.speed / 5.5) + bt.phase) % 2;
+        const prog = cyc <= 1 ? cyc : (2 - cyc);
+        const fIdx = prog * nSeg;
+        const i0 = Math.min(nSeg - 1, Math.floor(fIdx));
+        const u = fIdx - i0;
+        const p0 = pts[i0], p1 = pts[i0 + 1];
+        const px = p0[0] + (p1[0] - p0[0]) * u;
+        const pz = p0[1] + (p1[1] - p0[1]) * u;
+        const wx = px, wz = pz + PARK_TO_WORLD_Z;
+        const dir = cyc <= 1 ? 1 : -1;
+        const yaw = Math.atan2(-(p1[0] - p0[0]) * dir, -(p1[1] - p0[1]) * dir);
+        bt.group.position.set(wx, this._groundY(wx, wz) + 0.05 + Math.sin(t * 2.4 + bt.phase * 6) * 0.08, wz);
+        bt.group.rotation.set(Math.sin(t * 1.9 + bt.phase * 5) * 0.025, yaw, Math.cos(t * 1.6) * 0.03);
+      }
+    }
+
+    // 4.5. Living Krasnodar Helicopter (circles nearby, or tracks player closely when Wanted >= 3★!)
     const h = this.heli;
     h.orbitAngle += dt * (wantedStars >= 3 ? 0.42 : 0.16);
     const orbitR = wantedStars >= 3 ? 34 : 115;

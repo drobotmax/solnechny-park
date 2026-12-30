@@ -1,4 +1,4 @@
-import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=51';
+import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=52';
 
 /** Curated teleport locations across Solnechny Island and 54 km^2 of Krasnodar (park coords -> world coords) */
 export const CITY_TELEPORTS = [
@@ -72,6 +72,8 @@ export const CITY_TELEPORTS = [
   { id: 'city-samolet', group: 'ФМР, Север и ГМР', name: 'ЖК «Самолёт» · Западный обход', parkX: -12760.3, parkZ: -5588.3, yaw: 0.35, mode: 'car', hero: true },
   { id: 'city-plodorodny', group: 'ФМР, Север и ГМР', name: 'п. Плодородный · Восточный обход', parkX: 2146.6, parkZ: -7612.5, yaw: -1.20, mode: 'car' },
   { id: 'city-rostov-hwy', group: 'ФМР, Север и ГМР', name: 'Ростовское шоссе · Северные ворота', parkX: -2145.2, parkZ: -12384.8, yaw: 0.08, mode: 'car', hero: true },
+  { id: 'city-berezovy', group: 'ФМР, Север и ГМР', name: 'п. Берёзовый · Ейское шоссе', parkX: -5983.1, parkZ: -13146.0, yaw: 3.10, mode: 'car' },
+  { id: 'city-znamensky', group: 'Аэропорт KRR и Адыгея', name: 'п. Знаменский · Трасса М-4 «Дон»', parkX: 7474.1, parkZ: -6417.0, yaw: -0.95, mode: 'car' },
   { id: 'city-elizavetinskaya', group: 'ФМР, Север и ГМР', name: 'ст. Елизаветинская · Западные ворота', parkX: -15702.9, parkZ: -3091.9, yaw: -1.45, mode: 'car', hero: true },
   { id: 'city-krasnodar-sea', group: 'Аэропорт KRR и Адыгея', name: 'Краснодарское водохранилище (Кубанское море)', parkX: 4694.4, parkZ: 1246.2, yaw: -1.42, mode: 'car', hero: true },
   { id: 'city-kozet', group: 'Аэропорт KRR и Адыгея', name: 'аул Козет · Южный берег Кубани', parkX: -2401.6, parkZ: 1299.7, yaw: 1.50, mode: 'car' },
@@ -290,6 +292,8 @@ export function createCityMapOverlay({ onTeleport, onRoute, getPlayerPose, drawR
         [-3840, -14848, 4864, -10496, 'rgba(154, 128, 255, 0.18)'],
         [-17920, -5632, -14848, -1280, 'rgba(242, 174, 82, 0.20)'],
         [-5120, 768, 2816, 2816, 'rgba(84, 186, 134, 0.18)'],
+        [-8192, -14848, -3840, -10496, 'rgba(116, 198, 245, 0.18)'],
+        [4864, -9216, 10240, -4608, 'rgba(232, 146, 98, 0.18)'],
       ]) {
         const [mx0, my0] = toCanvas(ex0, ez0);
         const [mx1, my1] = toCanvas(ex1, ez1);

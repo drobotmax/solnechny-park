@@ -464,6 +464,9 @@ def main():
         box(-3840, -14848, 4864, -10496),
         box(-17920, -5632, -14848, -1280),
         box(-5120, 768, 2816, 2816),
+        # 600 km2 Complete Outer Ring (150K+ Real OSM Buildings): Berezovy/Eyskoye Hwy NW + Znamensky/M4 NE
+        box(-8192, -14848, -3840, -10496),
+        box(4864, -9216, 10240, -4608),
     ])
     min_x = min(min_x, -17920)
     max_x = max(max_x, 12032)

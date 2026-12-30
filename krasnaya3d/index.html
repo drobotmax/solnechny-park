@@ -67,6 +67,12 @@
     color: #eaf2fa; border-radius: 10px; padding: 8px 6px; font-size: 11px; font-weight: 700; cursor: pointer; }
   .phone-btns button:hover { background: rgba(83,182,255,.24); border-color: rgba(83,182,255,.55); color: #fff; }
   .phone-btns button.active { background: rgba(56,224,255,.24); border-color: rgba(56,224,255,.65); color: #aef7ff; }
+  .phone-ach-list { display: none; flex-direction: column; gap: 5px; max-height: 220px; overflow-y: auto; }
+  .phone-ach-list.show { display: flex; }
+  .p-ach { padding: 6px 8px; border-radius: 9px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); font-size: 11px; }
+  .p-ach.done { border-color: rgba(255,214,82,.55); background: rgba(255,196,46,.12); }
+  .p-ach b { display: block; color: #ffe088; font-size: 11.5px; }
+  .p-ach span { color: rgba(220,232,245,.72); font-size: 10px; }
 
   /* Active GPS navigation HUD widget */
   .gps-hud { position: fixed; top: 172px; left: 16px; display: none; align-items: center; gap: 11px;
@@ -517,7 +523,9 @@
     <button id="phAutoCycleBtn" type="button">Цикл дня: Выкл</button>
     <button id="phRadioBtn" type="button">Q · Радио</button>
     <button id="phPoliceBtn" type="button">★ Тест ДПС 2★</button>
+    <button id="phAchToggleBtn" type="button" style="grid-column:span 2">🏆 Достижения (0 / 8)</button>
   </div>
+  <div class="phone-ach-list" id="phoneAchList"></div>
 </div>
 <div class="touch-pad" aria-label="Мобильное управление">
   <div class="grp"><button id="tcLeft">◀</button><button id="tcRight">▶</button></div>
@@ -528,7 +536,7 @@
   <div class="map-shell">
     <div class="map-left">
       <div class="map-header">
-        <h2>Краснодар 1:1 · 530 км² (4 697 тайлов · 137 264 здания · 1 730 улиц)</h2>
+        <h2>Краснодар 1:1 · 530 км² (5 110 тайлов · 150 943 здания · 2 005 улиц)</h2>
         <div class="map-mode-toggle">
           <button id="mapModeGps" type="button" class="active">GPS-маршрут</button>
           <button id="mapModeTp" type="button">Телепорт</button>
@@ -544,7 +552,7 @@
         <span>Поиск улиц и районов</span>
         <button id="mapCloseBtn" class="map-close" type="button">Esc · Закрыть</button>
       </div>
-      <input id="mapSearchInput" class="map-search" type="search" placeholder="Поиск среди 1 730 улиц Краснодара…" autocomplete="off" />
+      <input id="mapSearchInput" class="map-search" type="search" placeholder="Поиск среди 2 005 улиц Краснодара…" autocomplete="off" />
       <div id="mapPlaceList"></div>
     </div>
   </div>
@@ -596,6 +604,6 @@
 <script src="../park-house-surroundings.js"></script>
 <script src="../park-veranda.js"></script>
 <script src="../park-planetarium.js"></script>
-<script type="module" src="./app.js?v=51"></script>
+<script type="module" src="./app.js?v=52"></script>
 </body>
 </html>
