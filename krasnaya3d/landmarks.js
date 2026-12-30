@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=178';
-import { createRealisticBlueSpruce } from './foliage-assets.js?v=178';
-import { createShimmerWaterMaterial } from './living-fx.js?v=178';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=179';
+import { createRealisticBlueSpruce } from './foliage-assets.js?v=179';
+import { createShimmerWaterMaterial } from './living-fx.js?v=179';
 
 function makeLandmarkSignTex(title, sub, bgHex = '#1b3556', fgHex = '#fff6e0', borderHex = '#e6c278') {
   const w = 512, h = 112;
@@ -2010,6 +2010,28 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
     tvTower.add(tvBkn);
     skyBeacons.push({ mat: tvBknMat, phase: 0.4 });
     root.add(tvTower);
+
+    // Illuminated Kuban River Bridge Lighting Arches (Тургеневский & Яблоновский мосты!)
+    for (const br of [
+      { px: -7265, pz: -955, yaw: 0.52, title: 'ТУРГЕНЕВСКИЙ МОСТ', sub: 'РЕКА КУБАНЬ · КРАСНОДАР ↔ АДЫГЕЯ' },
+      { px: -7035, pz: -190, yaw: 0.18, title: 'ЯБЛОНОВСКИЙ МОСТ', sub: 'ЮЖНЫЙ ВЪЕЗД · К ЧЁРНОМУ МОРЮ' },
+    ]) {
+      const [bx, by, bz] = toWorld(br.px, br.pz);
+      const bg = new THREE.Group();
+      bg.position.set(bx, by, bz);
+      bg.rotation.y = br.yaw;
+      for (const sx of [-7.5, 7.5]) {
+        const py = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.48, 15.5, 8), creamPlaster);
+        py.position.set(sx, 7.75, 0); bg.add(py);
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.62, 8, 6), new THREE.MeshBasicMaterial({ color: 0x52ecff }));
+        cap.position.set(sx, 15.8, 0); bg.add(cap);
+      }
+      const bArch = new THREE.Mesh(new THREE.TorusGeometry(7.5, 0.24, 8, 24, Math.PI), new THREE.MeshBasicMaterial({ color: 0x52ecff }));
+      bArch.position.y = 11.5; bg.add(bArch);
+      const bSign = makeSignMesh(br.title, br.sub, 12.6, 2.1, '#0c1c38', '#ffffff', '#52ecff', signMats);
+      bSign.position.set(0, 8.2, 0); bg.add(bSign);
+      root.add(bg);
+    }
 
     // Iconic Illuminated «КРАСНОДАР · 123» Waterfront Landmark Monument at Kissing Bridge / Kuban Embankment!
     const [ex, ey, ez] = toWorld(-7022, -1495);

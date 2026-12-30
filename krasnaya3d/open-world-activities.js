@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=178';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=179';
 
 /**
- * GTA 6 Open-World Activities, Living Sky, Collectibles & 3rd-Person Playable Walker (?v=178):
+ * GTA 6 Open-World Activities, Living Sky, Collectibles & 3rd-Person Playable Walker (?v=179):
  * 1. 14 Stunt Jumps (Безумные прыжки) across Krasnodar with glowing launch ramps,
  *    physical airborne arcs, GTA slow-motion jump camera, air distance & cash payouts!
  * 2. 12 Roadside Speed Traps (Радары скорости) with record tracking & speed-flash rewards!
@@ -58,6 +58,9 @@ export const PIT_STOPS = [
   { id: 'pit-fmr',        name: 'АЗС «Газпромнефть» · ФМР Атарбекова',  brand: 'gazprom', px: -7160.0,  pz: -5710.0,  yaw: -1.23 },
   { id: 'pit-ozmall',     name: 'АЗС «Лукойл 123» · OZ Молл / М-4',     brand: 'lukoil',  px: 5130.0,   pz: -705.0,   yaw: -0.47 },
   { id: 'pit-airport',    name: 'Пит-стоп KRR · Аэропорт Краснодар',    brand: 'gazprom', px: 6645.0,   pz: -2942.0,  yaw: -1.57 },
+  { id: 'pit-novoros',    name: 'АЗС «Лукойл 123» · Новороссийск Море', brand: 'lukoil',  px: -100060.0,pz: 32075.0,  yaw: -0.84 },
+  { id: 'pit-gelendzhik', name: 'АЗС «Газпромнефть» · Геленджик Бухта', brand: 'gazprom', px: -76880.0, pz: 49455.0,  yaw:  1.55 },
+  { id: 'pit-anapa',      name: 'АЗС «Лукойл 123» · Анапа Ривьера',     brand: 'lukoil',  px: -137145.0,pz: 12497.0,  yaw:  1.55 },
 ];
 
 // 5 Scored Street Drift Zones with glowing magenta neon entry gates
@@ -317,9 +320,17 @@ export class OpenWorldActivitiesManager {
       const mist = new THREE.Mesh(new THREE.PlaneGeometry(8.6, 3.6), mistMat);
       mist.position.set(0, 2.2, 0);
       g.add(mist);
+      const pulseMat = new THREE.MeshBasicMaterial({
+        color: 0x38ffaa, transparent: true, opacity: 0.0, side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending, depthWrite: false,
+      });
+      const pulseRing = new THREE.Mesh(new THREE.RingGeometry(2.2, 3.2, 24), pulseMat);
+      pulseRing.rotation.x = -Math.PI * 0.5;
+      pulseRing.position.y = 0.14;
+      g.add(pulseRing);
 
       this.group.add(g);
-      this.pitStops.push({ spec, wx, wz, group: g, mist, cooldown: 0 });
+      this.pitStops.push({ spec, wx, wz, group: g, mist, pulseRing, pulseMat, cooldown: 0 });
     }
 
     // 5 Glowing Magenta-Gold Street Drift Zone Arches
@@ -1059,6 +1070,16 @@ export class OpenWorldActivitiesManager {
         ps.mist.material.opacity = ps.cooldown > 13.5
           ? 0.55 + Math.sin(t * 28) * 0.20
           : 0.16 + Math.sin(t * 3.5 + ps.wx) * 0.05;
+      }
+      if (ps.pulseRing && ps.pulseMat) {
+        if (ps.cooldown > 13.0) {
+          const p = (15.0 - ps.cooldown) / 2.0;
+          const sc = 1.0 + p * 4.2;
+          ps.pulseRing.scale.set(sc, sc, 1);
+          ps.pulseMat.opacity = Math.max(0, (1.0 - p) * 0.85);
+        } else {
+          ps.pulseMat.opacity = 0;
+        }
       }
       if (onFoot || ps.cooldown > 0) continue;
       const dx = x - ps.wx, dz = z - ps.wz;
