@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=173';
-import { createRealisticBlueSpruce } from './foliage-assets.js?v=173';
-import { createShimmerWaterMaterial } from './living-fx.js?v=173';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=174';
+import { createRealisticBlueSpruce } from './foliage-assets.js?v=174';
+import { createShimmerWaterMaterial } from './living-fx.js?v=174';
 
 function makeLandmarkSignTex(title, sub, bgHex = '#1b3556', fgHex = '#fff6e0', borderHex = '#e6c278') {
   const w = 512, h = 112;
@@ -1274,6 +1274,39 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
     kSign.rotation.y = -Math.PI * 0.5;
     ship.add(kSign);
 
+    // Novorossiysk Commercial Seaport (НМТП) Towering Harbour Gantry Cranes + Shipping Containers!
+    const craneBlue = new THREE.MeshStandardMaterial({ color: 0x1a569e, roughness: 0.42, metalness: 0.45 });
+    const craneYel = new THREE.MeshStandardMaterial({ color: 0xf2b824, roughness: 0.38, metalness: 0.35 });
+    const contCols = [0xc83228, 0x1e60a4, 0x268a4c, 0xd8881e, 0xe4e8ee];
+    for (const [ci, [cpx, cpz]] of [[-99765, 31740], [-99710, 31785], [-99655, 31830]].entries()) {
+      const [pxc, pyc, pzc] = toWorld(cpx, cpz);
+      const cg = new THREE.Group();
+      cg.position.set(pxc, pyc, pzc);
+      cg.rotation.y = 0.72;
+      for (const lx of [-5.2, 5.2]) {
+        for (const lz of [-3.2, 3.2]) {
+          const leg = new THREE.Mesh(new THREE.BoxGeometry(0.9, 34, 0.9), craneBlue);
+          leg.position.set(lx, 17, lz); cg.add(leg);
+        }
+      }
+      const girder = new THREE.Mesh(new THREE.BoxGeometry(12.2, 2.2, 8.2), craneBlue);
+      girder.position.y = 33; cg.add(girder);
+      const boom = new THREE.Mesh(new THREE.BoxGeometry(44, 1.8, 2.4), craneYel);
+      boom.position.set(-7, 34.5, 0); cg.add(boom);
+      const cab = new THREE.Mesh(new THREE.BoxGeometry(4.2, 3.2, 3.6), portGlow);
+      cab.position.set(-14, 30.8, 0); cg.add(cab);
+      const cBkn = new THREE.Mesh(new THREE.SphereGeometry(0.75, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff4238 }));
+      cBkn.position.set(-28.5, 36.2, 0); cg.add(cBkn);
+      // Stacked colourful 40ft containers on quay beside each crane
+      for (let st = 0; st < 3; st++) {
+        const cm = new THREE.MeshStandardMaterial({ color: contCols[(ci * 2 + st) % contCols.length], roughness: 0.65 });
+        const box = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.7, 12.0), cm);
+        box.position.set(14 + st * 3.1, 1.35 + (st % 2) * 2.7, -2 + st * 1.5);
+        cg.add(box);
+      }
+      root.add(cg);
+    }
+
     // Rotating Red-White Port Lighthouse Beacon on the Western Mole!
     const [lx, ly, lz] = toWorld(-99420.0, 32210.0);
     const lh = new THREE.Group();
@@ -1713,7 +1746,7 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
     const resorts = [
       { px: -76955,  pz: 49455,  yaw:  1.55, beach: true,  title: 'ГЕЛЕНДЖИК · РИВЬЕРА', sub: 'НАБЕРЕЖНАЯ БУХТЫ · 123 RUS', bg: '#161038', fg: '#ff8ad8', acc: '#4ef8ff' },
       { px: -137219, pz: 12497,  yaw:  1.55, beach: true,  title: 'АНАПА · ЗОЛОТОЙ ПЛЯЖ', sub: 'КУРОРТНЫЙ ПРОМЕНАД · ЧЁРНОЕ МОРЕ', bg: '#1a1230', fg: '#ffe47a', acc: '#ff64b8' },
-      { px: -99986,  pz: 31995,  yaw: -0.84, beach: false, title: 'НОВОРОССИЙСК · ГОРОД-ГЕРОЙ', sub: 'НАБЕРЕЖНАЯ АДМИРАЛА СЕРЕБРЯКОВА', bg: '#0c2246', fg: '#ffffff', acc: '#ffd65c' },
+      { px: -99983,  pz: 32008,  yaw: -0.84, beach: false, title: 'НОВОРОССИЙСК · ГОРОД-ГЕРОЙ', sub: 'НАБЕРЕЖНАЯ АДМИРАЛА СЕРЕБРЯКОВА', bg: '#0c2246', fg: '#ffffff', acc: '#ffd65c' },
       { px:  6442,   pz: 41280,  yaw: -1.85, beach: false, title: 'ГОРЯЧИЙ КЛЮЧ · КАВКАЗ', sub: 'КУРОРТНЫЙ ПРОСПЕКТ · ВОРОТА КАВКАЗА', bg: '#0d3624', fg: '#b8ffd6', acc: '#ffd65c' },
       { px:  31036,  pz: -50570, yaw:  2.98, beach: false, title: 'КОРЕНОВСК · М-4 «ДОН»', sub: 'КУБАНСКИЙ СЕВЕР · 123 RUS', bg: '#162848', fg: '#ffe49c', acc: '#58f2ff' },
     ];
@@ -1946,6 +1979,30 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
     seaShips.push({ mesh: liner, cx: lx, cz: lz, y: ly - 0.2, rad: 340, speed: 0.025, phase: 1.7 });
   }
 
+  // Animated Gliding Black Sea Coastal Seagull Flocks soaring over Novorossiysk, Gelendzhik & Anapa!
+  const seaGulls = [];
+  {
+    const gullMat = new THREE.MeshBasicMaterial({ color: 0xf6f9ff, side: THREE.DoubleSide });
+    const wingGeo = new THREE.PlaneGeometry(0.95, 0.24);
+    for (const [bIdx, [gx, gz]] of [[-99920, 31940], [-76960, 49510], [-137220, 12550]].entries()) {
+      const [wx, wy, wz] = toWorld(gx, gz);
+      for (let i = 0; i < 6; i++) {
+        const g = new THREE.Group();
+        const wl = new THREE.Mesh(wingGeo, gullMat);
+        wl.position.x = -0.46;
+        const wr = new THREE.Mesh(wingGeo, gullMat);
+        wr.position.x = 0.46;
+        g.add(wl, wr);
+        root.add(g);
+        seaGulls.push({
+          mesh: g, wl, wr,
+          cx: wx + (i - 2.5) * 22, cy: wy + 18 + (i % 3) * 6.5, cz: wz + (i % 2) * 18,
+          rad: 42 + i * 11, speed: 0.22 + (i % 3) * 0.06, phase: bIdx * 2.1 + i * 1.15,
+        });
+      }
+    }
+  }
+
   // Animated Silver-Red «Ласточка» Coastal Express Train gliding past Krasnodar-1 Railway Station!
   let lastochkaTrain = null;
   {
@@ -2107,6 +2164,14 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
       sb.group.position.y = sb.baseY + Math.sin(t * 2.1 + sb.phase) * 0.22;
       sb.group.rotation.z = Math.sin(t * 1.7 + sb.phase) * 0.12;
       sb.lm.opacity = Math.sin(t * 4.5 + sb.phase) > 0 ? 0.98 : 0.15;
+    }
+    for (const sg of seaGulls) {
+      const a = t * sg.speed + sg.phase;
+      sg.mesh.position.set(sg.cx + Math.cos(a) * sg.rad, sg.cy + Math.sin(t * 1.4 + sg.phase) * 1.8, sg.cz + Math.sin(a) * sg.rad);
+      sg.mesh.rotation.y = -a;
+      const flap = Math.sin(t * 7.8 + sg.phase) * 0.48;
+      sg.wl.rotation.z = flap;
+      sg.wr.rotation.z = -flap;
     }
     if (lastochkaTrain) {
       const cyc = (t * 0.032) % 2;
