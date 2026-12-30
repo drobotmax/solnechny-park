@@ -1,5 +1,5 @@
 /**
- * Procedural In-Car Radio System: "Радио Краснодар FM" (?v=52)
+ * Procedural In-Car Radio System: "Радио Краснодар FM" (?v=53)
  * 100% offline WebAudio multi-track groove synthesizer inspired by GTA 6 Vice City FM!
  * Stations:
  *   0: Off
@@ -13,6 +13,7 @@ export const RADIO_STATIONS = [
   { id: 'synthwave', freq: '102.7 FM', name: 'Кубань Synthwave',     track: 'Закат на Ставропольской',            bpm: 112 },
   { id: 'phonk',     freq: '106.8 FM', name: 'Ночной Дрифт Phonk',   track: 'Дрифт у Парка Галицкого (123)',      bpm: 126 },
   { id: 'chill',     freq: '104.2 FM', name: 'Краснодар Chill',      track: 'Утро на Кубанской набережной',       bpm: 88 },
+  { id: 'trap',      freq: '108.4 FM', name: 'Южный Trap 123',       track: 'Огни ночной Красной (808 Beat)',     bpm: 138 },
 ];
 
 export class KrasnodarRadio {
@@ -224,6 +225,17 @@ export class KrasnodarRadio {
         const f = chords[bar][(beat + bar) % 4] * 1.5;
         this._tone(ctx, now, f, 0.32, 'sine', 0.05, 1400);
       }
+    } else if (st.id === 'trap') {
+      // Southern Russian 808 Trap Beat (heavy gliding sub + crisp hi-hat rolls + moody minor bell)
+      const sub = [49.0, 49.0, 38.89, 43.65][bar]; // G1 -> Eb1 -> F1
+      const bell = [392.0, 0, 466.16, 0, 587.33, 0, 523.25, 0, 466.16, 0, 392.0, 0, 349.23, 0, 392.0, 0];
+      if (beat === 0 || beat === 7 || beat === 10) this._kick(ctx, now, 1.25);
+      if (beat === 8) this._snare(ctx, now, 0.28);
+      // Fast trap hi-hat rolls on beats 11-15!
+      this._hat(ctx, now, beat >= 11 ? 0.095 : (beat % 2 === 0 ? 0.07 : 0.035));
+      if (beat === 0 || beat === 10) this._tone(ctx, now, sub, 0.52, 'sine', 0.28, 220);
+      const bn = bell[beat];
+      if (bn > 0) this._tone(ctx, now, bn, 0.36, 'triangle', 0.11, 2600);
     }
   }
 

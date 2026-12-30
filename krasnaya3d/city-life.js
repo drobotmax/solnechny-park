@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three-bundle.js';
 import { mergeGeometries } from './vendor/three-bundle.js';
-import { buildVehicle, setVehicleTimeMode, updateVehicleFX, samplePolylineOffset } from './vehicles.js?v=52';
-import { getSignalState } from './street-details.js?v=52';
-import { PARK_TO_WORLD_Z, KRASNAYA_WORLD_X, KRASNAYA_WORLD_Z } from './elevation.js?v=52';
+import { buildVehicle, setVehicleTimeMode, updateVehicleFX, samplePolylineOffset } from './vehicles.js?v=53';
+import { getSignalState } from './street-details.js?v=53';
+import { PARK_TO_WORLD_Z, KRASNAYA_WORLD_X, KRASNAYA_WORLD_Z } from './elevation.js?v=53';
 
 const BRAKE_GLOW_MAT = new THREE.MeshBasicMaterial({ color: 0xff1e12 });
 const BRAKE_BAR_GEO = new THREE.BoxGeometry(1.55, 0.14, 0.08);
@@ -620,19 +620,43 @@ export class CityLifeManager {
     };
     this.umbrellas = [];
 
+    const makeScooter = idx => {
+      const sg = new THREE.Group();
+      const deckCol = idx % 8 === 0 ? 0xf5c418 : 0x52e838; // Whoosh yellow & Urent lime!
+      const deckMat = new THREE.MeshStandardMaterial({ color: deckCol, roughness: 0.35, metalness: 0.3 });
+      const darkMat = new THREE.MeshStandardMaterial({ color: 0x1a1e26, roughness: 0.5, metalness: 0.65 });
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.06, 0.92), deckMat);
+      deck.position.set(0, 0.12, -0.05); sg.add(deck);
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 1.05, 6), deckMat);
+      stem.position.set(0, 0.64, -0.44); stem.rotation.x = 0.12; sg.add(stem);
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.04, 0.04), darkMat);
+      bar.position.set(0, 1.15, -0.38); sg.add(bar);
+      const headLed = new THREE.Mesh(new THREE.SphereGeometry(0.04, 6, 6), new THREE.MeshBasicMaterial({ color: 0xf4fcff }));
+      headLed.position.set(0, 1.08, -0.46); sg.add(headLed);
+      const tailLed = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 6), new THREE.MeshBasicMaterial({ color: 0xff2424 }));
+      tailLed.position.set(0, 0.16, 0.43); sg.add(tailLed);
+      return sg;
+    };
+
     for (let i = 0; i < walkCount; i++) {
       const ped = buildWalkingPedestrian(i);
-      const umb = makeUmbrella(i);
-      ped.group.add(umb);
-      this.umbrellas.push(umb);
+      const isScooter = i % 4 === 0;
+      if (isScooter) {
+        ped.group.add(makeScooter(i));
+      } else {
+        const umb = makeUmbrella(i);
+        ped.group.add(umb);
+        this.umbrellas.push(umb);
+      }
       ped.group.visible = false;
       this.root.add(ped.group);
       this.peds.push({
         ...ped,
+        isScooter,
         path: null,
         dist: 0,
         dir: i % 2 === 0 ? 1 : -1,
-        speed: 1.25 + (i % 5) * 0.14,
+        speed: isScooter ? (3.8 + (i % 3) * 0.45) : (1.25 + (i % 5) * 0.14),
         phase: i * 1.37,
       });
     }
@@ -1075,13 +1099,22 @@ export class CityLifeManager {
         if (!ped.group.visible) continue;
 
         const gy = elev ? elev.heightWorld(p.x, p.z) : 0;
-        const stride = Math.sin(t * ped.speed * 5.2 + ped.phase);
-        ped.group.position.set(p.x, gy + 0.05 + Math.abs(stride) * 0.035, p.z);
-        ped.group.rotation.y = p.yaw + (ped.dir < 0 ? Math.PI : 0);
-        ped.legL.rotation.x = stride * 0.52;
-        ped.legR.rotation.x = -stride * 0.52;
-        ped.armL.rotation.x = -stride * 0.42;
-        ped.armR.rotation.x = stride * 0.42;
+        if (ped.isScooter) {
+          ped.group.position.set(p.x, gy + 0.14, p.z);
+          ped.group.rotation.y = p.yaw + (ped.dir < 0 ? Math.PI : 0);
+          ped.legL.rotation.x = 0.08;
+          ped.legR.rotation.x = -0.14;
+          ped.armL.rotation.x = 0.72;
+          ped.armR.rotation.x = 0.72;
+        } else {
+          const stride = Math.sin(t * ped.speed * 5.2 + ped.phase);
+          ped.group.position.set(p.x, gy + 0.05 + Math.abs(stride) * 0.035, p.z);
+          ped.group.rotation.y = p.yaw + (ped.dir < 0 ? Math.PI : 0);
+          ped.legL.rotation.x = stride * 0.52;
+          ped.legR.rotation.x = -stride * 0.52;
+          ped.armL.rotation.x = -stride * 0.42;
+          ped.armR.rotation.x = stride * 0.42;
+        }
       }
     }
 
