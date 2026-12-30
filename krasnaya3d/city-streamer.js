@@ -1,10 +1,10 @@
 import * as THREE from './vendor/three-bundle.js';
 import { mergeGeometries } from './vendor/three-bundle.js';
-import { ARCH_STYLES, createCityMaterials } from './city-materials.js?v=55';
-import { DynamicSignAtlas } from './sign-atlas.js?v=55';
-import { createStorefrontMaterials, buildTileStorefronts } from './city-storefronts.js?v=55';
-import { createStreetDetailAssets, buildTileStreetDetails } from './street-details.js?v=55';
-import { PARK_TO_WORLD_Z, KRASNAYA_HERO_INNER } from './elevation.js?v=55';
+import { ARCH_STYLES, createCityMaterials } from './city-materials.js?v=56';
+import { DynamicSignAtlas } from './sign-atlas.js?v=56';
+import { createStorefrontMaterials, buildTileStorefronts } from './city-storefronts.js?v=56';
+import { createStreetDetailAssets, buildTileStreetDetails } from './street-details.js?v=56';
+import { PARK_TO_WORLD_Z, KRASNAYA_HERO_INNER } from './elevation.js?v=56';
 
 function makeGeoFromArrays(pos, norm, uv, col = null) {
   const g = new THREE.BufferGeometry();
@@ -263,7 +263,7 @@ export class CityStreamerV3 {
 
     for (let i = 0; i < this.workerCount; i++) {
       // Classic Worker (no ES imports in city-worker.js): 100% Safari/iPadOS compatible & always sends same-origin cookies
-      const w = new Worker('./city-worker.js?v=55');
+      const w = new Worker('./city-worker.js?v=56');
       w.onmessage = ev => this._onWorkerMessage(ev.data);
       w.onerror = err => console.error('CityWorker error:', err);
       w.postMessage({ type: 'init', elevation: elevPayload, heroInner: KRASNAYA_HERO_INNER, tramRoutes });
@@ -422,6 +422,7 @@ export class CityStreamerV3 {
       addMesh('detailLight', this.mats.detailLight, detailGroup, true, true);
       addMesh('balconyGlass', this.mats.balconyGlass, detailGroup, false, true);
       addMesh('balconySiding', this.mats.balconySiding, detailGroup, true, true);
+      addMesh('skyCrown', this.mats.skyCrown, group, false, false);
       addMesh('curb', this.mats.curb, detailGroup, false, true);
       addMesh('marking', this.mats.marking, detailGroup, false, true);
       addMesh('solidMarking', this.mats.solidMarking, detailGroup, false, true);

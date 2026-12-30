@@ -750,6 +750,10 @@ export function createCityMaterials(wallPBR, asphPBR, pavePBR) {
     color: 0xeaf0f6, roughness: 0.44, metalness: 0.04,
     polygonOffset: true, polygonOffsetFactor: -1,
   });
+  const skyCrown = new THREE.MeshStandardMaterial({
+    color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.45,
+    vertexColors: true, roughness: 0.30, metalness: 0.25,
+  });
   const crosswalk = new THREE.MeshStandardMaterial({
     map: makeCrosswalkTex(), alphaTest: 0.15, transparent: true, opacity: 0.90, roughness: 0.40,
     polygonOffset: true, polygonOffsetFactor: -2,
@@ -887,8 +891,6 @@ export function createCityMaterials(wallPBR, asphPBR, pavePBR) {
       roadMinor.roughness = mode === 'night' ? 0.72 : 0.82;
       roadMinor.color.setHex(mode === 'night' ? 0x242a34 : 0xffffff);
       roadMinor.envMapIntensity = mode === 'night' ? 0.14 : 0.18;
-      roadMinor.color.setHex(mode === 'night' ? 0x424852 : 0xffffff);
-      roadMinor.envMapIntensity = 0.20;
       walk.roughness = 0.74;
       walk.color.setHex(mode === 'night' ? 0x5a606a : 0xffffff);
     }
@@ -897,6 +899,7 @@ export function createCityMaterials(wallPBR, asphPBR, pavePBR) {
   function setTimeMode(mode) {
     lastTimeMode = mode;
     const emVal = mode === 'day' ? 0.04 : mode === 'sunset' ? 0.42 : 0.86;
+    skyCrown.emissiveIntensity = mode === 'day' ? 0.06 : mode === 'sunset' ? 0.58 : 1.05;
     for (const style of ARCH_STYLES) {
       walls[style].emissiveIntensity = style === 'utility' ? emVal * 0.2 : emVal;
       walls[style].envMapIntensity = mode === 'night'
@@ -929,6 +932,7 @@ export function createCityMaterials(wallPBR, asphPBR, pavePBR) {
     detailLight,
     balconyGlass,
     balconySiding,
+    skyCrown,
     roadMajor,
     roadMinor,
     walk,

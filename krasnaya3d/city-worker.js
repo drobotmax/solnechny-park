@@ -491,6 +491,7 @@ function buildTileGeometry(tile) {
     detailLight: makeBucket(),
     balconyGlass: makeBucket(),
     balconySiding: makeBucket(true),
+    skyCrown: makeBucket(true),
     roadMajor: makeBucket(),
     roadMinor: makeBucket(),
     walk: makeBucket(),
@@ -857,6 +858,25 @@ function buildTileGeometry(tile) {
           // Slender rooftop telecom mast + crossbar
           pushBox(buckets.detailDark, bcx - 1.6, topY + 3.1, bcz + 1.2, 1, 0, 0, 1, 0.14, 4.4, 0.14);
           pushBox(buckets.detailLight, bcx - 1.6, topY + 4.4, bcz + 1.2, 1, 0, 0, 1, 1.4, 0.12, 0.12);
+        }
+      }
+      // GTA 6 Illuminated Architectural LED Rooftop Crown Trim on tall skyscrapers (>=26m) & major malls!
+      if ((bld.h >= 26.0 || (style === 'mall' && bld.h >= 7.5)) && ring.length <= 16) {
+        const CROWN_PAL = [
+          [1.00, 0.82, 0.44], // Krasnodar warm gold
+          [0.34, 0.90, 1.00], // Vice-City cyan
+          [0.32, 0.95, 0.62], // FC Krasnodar emerald
+          [1.00, 0.56, 0.44], // Kuban sunset coral
+        ];
+        const cCol = CROWN_PAL[bHash % CROWN_PAL.length];
+        for (let i = 0; i < ring.length; i++) {
+          const a = ring[i], c = ring[(i + 1) % ring.length];
+          const dx = c[0] - a[0], dz = c[1] - a[1];
+          const eLen = Math.hypot(dx, dz);
+          if (eLen < 4.0) continue;
+          const tx = dx / eLen, tz = dz / eLen;
+          const nx = tz, nz = -tx;
+          pushBox(buckets.skyCrown, (a[0] + c[0]) * 0.5 + nx * 0.16, topY - 0.18, (a[1] + c[1]) * 0.5 + nz * 0.16, tx, tz, nx, nz, eLen + 0.12, 0.34, 0.24, cCol);
         }
       }
     }

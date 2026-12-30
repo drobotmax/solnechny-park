@@ -186,11 +186,11 @@
     opacity: 0; transform: translateY(8px); transition: opacity .18s, transform .18s; pointer-events: none; }
   .drift-pill.show { opacity: 1; transform: translateY(0); }
 
-  .garage-modal { position: fixed; inset: 0; z-index: 32; display: none; align-items: center; justify-content: center;
-    background: rgba(5, 9, 18, .76); backdrop-filter: blur(12px); padding: 18px; }
+  .garage-modal { position: fixed; inset: 0; z-index: 32; display: none; align-items: flex-end; justify-content: center;
+    background: linear-gradient(180deg, rgba(5,9,18,0) 0%, rgba(5,9,18,.42) 55%, rgba(5,9,18,.78) 100%); padding: 14px; }
   .garage-modal.open { display: flex; }
-  .garage-shell { width: min(1040px, 100%); max-height: min(720px, 100%); display: grid; grid-template-columns: 1.35fr 1fr;
-    background: rgba(11, 17, 30, .96); border: 1px solid rgba(255,214,130,.28); border-radius: 18px; overflow: hidden;
+  .garage-shell { width: min(1040px, 100%); max-height: min(440px, 56vh); display: grid; grid-template-columns: 1.35fr 1fr;
+    background: rgba(11, 17, 30, .90); border: 1px solid rgba(255,214,130,.32); border-radius: 18px; overflow: hidden;
     box-shadow: 0 24px 64px rgba(0,0,0,.72); color: #f2f5fc; }
   .garage-left, .garage-right { display: flex; flex-direction: column; min-height: 0; padding: 16px 18px; }
   .garage-right { border-left: 1px solid rgba(255,255,255,.09); background: rgba(7, 11, 20, .72); }
@@ -626,6 +626,6 @@
 <script src="../park-house-surroundings.js"></script>
 <script src="../park-veranda.js"></script>
 <script src="../park-planetarium.js"></script>
-<script type="module" src="./app.js?v=55"></script>
+<script type="module" src="./app.js?v=56"></script>
 </body>
 </html>

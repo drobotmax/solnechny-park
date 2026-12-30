@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=55';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=56';
 
 /** Crisp animated chevron texture for the 3D holographic GPS road ribbon */
 function makeGpsRibbonTex() {
@@ -237,6 +237,24 @@ export class GpsNavigator {
       if (d2 < bestD2) { bestD2 = d2; best = i; }
     }
     return best;
+  }
+
+  /** Return exact nearest real OSM road pose { x, z, yaw, street } for instant Unstuck / Snap-to-Road (J) */
+  getNearestRoadPose(wx, wz) {
+    if (!this.ready) return null;
+    const ni = this._nearestNode(wx, wz - PARK_TO_WORLD_Z);
+    if (ni < 0) return null;
+    const px = this.nodes[ni * 2], pz = this.nodes[ni * 2 + 1];
+    let yaw = 0;
+    let street = 'Ближайшая дорога';
+    const edges = this.adj[ni];
+    if (edges && edges.length) {
+      const e = edges[0];
+      const tx = this.nodes[e.to * 2], tz = this.nodes[e.to * 2 + 1];
+      yaw = Math.atan2(-(tx - px), -(tz - pz));
+      if (e.nameIdx >= 0 && this.names[e.nameIdx]) street = this.names[e.nameIdx];
+    }
+    return { x: px, z: pz + PARK_TO_WORLD_Z, yaw, street };
   }
 
   _astar(startIdx, goalIdx) {
