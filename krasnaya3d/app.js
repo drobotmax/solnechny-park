@@ -10,27 +10,27 @@ import {
   UnrealBloomPass,
   OutputPass,
 } from './vendor/three-bundle.js';
-import { buildDistrictBuildings } from './facades.js?v=83';
-import { buildKrasnayaStorefronts, buildStreetfrontRetailBays } from './storefronts.js?v=83';
-import { buildBoulevardAndArch } from './boulevard.js?v=83';
-import { spawnCityTraffic, spawnParkedCars, samplePolylineOffset } from './vehicles.js?v=83';
-import { buildBoulevardTreesAndBenches } from './living-street.js?v=83';
-import { buildNightSkyDome, makeSkyTexture, buildLampHalos, buildStreetMicroDetails } from './atmosphere.js?v=83';
-import { buildSolnechnyDistrict, spawnRealTrees } from './solnechny-district.js?v=83';
-import { buildKrasnodarLandmarks } from './landmarks.js?v=83';
-import { buildStavropolskayaCmrDistrict } from './districts/stavropolskaya-cmr.js?v=83';
-import { buildStavropolskayaKubsuVishnyakiDistrict } from './districts/stavropolskaya-kubsu-vishnyaki.js?v=83';
-import { buildCenterK1KrasnayaDistrict } from './districts/center-k1-krasnaya.js?v=83';
-import { buildKrasnayaCenterDistrict } from './districts/krasnaya-center.js?v=83';
-import { buildParkGalitskogoDistrict } from './districts/park-galitskogo.js?v=83';
-import { buildChistyakovskayaSevernayaDistrict } from './districts/chistyakovskaya-severnaya.js?v=83';
-import { buildKubanEmbankmentDistrict } from './districts/kuban-embankment.js?v=83';
-import { buildKubanskayaStartDistrict } from './districts/kubanskaya-start.js?v=83';
-import { buildYumrSbsExpansionDistricts } from './districts/yumr-sbs-expansion.js?v=83';
-import { CityLifeManager } from './city-life.js?v=83';
-import { ParkStreamLoader } from './park-stream-loader.js?v=83';
-import { CityStreamerV3 } from './city-streamer.js?v=83';
-import { createAudioSystem, bindTouchControls } from './audio-mobile.js?v=83';
+import { buildDistrictBuildings } from './facades.js?v=84';
+import { buildKrasnayaStorefronts, buildStreetfrontRetailBays } from './storefronts.js?v=84';
+import { buildBoulevardAndArch } from './boulevard.js?v=84';
+import { spawnCityTraffic, spawnParkedCars, samplePolylineOffset } from './vehicles.js?v=84';
+import { buildBoulevardTreesAndBenches } from './living-street.js?v=84';
+import { buildNightSkyDome, makeSkyTexture, buildLampHalos, buildStreetMicroDetails } from './atmosphere.js?v=84';
+import { buildSolnechnyDistrict, spawnRealTrees } from './solnechny-district.js?v=84';
+import { buildKrasnodarLandmarks } from './landmarks.js?v=84';
+import { buildStavropolskayaCmrDistrict } from './districts/stavropolskaya-cmr.js?v=84';
+import { buildStavropolskayaKubsuVishnyakiDistrict } from './districts/stavropolskaya-kubsu-vishnyaki.js?v=84';
+import { buildCenterK1KrasnayaDistrict } from './districts/center-k1-krasnaya.js?v=84';
+import { buildKrasnayaCenterDistrict } from './districts/krasnaya-center.js?v=84';
+import { buildParkGalitskogoDistrict } from './districts/park-galitskogo.js?v=84';
+import { buildChistyakovskayaSevernayaDistrict } from './districts/chistyakovskaya-severnaya.js?v=84';
+import { buildKubanEmbankmentDistrict } from './districts/kuban-embankment.js?v=84';
+import { buildKubanskayaStartDistrict } from './districts/kubanskaya-start.js?v=84';
+import { buildYumrSbsExpansionDistricts } from './districts/yumr-sbs-expansion.js?v=84';
+import { CityLifeManager } from './city-life.js?v=84';
+import { ParkStreamLoader } from './park-stream-loader.js?v=84';
+import { CityStreamerV3 } from './city-streamer.js?v=84';
+import { createAudioSystem, bindTouchControls } from './audio-mobile.js?v=84';
 import {
   PARK_TO_WORLD_Z,
   KRASNAYA_PARK_X,
@@ -38,24 +38,24 @@ import {
   KRASNAYA_WORLD_X,
   KRASNAYA_WORLD_Z,
   KRASNAYA_HERO_INNER,
-} from './elevation.js?v=83';
-import { CITY_TELEPORTS, createCityMapOverlay } from './city-map.js?v=83';
-import { GpsNavigator } from './gps-nav.js?v=83';
-import { MissionManager } from './missions.js?v=83';
-import { FastSSAOPass } from './ssao-pass.js?v=83';
-import { createCarHeadlightRig, updateLivingWorldFX, setLivingWaterTimeMode } from './living-fx.js?v=83';
-import { GarageAndQuestManager, loadPlayableGlbCar } from './garage.js?v=83';
-import { PhotoModeManager } from './photo-mode.js?v=83';
-import { StreetRaceManager } from './street-races.js?v=83';
+} from './elevation.js?v=84';
+import { CITY_TELEPORTS, createCityMapOverlay } from './city-map.js?v=84';
+import { GpsNavigator } from './gps-nav.js?v=84';
+import { MissionManager } from './missions.js?v=84';
+import { FastSSAOPass } from './ssao-pass.js?v=84';
+import { createCarHeadlightRig, updateLivingWorldFX, setLivingWaterTimeMode } from './living-fx.js?v=84';
+import { GarageAndQuestManager, loadPlayableGlbCar } from './garage.js?v=84';
+import { PhotoModeManager } from './photo-mode.js?v=84';
+import { StreetRaceManager } from './street-races.js?v=84';
 import {
   GtaAtmospherePass, TireSkidmarkPool, ExhaustNitroRig, WeatherController, WEATHER_LABELS,
   UnderglowNeonRig, NitroAndStatsManager, CrashSparkPool, DriftSmokePool, CelestialDisc,
   SkyCloudLayer, AchievementManager, ACHIEVEMENTS, RainRipplePool, FireworkShowPool,
-} from './gta-fx.js?v=83';
-import { WantedChaseManager } from './wanted-system.js?v=83';
-import { KrasnodarRadio } from './radio-system.js?v=83';
-import { OpenWorldActivitiesManager } from './open-world-activities.js?v=83';
-import { ImpromptuDuelManager } from './street-duels.js?v=83';
+} from './gta-fx.js?v=84';
+import { WantedChaseManager } from './wanted-system.js?v=84';
+import { KrasnodarRadio } from './radio-system.js?v=84';
+import { OpenWorldActivitiesManager } from './open-world-activities.js?v=84';
+import { ImpromptuDuelManager } from './street-duels.js?v=84';
 
 const params = new URLSearchParams(location.search);
 const INITIAL_DISTRICT = params.get('district') === 'krasnaya' ? 'krasnaya' : 'solnechny';
@@ -430,6 +430,41 @@ const heroPlateMesh = new THREE.Mesh(
 );
 heroPlateMesh.position.set(0, 0.56, 2.34);
 heroBodyPivot.add(heroPlateMesh);
+
+// Dynamic GTA 6 Brake-Light & Reverse-Light Lens Flares (per-car aligned!)
+function makeLensFlareTex(r, g, b) {
+  const c = document.createElement('canvas'); c.width = 64; c.height = 64;
+  const ctx = c.getContext('2d');
+  const gr = ctx.createRadialGradient(32, 32, 3, 32, 32, 30);
+  gr.addColorStop(0.0, `rgba(255,255,255,1)`);
+  gr.addColorStop(0.32, `rgba(${r},${g},${b},0.92)`);
+  gr.addColorStop(1.0, `rgba(${r},${g},${b},0)`);
+  ctx.fillStyle = gr; ctx.fillRect(0, 0, 64, 64);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+const brakeFlareMat = new THREE.SpriteMaterial({
+  map: makeLensFlareTex(255, 28, 18), transparent: true, opacity: 0.0,
+  blending: THREE.AdditiveBlending, depthWrite: false,
+});
+const revFlareMat = new THREE.SpriteMaterial({
+  map: makeLensFlareTex(220, 240, 255), transparent: true, opacity: 0.0,
+  blending: THREE.AdditiveBlending, depthWrite: false,
+});
+const heroBrakeSprites = [-0.78, 0.78].map(x => {
+  const sp = new THREE.Sprite(brakeFlareMat);
+  sp.scale.set(0.38, 0.24, 1);
+  sp.position.set(x, 0.90, 2.28);
+  heroBodyPivot.add(sp);
+  return sp;
+});
+const heroRevSprites = [-0.46, 0.46].map(x => {
+  const sp = new THREE.Sprite(revFlareMat);
+  sp.scale.set(0.24, 0.18, 1);
+  sp.position.set(x, 0.82, 2.28);
+  heroBodyPivot.add(sp);
+  return sp;
+});
 const plateInputEl = document.getElementById('garagePlateInput');
 if (plateInputEl) {
   plateInputEl.value = customPlateText;
@@ -745,6 +780,12 @@ async function mountHeroCar(carId, paintHex) {
     if (heroCarInst.setRim && typeof garage !== 'undefined') heroCarInst.setRim(garage.getActiveRimSpec());
     const pm = CAR_PLATE_MOUNTS[carId] || [0, 0.56, 2.34];
     heroPlateMesh.position.set(pm[0], pm[1], pm[2]);
+    const lz = pm[2] - 0.05;
+    const ly = pm[1] + 0.34;
+    heroBrakeSprites[0].position.set(-0.78, ly, lz);
+    heroBrakeSprites[1].position.set( 0.78, ly, lz);
+    heroRevSprites[0].position.set(-0.46, ly - 0.08, lz);
+    heroRevSprites[1].position.set( 0.46, ly - 0.08, lz);
   } catch (err) {
     console.error('Failed to load GLB car:', carId, err);
     showGpsToast(`Не удалось загрузить модель ${carId}`);
@@ -2189,6 +2230,12 @@ function animate() {
     heroBodyPivot.rotation.set(bodyPitch, driftAngle, bodyRoll);
     const stTargetY = STANCE_MODES[stanceIdx].y;
     heroBodyPivot.position.y += (stTargetY - heroBodyPivot.position.y) * Math.min(1, dt * 6.5);
+    const brakingNow = (brake && speed > 1.2) || (handbrake && Math.abs(speed) > 2.0);
+    const reversingNow = speed < -0.4;
+    const targetBrakeOp = brakingNow ? 0.62 : (timeMode === 'night' ? 0.14 : 0.0);
+    const targetRevOp = reversingNow ? 0.56 : 0.0;
+    brakeFlareMat.opacity += (targetBrakeOp - brakeFlareMat.opacity) * Math.min(1, dt * 16);
+    revFlareMat.opacity += (targetRevOp - revFlareMat.opacity) * Math.min(1, dt * 16);
 
     // Move along actual travel vector with swept micro-substeps (<=0.42m/step) so even at 165 km/h you NEVER tunnel through a car!
     const moveYaw = hero.rotation.y - driftAngle * 0.45;

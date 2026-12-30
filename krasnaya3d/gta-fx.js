@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
 
 /**
- * GTA 6 Visual Polish & Driving Juice Module (?v=83):
+ * GTA 6 Visual Polish & Driving Juice Module (?v=84):
  * 1. GtaAtmospherePass: Filmic Vice-City / Kuban split-tone color grading per time-of-day,
  *    subtle cinema vignette, turbo radial chromatic-edge speed sense, lens raindrops & storm flash.
  * 2. TireSkidmarkPool: Persistent asphalt rubber skidmarks laid beneath rear tires on drift/hard brake.
@@ -805,6 +805,53 @@ export class CelestialDisc {
     this.sprite.scale.set(170, 170, 1);
     this.dir = new THREE.Vector3(62, 58, 44).normalize();
     scene.add(this.sprite);
+
+    // Subtle wide anamorphic sunset horizon flare streak
+    this.flareMat = new THREE.SpriteMaterial({
+      map: tex,
+      color: 0xff8c48,
+      transparent: true,
+      opacity: 0.0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      fog: false,
+    });
+    this.flare = new THREE.Sprite(this.flareMat);
+    this.flare.scale.set(520, 42, 1);
+    scene.add(this.flare);
+
+    // 900-star Krasnodar Night Sky Dome (follows camera cleanly, zero drift!)
+    const starN = 900;
+    const pos = new Float32Array(starN * 3);
+    const cols = new Float32Array(starN * 3);
+    const tmp = new THREE.Color();
+    for (let i = 0; i < starN; i++) {
+      const u = Math.random() * Math.PI * 2;
+      const v = 0.08 + Math.pow(Math.random(), 0.72) * 0.88; // upper hemisphere above horizon
+      const elev = v * Math.PI * 0.48;
+      const r = 710;
+      pos[i * 3]     = Math.cos(u) * Math.cos(elev) * r;
+      pos[i * 3 + 1] = Math.sin(elev) * r;
+      pos[i * 3 + 2] = Math.sin(u) * Math.cos(elev) * r;
+      const tint = Math.random();
+      tmp.setHex(tint < 0.65 ? 0xe8f2ff : tint < 0.88 ? 0xffe6ba : 0x9ecaff);
+      const b = 0.45 + Math.random() * 0.55;
+      cols[i * 3] = tmp.r * b; cols[i * 3 + 1] = tmp.g * b; cols[i * 3 + 2] = tmp.b * b;
+    }
+    const sGeo = new THREE.BufferGeometry();
+    sGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    sGeo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+    this.starMat = new THREE.PointsMaterial({
+      size: 2.8,
+      sizeAttenuation: false,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.0,
+      depthWrite: false,
+      fog: false,
+    });
+    this.stars = new THREE.Points(sGeo, this.starMat);
+    scene.add(this.stars);
   }
 
   setTimeMode(mode) {
@@ -813,25 +860,32 @@ export class CelestialDisc {
       this.mat.color.setHex(0xfff4d4);
       this.mat.opacity = 0.88;
       this.sprite.scale.set(160, 160, 1);
+      this.flareMat.opacity = 0.08;
+      this.starMat.opacity = 0.0;
     } else if (mode === 'sunset') {
       this.dir.set(-0.76, 0.24, -0.60).normalize();
       this.mat.color.setHex(0xffa04a);
       this.mat.opacity = 0.96;
       this.sprite.scale.set(220, 220, 1);
+      this.flareMat.opacity = 0.34;
+      this.starMat.opacity = 0.22;
     } else {
       this.dir.set(0.45, 0.62, 0.64).normalize();
-      this.mat.color.setHex(0xbcd8ff);
-      this.mat.opacity = 0.78;
-      this.sprite.scale.set(95, 95, 1);
+      this.mat.color.setHex(0xc8e0ff);
+      this.mat.opacity = 0.84;
+      this.sprite.scale.set(105, 105, 1);
+      this.flareMat.opacity = 0.0;
+      this.starMat.opacity = 0.88;
     }
   }
 
   update(camPos) {
-    this.sprite.position.set(
-      camPos.x + this.dir.x * 780,
-      camPos.y + this.dir.y * 780,
-      camPos.z + this.dir.z * 780
-    );
+    const sx = camPos.x + this.dir.x * 780;
+    const sy = camPos.y + this.dir.y * 780;
+    const sz = camPos.z + this.dir.z * 780;
+    this.sprite.position.set(sx, sy, sz);
+    this.flare.position.set(sx, sy, sz);
+    this.stars.position.copy(camPos);
   }
 }
 
