@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=109';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=110';
 
 /**
- * GTA 6 Open-World Activities, Living Sky, Collectibles & 3rd-Person Playable Walker (?v=109):
+ * GTA 6 Open-World Activities, Living Sky, Collectibles & 3rd-Person Playable Walker (?v=110):
  * 1. 14 Stunt Jumps (Безумные прыжки) across Krasnodar with glowing launch ramps,
  *    physical airborne arcs, GTA slow-motion jump camera, air distance & cash payouts!
  * 2. 12 Roadside Speed Traps (Радары скорости) with record tracking & speed-flash rewards!
@@ -752,8 +752,25 @@ export class OpenWorldActivitiesManager {
     beam.rotation.x = 0.28;
     g.add(beam);
 
+    // Sweeping ground searchlight pool on the asphalt during Wanted >= 2★ police chases!
+    const sc = document.createElement('canvas'); sc.width = 128; sc.height = 128;
+    const sctx = sc.getContext('2d');
+    const sg = sctx.createRadialGradient(64, 64, 8, 64, 64, 62);
+    sg.addColorStop(0.0, 'rgba(235, 248, 255, 0.85)');
+    sg.addColorStop(0.45, 'rgba(145, 215, 255, 0.42)');
+    sg.addColorStop(1.0, 'rgba(95, 180, 255, 0.0)');
+    sctx.fillStyle = sg; sctx.fillRect(0, 0, 128, 128);
+    const groundSpotMat = new THREE.MeshBasicMaterial({
+      map: new THREE.CanvasTexture(sc), transparent: true, opacity: 0.0,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    });
+    const groundSpot = new THREE.Mesh(new THREE.PlaneGeometry(18, 18), groundSpotMat);
+    groundSpot.rotation.x = -Math.PI * 0.5;
+    groundSpot.visible = false;
+    this.group.add(groundSpot);
+
     this.group.add(g);
-    return { group: g, mainRotor, tailRotor, strobe, beam, beamMat, x: -350, z: -220, yaw: 0, orbitAngle: 0 };
+    return { group: g, mainRotor, tailRotor, strobe, beam, beamMat, groundSpot, groundSpotMat, x: -350, z: -220, yaw: 0, orbitAngle: 0 };
   }
 
   _buildBirdFlock() {
@@ -1193,6 +1210,18 @@ export class OpenWorldActivitiesManager {
     h.mainRotor.rotation.y += dt * 22;
     h.tailRotor.rotation.x += dt * 28;
     h.strobe.visible = Math.sin(t * 8) > 0.35;
+    // Sweep Police Helicopter ground searchlight pool across player's car during 2★+ chase!
+    const spotActive = wantedStars >= 2 && this.timeMode !== 'day';
+    if (h.groundSpot) {
+      h.groundSpot.visible = spotActive;
+      if (spotActive) {
+        const swayX = Math.sin(t * 1.9) * 3.8;
+        const swayZ = Math.cos(t * 1.5) * 3.8;
+        const sx = x + swayX, sz = z + swayZ;
+        h.groundSpot.position.set(sx, this._groundY(sx, sz) + 0.14, sz);
+        h.groundSpotMat.opacity = this.timeMode === 'night' ? 0.52 : 0.32;
+      }
+    }
 
     // 5. Soaring Bird Flock circling gently above the player
     if (this.birds.group.visible) {

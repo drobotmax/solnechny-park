@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
 
 /**
- * GTA 6 Visual Polish & Driving Juice Module (?v=109):
+ * GTA 6 Visual Polish & Driving Juice Module (?v=110):
  * 1. GtaAtmospherePass: Filmic Vice-City / Kuban split-tone color grading per time-of-day,
  *    subtle cinema vignette, turbo radial chromatic-edge speed sense, lens raindrops & storm flash.
  * 2. TireSkidmarkPool: Persistent asphalt rubber skidmarks laid beneath rear tires on drift/hard brake.
@@ -918,13 +918,14 @@ export class SkyCloudLayer {
     const c = document.createElement('canvas'); c.width = 256; c.height = 128;
     const ctx = c.getContext('2d');
     const blobs = [
-      [128, 72, 62], [82, 78, 46], [174, 78, 48], [108, 56, 44], [150, 58, 42],
+      [128, 70, 64, 0.78], [80, 78, 48, 0.68], [176, 78, 50, 0.68], [108, 54, 46, 0.74], [152, 56, 44, 0.74],
+      [54, 86, 34, 0.45], [202, 86, 34, 0.45],
     ];
-    for (const [bx, by, br] of blobs) {
-      const g = ctx.createRadialGradient(bx, by, br * 0.15, bx, by, br);
-      g.addColorStop(0.0, 'rgba(255, 255, 255, 0.72)');
-      g.addColorStop(0.55, 'rgba(248, 250, 255, 0.34)');
-      g.addColorStop(1.0, 'rgba(245, 248, 255, 0.0)');
+    for (const [bx, by, br, a] of blobs) {
+      const g = ctx.createRadialGradient(bx, by - br * 0.14, br * 0.10, bx, by, br);
+      g.addColorStop(0.0, `rgba(255, 252, 246, ${a})`);
+      g.addColorStop(0.50, `rgba(244, 232, 236, ${a * 0.48})`);
+      g.addColorStop(1.0, 'rgba(230, 218, 232, 0.0)');
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, 256, 128);
     }

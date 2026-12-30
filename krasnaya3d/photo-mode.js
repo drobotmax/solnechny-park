@@ -1,5 +1,5 @@
 /**
- * Cinematic Photo Mode & Krasnodar Postcard Studio (?v=109):
+ * Cinematic Photo Mode & Krasnodar Postcard Studio (?v=110):
  * - Free 360° orbit, height, zoom & lens FOV (28°..75°) around your car or walker
  * - Live Time-of-Day toggle (День / Закат / Ночь) right inside Photo Mode
  * - 4 color-grading presets (Оригинал / 35мм Плёнка / Тёплый Юг / Неон Ночь)
@@ -42,6 +42,7 @@ const FILTERS = [
 
 const FRAMES = [
   { id: 'postcard', name: 'Открытка 123' },
+  { id: 'gta6',     name: 'GTA VI · 21:9' },
   { id: 'magazine', name: 'Журнал' },
   { id: 'clean',    name: 'Без рамки' },
 ];
@@ -367,6 +368,32 @@ export class PhotoModeManager {
       ctx.fillStyle = '#a8d8ff';
       ctx.font = `600 ${Math.round(sw * 0.017)}px -apple-system, sans-serif`;
       ctx.fillText(`${place} · ${timeLabel}`, sw * 0.04, sh * 0.945);
+    } else if (this.frameId === 'gta6') {
+      // Authentic 21:9 GTA VI Vice/Riviera Widescreen Cinema Trailer Frame!
+      const barH = Math.round(sh * 0.115);
+      ctx.fillStyle = '#03050a';
+      ctx.fillRect(0, 0, sw, barH);
+      ctx.fillRect(0, sh - barH, sw, barH);
+
+      // Subtle glowing sunset horizon accent line along bottom bar edge
+      const lineGrad = ctx.createLinearGradient(0, 0, sw, 0);
+      lineGrad.addColorStop(0, '#ff48a4');
+      lineGrad.addColorStop(0.5, '#ffbe55');
+      lineGrad.addColorStop(1, '#38ecff');
+      ctx.fillStyle = lineGrad;
+      ctx.fillRect(0, sh - barH, sw, Math.max(2, Math.round(sh * 0.003)));
+
+      // Iconic glowing neon gradient title stamp
+      ctx.font = `900 ${Math.round(sw * 0.032)}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = lineGrad;
+      ctx.fillText('КРАСНОДАР VI', sw * 0.04, sh - barH * 0.5);
+
+      ctx.fillStyle = '#e8f4ff';
+      ctx.font = `700 ${Math.round(sw * 0.016)}px -apple-system, sans-serif`;
+      ctx.textAlign = 'right';
+      ctx.fillText(`${carName.toUpperCase()}  ·  ${place.toUpperCase()}  ·  25 230 КМ²`, sw * 0.96, sh - barH * 0.5);
     }
 
     const dataUrl = out.toDataURL('image/png');
