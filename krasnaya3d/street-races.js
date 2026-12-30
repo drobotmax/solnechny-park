@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=74';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=75';
 
 /**
- * Krasnodar Street Racing & Time-Trial Checkpoints (?v=74):
+ * Krasnodar Street Racing & Time-Trial Checkpoints (?v=75):
  * - 4 real road-snapped Krasnodar street circuits routed along the real A* OSM road graph!
  * - Giant glowing 3D holographic checkpoint arch gates + vertical sky-beam beacons
  * - 3-2-1-GO start countdown, live stopwatch, Gold/Silver/Bronze medals & Garage ruble payouts!
@@ -280,6 +280,23 @@ export const STREET_RACES = [
       { px:  -6185, pz:  -3102 },
       { px:  14453, pz: -22855 },
       { px:  20972, pz: -21444 },
+    ],
+  },
+  {
+    id: 'great_kuban_73km',
+    name: 'Великий Кубанский Путь 73 км (Северская → Центр → Усть-Лабинск)',
+    sub: '73+ км легендарный автопробег через 2 550 км² Краснодарского края: А-146 → Яблоновский → Центр → Усть-Лабинск!',
+    timeOfDay: 'sunset',
+    goldSec: 1620,
+    silverSec: 1980,
+    bronzeSec: 2400,
+    reward: 120000,
+    waypoints: [
+      { px: -28102, pz:   4915 },
+      { px:  -7439, pz:    350 },
+      { px:  -6185, pz:  -3102 },
+      { px:   6627, pz:  -2966 },
+      { px:  31002, pz: -12075 },
     ],
   },
 ];

@@ -1,4 +1,4 @@
-import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=74';
+import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=75';
 
 /** Curated teleport locations across Solnechny Island and 54 km^2 of Krasnodar (park coords -> world coords) */
 export const CITY_TELEPORTS = [
@@ -133,8 +133,8 @@ export function createCityMapOverlay({ onTeleport, onRoute, getPlayerPose, drawR
   modeGpsBtn?.addEventListener('click', () => setClickMode('gps'));
   modeTpBtn?.addEventListener('click', () => setClickMode('tp'));
 
-  // World bounds in park coordinates (~2,550 km^2 Greater Krasnodar Krai: -32768..+36864, -28672..+8192)
-  let bounds = { minX: -32768, maxX: 36864, minZ: -28672, maxZ: 8192 };
+  // World bounds in park coordinates (~2,850 km^2 Greater Krasnodar Krai: -32768..+45056, -28672..+8192)
+  let bounds = { minX: -32768, maxX: 45056, minZ: -28672, maxZ: 8192 };
 
   function toCanvas(px, pz) {
     const pad = 28;
@@ -342,6 +342,7 @@ export function createCityMapOverlay({ onTeleport, onRoute, getPlayerPose, drawR
         [20480, -16384, 28672, -6144, 'rgba(138, 232, 186, 0.18)'],
         [-32768, 0, -24576, 8192, 'rgba(255, 148, 86, 0.18)'],
         [28672, -14336, 36864, -4608, 'rgba(92, 236, 212, 0.18)'],
+        [36864, -14336, 45056, -4608, 'rgba(82, 220, 240, 0.18)'],
         [16384, -28672, 28672, -21504, 'rgba(148, 236, 140, 0.18)'],
       ]) {
         const [mx0, my0] = toCanvas(ex0, ez0);
@@ -500,7 +501,7 @@ export function createCityMapOverlay({ onTeleport, onRoute, getPlayerPose, drawR
     ctx.fillText(
       clickMode === 'gps'
         ? 'С ↑  ·  Клик по карте – проложить GPS-маршрут по дорогам (Shift+клик – телепорт)'
-        : 'С ↑  ·  Клик по карте – мгновенный телепорт в любую точку (2 550 км²)',
+        : 'С ↑  ·  Клик по карте – мгновенный телепорт в любую точку (2 850 км²)',
       18,
       H - 12
     );
@@ -571,7 +572,7 @@ export function createCityMapOverlay({ onTeleport, onRoute, getPlayerPose, drawR
       const [l, t, r, b] = m.limits;
       bounds = {
         minX: Math.min(-32768, ox + l * m.size),
-        maxX: Math.max(36864, ox + r * m.size),
+        maxX: Math.max(45056, ox + r * m.size),
         minZ: Math.min(-28672, oz + t * m.size),
         maxZ: Math.max(8192, oz + b * m.size),
       };
