@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three-bundle.js';
-import { makeGlowTexture } from './atmosphere.js?v=89';
+import { makeGlowTexture } from './atmosphere.js?v=90';
 
 const HEAD_POOL_MAT = new THREE.MeshBasicMaterial({
   map: makeGlowTexture('rgba(255, 242, 206, 0.55)', 'rgba(255, 224, 165, 0.16)'),

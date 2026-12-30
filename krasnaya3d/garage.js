@@ -1,10 +1,10 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=89';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=90';
 
 /**
  * Krasnodar Garage, Studio PBR GLB Fleet Loader (5 High-Detail 3D Cars),
  * Performance Tuning Shop, Live Clearcoat Paint & Underglow Neon,
- * Drift-Combo Scoring & 16-District Discovery Quest (?v=89).
+ * Drift-Combo Scoring & 16-District Discovery Quest (?v=90).
  */
 
 const GARAGE_KEY = 'krasnodar3d_garage_v2';
@@ -733,12 +733,24 @@ export class GarageAndQuestManager {
       const card = document.createElement('div');
       card.className = 'g-car' + (active ? ' active' : '');
       const topKmh = Math.round(c.turboSpeed * engMult * 3.6);
+      const driftB = this.getTuningBonus().driftAngleMult;
+      const spdBase = Math.min(100, Math.round((c.turboSpeed / 56) * 76));
+      const spdTune = Math.min(100 - spdBase, Math.round((engMult - 1) * 75));
+      const accBase = Math.min(100, Math.round((c.turboAccel / 36) * 76));
+      const accTune = Math.min(100 - accBase, Math.round((engMult - 1) * 75));
+      const drfBase = Math.min(100, Math.round((c.driftMult / 3.2) * 80));
+      const drfTune = Math.min(100 - drfBase, Math.round((driftB - 1) * 90));
       card.innerHTML = `
         <div class="g-car-top">
           <div><div class="g-car-name">${c.name}</div><div class="g-car-tag">${c.tag}</div></div>
           <div class="g-car-spd">${topKmh} км/ч</div>
         </div>
         <div class="g-car-desc">${c.desc}</div>
+        <div class="g-bars">
+          <div class="g-bar-row"><span>Скорость</span><div class="g-bar-tr"><i style="width:${spdBase}%"></i><b style="left:${spdBase}%;width:${spdTune}%"></b></div></div>
+          <div class="g-bar-row"><span>Разгон</span><div class="g-bar-tr"><i style="width:${accBase}%"></i><b style="left:${accBase}%;width:${accTune}%"></b></div></div>
+          <div class="g-bar-row"><span>Дрифт</span><div class="g-bar-tr"><i style="width:${drfBase}%"></i><b style="left:${drfBase}%;width:${drfTune}%"></b></div></div>
+        </div>
         <div class="g-car-acts"></div>
       `;
       const acts = card.querySelector('.g-car-acts');

@@ -1,5 +1,5 @@
 /**
- * Cinematic Photo Mode & Krasnodar Postcard Studio (?v=89):
+ * Cinematic Photo Mode & Krasnodar Postcard Studio (?v=90):
  * - Free 360° orbit, height, zoom & lens FOV (28°..75°) around your car or walker
  * - Live Time-of-Day toggle (День / Закат / Ночь) right inside Photo Mode
  * - 4 color-grading presets (Оригинал / 35мм Плёнка / Тёплый Юг / Неон Ночь)
@@ -11,6 +11,25 @@
  */
 
 const ALBUM_KEY = 'krasnodar3d_postcards_v1';
+const SAFARI_KEY = 'krasnodar3d_photo_safari_v1';
+
+const PHOTO_SAFARI_SPOTS = [
+  { id: 'solnechny',  name: 'Солнечный остров',        wx:    0, wz:   425, rad: 380 },
+  { id: 'galitsky',   name: 'Парк Галицкого',          wx: -1580, wz: -3635, rad: 460 },
+  { id: 'teatr',      name: 'Театральная площадь',     wx: -6190, wz: -2677, rad: 280 },
+  { id: 'aurora',     name: 'Кинотеатр «Аврора»',      wx: -6085, wz: -4430, rad: 280 },
+  { id: 'arch',       name: 'Триумфальная арка',       wx: -6175, wz: -3445, rad: 260 },
+  { id: 'kissbridge', name: 'Мост Поцелуев',           wx: -6890, wz:  -885, rad: 340 },
+  { id: 'ekaterina',  name: 'Памятник Екатерине II',   wx: -6445, wz: -1020, rad: 260 },
+  { id: 'airport',    name: 'Аэропорт Краснодар KRR',  wx:  7400, wz: -2475, rad: 950 },
+];
+
+function loadSafari() {
+  try { return JSON.parse(localStorage.getItem(SAFARI_KEY) || '[]'); } catch { return []; }
+}
+function saveSafari(arr) {
+  try { localStorage.setItem(SAFARI_KEY, JSON.stringify(arr)); } catch {}
+}
 
 const FILTERS = [
   { id: 'none',   name: 'Оригинал',    css: 'none' },
@@ -40,12 +59,15 @@ function saveAlbum(list) {
 }
 
 export class PhotoModeManager {
-  constructor({ renderer, renderNow, getPlaceName, getCarName, getTimeMode, cycleTimeMode, onToggleHideCar, onToast, onChime }) {
+  constructor({ renderer, renderNow, getPlaceName, getCarName, getTimeMode, getWorldPos, addMoney, cycleTimeMode, onToggleHideCar, onToast, onChime }) {
     this.renderer = renderer;
     this.renderNow = renderNow;
     this.getPlaceName = getPlaceName;
     this.getCarName = getCarName;
     this.getTimeMode = getTimeMode;
+    this.getWorldPos = getWorldPos || (() => ({ x: 0, z: 0 }));
+    this.addMoney = addMoney || (() => {});
+    this.safari = loadSafari();
     this.cycleTimeMode = cycleTimeMode;
     this.onToggleHideCar = onToggleHideCar || (() => {});
     this.carHidden = false;
@@ -365,7 +387,25 @@ export class PhotoModeManager {
     this.album = this.album.slice(0, 6);
     saveAlbum(this.album);
     this._renderAlbum();
-    this.onToast(`Открытка снята: «${place}»!`);
+
+    // Check GTA 6 Landmark Photo-Safari bonus!
+    const wp = this.getWorldPos();
+    let safariHit = null;
+    for (const sp of PHOTO_SAFARI_SPOTS) {
+      if (this.safari.includes(sp.id)) continue;
+      if (Math.hypot(wp.x - sp.wx, wp.z - sp.wz) <= sp.rad) {
+        this.safari.push(sp.id);
+        saveSafari(this.safari);
+        this.addMoney(1500);
+        safariHit = sp;
+        break;
+      }
+    }
+    if (safariHit) {
+      this.onToast(`📸 Фото-охота: «${safariHit.name}» (${this.safari.length}/${PHOTO_SAFARI_SPOTS.length}) · +1 500 ₽!`);
+    } else {
+      this.onToast(`Открытка снята: «${place}»!`);
+    }
     return dataUrl;
   }
 

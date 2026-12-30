@@ -1,5 +1,5 @@
 /**
- * Procedural In-Car Radio System: "Радио Краснодар FM" (?v=89)
+ * Procedural In-Car Radio System: "Радио Краснодар FM" (?v=90)
  * 100% offline WebAudio multi-track groove synthesizer inspired by GTA 6 Vice City FM!
  * Stations:
  *   0: Off
@@ -15,6 +15,7 @@ export const RADIO_STATIONS = [
   { id: 'chill',     freq: '104.2 FM', name: 'Краснодар Chill',      track: 'Утро на Кубанской набережной',       bpm: 88 },
   { id: 'trap',      freq: '108.4 FM', name: 'Южный Trap 123',       track: 'Огни ночной Красной (808 Beat)',     bpm: 138 },
   { id: 'house',     freq: '99.5 FM',  name: 'Кубань Deep House',    track: 'Южная ночь · Парк Галицкого',        bpm: 122 },
+  { id: 'dnb',       freq: '101.1 FM', name: 'Кубань DnB Highway',   track: 'М-4 Дон · 200 км/ч (Liquid DnB)',    bpm: 168 },
 ];
 
 export class KrasnodarRadio {
@@ -254,6 +255,22 @@ export class KrasnodarRadio {
       }
       if (beat === 0 || beat === 6 || beat === 11) {
         stab.forEach(f => this._tone(ctx, now, f, 0.26, 'triangle', 0.055, 1550));
+      }
+    } else if (st.id === 'dnb') {
+      // High-energy 168 BPM Liquid Drum'n'Bass for 161 km highway runs!
+      const sub = [55.0, 49.0, 43.65, 65.41][bar]; // A1 -> G1 -> F1 -> C2
+      const pad = [
+        [220.0, 261.63, 329.63, 392.0],
+        [196.0, 246.94, 293.66, 392.0],
+        [174.61, 220.0, 261.63, 329.63],
+        [261.63, 329.63, 392.0, 493.88],
+      ][bar];
+      if (beat === 0 || beat === 10) this._kick(ctx, now, 1.15);
+      if (beat === 4 || beat === 12) this._snare(ctx, now, 0.30);
+      this._hat(ctx, now, beat % 2 === 0 ? 0.08 : 0.045);
+      if (beat === 0 || beat === 10) this._tone(ctx, now, sub, 0.38, 'sine', 0.26, 260);
+      if (beat === 0) {
+        pad.forEach(f => this._tone(ctx, now, f, 0.85, 'triangle', 0.045, 2200));
       }
     }
   }
