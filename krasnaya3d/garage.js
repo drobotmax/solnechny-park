@@ -1,9 +1,9 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=39';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=40';
 
 /**
  * Krasnodar Garage, Studio PBR GLB Fleet Loader (5 High-Detail 3D Cars),
- * Live Clearcoat Paint Shop, Drift-Combo Scoring & 6-District Discovery Quest (?v=39).
+ * Live Clearcoat Paint Shop, Drift-Combo Scoring & 6-District Discovery Quest (?v=40).
  */
 
 const GARAGE_KEY = 'krasnodar3d_garage_v2';
@@ -99,13 +99,17 @@ export const GARAGE_CARS = [
 ];
 
 export const QUEST_DISTRICTS = [
-  { id: 'd1', name: '1. Ставропольская и ЧМР',      sub: 'Табрис · Стасова · к/т Болгария',   px: -1020, pz:  -995, rad: 460 },
+  { id: 'd1', name: '1. Ставропольская и ЧМР',      sub: 'Кубанская · Табрис · Стасова · Болгария', px: -1020, pz:  -995, rad: 460 },
   { id: 'd2', name: '2. КубГУ и Вишняки',           sub: 'Университет · Вишняковский сквер',  px: -2800, pz: -1380, rad: 620 },
   { id: 'd3', name: '3. Краснодар-1 и Сквер Жукова',sub: 'Вокзал · Собор · Триумфальная ось', px: -6000, pz: -1650, rad: 560 },
   { id: 'd4', name: '4. Центр ул. Красной',         sub: 'Театральная · Галерея · Цирк · Аврора', px: -6150, pz: -3780, rad: 680 },
   { id: 'd5', name: '5. Парк Галицкого и Японский сад', sub: 'Стадион · Кратер · Парк облаков', px: -1580, pz: -4060, rad: 540 },
   { id: 'd6', name: '6. Чистяковская роща и Северная',  sub: 'Входная арка · Ярмарка · Мосты', px: -4260, pz: -3950, rad: 820 },
   { id: 'd7', name: '7. Мост Поцелуев и Пушкинская пл.',sub: 'Набережная · Екатерина II · Библиотека', px: -6700, pz: -1240, rad: 680 },
+  { id: 'd8', name: '8. ЮМР и Храм Рождества Христова', sub: 'Проспект Чекистов · Рождественская наб.', px: -10620, pz: -2680, rad: 780 },
+  { id: 'd9', name: '9. СБС Мегамолл и ТРК Галактика',  sub: 'ул. Уральская · КМР · Карасунские озёра', px: 680, pz: -2860, rad: 820 },
+  { id: 'd10', name: '10. Фестивальный (ФМР)',          sub: 'ул. Атарбекова · Монтажников · Дзержинского', px: -6900, pz: -6100, rad: 860 },
+  { id: 'd11', name: '11. Гидрострой (ГМР) и Пашковский', sub: 'ул. Благоева · Автолюбителей · Мачуги', px: 1680, pz: 180, rad: 880 },
 ];
 
 function loadGarageState() {

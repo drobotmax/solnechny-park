@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=39';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=40';
 
 const STORAGE_KEY = 'krasnodar3d_career_v1';
 
@@ -29,6 +29,10 @@ export const MISSION_HUBS = [
   { id: 'sbs_mall',     name: 'СБС Мегамолл · Уральская',   px: -13.5,   pz: -2499.5 },
   { id: 'galaktika',    name: 'ТРК «Галактика» · Уральская',px: 697.8,   pz: -2930.8 },
   { id: 'kmr_ural',     name: 'КМР · ул. Уральская',        px: 1983.8,  pz: -3289.0 },
+  { id: 'fmr_atar',     name: 'ФМР · ул. Атарбекова',       px: -7175.9, pz: -5727.5 },
+  { id: 'fmr_dzerzh',   name: 'ул. Дзержинского · Север',   px: -6439.1, pz: -6813.8 },
+  { id: 'gmr_blagoeva', name: 'ГМР (Гидрострой) · Благоева',px: 2175.9,  pz: 693.1 },
+  { id: 'gmr_machugi',  name: 'Пашковский · ул. Мачуги',    px: 1071.2,  pz: -565.0 },
 ];
 
 const ORDER_FLAVORS = [

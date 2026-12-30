@@ -432,12 +432,20 @@ def main():
         # West Expansion: Turgenevsky Bridge + YuMR (Prospekt Chekistov, Christmas Cathedral & Embankment)
         box(-11008, -3584, -7168, -1280),
         # East Expansion: SBS Megamall + TRK Galaktika + Uralskaya + Karasun Lakes + KMR
-        box(512, -3584, 2560, -1280),
+        box(512, -3584, 2816, -1280),
+        # North Expansion: FMR (Festivalny, Atarbekova, Turgeneva North, Dzerzhinskogo)
+        box(-8192, -7424, -4864, -4864),
+        # South-East Expansion: GMR (Gidrostroy, Blagoeva, Avtolyubiteley, Pashkovsky)
+        box(512, -1280, 2816, 1280),
     ])
     min_x = min(min_x, -11008)
-    max_x = max(max_x, 2560)
+    max_x = max(max_x, 2816)
+    min_z = min(min_z, -7424)
+    max_z = max(max_z, 1280)
     ix_min = int(math.floor(min_x / TILE_SIZE))
     ix_max = int(math.ceil(max_x / TILE_SIZE)) - 1
+    iz_min = int(math.floor(min_z / TILE_SIZE))
+    iz_max = int(math.ceil(max_z / TILE_SIZE)) - 1
 
     active_tiles = []
     for iz in range(iz_min, iz_max + 1):

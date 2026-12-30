@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=39';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=40';
 
 /**
- * Krasnodar Street Racing & Time-Trial Checkpoints (?v=39):
+ * Krasnodar Street Racing & Time-Trial Checkpoints (?v=40):
  * - 4 real road-snapped Krasnodar street circuits routed along the real A* OSM road graph!
  * - Giant glowing 3D holographic checkpoint arch gates + vertical sky-beam beacons
  * - 3-2-1-GO start countdown, live stopwatch, Gold/Silver/Bronze medals & Garage ruble payouts!
@@ -74,6 +74,39 @@ export const STREET_RACES = [
       { px: -6185, pz: -3102 },
       { px: -4420, pz: -3238 },
       { px: -1820, pz: -3975 },
+    ],
+  },
+  {
+    id: 'fmr_night_run',
+    name: 'Ночной ФМР → Красная',
+    sub: 'ул. Дзержинского → ФМР Атарбекова → Аврора → Триумфальная арка',
+    timeOfDay: 'night',
+    goldSec: 118,
+    silverSec: 150,
+    bronzeSec: 195,
+    reward: 4500,
+    waypoints: [
+      { px: -6439, pz: -6814 },
+      { px: -7176, pz: -5727 },
+      { px: -5908, pz: -4620 },
+      { px: -5984, pz: -4250 },
+    ],
+  },
+  {
+    id: 'trans_krasnodar',
+    name: 'Транс-Краснодар (СБС → ЮМР)',
+    sub: '13 км через весь город: СБС Мегамолл → Северная → Центр → Проспект Чекистов',
+    timeOfDay: 'sunset',
+    goldSec: 340,
+    silverSec: 420,
+    bronzeSec: 520,
+    reward: 12000,
+    waypoints: [
+      { px:   -14, pz: -2500 },
+      { px: -4420, pz: -3238 },
+      { px: -6476, pz: -3704 },
+      { px: -8046, pz: -2148 },
+      { px: -10525, pz: -2958 },
     ],
   },
 ];

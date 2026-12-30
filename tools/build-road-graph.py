@@ -52,9 +52,9 @@ def main():
                 seen_way_ids.add(e.get("id"))
                 ways.append(e)
 
-    # World bounds in park coords (matching expanded ~70 km2 city manifest: YuMR .. SBS/KMR)
-    MIN_X, MAX_X = -11040.0, 2600.0
-    MIN_Z, MAX_Z = -4880.0, 780.0
+    # World bounds in park coords (matching expanded ~105 km2 city manifest: YuMR .. FMR .. SBS/KMR .. GMR)
+    MIN_X, MAX_X = -11040.0, 2850.0
+    MIN_Z, MAX_Z = -7460.0, 1320.0
 
     # Snap nodes onto 1.2m grid so shared intersections merge cleanly
     node_map = {}

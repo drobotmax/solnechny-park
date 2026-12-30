@@ -1,10 +1,10 @@
 import * as THREE from '../vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from '../elevation.js?v=39';
-import { createRealisticBlueSpruce } from '../foliage-assets.js?v=39';
-import { createShimmerWaterMaterial } from '../living-fx.js?v=39';
+import { PARK_TO_WORLD_Z } from '../elevation.js?v=40';
+import { createRealisticBlueSpruce } from '../foliage-assets.js?v=40';
+import { createShimmerWaterMaterial } from '../living-fx.js?v=40';
 
 /**
- * Handcrafted Expansion Districts #8 & #9 (?v=39):
+ * Handcrafted Expansion Districts #8 & #9 (?v=40):
  * - District 8 (West): ЮМР (Юбилейный микрорайон) – Храм Рождества Христова (5 golden onion domes),
  *   Рождественская набережная promenade & Проспект Чекистов boulevard pylon.
  * - District 9 (East): СБС Мегамолл glowing LED pylon & portal + ТРК «Галактика» / Океанариум
@@ -289,6 +289,82 @@ export function buildYumrSbsExpansionDistricts(root, elevation) {
     signF.position.set(0, 6.2, 0.58); gal.add(signF);
     const signB = new THREE.Mesh(new THREE.PlaneGeometry(15.2, 3.9), galMat);
     signB.position.set(0, 6.2, -0.58); signB.rotation.y = Math.PI; gal.add(signB);
+  }
+
+  // =========================================================================
+  // 5. ФМР (ФЕСТИВАЛЬНЫЙ · ул. Атарбекова / Монтажников) GATEWAY STELE
+  // =========================================================================
+  {
+    const [wx, wy, wz] = toWorld(-7162.0, -5712.0, 0);
+    const fmr = new THREE.Group();
+    fmr.position.set(wx, wy, wz);
+    fmr.rotation.y = 0.35;
+    group.add(fmr);
+
+    const fmrTex = makeSignTex(512, 256, (ctx, w, h) => {
+      const g = ctx.createLinearGradient(0, 0, w, h);
+      g.addColorStop(0, '#3a1a5e'); g.addColorStop(1, '#782664');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#ffbe55'; ctx.lineWidth = 8; ctx.strokeRect(6, 6, w - 12, h - 12);
+      ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = '900 44px -apple-system, sans-serif';
+      ctx.fillText('ФЕСТИВАЛЬНЫЙ (ФМР)', w * 0.5, 92, w - 36);
+      ctx.fillStyle = '#ffe298'; ctx.font = '700 24px -apple-system, sans-serif';
+      ctx.fillText('УЛ. АТАРБЕКОВА · МОНТАЖНИКОВ · ДЗЕРЖИНСКОГО', w * 0.5, 168, w - 36);
+    });
+    const fmrMat = new THREE.MeshStandardMaterial({
+      map: fmrTex, emissive: 0xffffff, emissiveMap: fmrTex, emissiveIntensity: 0.62, roughness: 0.52,
+    });
+    emissiveMats.push(fmrMat);
+
+    const base = new THREE.Mesh(new THREE.BoxGeometry(8.8, 1.3, 1.1), darkSteel);
+    base.position.y = 0.65; fmr.add(base);
+    const board = new THREE.Mesh(new THREE.BoxGeometry(8.4, 4.0, 0.52), darkSteel);
+    board.position.y = 3.3; board.castShadow = true; fmr.add(board);
+    const faceF = new THREE.Mesh(new THREE.PlaneGeometry(8.0, 3.6), fmrMat);
+    faceF.position.set(0, 3.3, 0.28); fmr.add(faceF);
+    const faceB = new THREE.Mesh(new THREE.PlaneGeometry(8.0, 3.6), fmrMat);
+    faceB.position.set(0, 3.3, -0.28); faceB.rotation.y = Math.PI; fmr.add(faceB);
+    for (const sx of [-5.8, 5.8]) {
+      const sp = createRealisticBlueSpruce(0.95, sx);
+      sp.position.set(sx, 0, 0); fmr.add(sp);
+    }
+  }
+
+  // =========================================================================
+  // 6. ГМР (ГИДРОСТРОЙ · ул. Благоева) BOULEVARD STELE & FOUNTAIN
+  // =========================================================================
+  {
+    const [wx, wy, wz] = toWorld(2192.0, 682.0, 0);
+    const gmr = new THREE.Group();
+    gmr.position.set(wx, wy, wz);
+    gmr.rotation.y = -0.28;
+    group.add(gmr);
+
+    const gmrTex = makeSignTex(512, 256, (ctx, w, h) => {
+      const g = ctx.createLinearGradient(0, 0, w, h);
+      g.addColorStop(0, '#143c44'); g.addColorStop(1, '#246652');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#72f0b8'; ctx.lineWidth = 8; ctx.strokeRect(6, 6, w - 12, h - 12);
+      ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = '900 44px -apple-system, sans-serif';
+      ctx.fillText('ГИДРОСТРОЙ (ГМР)', w * 0.5, 92, w - 36);
+      ctx.fillStyle = '#98ffd0'; ctx.font = '700 24px -apple-system, sans-serif';
+      ctx.fillText('УЛ. БЛАГОЕВА · АВТОЛЮБИТЕЛЕЙ · СТАРАЯ КУБАНЬ', w * 0.5, 168, w - 36);
+    });
+    const gmrMat = new THREE.MeshStandardMaterial({
+      map: gmrTex, emissive: 0xffffff, emissiveMap: gmrTex, emissiveIntensity: 0.62, roughness: 0.52,
+    });
+    emissiveMats.push(gmrMat);
+
+    const base = new THREE.Mesh(new THREE.BoxGeometry(8.6, 1.3, 1.1), darkSteel);
+    base.position.y = 0.65; gmr.add(base);
+    const board = new THREE.Mesh(new THREE.BoxGeometry(8.2, 4.0, 0.52), darkSteel);
+    board.position.y = 3.3; board.castShadow = true; gmr.add(board);
+    const faceF = new THREE.Mesh(new THREE.PlaneGeometry(7.8, 3.6), gmrMat);
+    faceF.position.set(0, 3.3, 0.28); gmr.add(faceF);
+    const faceB = new THREE.Mesh(new THREE.PlaneGeometry(7.8, 3.6), gmrMat);
+    faceB.position.set(0, 3.3, -0.28); faceB.rotation.y = Math.PI; gmr.add(faceB);
   }
 
   return {

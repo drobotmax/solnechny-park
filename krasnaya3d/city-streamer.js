@@ -1,10 +1,10 @@
 import * as THREE from './vendor/three-bundle.js';
 import { mergeGeometries } from './vendor/three-bundle.js';
-import { ARCH_STYLES, createCityMaterials } from './city-materials.js?v=39';
-import { DynamicSignAtlas } from './sign-atlas.js?v=39';
-import { createStorefrontMaterials, buildTileStorefronts } from './city-storefronts.js?v=39';
-import { createStreetDetailAssets, buildTileStreetDetails } from './street-details.js?v=39';
-import { PARK_TO_WORLD_Z, KRASNAYA_HERO_INNER } from './elevation.js?v=39';
+import { ARCH_STYLES, createCityMaterials } from './city-materials.js?v=40';
+import { DynamicSignAtlas } from './sign-atlas.js?v=40';
+import { createStorefrontMaterials, buildTileStorefronts } from './city-storefronts.js?v=40';
+import { createStreetDetailAssets, buildTileStreetDetails } from './street-details.js?v=40';
+import { PARK_TO_WORLD_Z, KRASNAYA_HERO_INNER } from './elevation.js?v=40';
 
 function makeGeoFromArrays(pos, norm, uv, col = null) {
   const g = new THREE.BufferGeometry();
@@ -257,7 +257,7 @@ export class CityStreamerV3 {
 
     for (let i = 0; i < this.workerCount; i++) {
       // Classic Worker (no ES imports in city-worker.js): 100% Safari/iPadOS compatible & always sends same-origin cookies
-      const w = new Worker('./city-worker.js?v=39');
+      const w = new Worker('./city-worker.js?v=40');
       w.onmessage = ev => this._onWorkerMessage(ev.data);
       w.onerror = err => console.error('CityWorker error:', err);
       w.postMessage({ type: 'init', elevation: elevPayload, heroInner: KRASNAYA_HERO_INNER, tramRoutes });
@@ -543,6 +543,53 @@ export class CityStreamerV3 {
       }
     }
     return false;
+  }
+
+  /** Draw live OSM vector roads & building silhouettes on the GTA HUD minimap across all 105 km^2 */
+  drawOnMinimap(ctx, activeX, activeZ, sc) {
+    if (!this.resident.size) return;
+    const maxR = 260;
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (const rec of this.resident.values()) {
+      const ox = rec.entry.lx;
+      const oz = rec.entry.lz;
+      if (Math.abs(ox - activeX) > maxR + 140 || Math.abs(oz - activeZ) > maxR + 140) continue;
+
+      // Subtle building footprint shadows from packed colliders [minX,maxX,minZ,maxZ,n,...]
+      const c = rec.colliders;
+      if (c && c.length >= 5) {
+        ctx.fillStyle = 'rgba(42, 56, 78, 0.72)';
+        let i = 0;
+        while (i + 4 < c.length) {
+          const minX = ox + c[i], maxX = ox + c[i + 1];
+          const minZ = oz + c[i + 2], maxZ = oz + c[i + 3];
+          const n = c[i + 4] | 0;
+          if (Math.abs((minX + maxX) * 0.5 - activeX) < maxR && Math.abs((minZ + maxZ) * 0.5 - activeZ) < maxR) {
+            ctx.fillRect((minX - activeX) * sc, (minZ - activeZ) * sc, Math.max(1.5, (maxX - minX) * sc), Math.max(1.5, (maxZ - minZ) * sc));
+          }
+          i += 5 + n * 2;
+        }
+      }
+
+      // Crisp drivable street network
+      for (const r of (rec.driveRoads || [])) {
+        const pts = Array.isArray(r) ? r : r.pts;
+        if (!pts || pts.length < 2) continue;
+        const w = Array.isArray(r) ? 7.0 : (r.w || 7.0);
+        ctx.strokeStyle = w >= 9.5 ? '#8ca8c8' : '#58708e';
+        ctx.lineWidth = Math.max(1.4, w * sc * 0.62);
+        ctx.beginPath();
+        for (let k = 0; k < pts.length; k++) {
+          const mx = (ox + pts[k][0] - activeX) * sc;
+          const my = (oz + pts[k][1] - activeZ) * sc;
+          if (k === 0) ctx.moveTo(mx, my); else ctx.lineTo(mx, my);
+        }
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
   }
 
   async ensureReadyAround(wx, wz, timeoutMs = 2600) {

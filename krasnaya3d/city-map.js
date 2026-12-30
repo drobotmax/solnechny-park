@@ -1,4 +1,4 @@
-import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=39';
+import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=40';
 
 /** Curated teleport locations across Solnechny Island and 54 km^2 of Krasnodar (park coords -> world coords) */
 export const CITY_TELEPORTS = [
@@ -47,6 +47,12 @@ export const CITY_TELEPORTS = [
   { id: 'city-sbs', group: 'СБС, Уральская и КМР', name: 'СБС Мегамолл · ул. Уральская', parkX: -13.5, parkZ: -2499.5, yaw: 1.75, mode: 'car', hero: true },
   { id: 'city-galaktika', group: 'СБС, Уральская и КМР', name: 'ТРК «Галактика» · Океанариум', parkX: 697.8, parkZ: -2930.8, yaw: -3.06, mode: 'car', hero: true },
   { id: 'city-kmr-uralskaya', group: 'СБС, Уральская и КМР', name: 'КМР · ул. Уральская / Карасун', parkX: 1983.8, parkZ: -3289.0, yaw: -1.43, mode: 'car', hero: true },
+
+  // ФМР (Фестивальный) и ГМР (Гидрострой)
+  { id: 'city-fmr-atarbekova', group: 'ФМР и ГМР · Новые районы', name: 'ФМР · ул. Атарбекова / Монтажников', parkX: -7175.9, parkZ: -5727.5, yaw: -1.23, mode: 'car', hero: true },
+  { id: 'city-fmr-dzerzh', group: 'ФМР и ГМР · Новые районы', name: 'ул. Дзержинского · Северный выезд', parkX: -6439.1, parkZ: -6813.8, yaw: 2.82, mode: 'car', hero: true },
+  { id: 'city-gmr-blagoeva', group: 'ФМР и ГМР · Новые районы', name: 'ГМР (Гидрострой) · ул. Благоева', parkX: 2175.9, parkZ: 693.1, yaw: -0.28, mode: 'car', hero: true },
+  { id: 'city-gmr-machugi', group: 'ФМР и ГМР · Новые районы', name: 'Пашковский · ул. Мачуги / Автолюбителей', parkX: 1071.2, parkZ: -565.0, yaw: -1.50, mode: 'car', hero: true },
 ];
 
 export function parkToWorld(px, pz) {
@@ -80,8 +86,8 @@ export function createCityMapOverlay({ onTeleport, onRoute, getPlayerPose, drawR
   modeGpsBtn?.addEventListener('click', () => setClickMode('gps'));
   modeTpBtn?.addEventListener('click', () => setClickMode('tp'));
 
-  // World bounds in park coordinates (expanded 76 km^2: YuMR -11008 .. SBS/KMR +2560)
-  let bounds = { minX: -11008, maxX: 2560, minZ: -4864, maxZ: 768 };
+  // World bounds in park coordinates (expanded 105 km^2: YuMR -11008 .. GMR/KMR +2816, FMR -7424 .. GMR +1280)
+  let bounds = { minX: -11008, maxX: 2816, minZ: -7424, maxZ: 1280 };
 
   function toCanvas(px, pz) {
     const pad = 28;
@@ -204,10 +210,12 @@ export function createCityMapOverlay({ onTeleport, onRoute, getPlayerPose, drawR
         ctx.strokeStyle = 'rgba(130, 170, 215, 0.14)';
         ctx.strokeRect(cx0 + 0.5, cy0 + 0.5, tw - 1, tw - 1);
       }
-      // Highlight newly expanded OSM districts (YuMR West & SBS/Galaktika/KMR East)
+      // Highlight newly expanded OSM districts (YuMR West, SBS/KMR East, FMR North, GMR South-East)
       for (const [ex0, ez0, ex1, ez1, tint] of [
         [-11008, -3584, -7168, -1280, 'rgba(64, 152, 224, 0.22)'],
-        [512, -3584, 2560, -1280, 'rgba(58, 198, 152, 0.22)'],
+        [512, -3584, 2816, -1280, 'rgba(58, 198, 152, 0.22)'],
+        [-8192, -7424, -4864, -4864, 'rgba(182, 118, 255, 0.22)'],
+        [512, -1280, 2816, 1280, 'rgba(255, 174, 68, 0.20)'],
       ]) {
         const [mx0, my0] = toCanvas(ex0, ez0);
         const [mx1, my1] = toCanvas(ex1, ez1);
@@ -326,7 +334,7 @@ export function createCityMapOverlay({ onTeleport, onRoute, getPlayerPose, drawR
     ctx.fillText(
       clickMode === 'gps'
         ? 'С ↑  ·  Клик по карте – проложить GPS-маршрут по дорогам (Shift+клик – телепорт)'
-        : 'С ↑  ·  Клик по карте – мгновенный телепорт в любую точку (76 км²)',
+        : 'С ↑  ·  Клик по карте – мгновенный телепорт в любую точку (105 км²)',
       18,
       H - 12
     );
@@ -397,9 +405,9 @@ export function createCityMapOverlay({ onTeleport, onRoute, getPlayerPose, drawR
       const [l, t, r, b] = m.limits;
       bounds = {
         minX: Math.min(-11008, ox + l * m.size),
-        maxX: Math.max(2560, ox + r * m.size),
-        minZ: ox ? Math.min(-4864, oz + t * m.size) : Math.min(-4864, oz + t * m.size),
-        maxZ: Math.max(768, oz + b * m.size),
+        maxX: Math.max(2816, ox + r * m.size),
+        minZ: Math.min(-7424, oz + t * m.size),
+        maxZ: Math.max(1280, oz + b * m.size),
       };
     }
     if (open) draw();

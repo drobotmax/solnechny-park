@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=39';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=40';
 
 /**
- * GTA 6 Open-World Activities, Living Sky & 3rd-Person Playable Walker (?v=39):
+ * GTA 6 Open-World Activities, Living Sky & 3rd-Person Playable Walker (?v=40):
  * 1. 10 Stunt Jumps (Безумные прыжки) across Krasnodar with glowing launch ramps,
  *    physical airborne arcs, GTA slow-motion jump camera, air distance & cash payouts!
  * 2. 8 Roadside Speed Traps (Радары скорости) with record tracking & speed-flash rewards!
@@ -297,39 +297,63 @@ export class OpenWorldActivitiesManager {
 
   _buildPlayerAvatar() {
     const g = new THREE.Group();
-    const skin = new THREE.MeshStandardMaterial({ color: 0xebb994, roughness: 0.72 });
-    const hair = new THREE.MeshStandardMaterial({ color: 0x241d18, roughness: 0.85 });
-    const jacket = new THREE.MeshStandardMaterial({ color: 0x1b3456, roughness: 0.65 });
-    const shirt = new THREE.MeshStandardMaterial({ color: 0xf4efe4, roughness: 0.75 });
-    const jeans = new THREE.MeshStandardMaterial({ color: 0x242c38, roughness: 0.78 });
-    const shoe = new THREE.MeshStandardMaterial({ color: 0xf2f4f8, roughness: 0.55 });
+    const skin = new THREE.MeshStandardMaterial({ color: 0xe8b48e, roughness: 0.68 });
+    const hair = new THREE.MeshStandardMaterial({ color: 0x221b16, roughness: 0.82 });
+    const jacket = new THREE.MeshStandardMaterial({ color: 0x1a3052, roughness: 0.56, metalness: 0.08 });
+    const accent = new THREE.MeshStandardMaterial({ color: 0xe85838, roughness: 0.58 });
+    const shirt = new THREE.MeshStandardMaterial({ color: 0xf4efe4, roughness: 0.72 });
+    const jeans = new THREE.MeshStandardMaterial({ color: 0x242d3b, roughness: 0.78 });
+    const packMat = new THREE.MeshStandardMaterial({ color: 0x1b2028, roughness: 0.65 });
+    const shoe = new THREE.MeshStandardMaterial({ color: 0xf4f6fa, roughness: 0.48 });
+    const shades = new THREE.MeshStandardMaterial({ color: 0x0c1018, roughness: 0.14, metalness: 0.8 });
 
-    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.62, 0.26), jacket);
+    // Sculpted athletic streetwear torso (rounded shoulders + bomber jacket + backpack)
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.19, 0.58, 12), jacket);
+    torso.scale.set(1.15, 1, 0.68);
     torso.position.y = 1.18; torso.castShadow = true; g.add(torso);
-    const tee = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.52, 0.275), shirt);
-    tee.position.y = 1.18; g.add(tee);
+    const shoulders = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), jacket);
+    shoulders.scale.set(1.22, 0.52, 0.72);
+    shoulders.position.y = 1.44; g.add(shoulders);
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.46, 0.28), shirt);
+    stripe.position.set(0, 1.18, -0.02); g.add(stripe);
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.13, 0.10, 10), accent);
+    collar.position.y = 1.50; g.add(collar);
+    // Sleek urban backpack (great GTA 6 3rd-person back silhouette!)
+    const backpack = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.42, 0.15), packMat);
+    backpack.position.set(0, 1.22, 0.19); backpack.castShadow = true; g.add(backpack);
+    const packTrim = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.05, 0.16), accent);
+    packTrim.position.set(0, 1.32, 0.195); g.add(packTrim);
 
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.155, 10, 8), skin);
-    head.position.y = 1.66; head.castShadow = true; g.add(head);
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.162, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.55), hair);
-    cap.position.y = 1.69; g.add(cap);
+    // Neck, sculpted head, styled hair & dark sunglasses
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.075, 0.12, 8), skin);
+    neck.position.y = 1.55; g.add(neck);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.145, 12, 10), skin);
+    head.scale.set(0.92, 1.08, 0.96);
+    head.position.y = 1.68; head.castShadow = true; g.add(head);
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.154, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.56), hair);
+    cap.scale.set(0.94, 1.06, 1.0);
+    cap.position.y = 1.71; g.add(cap);
+    const glasses = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.052, 0.05), shades);
+    glasses.position.set(0, 1.69, -0.12); g.add(glasses);
 
-    const makeLimb = (w, h, d, mat, yOff) => {
+    const makeLimb = (rTop, rBot, h, mat, yOff) => {
       const p = new THREE.Group();
-      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, 8), mat);
       m.position.y = -h * 0.5; m.castShadow = true;
       p.add(m);
       p.position.y = yOff;
       return p;
     };
 
-    const legL = makeLimb(0.16, 0.78, 0.18, jeans, 0.84); legL.position.x = -0.12;
-    const legR = makeLimb(0.16, 0.78, 0.18, jeans, 0.84); legR.position.x = 0.12;
-    const sL = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.10, 0.26), shoe); sL.position.set(0, -0.78, -0.04); legL.add(sL);
-    const sR = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.10, 0.26), shoe); sR.position.set(0, -0.78, -0.04); legR.add(sR);
+    const legL = makeLimb(0.095, 0.072, 0.78, jeans, 0.86); legL.position.x = -0.115;
+    const legR = makeLimb(0.095, 0.072, 0.78, jeans, 0.86); legR.position.x = 0.115;
+    const sL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.10, 0.25), shoe); sL.position.set(0, -0.80, -0.04); legL.add(sL);
+    const sR = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.10, 0.25), shoe); sR.position.set(0, -0.80, -0.04); legR.add(sR);
 
-    const armL = makeLimb(0.13, 0.56, 0.14, jacket, 1.44); armL.position.x = -0.30;
-    const armR = makeLimb(0.13, 0.56, 0.14, jacket, 1.44); armR.position.x = 0.30;
+    const armL = makeLimb(0.068, 0.054, 0.52, jacket, 1.44); armL.position.x = -0.285;
+    const armR = makeLimb(0.068, 0.054, 0.52, jacket, 1.44); armR.position.x = 0.285;
+    const handL = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), skin); handL.position.y = -0.54; armL.add(handL);
+    const handR = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), skin); handR.position.y = -0.54; armR.add(handR);
 
     g.add(legL, legR, armL, armR);
     g.visible = false;
