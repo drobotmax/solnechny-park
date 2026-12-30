@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
 
 /**
- * GTA 6 Visual Polish & Driving Juice Module (?v=48):
+ * GTA 6 Visual Polish & Driving Juice Module (?v=49):
  * 1. GtaAtmospherePass: Filmic Vice-City / Kuban split-tone color grading per time-of-day,
  *    subtle cinema vignette, turbo radial chromatic-edge speed sense, lens raindrops & storm flash.
  * 2. TireSkidmarkPool: Persistent asphalt rubber skidmarks laid beneath rear tires on drift/hard brake.
@@ -776,6 +776,128 @@ export class CelestialDisc {
       camPos.z + this.dir.z * 780
     );
   }
+}
+
+/** Volumetric drifting Krasnodar cumulus cloud layer (follows camera smoothly in render space) */
+export class SkyCloudLayer {
+  constructor(scene, count = 26) {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 128;
+    const ctx = c.getContext('2d');
+    const blobs = [
+      [128, 72, 62], [82, 78, 46], [174, 78, 48], [108, 56, 44], [150, 58, 42],
+    ];
+    for (const [bx, by, br] of blobs) {
+      const g = ctx.createRadialGradient(bx, by, br * 0.15, bx, by, br);
+      g.addColorStop(0.0, 'rgba(255, 255, 255, 0.72)');
+      g.addColorStop(0.55, 'rgba(248, 250, 255, 0.34)');
+      g.addColorStop(1.0, 'rgba(245, 248, 255, 0.0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 256, 128);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+
+    this.group = new THREE.Group();
+    this.mat = new THREE.SpriteMaterial({
+      map: tex,
+      color: 0xffc8a2,
+      transparent: true,
+      opacity: 0.48,
+      depthWrite: false,
+      fog: false,
+    });
+    this.clouds = [];
+    for (let i = 0; i < count; i++) {
+      const ang = (i / count) * Math.PI * 2 + (i % 3) * 0.21;
+      const dist = 360 + (i % 5) * 145;
+      const alt = 145 + (i % 4) * 44;
+      const w = 175 + (i % 4) * 58;
+      const sp = new THREE.Sprite(this.mat);
+      sp.scale.set(w, w * 0.46, 1);
+      this.group.add(sp);
+      this.clouds.push({ sp, ang, dist, alt, speed: 0.0028 + (i % 3) * 0.0012 });
+    }
+    scene.add(this.group);
+    this.setTimeAndWeather('sunset', 'clear');
+  }
+
+  setTimeAndWeather(timeMode, weatherMode = 'clear') {
+    const wet = weatherMode === 'rain' || weatherMode === 'storm';
+    if (wet) {
+      this.mat.color.setHex(timeMode === 'night' ? 0x263248 : 0x7c8ca2);
+      this.mat.opacity = timeMode === 'night' ? 0.38 : 0.66;
+    } else if (timeMode === 'day') {
+      this.mat.color.setHex(0xffffff);
+      this.mat.opacity = 0.56;
+    } else if (timeMode === 'sunset') {
+      this.mat.color.setHex(0xffb484);
+      this.mat.opacity = 0.52;
+    } else {
+      this.mat.color.setHex(0x3a4d74);
+      this.mat.opacity = 0.30;
+    }
+  }
+
+  update(t, camPos) {
+    for (const cl of this.clouds) {
+      const a = cl.ang + t * cl.speed;
+      cl.sp.position.set(
+        camPos.x + Math.cos(a) * cl.dist,
+        camPos.y + cl.alt,
+        camPos.z + Math.sin(a) * cl.dist
+      );
+    }
+  }
+}
+
+const ACH_KEY = 'krasnodar3d_achievements_v1';
+
+export const ACHIEVEMENTS = [
+  { id: 'speed_200', title: 'Звуковой барьер',       sub: 'Разогнаться свыше 200 км/ч по Краснодару!',      reward: 2500 },
+  { id: 'drift_500', title: 'Король дрифта 123',     sub: 'Набрать 500+ очков в одном дрифте',              reward: 2500 },
+  { id: 'duel_win',  title: 'Уличный чемпион',       sub: 'Победить соперника в дуэли 1v1 (K)',             reward: 2500 },
+  { id: 'tuning',    title: 'Тюнинг-мастер',         sub: 'Установить первый апгрейд в Тюнинг-ателье',      reward: 2000 },
+  { id: 'pilot_krr', title: 'Пилот Пашковского',     sub: 'Выехать на ВПП Аэропорта Краснодар (KRR)',       reward: 2500 },
+  { id: 'sun_3',     title: 'Охотник за Солнцами',   sub: 'Собрать 3 Золотых Солнца Краснодара',            reward: 2500 },
+  { id: 'dist_5',    title: 'Знаток мегаполиса',     sub: 'Открыть 5 районов Большого Краснодара',          reward: 3000 },
+  { id: 'wanted_ok', title: 'Неуловимый 123',        sub: 'Уйти от погони ДПС и очистить розыск',           reward: 3000 },
+];
+
+/** Persistent GTA 6 Trophy / Achievement Unlock Popups */
+export class AchievementManager {
+  constructor({ addMoney, onChime }) {
+    this.addMoney = addMoney || (() => {});
+    this.onChime = onChime || (() => {});
+    this.unlocked = new Set();
+    try {
+      const raw = localStorage.getItem(ACH_KEY);
+      if (raw) for (const id of JSON.parse(raw)) this.unlocked.add(id);
+    } catch {}
+    this.banner = document.getElementById('achBanner');
+    this.titleEl = document.getElementById('achTitle');
+    this.subEl = document.getElementById('achSub');
+    this.hideTimer = null;
+  }
+
+  unlock(id) {
+    if (this.unlocked.has(id)) return false;
+    const spec = ACHIEVEMENTS.find(a => a.id === id);
+    if (!spec) return false;
+    this.unlocked.add(id);
+    try { localStorage.setItem(ACH_KEY, JSON.stringify([...this.unlocked])); } catch {}
+    this.addMoney(spec.reward);
+    this.onChime();
+    if (this.banner && this.titleEl && this.subEl) {
+      this.titleEl.textContent = `🏆 ${spec.title} · +${spec.reward.toLocaleString('ru-RU')} ₽`;
+      this.subEl.textContent = spec.sub;
+      this.banner.classList.add('show');
+      if (this.hideTimer) clearTimeout(this.hideTimer);
+      this.hideTimer = setTimeout(() => this.banner.classList.remove('show'), 4600);
+    }
+    return true;
+  }
+
+  getCount() { return this.unlocked.size; }
 }
 
 

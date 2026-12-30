@@ -301,6 +301,15 @@
   .radio-name { font-size: 16px; font-weight: 800; color: #fff; margin-top: 2px; }
   .radio-track { font-size: 11px; color: rgba(220, 234, 248, .78); margin-top: 2px; }
 
+  /* GTA 6 Trophy / Achievement Slide-In Popup */
+  .ach-banner { position: fixed; top: 68px; left: 50%; transform: translateX(-50%) translateY(-20px); opacity: 0; pointer-events: none;
+    background: linear-gradient(135deg, rgba(22, 16, 8, .96), rgba(38, 26, 10, .96)); backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 208, 72, .85); border-radius: 16px; padding: 10px 20px; z-index: 38; text-align: center;
+    box-shadow: 0 16px 42px rgba(255, 180, 32, .32); transition: opacity .26s, transform .26s; min-width: 290px; }
+  .ach-banner.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .ach-title { font-size: 14px; font-weight: 900; color: #ffe066; letter-spacing: .02em; }
+  .ach-sub { font-size: 11.5px; color: #f6efe2; margin-top: 2px; }
+
   @media (max-width: 820px) {
     .map-shell { grid-template-columns: 1fr; grid-template-rows: 1fr 240px; }
     .map-right { border-left: 0; border-top: 1px solid rgba(255,255,255,.10); }
@@ -317,7 +326,7 @@
 <body>
 <div id="loading">Загрузка единого Краснодара 1:1 (PBR + OSM + Рельеф)…</div>
 <div class="hud-top">
-  <h1 id="districtTitle">Краснодар 1:1 · Большой город (370 км²)</h1>
+  <h1 id="districtTitle">Краснодар 1:1 · Большой город (415 км²)</h1>
   <div class="street" id="streetName">ул. Кубанская</div>
   <p>WASD – езда · Shift – N2O · Space – дрифт · C – вид · Z – назад · B – гараж · M – карта</p>
 </div>
@@ -348,6 +357,10 @@
   <button id="gpsClearBtn" class="gps-clear" type="button" title="Сбросить GPS-маршрут">×</button>
 </div>
 <div class="gps-toast" id="gpsToast">Вы прибыли!</div>
+<div class="ach-banner" id="achBanner">
+  <div class="ach-title" id="achTitle">🏆 Достижение</div>
+  <div class="ach-sub" id="achSub">Краснодар 1:1</div>
+</div>
 <div class="wanted-hud" id="wantedHud">
   <div class="wanted-stars" id="wantedStars"></div>
   <div class="wanted-status" id="wantedStatus">ПОГОНЯ ДПС 123</div>
@@ -469,7 +482,7 @@
   <div class="map-shell">
     <div class="map-left">
       <div class="map-header">
-        <h2>Краснодар 1:1 · 370 км² (3 244 тайла · 107 821 здание · 1 356 улиц OSM)</h2>
+        <h2>Краснодар 1:1 · 415 км² (3 859 тайлов · 116 748 зданий · 1 482 улицы)</h2>
         <div class="map-mode-toggle">
           <button id="mapModeGps" type="button" class="active">GPS-маршрут</button>
           <button id="mapModeTp" type="button">Телепорт</button>
@@ -485,7 +498,7 @@
         <span>Поиск улиц и районов</span>
         <button id="mapCloseBtn" class="map-close" type="button">Esc · Закрыть</button>
       </div>
-      <input id="mapSearchInput" class="map-search" type="search" placeholder="Поиск среди 1 356 улиц Краснодара…" autocomplete="off" />
+      <input id="mapSearchInput" class="map-search" type="search" placeholder="Поиск среди 1 482 улиц Краснодара…" autocomplete="off" />
       <div id="mapPlaceList"></div>
     </div>
   </div>
@@ -537,6 +550,6 @@
 <script src="../park-house-surroundings.js"></script>
 <script src="../park-veranda.js"></script>
 <script src="../park-planetarium.js"></script>
-<script type="module" src="./app.js?v=48"></script>
+<script type="module" src="./app.js?v=49"></script>
 </body>
 </html>

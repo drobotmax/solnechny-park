@@ -1,10 +1,10 @@
 import * as THREE from '../vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from '../elevation.js?v=48';
-import { createRealisticBlueSpruce } from '../foliage-assets.js?v=48';
-import { createShimmerWaterMaterial } from '../living-fx.js?v=48';
+import { PARK_TO_WORLD_Z } from '../elevation.js?v=49';
+import { createRealisticBlueSpruce } from '../foliage-assets.js?v=49';
+import { createShimmerWaterMaterial } from '../living-fx.js?v=49';
 
 /**
- * Handcrafted Expansion Districts #8 & #9 (?v=48):
+ * Handcrafted Expansion Districts #8 & #9 (?v=49):
  * - District 8 (West): ЮМР (Юбилейный микрорайон) – Храм Рождества Христова (5 golden onion domes),
  *   Рождественская набережная promenade & Проспект Чекистов boulevard pylon.
  * - District 9 (East): СБС Мегамолл glowing LED pylon & portal + ТРК «Галактика» / Океанариум
@@ -970,11 +970,40 @@ export function buildYumrSbsExpansionDistricts(root, elevation) {
     group.add(g);
   }
 
+  // =========================================================================
+  // 18. VOLUMETRIC NIGHT SKYLINE SEARCHLIGHTS (Stadium, Center & Airport KRR)
+  // =========================================================================
+  const searchlights = [];
+  const slGeo = new THREE.ConeGeometry(16, 260, 14, 1, true);
+  slGeo.translate(0, 130, 0);
+  const SL_SPECS = [
+    { px: -1795, pz: -3955, color: 0x38ff8c, phase: 0.0 },
+    { px: -1725, pz: -4010, color: 0xffd258, phase: 1.7 },
+    { px: -6185, pz: -3102, color: 0xffcc68, phase: 3.1 },
+    { px:  6650, pz: -2965, color: 0x52e8ff, phase: 4.5 },
+  ];
+  for (const s of SL_SPECS) {
+    const [sx, sy, sz] = toWorld(s.px, s.pz, 12);
+    const mat = new THREE.MeshBasicMaterial({
+      color: s.color, transparent: true, opacity: 0.09,
+      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+    });
+    const cone = new THREE.Mesh(slGeo, mat);
+    cone.position.set(sx, sy, sz);
+    group.add(cone);
+    searchlights.push({ cone, mat, phase: s.phase });
+  }
+
   return {
     group,
     fountainJets,
     update(dt, t) {
       if (radarDish) radarDish.rotation.y += dt * 1.4;
+      for (const sl of searchlights) {
+        if (!sl.cone.visible) continue;
+        sl.cone.rotation.x = Math.sin(t * 0.42 + sl.phase) * 0.24;
+        sl.cone.rotation.z = Math.cos(t * 0.36 + sl.phase) * 0.24;
+      }
       if (flyingJet) {
         // 48-second realistic takeoff & climb cycle down Runway 05L/23R and over Eastern Krasnodar!
         const cycle = (t % 48) / 48;
@@ -1012,6 +1041,10 @@ export function buildYumrSbsExpansionDistricts(root, elevation) {
     setTimeMode(mode) {
       const em = mode === 'night' ? 0.96 : mode === 'sunset' ? 0.64 : 0.16;
       for (const m of emissiveMats) m.emissiveIntensity = em;
+      for (const sl of searchlights) {
+        sl.cone.visible = mode !== 'day';
+        sl.mat.opacity = mode === 'night' ? 0.11 : 0.05;
+      }
     },
   };
 }

@@ -457,8 +457,11 @@ def main():
         box(-4864, -10496, 512, -7424),
         box(512, -4864, 6144, -3584),
         box(2816, 768, 7168, 2816),
+        # 130K+ Buildings Outer Ring: NE Ring (Plodorodny/Novoznamensky) + Western Bypass (ZhK Samolet / Slavyansky West)
+        box(512, -10496, 4864, -4864),
+        box(-14848, -8192, -11008, -1280),
     ])
-    min_x = min(min_x, -12032)
+    min_x = min(min_x, -14848)
     max_x = max(max_x, 12032)
     min_z = min(min_z, -12544)
     max_z = max(max_z, 2816)
