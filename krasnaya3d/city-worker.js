@@ -65,6 +65,7 @@ const HERO_LANDMARK_ZONES = [
   [-1973.1, -4102.2, 126], // FC Krasnodar Stadium (Colosseum)
   [-1395.0, -4042.0, 68], // Japanese Garden West (Karamon, Torii, Karesansui, Koi Pond, Ryotei, Kissaten)
   [-1245.0, -4060.0, 74], // Japanese Garden East (Tea House, Noh Theatre, Kominka)
+  [-4110.0, -4648.0, 95], // Chistyakovskaya Grove Core (Arch, Fountain, Memorial, Rotunda, Book Market)
 ];
 
 function insideHeroLandmark(px, pz) {
