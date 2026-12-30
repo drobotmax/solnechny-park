@@ -1,6 +1,6 @@
 import * as THREE from '../vendor/three-bundle.js';
 import { mergeGeometries } from '../vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from '../elevation.js?v=21';
+import { PARK_TO_WORLD_Z } from '../elevation.js?v=22';
 
 /**
  * Handcrafted Photo-Referenced District #2:
@@ -234,8 +234,14 @@ function buildShadeTreeGeos() {
       const y1 = ly * cxA, z1 = ly * sxA;
       return [cx + lx * cyA + z1 * syA, cy + y1, cz - lx * syA + z1 * cyA];
     });
-    fPos.push(...pts[0], ...pts[1], ...pts[2], ...pts[0], ...pts[2], ...pts[3]);
-    for (let k = 0; k < 6; k++) fNorm.push(0, 1, 0);
+    const pushPt = p => {
+      fPos.push(p[0], p[1], p[2]);
+      const dx = p[0], dy = (p[1] - 4.0) * 0.85 + 0.75, dz = p[2];
+      const nl = Math.hypot(dx, dy, dz) || 1;
+      fNorm.push(dx / nl, dy / nl, dz / nl);
+    };
+    pushPt(pts[0]); pushPt(pts[1]); pushPt(pts[2]);
+    pushPt(pts[0]); pushPt(pts[2]); pushPt(pts[3]);
     fUv.push(0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1);
   };
 

@@ -1,10 +1,10 @@
 import * as THREE from './vendor/three-bundle.js';
 import { mergeGeometries } from './vendor/three-bundle.js';
-import { ARCH_STYLES, createCityMaterials } from './city-materials.js?v=21';
-import { DynamicSignAtlas } from './sign-atlas.js?v=21';
-import { createStorefrontMaterials, buildTileStorefronts } from './city-storefronts.js?v=21';
-import { createStreetDetailAssets, buildTileStreetDetails } from './street-details.js?v=21';
-import { PARK_TO_WORLD_Z, KRASNAYA_HERO_INNER } from './elevation.js?v=21';
+import { ARCH_STYLES, createCityMaterials } from './city-materials.js?v=22';
+import { DynamicSignAtlas } from './sign-atlas.js?v=22';
+import { createStorefrontMaterials, buildTileStorefronts } from './city-storefronts.js?v=22';
+import { createStreetDetailAssets, buildTileStreetDetails } from './street-details.js?v=22';
+import { PARK_TO_WORLD_Z, KRASNAYA_HERO_INNER } from './elevation.js?v=22';
 
 function makeGeoFromArrays(pos, norm, uv, col = null) {
   const g = new THREE.BufferGeometry();
@@ -31,8 +31,15 @@ function buildTreeTemplateGeos() {
       const y1 = ly * cxA, z1 = ly * sxA;
       return [cx + lx * cyA + z1 * syA, cy + y1, cz - lx * syA + z1 * cyA];
     });
-    frondPos.push(...pts[0], ...pts[1], ...pts[2], ...pts[0], ...pts[2], ...pts[3]);
-    for (let k = 0; k < 6; k++) frondNorm.push(0, 1, 0);
+    const pushPt = p => {
+      frondPos.push(p[0], p[1], p[2]);
+      // Volumetric radial spherical normal from crown center (0, 4.1, 0) -> real sunlit top & deep shaded underside!
+      const dx = p[0], dy = (p[1] - 4.1) * 0.85 + 0.75, dz = p[2];
+      const nl = Math.hypot(dx, dy, dz) || 1;
+      frondNorm.push(dx / nl, dy / nl, dz / nl);
+    };
+    pushPt(pts[0]); pushPt(pts[1]); pushPt(pts[2]);
+    pushPt(pts[0]); pushPt(pts[2]); pushPt(pts[3]);
     frondUv.push(0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1);
   };
 
@@ -246,7 +253,7 @@ export class CityStreamerV3 {
 
     for (let i = 0; i < this.workerCount; i++) {
       // Classic Worker (no ES imports in city-worker.js): 100% Safari/iPadOS compatible & always sends same-origin cookies
-      const w = new Worker('./city-worker.js?v=21');
+      const w = new Worker('./city-worker.js?v=22');
       w.onmessage = ev => this._onWorkerMessage(ev.data);
       w.onerror = err => console.error('CityWorker error:', err);
       w.postMessage({ type: 'init', elevation: elevPayload, heroInner: KRASNAYA_HERO_INNER, tramRoutes });

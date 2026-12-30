@@ -10,22 +10,22 @@ import {
   UnrealBloomPass,
   OutputPass,
 } from './vendor/three-bundle.js';
-import { buildDistrictBuildings } from './facades.js?v=21';
-import { buildKrasnayaStorefronts, buildStreetfrontRetailBays } from './storefronts.js?v=21';
-import { buildBoulevardAndArch } from './boulevard.js?v=21';
-import { spawnCityTraffic, spawnParkedCars, samplePolylineOffset } from './vehicles.js?v=21';
-import { buildBoulevardTreesAndBenches } from './living-street.js?v=21';
-import { buildNightSkyDome, makeSkyTexture, buildLampHalos, buildStreetMicroDetails } from './atmosphere.js?v=21';
-import { buildSolnechnyDistrict, spawnRealTrees } from './solnechny-district.js?v=21';
-import { buildKrasnodarLandmarks } from './landmarks.js?v=21';
-import { buildStavropolskayaCmrDistrict } from './districts/stavropolskaya-cmr.js?v=21';
-import { buildStavropolskayaKubsuVishnyakiDistrict } from './districts/stavropolskaya-kubsu-vishnyaki.js?v=21';
-import { buildCenterK1KrasnayaDistrict } from './districts/center-k1-krasnaya.js?v=21';
-import { buildKrasnayaCenterDistrict } from './districts/krasnaya-center.js?v=21';
-import { CityLifeManager } from './city-life.js?v=21';
-import { ParkStreamLoader } from './park-stream-loader.js?v=21';
-import { CityStreamerV3 } from './city-streamer.js?v=21';
-import { createAudioSystem, bindTouchControls } from './audio-mobile.js?v=21';
+import { buildDistrictBuildings } from './facades.js?v=22';
+import { buildKrasnayaStorefronts, buildStreetfrontRetailBays } from './storefronts.js?v=22';
+import { buildBoulevardAndArch } from './boulevard.js?v=22';
+import { spawnCityTraffic, spawnParkedCars, samplePolylineOffset } from './vehicles.js?v=22';
+import { buildBoulevardTreesAndBenches } from './living-street.js?v=22';
+import { buildNightSkyDome, makeSkyTexture, buildLampHalos, buildStreetMicroDetails } from './atmosphere.js?v=22';
+import { buildSolnechnyDistrict, spawnRealTrees } from './solnechny-district.js?v=22';
+import { buildKrasnodarLandmarks } from './landmarks.js?v=22';
+import { buildStavropolskayaCmrDistrict } from './districts/stavropolskaya-cmr.js?v=22';
+import { buildStavropolskayaKubsuVishnyakiDistrict } from './districts/stavropolskaya-kubsu-vishnyaki.js?v=22';
+import { buildCenterK1KrasnayaDistrict } from './districts/center-k1-krasnaya.js?v=22';
+import { buildKrasnayaCenterDistrict } from './districts/krasnaya-center.js?v=22';
+import { CityLifeManager } from './city-life.js?v=22';
+import { ParkStreamLoader } from './park-stream-loader.js?v=22';
+import { CityStreamerV3 } from './city-streamer.js?v=22';
+import { createAudioSystem, bindTouchControls } from './audio-mobile.js?v=22';
 import {
   PARK_TO_WORLD_Z,
   KRASNAYA_PARK_X,
@@ -33,10 +33,10 @@ import {
   KRASNAYA_WORLD_X,
   KRASNAYA_WORLD_Z,
   KRASNAYA_HERO_INNER,
-} from './elevation.js?v=21';
-import { CITY_TELEPORTS, createCityMapOverlay } from './city-map.js?v=21';
-import { GpsNavigator } from './gps-nav.js?v=21';
-import { MissionManager } from './missions.js?v=21';
+} from './elevation.js?v=22';
+import { CITY_TELEPORTS, createCityMapOverlay } from './city-map.js?v=22';
+import { GpsNavigator } from './gps-nav.js?v=22';
+import { MissionManager } from './missions.js?v=22';
 
 const params = new URLSearchParams(location.search);
 const INITIAL_DISTRICT = params.get('district') === 'krasnaya' ? 'krasnaya' : 'solnechny';
@@ -92,11 +92,48 @@ const bloom = new UnrealBloomPass(
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
 
-// Real night city HDRI environment map (Poly Haven CC0)
+// Dynamic PMREM sky environments per time-of-day (eliminates fake night-city purple glare in daytime!)
 const pmrem = new THREE.PMREMGenerator(renderer);
+const envMaps = { day: null, sunset: null, night: null };
+
+function buildSkyEnvMap(mode) {
+  const envScene = new THREE.Scene();
+  const skyTex = makeSkyTexture(mode);
+  const dome = new THREE.Mesh(
+    new THREE.SphereGeometry(40, 24, 16),
+    new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide })
+  );
+  envScene.add(dome);
+  // Bright physical sun disc in the PMREM map so glass, Ferrari paint & wet asphalt catch real specular sunlight!
+  const sunCol = mode === 'day' ? 0xfff6dc : 0xffb268;
+  const sunMesh = new THREE.Mesh(
+    new THREE.SphereGeometry(3.2, 12, 12),
+    new THREE.MeshBasicMaterial({ color: sunCol })
+  );
+  sunMesh.position.set(22, mode === 'day' ? 28 : 10, 24);
+  envScene.add(sunMesh);
+  // Warm ground bounce hemisphere
+  const groundBounce = new THREE.Mesh(
+    new THREE.SphereGeometry(39, 16, 8, 0, Math.PI * 2, Math.PI * 0.5, Math.PI * 0.5),
+    new THREE.MeshBasicMaterial({ color: mode === 'day' ? 0x5c5b50 : 0x3b2c26, side: THREE.BackSide })
+  );
+  envScene.add(groundBounce);
+  const rt = pmrem.fromScene(envScene, 0.035);
+  skyTex.dispose();
+  return rt.texture;
+}
+
+envMaps.day = buildSkyEnvMap('day');
+envMaps.sunset = buildSkyEnvMap('sunset');
+scene.environment = envMaps[timeMode] || envMaps.day;
+scene.environmentIntensity = timeMode === 'night' ? 0.85 : timeMode === 'sunset' ? 0.52 : 0.62;
+
 new RGBELoader().load('./assets/night_city.hdr', hdr => {
-  scene.environment = pmrem.fromEquirectangular(hdr).texture;
-  scene.environmentIntensity = timeMode === 'night' ? 0.85 : timeMode === 'sunset' ? 0.36 : 0.28;
+  envMaps.night = pmrem.fromEquirectangular(hdr).texture;
+  if (timeMode === 'night') {
+    scene.environment = envMaps.night;
+    scene.environmentIntensity = 0.85;
+  }
   hdr.dispose();
   pmrem.dispose();
 });
@@ -865,21 +902,23 @@ function applyTimeOfDay(mode) {
   skyDome.material.needsUpdate = true;
 
   if (mode === 'day') {
-    scene.fog.color.setHex(0xa8c8e8);
-    scene.fog.density = 0.00058;
-    scene.environmentIntensity = 0.28;
-    hemiLight.color.setHex(0xb8dcff); hemiLight.groundColor.setHex(0x4c5844); hemiLight.intensity = 1.15;
-    moon.color.setHex(0xfff6e4); moon.intensity = 1.65;
-    renderer.toneMappingExposure = 0.98;
-    bloom.strength = 0.04;
-    bloom.threshold = 0.95;
+    scene.fog.color.setHex(0xb8d4ee);
+    scene.fog.density = 0.00052;
+    if (envMaps.day) scene.environment = envMaps.day;
+    scene.environmentIntensity = 0.62;
+    hemiLight.color.setHex(0x8ec4f8); hemiLight.groundColor.setHex(0x4c483e); hemiLight.intensity = 0.82;
+    moon.color.setHex(0xfff3d8); moon.intensity = 2.25;
+    renderer.toneMappingExposure = 0.96;
+    bloom.strength = 0.03;
+    bloom.threshold = 0.96;
     rainLines.visible = false;
   } else if (mode === 'sunset') {
-    scene.fog.color.setHex(0x523b44);
-    scene.fog.density = 0.00088;
-    scene.environmentIntensity = 0.36;
-    hemiLight.color.setHex(0xffb484); hemiLight.groundColor.setHex(0x2e2624); hemiLight.intensity = 0.88;
-    moon.color.setHex(0xffb468); moon.intensity = 1.32;
+    scene.fog.color.setHex(0x6e4a4e);
+    scene.fog.density = 0.00084;
+    if (envMaps.sunset) scene.environment = envMaps.sunset;
+    scene.environmentIntensity = 0.54;
+    hemiLight.color.setHex(0xffb484); hemiLight.groundColor.setHex(0x2e2422); hemiLight.intensity = 0.72;
+    moon.color.setHex(0xffa452); moon.intensity = 1.75;
     renderer.toneMappingExposure = 0.98;
     bloom.strength = 0.14;
     bloom.threshold = 0.92;
@@ -887,6 +926,7 @@ function applyTimeOfDay(mode) {
   } else {
     scene.fog.color.setHex(0x0b1529);
     scene.fog.density = 0.00145;
+    if (envMaps.night) scene.environment = envMaps.night;
     scene.environmentIntensity = 0.85;
     hemiLight.color.setHex(0x2e4c88); hemiLight.groundColor.setHex(0x16100a); hemiLight.intensity = 0.48;
     moon.color.setHex(0x88a8e6); moon.intensity = 0.48;

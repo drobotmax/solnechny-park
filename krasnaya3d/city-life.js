@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three-bundle.js';
 import { mergeGeometries } from './vendor/three-bundle.js';
-import { buildVehicle, samplePolylineOffset } from './vehicles.js?v=21';
-import { getSignalState } from './street-details.js?v=21';
-import { PARK_TO_WORLD_Z, KRASNAYA_WORLD_X, KRASNAYA_WORLD_Z } from './elevation.js?v=21';
+import { buildVehicle, samplePolylineOffset } from './vehicles.js?v=22';
+import { getSignalState } from './street-details.js?v=22';
+import { PARK_TO_WORLD_Z, KRASNAYA_WORLD_X, KRASNAYA_WORLD_Z } from './elevation.js?v=22';
 
 const BRAKE_GLOW_MAT = new THREE.MeshBasicMaterial({ color: 0xff1e12 });
 const BRAKE_BAR_GEO = new THREE.BoxGeometry(1.55, 0.14, 0.08);
@@ -200,66 +200,198 @@ function buildTramwayInfrastructure(parent, routesWorld, elevation) {
   }
 }
 
-/** Iconic Krasnodar Tram (classic red/cream Tatra T3 or modern white/blue KTM-23) with glowing windows & pantograph */
+/** Photorealistic painted side & front livery/window textures for Krasnodar KTM-23 & Tatra T3 trams */
+function makeTramSideTex(modern) {
+  const w = 1024, h = 256;
+  const col = document.createElement('canvas'); col.width = w; col.height = h;
+  const ctx = col.getContext('2d');
+  const em = document.createElement('canvas'); em.width = w; em.height = h;
+  const ectx = em.getContext('2d');
+  ectx.fillStyle = '#000000'; ectx.fillRect(0, 0, w, h);
+
+  // Body livery: modern Krasnodar KTM-23 (pearl white + deep cobalt skirt/stripe) or classic Tatra T3 (crimson + warm cream)
+  ctx.fillStyle = modern ? '#eaeef2' : '#efe3ca';
+  ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = modern ? '#17447a' : '#b22422';
+  ctx.fillRect(0, h * 0.58, w, h * 0.42);
+  ctx.fillStyle = modern ? '#2a6bb8' : '#d6a446';
+  ctx.fillRect(0, h * 0.55, w, 9);
+  ctx.fillStyle = '#242930';
+  ctx.fillRect(0, h * 0.90, w, h * 0.10);
+
+  // 7 dark tinted panoramic passenger windows + 3 double-leaf boarding doors with subtle interior depth & mullions
+  const bays = 9;
+  const bw = (w - 48) / bays;
+  for (let i = 0; i < bays; i++) {
+    const x = 24 + i * bw + 6;
+    const isDoor = (i === 0 || i === 4 || i === 8);
+    const wy = 24;
+    const wh = isDoor ? h * 0.72 : h * 0.42;
+    const ww = bw - 12;
+
+    // Dark rubber gasket frame
+    ctx.fillStyle = '#181c22';
+    ctx.fillRect(x - 3, wy - 3, ww + 6, wh + 6);
+
+    // Realistic shaded dark tinted glass gradient (NOT flat yellow!)
+    const g = ctx.createLinearGradient(x, wy, x, wy + wh);
+    g.addColorStop(0, '#182430');
+    g.addColorStop(0.55, '#253848');
+    g.addColorStop(1, '#121a22');
+    ctx.fillStyle = g;
+    ctx.fillRect(x, wy, ww, wh);
+
+    // Subtle diagonal daylight sky reflection sheen
+    ctx.fillStyle = 'rgba(205,228,248,0.14)';
+    ctx.beginPath();
+    ctx.moveTo(x + 4, wy + 4); ctx.lineTo(x + ww * 0.48, wy + 4);
+    ctx.lineTo(x + ww * 0.18, wy + wh * 0.65); ctx.lineTo(x + 4, wy + wh * 0.65);
+    ctx.closePath(); ctx.fill();
+
+    // Door center seam & safety grab bar OR window top transom hopper
+    ctx.fillStyle = '#14181e';
+    if (isDoor) {
+      ctx.fillRect(x + ww * 0.5 - 2, wy, 4, wh);
+      ctx.fillStyle = '#f2c230';
+      ctx.fillRect(x + 4, wy + wh - 10, ww - 8, 6);
+    } else {
+      ctx.fillRect(x, wy + 24, ww, 4);
+    }
+
+    // Warm golden cabin interior glow map (controlled by setTimeMode: 0.04 day, 0.85 night!)
+    ectx.fillStyle = '#ffc66e';
+    ectx.fillRect(x + 3, wy + 3, ww - 6, wh - 6);
+  }
+
+  const map = new THREE.CanvasTexture(col);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 8;
+  const emissiveMap = new THREE.CanvasTexture(em);
+  emissiveMap.colorSpace = THREE.SRGBColorSpace;
+  return { map, emissiveMap };
+}
+
+function makeTramFrontTex(modern, routeNum) {
+  const w = 256, h = 256;
+  const col = document.createElement('canvas'); col.width = w; col.height = h;
+  const ctx = col.getContext('2d');
+  const em = document.createElement('canvas'); em.width = w; em.height = h;
+  const ectx = em.getContext('2d');
+  ectx.fillStyle = '#000000'; ectx.fillRect(0, 0, w, h);
+
+  ctx.fillStyle = modern ? '#eaeef2' : '#efe3ca';
+  ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = modern ? '#17447a' : '#b22422';
+  ctx.fillRect(0, h * 0.60, w, h * 0.40);
+  // Dark front bumper skirt
+  ctx.fillStyle = '#20242a';
+  ctx.fillRect(0, h * 0.86, w, h * 0.14);
+
+  // Glowing amber LED route display header box
+  ctx.fillStyle = '#10141a';
+  ctx.fillRect(42, 10, w - 84, 34);
+  ctx.fillStyle = '#ffae34';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = '900 24px -apple-system, sans-serif';
+  ctx.fillText(`№ ${routeNum}`, w * 0.5, 28);
+  ectx.fillStyle = '#ffae34';
+  ectx.fillRect(58, 14, w - 116, 26);
+
+  // Dark panoramic tinted windshield with subtle sky reflection + wiper blades!
+  ctx.fillStyle = '#14181e';
+  ctx.fillRect(16, 48, w - 32, 108);
+  const wg = ctx.createLinearGradient(0, 52, 0, 152);
+  wg.addColorStop(0, '#16222e'); wg.addColorStop(0.6, '#283d50'); wg.addColorStop(1, '#121820');
+  ctx.fillStyle = wg;
+  ctx.fillRect(22, 54, w - 44, 96);
+  ctx.fillStyle = 'rgba(208,230,250,0.16)';
+  ctx.beginPath(); ctx.moveTo(26, 58); ctx.lineTo(140, 58); ctx.lineTo(84, 146); ctx.lineTo(26, 146); ctx.closePath(); ctx.fill();
+  // Windshield wipers
+  ctx.strokeStyle = '#0e1116'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(76, 148); ctx.lineTo(116, 98); ctx.moveTo(180, 148); ctx.lineTo(142, 98); ctx.stroke();
+
+  // Headlight pods + amber turn signals
+  ctx.fillStyle = '#1a1e24';
+  ctx.fillRect(20, 182, 46, 22); ctx.fillRect(w - 66, 182, 46, 22);
+  ctx.fillStyle = '#fff5dc';
+  ctx.fillRect(25, 186, 24, 14); ctx.fillRect(w - 49, 186, 24, 14);
+  ctx.fillStyle = '#ff9d28';
+  ctx.fillRect(51, 186, 11, 14); ctx.fillRect(w - 62, 186, 11, 14);
+  ectx.fillStyle = '#fff2cc';
+  ectx.fillRect(25, 186, 24, 14); ectx.fillRect(w - 49, 186, 24, 14);
+
+  const map = new THREE.CanvasTexture(col);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 8;
+  const emissiveMap = new THREE.CanvasTexture(em);
+  emissiveMap.colorSpace = THREE.SRGBColorSpace;
+  return { map, emissiveMap };
+}
+
+/** Iconic Krasnodar Tram (classic red/cream Tatra T3 or modern white/blue KTM-23) with photorealistic livery, dark tinted glass, AC pods & pantograph */
 function buildKrasnodarTram(routeNum, modern = false) {
   const g = new THREE.Group();
-  const bodyHex = modern ? 0xe6ecf2 : 0xb82824;
-  const upperHex = modern ? 0x1e4d82 : 0xefe2c6;
+  const sideTex = makeTramSideTex(modern);
+  const frontTex = makeTramFrontTex(modern, routeNum);
 
-  const bodyMat = new THREE.MeshStandardMaterial({ color: bodyHex, roughness: 0.36, metalness: 0.25 });
-  const upperMat = new THREE.MeshStandardMaterial({ color: upperHex, roughness: 0.42, metalness: 0.14 });
-  const roofMat = new THREE.MeshStandardMaterial({ color: 0x4a5058, roughness: 0.68, metalness: 0.32 });
-  const steelMat = new THREE.MeshStandardMaterial({ color: 0x20252c, roughness: 0.42, metalness: 0.72 });
-  const winMat = new THREE.MeshStandardMaterial({
-    color: 0xffe4b0, emissive: new THREE.Color(0xffbe62), emissiveIntensity: 0.62,
-    roughness: 0.14, metalness: 0.22,
+  const sideMat = new THREE.MeshStandardMaterial({
+    map: sideTex.map, emissiveMap: sideTex.emissiveMap, emissive: new THREE.Color(0xffffff), emissiveIntensity: 0.04,
+    roughness: 0.34, metalness: 0.24, envMapIntensity: 0.72,
   });
-  const headMat = new THREE.MeshBasicMaterial({ color: 0xfff4d4 });
+  const frontMat = new THREE.MeshStandardMaterial({
+    map: frontTex.map, emissiveMap: frontTex.emissiveMap, emissive: new THREE.Color(0xffffff), emissiveIntensity: 0.14,
+    roughness: 0.30, metalness: 0.28, envMapIntensity: 0.78,
+  });
+  const roofMat = new THREE.MeshStandardMaterial({ color: modern ? 0xd2d8e0 : 0x565c64, roughness: 0.62, metalness: 0.24 });
+  const steelMat = new THREE.MeshStandardMaterial({ color: 0x20252c, roughness: 0.42, metalness: 0.72 });
+  const acMat = new THREE.MeshStandardMaterial({ color: 0xe2e6ec, roughness: 0.48, metalness: 0.18 });
   const tailMat = new THREE.MeshBasicMaterial({ color: 0xff2818 });
 
-  const lower = new THREE.Mesh(new THREE.BoxGeometry(2.50, 1.15, 14.2), bodyMat);
-  lower.position.y = 0.92; lower.castShadow = true; g.add(lower);
-  const upper = new THREE.Mesh(new THREE.BoxGeometry(2.46, 1.65, 14.0), upperMat);
-  upper.position.y = 2.30; upper.castShadow = true; g.add(upper);
-  const roof = new THREE.Mesh(new THREE.BoxGeometry(2.32, 0.24, 13.4), roofMat);
-  roof.position.y = 3.22; g.add(roof);
+  // Multi-material tram chassis (sides = livery+windows+doors, front/back = windshield+LED+headlights, top = roof)
+  const hullMats = [sideMat, sideMat, roofMat, steelMat, frontMat, frontMat];
+  const hull = new THREE.Mesh(new THREE.BoxGeometry(2.52, 2.74, 14.4), hullMats);
+  hull.position.y = 1.72;
+  hull.castShadow = true;
+  hull.receiveShadow = true;
+  g.add(hull);
 
-  const sideWin = new THREE.Mesh(new THREE.BoxGeometry(2.50, 1.05, 11.8), winMat);
-  sideWin.position.y = 2.24; g.add(sideWin);
-  const frontWin = new THREE.Mesh(new THREE.BoxGeometry(2.12, 1.24, 0.12), winMat);
-  frontWin.position.set(0, 2.22, -7.02); g.add(frontWin);
-  const rearWin = new THREE.Mesh(new THREE.BoxGeometry(2.12, 1.15, 0.12), winMat);
-  rearWin.position.set(0, 2.22, 7.02); g.add(rearWin);
+  // Rooftop streamlined shroud + 2 modern Krasnodar roof AC pods (кондиционеры)
+  const roofCap = new THREE.Mesh(new THREE.BoxGeometry(2.26, 0.22, 13.6), roofMat);
+  roofCap.position.y = 3.16; g.add(roofCap);
+  for (const az of [-3.6, 3.2]) {
+    const ac = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.34, 2.45), acMat);
+    ac.position.set(0, 3.38, az); ac.castShadow = true; g.add(ac);
+  }
 
-  const ledTex = makeTramLedTex(routeNum);
-  const ledMat = new THREE.MeshBasicMaterial({ map: ledTex });
-  const ledFront = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.42), ledMat);
-  ledFront.position.set(0, 2.98, -7.06);
-  ledFront.rotation.y = Math.PI;
-  g.add(ledFront);
+  // Side rear-view mirrors at front cab
+  for (const sx of [-1.36, 1.36]) {
+    const mir = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.36, 0.18), steelMat);
+    mir.position.set(sx, 2.15, -6.95); g.add(mir);
+  }
 
-  for (const bz of [-4.2, 4.2]) {
-    const bogie = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.48, 2.4), steelMat);
+  // Detailed undercarriage wheel bogies & dark skirts
+  for (const bz of [-4.4, 4.4]) {
+    const bogie = new THREE.Mesh(new THREE.BoxGeometry(2.16, 0.48, 2.55), steelMat);
     bogie.position.set(0, 0.30, bz); g.add(bogie);
   }
 
-  const pBase = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.18, 1.2), steelMat);
-  pBase.position.set(0, 3.42, -1.2); g.add(pBase);
+  // Articulated diamond pantograph contacting overhead wire
+  const pBase = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.18, 1.25), steelMat);
+  pBase.position.set(0, 3.36, -0.4); g.add(pBase);
   const arm1 = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.85, 5), steelMat);
-  arm1.position.set(0, 4.18, -0.8); arm1.rotation.x = 0.50; g.add(arm1);
+  arm1.position.set(0, 4.14, 0.0); arm1.rotation.x = 0.50; g.add(arm1);
   const arm2 = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.85, 5), steelMat);
-  arm2.position.set(0, 4.18, -1.6); arm2.rotation.x = -0.50; g.add(arm2);
-  const shoe = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.06, 0.14), steelMat);
-  shoe.position.set(0, 5.05, -1.2); g.add(shoe);
+  arm2.position.set(0, 4.14, -0.8); arm2.rotation.x = -0.50; g.add(arm2);
+  const shoe = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.06, 0.14), steelMat);
+  shoe.position.set(0, 5.02, -0.4); g.add(shoe);
 
-  for (const sx of [-0.82, 0.82]) {
-    const hl = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), headMat);
-    hl.position.set(sx, 0.92, -7.12); g.add(hl);
-    const tl = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), tailMat);
-    tl.position.set(sx, 1.05, 7.12); g.add(tl);
+  // Rear red brake lamps
+  for (const sx of [-0.88, 0.88]) {
+    const tl = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.16, 0.08), tailMat);
+    tl.position.set(sx, 1.05, 7.22); g.add(tl);
   }
 
-  return { group: g, winMat };
+  return { group: g, winMat: sideMat };
 }
 
 /** Articulated procedural walking pedestrian (natural leg/arm stride) */
@@ -464,7 +596,7 @@ export class CityLifeManager {
   }
 
   setTimeMode(mode) {
-    const winEm = mode === 'day' ? 0.08 : mode === 'sunset' ? 0.52 : 0.92;
+    const winEm = mode === 'day' ? 0.04 : mode === 'sunset' ? 0.44 : 0.88;
     for (const m of this.tramWinMats) m.emissiveIntensity = winEm;
   }
 

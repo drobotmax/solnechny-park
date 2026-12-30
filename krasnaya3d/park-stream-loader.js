@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three-bundle.js';
-import { CityElevation, PARK_TO_WORLD_Z } from './elevation.js?v=21';
+import { CityElevation, PARK_TO_WORLD_Z } from './elevation.js?v=22';
 
 const MAGIC_1 = 0x3148534d; // 'MSH1' (20-byte stride)
 const MAGIC_2 = 0x3248534d; // 'MSH2' (28-byte stride)
@@ -37,26 +37,57 @@ const CELL_RGB = {
 };
 
 let sharedGroundDetailBump = null;
+let sharedGroundDetailDiff = null;
 function getGroundDetailBump() {
   if (sharedGroundDetailBump) return sharedGroundDetailBump;
-  const s = 256;
+  const s = 512;
   const c = document.createElement('canvas'); c.width = s; c.height = s;
   const ctx = c.getContext('2d');
   ctx.fillStyle = 'rgb(128,128,128)';
   ctx.fillRect(0, 0, s, s);
   let rng = 55109;
   const rand = () => { rng = (rng * 1664525 + 1013904223) >>> 0; return rng / 4294967296; };
-  // Tactile grass/earth/gravel micro-grain so 512m CTY3 tiles look crisp up close
-  for (let i = 0; i < 4200; i++) {
-    const v = Math.round(70 + rand() * 130);
+  // Crisp organic turf blades, soil pebbles & micro-relief so 512m CTY3 ground NEVER looks like blurry 2m pixels!
+  for (let i = 0; i < 14000; i++) {
+    const v = Math.round(74 + rand() * 116);
     ctx.fillStyle = `rgb(${v},${v},${v})`;
-    ctx.fillRect(rand() * s, rand() * s, 1 + rand() * 3, 1 + rand() * 3);
+    ctx.fillRect(rand() * s, rand() * s, 1 + rand() * 2.5, 2 + rand() * 6);
   }
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(72, 72);
-  t.anisotropy = 4;
+  t.repeat.set(112, 112);
+  t.anisotropy = 8;
   sharedGroundDetailBump = t;
+  return t;
+}
+
+function getGroundDetailDiff() {
+  if (sharedGroundDetailDiff) return sharedGroundDetailDiff;
+  const s = 512;
+  const c = document.createElement('canvas'); c.width = s; c.height = s;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#c8c8c8';
+  ctx.fillRect(0, 0, s, s);
+  let rng = 88421;
+  const rand = () => { rng = (rng * 1664525 + 1013904223) >>> 0; return rng / 4294967296; };
+  // Multi-scale organic patches + crisp grass-blade / pebble texture (centered around 0.80 brightness -> multiplied over CTY3!)
+  for (let i = 0; i < 900; i++) {
+    const v = Math.round(176 + (rand() - 0.5) * 44);
+    ctx.fillStyle = `rgba(${v},${v + 4},${v - 4},0.16)`;
+    ctx.beginPath();
+    ctx.arc(rand() * s, rand() * s, 6 + rand() * 22, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  for (let i = 0; i < 18000; i++) {
+    const v = Math.round(156 + rand() * 94);
+    ctx.fillStyle = `rgba(${v},${Math.min(255, v + 8)},${Math.max(0, v - 8)},0.48)`;
+    ctx.fillRect(rand() * s, rand() * s, 1.4, 3 + rand() * 6);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  sharedGroundDetailDiff = t;
   return t;
 }
 
@@ -387,11 +418,25 @@ function buildCityTileGround(cells, appearance, pixels, tileX0, tileZ0, tileSize
   const mat = new THREE.MeshStandardMaterial({
     map: tex,
     bumpMap: getGroundDetailBump(),
-    bumpScale: 0.14,
-    roughness: 0.90,
-    metalness: 0.03,
+    bumpScale: 0.22,
+    roughness: 0.92,
+    metalness: 0.02,
     alphaTest: 0.5,
   });
+  const detailTex = getGroundDetailDiff();
+  mat.onBeforeCompile = shader => {
+    shader.uniforms.uDetailTex = { value: detailTex };
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform sampler2D uDetailTex;')
+      .replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+        vec3 detHi = texture2D(uDetailTex, vMapUv * 128.0).rgb;
+        vec3 detLo = texture2D(uDetailTex, vMapUv * 24.0).rgb;
+        diffuseColor.rgb *= mix(vec3(1.0), detHi * 1.18, 0.72) * mix(vec3(1.0), detLo * 1.12, 0.45);`
+      );
+  };
+  mat.customProgramCacheKey = () => 'cty3_detail_ground_v1';
   const mesh = new THREE.Mesh(geo, mat);
   mesh.position.set(cx + offsetX, 0, cz + offsetZ);
   mesh.receiveShadow = true;
