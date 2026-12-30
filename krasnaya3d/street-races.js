@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=168';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=169';
 
 /**
- * Krasnodar Street Racing & Time-Trial Checkpoints (?v=168):
+ * Krasnodar Street Racing & Time-Trial Checkpoints (?v=169):
  * - 4 real road-snapped Krasnodar street circuits routed along the real A* OSM road graph!
  * - Giant glowing 3D holographic checkpoint arch gates + vertical sky-beam beacons
  * - 3-2-1-GO start countdown, live stopwatch, Gold/Silver/Bronze medals & Garage ruble payouts!
@@ -664,6 +664,14 @@ export class StreetRaceManager {
       const pick = STREET_RACES[Math.floor(Math.random() * STREET_RACES.length)];
       if (pick) this.startRace(pick.id);
     });
+    this.raceFilter = 'all';
+    document.querySelectorAll('#raceFilterBar button[data-rf]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        this.raceFilter = btn.dataset.rf || 'all';
+        document.querySelectorAll('#raceFilterBar button[data-rf]').forEach(b => b.classList.toggle('active', b === btn));
+        this.renderModal();
+      });
+    });
     document.getElementById('raceQuitBtn')?.addEventListener('click', () => this.cancelRace());
     this.modal?.addEventListener('click', e => { if (e.target === this.modal) this.toggleModal(false); });
   }
@@ -1045,7 +1053,12 @@ export class StreetRaceManager {
       cupEl.textContent = `🏆 Кубок 123: ${done} / ${STREET_RACES.length}`;
     }
     listEl.innerHTML = '';
+    const rf = this.raceFilter || 'all';
     for (const r of STREET_RACES) {
+      const txt = (r.name + ' ' + r.sub).toLowerCase();
+      if (rf === 'sea' && !(txt.includes('море') || txt.includes('новороссийск') || txt.includes('геленджик') || txt.includes('анапа') || txt.includes('ривьер'))) continue;
+      if (rf === 'tour' && r.goldSec < 500) continue;
+      if (rf === 'city' && (r.goldSec >= 500 || txt.includes('новороссийск') || txt.includes('геленджик') || txt.includes('анапа'))) continue;
       const best = this.records[r.id];
       const card = document.createElement('div');
       card.className = 'g-car';

@@ -524,7 +524,7 @@
 <body>
 <div class="cinema-bar top" aria-hidden="true"></div>
 <div class="cinema-bar bot" aria-hidden="true"></div>
-<div id="loading">Загрузка единого Краснодара 1:1 (PBR + OSM + Рельеф)…</div>
+<div id="loading">Загрузка Краснодар VI · 25 230 км² (Краснодар → Анапа · Новороссийск · Геленджик)…</div>
 <div class="hud-top">
   <h1 id="districtTitle">Краснодар → Чёрное море (25 230 км²)</h1>
   <div class="street" id="streetName">ул. Кубанская</div>
@@ -983,6 +983,12 @@
           <button id="raceCloseBtn" class="map-close" type="button">Esc · Закрыть</button>
         </div>
       </div>
+      <div class="g-tab-bar" id="raceFilterBar">
+        <button type="button" data-rf="all" class="active">Все (25)</button>
+        <button type="button" data-rf="city">🏙 Краснодар</button>
+        <button type="button" data-rf="sea">🌊 Чёрное море</button>
+        <button type="button" data-rf="tour">🛣 Марафоны</button>
+      </div>
       <div class="g-section-title"><span>Чекпоинты прямо по реальным дорогам OSM</span><span>Золото / Серебро / Бронза</span></div>
       <div class="garage-scroll" id="raceList"></div>
     </div>
@@ -995,6 +1001,6 @@
 <script src="../park-house-surroundings.js"></script>
 <script src="../park-veranda.js"></script>
 <script src="../park-planetarium.js"></script>
-<script type="module" src="./app.js?v=168"></script>
+<script type="module" src="./app.js?v=169"></script>
 </body>
 </html>
