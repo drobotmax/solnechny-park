@@ -876,7 +876,12 @@ export function createCityMaterials(wallPBR, asphPBR, pavePBR) {
     plinth.color.setHex(mode === 'night' ? 0x363a42 : 0x5c5b58);
     detailLight.color.setHex(mode === 'night' ? 0x5c626e : 0xd8d5ce);
     roofPitched.color.setHex(mode === 'night' ? 0x586070 : 0xffffff);
-    roadMajor.roughness = mode === 'night' ? 0.28 : 0.74;
+    roadMajor.roughness = mode === 'night' ? 0.44 : 0.74;
+    roadMajor.color.setHex(mode === 'night' ? 0x464c56 : 0xffffff);
+    roadMajor.envMapIntensity = mode === 'night' ? 0.32 : 0.22;
+    roadMinor.color.setHex(mode === 'night' ? 0x424852 : 0xffffff);
+    walk.color.setHex(mode === 'night' ? 0x5a606a : 0xffffff);
+    curb.color.setHex(mode === 'night' ? 0x5e646e : 0xd2d0ca);
     lampBulb.color.setHex(mode === 'day' ? 0xc8ccd0 : 0xffe098);
     lod2Skyline.color.setHex(mode === 'day' ? 0xb4bcc8 : mode === 'sunset' ? 0x8a7678 : 0x1e2838);
   }

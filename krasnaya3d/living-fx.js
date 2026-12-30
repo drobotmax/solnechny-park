@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
 
 /**
- * Shared Living World FX & Photorealism Module (?v=32):
+ * Shared Living World FX & Photorealism Module (?v=33):
  * 1. Animated shimmering water surfaces (dual-layer rippling normal + caustic shimmer texture)
  *    for ALL Krasnodar fountains, ponds & pools across Districts 1-6 + landmarks.
  * 2. Swimming Koi fish orbital animation (Japanese Garden Oike Pond + Mirror Labyrinth).
@@ -283,10 +283,10 @@ export function createCarHeadlightRig(heroGroup) {
 
   return {
     setTimeMode(mode) {
-      modeFactor = mode === 'night' ? 1.0 : (mode === 'sunset' ? 0.38 : 0.0);
-      beamMat.opacity = modeFactor * 0.46;
-      coneMat.opacity = modeFactor * 0.34;
-      frontLight.intensity = modeFactor * 6.5;
+      modeFactor = mode === 'night' ? 1.0 : (mode === 'sunset' ? 0.34 : 0.0);
+      beamMat.opacity = modeFactor * 0.28;
+      coneMat.opacity = modeFactor * 0.15;
+      frontLight.intensity = modeFactor * 2.8;
       rig.visible = modeFactor > 0.01;
     },
     update(isBraking, isParked = false) {
