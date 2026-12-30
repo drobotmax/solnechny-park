@@ -1,10 +1,10 @@
 import * as THREE from '../vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from '../elevation.js?v=53';
-import { createRealisticBlueSpruce } from '../foliage-assets.js?v=53';
-import { createShimmerWaterMaterial } from '../living-fx.js?v=53';
+import { PARK_TO_WORLD_Z } from '../elevation.js?v=54';
+import { createRealisticBlueSpruce } from '../foliage-assets.js?v=54';
+import { createShimmerWaterMaterial } from '../living-fx.js?v=54';
 
 /**
- * Handcrafted Expansion Districts #8 & #9 (?v=53):
+ * Handcrafted Expansion Districts #8 & #9 (?v=54):
  * - District 8 (West): ЮМР (Юбилейный микрорайон) – Храм Рождества Христова (5 golden onion domes),
  *   Рождественская набережная promenade & Проспект Чекистов boulevard pylon.
  * - District 9 (East): СБС Мегамолл glowing LED pylon & portal + ТРК «Галактика» / Океанариум
@@ -992,6 +992,122 @@ export function buildYumrSbsExpansionDistricts(root, elevation) {
     cone.position.set(sx, sy, sz);
     group.add(cone);
     searchlights.push({ cone, mat, phase: s.phase });
+  }
+
+  // =========================================================================
+  // 19. ЖК «САМОЛЁТ» SUPERSONIC JET MONUMENT (Западный обход)
+  // =========================================================================
+  {
+    const [jx, jy, jz] = toWorld(-12772.0, -5618.0, 0);
+    const sam = new THREE.Group();
+    sam.position.set(jx, jy, jz);
+    sam.rotation.y = 0.45;
+    group.add(sam);
+
+    const aluMat = new THREE.MeshStandardMaterial({ color: 0xd8e2ee, roughness: 0.24, metalness: 0.78 });
+    const ped = new THREE.Mesh(new THREE.BoxGeometry(3.2, 6.2, 1.4), whiteStone);
+    ped.position.set(0, 3.1, 0); ped.rotation.x = -0.35; ped.castShadow = true; sam.add(ped);
+
+    const jet = new THREE.Group();
+    jet.position.set(0, 7.6, -1.6);
+    jet.rotation.x = 0.46; // banking skyward like the iconic real ZhK Samolet monument!
+    const fuse = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.72, 11.5, 12), aluMat);
+    fuse.rotation.x = Math.PI * 0.5; fuse.castShadow = true; jet.add(fuse);
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.45, 3.4, 12), aluMat);
+    nose.rotation.x = -Math.PI * 0.5; nose.position.z = -7.45; jet.add(nose);
+    const canopy = new THREE.Mesh(new THREE.SphereGeometry(0.46, 10, 8), new THREE.MeshStandardMaterial({ color: 0x162436, roughness: 0.12, metalness: 0.85 }));
+    canopy.scale.set(0.8, 0.75, 2.4); canopy.position.set(0, 0.46, -2.6); jet.add(canopy);
+    for (const side of [-1, 1]) {
+      const wg = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.12, 2.6), aluMat);
+      wg.position.set(side * 2.5, -0.05, 0.8); wg.rotation.y = side * -0.58; jet.add(wg);
+      const st = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.10, 1.2), aluMat);
+      st.position.set(side * 1.2, 0.0, 4.8); st.rotation.y = side * -0.45; jet.add(st);
+    }
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.4, 2.2), new THREE.MeshStandardMaterial({ color: 0xc8242e, roughness: 0.35, metalness: 0.4 }));
+    fin.position.set(0, 1.4, 4.4); fin.rotation.x = -0.35; jet.add(fin);
+    sam.add(jet);
+
+    const samTex = makeSignTex(512, 160, (ctx, w, h) => {
+      const g = ctx.createLinearGradient(0, 0, w, 0);
+      g.addColorStop(0, '#102446'); g.addColorStop(1, '#1e4a88');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#6ceeff'; ctx.lineWidth = 6; ctx.strokeRect(5, 5, w - 10, h - 10);
+      ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = '900 44px -apple-system, sans-serif';
+      ctx.fillText('ЖК «САМОЛЁТ»', w * 0.5, 58);
+      ctx.fillStyle = '#ffd978'; ctx.font = '700 22px -apple-system, sans-serif';
+      ctx.fillText('ЗАПАДНЫЙ ОБХОД · КРАСНОДАР', w * 0.5, 114);
+    });
+    const samMat = new THREE.MeshStandardMaterial({ map: samTex, emissive: 0xffffff, emissiveMap: samTex, emissiveIntensity: 0.65, roughness: 0.48 });
+    emissiveMats.push(samMat);
+    const sf = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 2.3), samMat);
+    sf.position.set(0, 2.2, 1.2); sam.add(sf);
+  }
+
+  // =========================================================================
+  // 20. «КРАСНОДАР · 1793» GRAND NORTH HIGHWAY WELCOME ARCH (Ростовское ш.)
+  // =========================================================================
+  {
+    const [rx, ry, rz] = toWorld(-2147.0, -12418.0, 0);
+    const arch = new THREE.Group();
+    arch.position.set(rx, ry, rz);
+    arch.rotation.y = 0.08;
+    group.add(arch);
+
+    for (const sx of [-9.2, 9.2]) {
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.72, 8.6, 10), darkSteel);
+      p.position.set(sx, 4.3, 0); p.castShadow = true; arch.add(p);
+    }
+    const span = new THREE.Mesh(new THREE.BoxGeometry(20.0, 3.2, 1.0), darkSteel);
+    span.position.y = 9.2; span.castShadow = true; arch.add(span);
+
+    const kTex = makeSignTex(512, 128, (ctx, w, h) => {
+      const g = ctx.createLinearGradient(0, 0, w, 0);
+      g.addColorStop(0, '#0d264a'); g.addColorStop(0.5, '#18447e'); g.addColorStop(1, '#125a3c');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#ffd258'; ctx.lineWidth = 6; ctx.strokeRect(4, 4, w - 8, h - 8);
+      ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = '900 44px -apple-system, sans-serif';
+      ctx.fillText('КРАСНОДАР · 1793', w * 0.5, 48);
+      ctx.fillStyle = '#ffe082'; ctx.font = '700 20px -apple-system, sans-serif';
+      ctx.fillText('ДОБРО ПОЖАЛОВАТЬ В СТОЛИЦУ КУБАНИ', w * 0.5, 96);
+    });
+    const kMat = new THREE.MeshStandardMaterial({ map: kTex, emissive: 0xffffff, emissiveMap: kTex, emissiveIntensity: 0.72, roughness: 0.45 });
+    emissiveMats.push(kMat);
+    const f1 = new THREE.Mesh(new THREE.PlaneGeometry(19.0, 2.8), kMat);
+    f1.position.set(0, 9.2, 0.54); arch.add(f1);
+    const f2 = new THREE.Mesh(new THREE.PlaneGeometry(19.0, 2.8), kMat);
+    f2.position.set(0, 9.2, -0.54); f2.rotation.y = Math.PI; arch.add(f2);
+  }
+
+  // =========================================================================
+  // 21. «ПАРК ОБЛАКОВ» ILLUMINATED TERRACED PAVILION (Парк Галицкого Север)
+  // =========================================================================
+  {
+    const [cx, cy, cz] = toWorld(-1092.0, -4252.0, 0);
+    const cloud = new THREE.Group();
+    cloud.position.set(cx, cy, cz);
+    group.add(cloud);
+
+    const glowRingMat = new THREE.MeshStandardMaterial({
+      color: 0xf4f8ff, emissive: 0x98dcff, emissiveIntensity: 0.65, roughness: 0.25,
+    });
+    emissiveMats.push(glowRingMat);
+    // 3 tiered sculptural white-and-cyan rings inspired by Park Oblakov!
+    for (let i = 0; i < 3; i++) {
+      const r = 9.5 - i * 2.2;
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.42, 10, 32), i === 2 ? glowRingMat : whiteStone);
+      ring.rotation.x = Math.PI * 0.5;
+      ring.position.y = 3.2 + i * 2.4;
+      ring.castShadow = true;
+      cloud.add(ring);
+    }
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * Math.PI * 2;
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.34, 8.2, 8), whiteStone);
+      col.position.set(Math.cos(a) * 7.2, 4.1, Math.sin(a) * 7.2);
+      cloud.add(col);
+    }
   }
 
   return {

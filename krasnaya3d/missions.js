@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=53';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=54';
 
 const STORAGE_KEY = 'krasnodar3d_career_v1';
 
@@ -41,11 +41,15 @@ export const MISSION_HUBS = [
   { id: 'nemetskaya',   name: 'ЖК Немецкая деревня',        px: -11304.7, pz: -7646.2 },
   { id: 'airport_krr',  name: 'Аэропорт Краснодар (KRR)',   px: 6627.3,  pz: -2965.7 },
   { id: 'mega_adygeya', name: 'МЕГА Адыгея-Кубань',         px: -9564.3, pz: -541.2 },
+  { id: 'samolet',      name: 'ЖК «Самолёт» · Запад',       px: -12760.3, pz: -5588.3 },
+  { id: 'rossiyskaya',  name: 'ул. Российская · Север',     px: -2618.5, pz: -8598.2 },
+  { id: 'kras_sea',     name: 'Кубанское море · Дамба',     px: 4694.4,  pz: 1246.2 },
 ];
 
 const ORDER_FLAVORS = [
-  { kind: 'Такси Бизнес',    tag: 'ТАКСИ',    lines: ['Пассажир опаздывает на встречу', 'Поездка по комфорту', 'Успеть до начала сеанса', 'Трансфер по городу'] },
-  { kind: 'Экспресс-доставка', tag: 'ДОСТАВКА', lines: ['Горячий заказ, вези аккуратно', 'Срочные документы в офис', 'Букет цветов к подъезду', 'Посылка без задержек'] },
+  { kind: 'Такси Бизнес',        tag: 'ТАКСИ',       mult: 1.0, lines: ['Пассажир опаздывает на встречу', 'Поездка по комфорту', 'Успеть до начала сеанса', 'Трансфер по городу'] },
+  { kind: 'Экспресс-доставка',   tag: 'ДОСТАВКА',    mult: 1.0, lines: ['Горячий заказ, вези аккуратно', 'Срочные документы в офис', 'Букет цветов к подъезду', 'Посылка без задержек'] },
+  { kind: 'VIP Экспорт-перегон', tag: 'ЭКСПОРТ VIP', mult: 2.1, lines: ['Доставь суперкар без единой царапины!', 'Срочный VIP-перегон коллекционного авто', 'Премиум-клиент платит x2 за чистую езду'] },
 ];
 
 const RANKS = [
@@ -177,7 +181,7 @@ export class MissionManager {
 
     // Calculate realistic fun timer (~19 m/s average + 26s city-traffic buffer)
     const totalSec = Math.max(45, Math.round(routeDist / 19.5) + 26);
-    const baseFare = Math.round((350 + routeDist * 0.24) / 10) * 10;
+    const baseFare = Math.round(((350 + routeDist * 0.24) * (fl.mult || 1.0)) / 10) * 10;
 
     this.active = {
       kind: fl.kind,

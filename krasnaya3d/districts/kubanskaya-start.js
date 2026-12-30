@@ -1,10 +1,10 @@
 import * as THREE from '../vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from '../elevation.js?v=53';
-import { createRealisticBlueSpruce } from '../foliage-assets.js?v=53';
-import { makeGlowTexture } from '../atmosphere.js?v=53';
+import { PARK_TO_WORLD_Z } from '../elevation.js?v=54';
+import { createRealisticBlueSpruce } from '../foliage-assets.js?v=54';
+import { makeGlowTexture } from '../atmosphere.js?v=54';
 
 /**
- * Handcrafted GTA 6 Trailer-Grade Start Corridor (?v=53):
+ * Handcrafted GTA 6 Trailer-Grade Start Corridor (?v=54):
  * ул. Кубанская (от старта -348.4, -639.5 до перекрёстка с ул. Трамвайной и пекарни «Патрик&Мари»)
  * All props placed with exact OSM sidewalk clearances (>=4.7m from road centerline, 0 road overlap):
  *  1. Illuminated Krasnodar Citylight display pylons (posters + glowing glass frames)
