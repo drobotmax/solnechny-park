@@ -616,6 +616,7 @@
 </div>
 <div class="race-countdown" id="raceCountdown">3</div>
 <div class="photo-flash" id="photoFlash"></div>
+<canvas id="speedLinesCanvas" width="1280" height="800" style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:6;opacity:0;transition:opacity .15s"></canvas>
 <div class="photo-overlay" id="photoOverlay">
   <div class="photo-row">
     <div class="photo-pills" id="photoFrames"></div>
@@ -636,6 +637,7 @@
       <button type="button" data-ppr="drone">Дрон</button>
       <button id="photoAutoOrbitBtn" type="button">↻ Орбита</button>
       <button id="photoVigBtn" type="button" class="active">🎞 Виньетка</button>
+      <button id="photoRevBtn" type="button" title="Огненный выхлоп прямо в кадре!">🔥 Выхлоп</button>
     </div>
     <div class="photo-sliders">
       <span>Мышь / WASD – орбита · Q/E – высота</span>
@@ -1006,6 +1008,6 @@
 <script src="../park-house-surroundings.js"></script>
 <script src="../park-veranda.js"></script>
 <script src="../park-planetarium.js"></script>
-<script type="module" src="./app.js?v=180"></script>
+<script type="module" src="./app.js?v=181"></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 /**
- * Cinematic Photo Mode & Krasnodar Postcard Studio (?v=180):
+ * Cinematic Photo Mode & Krasnodar Postcard Studio (?v=181):
  * - Free 360° orbit, height, zoom & lens FOV (28°..75°) around your car or walker
  * - Live Time-of-Day toggle (День / Закат / Ночь) right inside Photo Mode
  * - 4 color-grading presets (Оригинал / 35мм Плёнка / Тёплый Юг / Неон Ночь)
@@ -62,7 +62,7 @@ function saveAlbum(list) {
 }
 
 export class PhotoModeManager {
-  constructor({ renderer, renderNow, getPlaceName, getCarName, getTimeMode, getWeatherLabel, getWorldPos, addMoney, cycleTimeMode, cycleWeatherMode, onToggleHideCar, onCapture, onToast, onChime }) {
+  constructor({ renderer, renderNow, getPlaceName, getCarName, getTimeMode, getWeatherLabel, getWorldPos, addMoney, cycleTimeMode, cycleWeatherMode, onToggleHideCar, onRevExhaust, onCapture, onToast, onChime }) {
     this.renderer = renderer;
     this.renderNow = renderNow;
     this.getPlaceName = getPlaceName;
@@ -75,6 +75,7 @@ export class PhotoModeManager {
     this.cycleTimeMode = cycleTimeMode;
     this.cycleWeatherMode = cycleWeatherMode || (() => {});
     this.onToggleHideCar = onToggleHideCar || (() => {});
+    this.onRevExhaust = onRevExhaust || (() => {});
     this.onCapture = onCapture || (() => {});
     this.carHidden = false;
     this.onToast = onToast || (() => {});
@@ -170,6 +171,9 @@ export class PhotoModeManager {
     document.getElementById('photoVigBtn')?.addEventListener('click', () => {
       this.vignette = !this.vignette;
       this._syncControls();
+    });
+    document.getElementById('photoRevBtn')?.addEventListener('click', () => {
+      this.onRevExhaust();
     });
     document.getElementById('photoRoll')?.addEventListener('input', e => {
       this.rollDeg = Number(e.target.value) || 0;
