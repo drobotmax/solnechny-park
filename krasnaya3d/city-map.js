@@ -1,4 +1,4 @@
-import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=30';
+import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=31';
 
 /** Curated teleport locations across Solnechny Island and 54 km^2 of Krasnodar (park coords -> world coords) */
 export const CITY_TELEPORTS = [
@@ -27,6 +27,8 @@ export const CITY_TELEPORTS = [
   { id: 'city-avrora', group: 'Центр и ул. Красная', name: 'Кинотеатр «Аврора» · Статуя и фонтан', parkX: -5908.0, parkZ: -4620.0, yaw: -1.79, mode: 'car', hero: true },
   { id: 'city-krasnaya', group: 'Центр и ул. Красная', name: 'Красная · Сквер им. Жукова и арка', parkX: -6520.0, parkZ: -1852.0, yaw: 0.0, mode: 'foot', hero: true },
   { id: 'city-cathedral', group: 'Центр и ул. Красная', name: 'Свято-Екатерининский собор', parkX: -6354.0, parkZ: -1512.0, yaw: 0.0, mode: 'foot', hero: true },
+  { id: 'city-pushkin-square', group: 'Центр и ул. Красная', name: 'Пушкинская пл. · Памятник Екатерине II', parkX: -6360.0, parkZ: -962.0, yaw: 0.0, mode: 'foot', hero: true },
+  { id: 'city-kissing-bridge', group: 'Центр и ул. Красная', name: 'Мост Поцелуев · Кубанская набережная', parkX: -7045.0, parkZ: -1483.0, yaw: 1.57, mode: 'foot', hero: true },
 
   // Парк Галицкого и Север
   { id: 'city-galitsky', group: 'Парк Галицкого и Север', name: 'Парк Галицкого · Стадион «Краснодар»', parkX: -1820.0, parkZ: -3975.0, yaw: 0.87, mode: 'foot', hero: true },

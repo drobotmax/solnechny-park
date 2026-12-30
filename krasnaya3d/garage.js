@@ -1,9 +1,9 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=30';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=31';
 
 /**
  * Krasnodar Garage, Studio PBR GLB Fleet Loader (5 High-Detail 3D Cars),
- * Live Clearcoat Paint Shop, Drift-Combo Scoring & 6-District Discovery Quest (?v=30).
+ * Live Clearcoat Paint Shop, Drift-Combo Scoring & 6-District Discovery Quest (?v=31).
  */
 
 const GARAGE_KEY = 'krasnodar3d_garage_v2';
@@ -105,6 +105,7 @@ export const QUEST_DISTRICTS = [
   { id: 'd4', name: '4. Центр ул. Красной',         sub: 'Театральная · Галерея · Цирк · Аврора', px: -6150, pz: -3780, rad: 680 },
   { id: 'd5', name: '5. Парк Галицкого и Японский сад', sub: 'Стадион · Кратер · Парк облаков', px: -1580, pz: -4060, rad: 540 },
   { id: 'd6', name: '6. Чистяковская роща и Северная',  sub: 'Входная арка · Ярмарка · Мосты', px: -4260, pz: -3950, rad: 820 },
+  { id: 'd7', name: '7. Мост Поцелуев и Пушкинская пл.',sub: 'Набережная · Екатерина II · Библиотека', px: -6700, pz: -1240, rad: 680 },
 ];
 
 function loadGarageState() {
@@ -418,14 +419,14 @@ export class GarageAndQuestManager {
           this.state.visited.push(d.id);
           this.addMoney(1000);
           this.onChime();
-          this.onToast(`Открыт район: ${d.name} (${this.state.visited.length}/6) · +1 000 ₽!`);
+          this.onToast(`Открыт район: ${d.name} (${this.state.visited.length}/${QUEST_DISTRICTS.length}) · +1 000 ₽!`);
           changed = true;
         }
       }
       if (changed && this.state.visited.length >= QUEST_DISTRICTS.length && !this.state.allBonusClaimed) {
         this.state.allBonusClaimed = true;
         this.addMoney(5000);
-        this.onToast(`ВСЕ 6 РАЙОНОВ КРАСНОДАРА ОТКРЫТЫ! Бонус +5 000 ₽!`);
+        this.onToast(`ВСЕ ${QUEST_DISTRICTS.length} РАЙОНОВ КРАСНОДАРА ОТКРЫТЫ! Бонус +5 000 ₽!`);
       }
       if (changed) {
         saveGarageState(this.state);

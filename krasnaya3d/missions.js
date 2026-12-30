@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=30';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=31';
 
 const STORAGE_KEY = 'krasnodar3d_career_v1';
 
@@ -12,6 +12,8 @@ export const MISSION_HUBS = [
   { id: 'vishnyaki',    name: 'Вишняковский рынок',         px: -4329.0, pz: -1498.5 },
   { id: 'krasnodar1',   name: 'Вокзал Краснодар-1',         px: -5175.0, pz: -1292.0 },
   { id: 'cathedral',    name: 'Свято-Екатерининский собор', px: -6345.0, pz: -1525.0 },
+  { id: 'pushkin',      name: 'Пушкинская пл. · Екатерина II', px: -6360.0, pz: -985.0 },
+  { id: 'kissing_br',   name: 'Мост Поцелуев · Набережная', px: -7030.0, pz: -1485.0 },
   { id: 'krasnaya_s',   name: 'ул. Красная · Центр',        px: -6518.0, pz: -1832.0 },
   { id: 'teatralnaya',  name: 'Театральная площадь',        px: -6185.0, pz: -3102.0 },
   { id: 'galereya',     name: 'ТРК «Галерея Краснодар»',    px: -6468.0, pz: -3668.0 },

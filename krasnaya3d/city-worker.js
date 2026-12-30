@@ -66,6 +66,9 @@ const HERO_LANDMARK_ZONES = [
   [-1395.0, -4042.0, 68], // Japanese Garden West (Karamon, Torii, Karesansui, Koi Pond, Ryotei, Kissaten)
   [-1245.0, -4060.0, 74], // Japanese Garden East (Tea House, Noh Theatre, Kominka)
   [-4110.0, -4648.0, 95], // Chistyakovskaya Grove Core (Arch, Fountain, Memorial, Rotunda, Book Market)
+  [-6360.0,  -985.0, 42], // Pushkin Square & Krasnodar Regional Pushkin Library
+  [-6412.0, -1086.0, 24], // Catherine II Monument Square
+  [-7080.0, -1483.0, 48], // Kissing Bridge & Kuban Zaton Lagoon
 ];
 
 function insideHeroLandmark(px, pz) {
