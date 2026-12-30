@@ -10,27 +10,27 @@ import {
   UnrealBloomPass,
   OutputPass,
 } from './vendor/three-bundle.js';
-import { buildDistrictBuildings } from './facades.js?v=99';
-import { buildKrasnayaStorefronts, buildStreetfrontRetailBays } from './storefronts.js?v=99';
-import { buildBoulevardAndArch } from './boulevard.js?v=99';
-import { spawnCityTraffic, spawnParkedCars, samplePolylineOffset } from './vehicles.js?v=99';
-import { buildBoulevardTreesAndBenches } from './living-street.js?v=99';
-import { buildNightSkyDome, makeSkyTexture, buildLampHalos, buildStreetMicroDetails } from './atmosphere.js?v=99';
-import { buildSolnechnyDistrict, spawnRealTrees } from './solnechny-district.js?v=99';
-import { buildKrasnodarLandmarks } from './landmarks.js?v=99';
-import { buildStavropolskayaCmrDistrict } from './districts/stavropolskaya-cmr.js?v=99';
-import { buildStavropolskayaKubsuVishnyakiDistrict } from './districts/stavropolskaya-kubsu-vishnyaki.js?v=99';
-import { buildCenterK1KrasnayaDistrict } from './districts/center-k1-krasnaya.js?v=99';
-import { buildKrasnayaCenterDistrict } from './districts/krasnaya-center.js?v=99';
-import { buildParkGalitskogoDistrict } from './districts/park-galitskogo.js?v=99';
-import { buildChistyakovskayaSevernayaDistrict } from './districts/chistyakovskaya-severnaya.js?v=99';
-import { buildKubanEmbankmentDistrict } from './districts/kuban-embankment.js?v=99';
-import { buildKubanskayaStartDistrict } from './districts/kubanskaya-start.js?v=99';
-import { buildYumrSbsExpansionDistricts } from './districts/yumr-sbs-expansion.js?v=99';
-import { CityLifeManager } from './city-life.js?v=99';
-import { ParkStreamLoader } from './park-stream-loader.js?v=99';
-import { CityStreamerV3 } from './city-streamer.js?v=99';
-import { createAudioSystem, bindTouchControls } from './audio-mobile.js?v=99';
+import { buildDistrictBuildings } from './facades.js?v=100';
+import { buildKrasnayaStorefronts, buildStreetfrontRetailBays } from './storefronts.js?v=100';
+import { buildBoulevardAndArch } from './boulevard.js?v=100';
+import { spawnCityTraffic, spawnParkedCars, samplePolylineOffset } from './vehicles.js?v=100';
+import { buildBoulevardTreesAndBenches } from './living-street.js?v=100';
+import { buildNightSkyDome, makeSkyTexture, buildLampHalos, buildStreetMicroDetails } from './atmosphere.js?v=100';
+import { buildSolnechnyDistrict, spawnRealTrees } from './solnechny-district.js?v=100';
+import { buildKrasnodarLandmarks } from './landmarks.js?v=100';
+import { buildStavropolskayaCmrDistrict } from './districts/stavropolskaya-cmr.js?v=100';
+import { buildStavropolskayaKubsuVishnyakiDistrict } from './districts/stavropolskaya-kubsu-vishnyaki.js?v=100';
+import { buildCenterK1KrasnayaDistrict } from './districts/center-k1-krasnaya.js?v=100';
+import { buildKrasnayaCenterDistrict } from './districts/krasnaya-center.js?v=100';
+import { buildParkGalitskogoDistrict } from './districts/park-galitskogo.js?v=100';
+import { buildChistyakovskayaSevernayaDistrict } from './districts/chistyakovskaya-severnaya.js?v=100';
+import { buildKubanEmbankmentDistrict } from './districts/kuban-embankment.js?v=100';
+import { buildKubanskayaStartDistrict } from './districts/kubanskaya-start.js?v=100';
+import { buildYumrSbsExpansionDistricts } from './districts/yumr-sbs-expansion.js?v=100';
+import { CityLifeManager } from './city-life.js?v=100';
+import { ParkStreamLoader } from './park-stream-loader.js?v=100';
+import { CityStreamerV3 } from './city-streamer.js?v=100';
+import { createAudioSystem, bindTouchControls } from './audio-mobile.js?v=100';
 import {
   PARK_TO_WORLD_Z,
   KRASNAYA_PARK_X,
@@ -38,24 +38,25 @@ import {
   KRASNAYA_WORLD_X,
   KRASNAYA_WORLD_Z,
   KRASNAYA_HERO_INNER,
-} from './elevation.js?v=99';
-import { CITY_TELEPORTS, createCityMapOverlay } from './city-map.js?v=99';
-import { GpsNavigator } from './gps-nav.js?v=99';
-import { MissionManager } from './missions.js?v=99';
-import { FastSSAOPass } from './ssao-pass.js?v=99';
-import { createCarHeadlightRig, updateLivingWorldFX, setLivingWaterTimeMode } from './living-fx.js?v=99';
-import { GarageAndQuestManager, loadPlayableGlbCar } from './garage.js?v=99';
-import { PhotoModeManager } from './photo-mode.js?v=99';
-import { StreetRaceManager } from './street-races.js?v=99';
+} from './elevation.js?v=100';
+import { CITY_TELEPORTS, createCityMapOverlay } from './city-map.js?v=100';
+import { GpsNavigator } from './gps-nav.js?v=100';
+import { MissionManager } from './missions.js?v=100';
+import { FastSSAOPass } from './ssao-pass.js?v=100';
+import { createCarHeadlightRig, updateLivingWorldFX, setLivingWaterTimeMode } from './living-fx.js?v=100';
+import { GarageAndQuestManager, loadPlayableGlbCar } from './garage.js?v=100';
+import { PhotoModeManager } from './photo-mode.js?v=100';
+import { StreetRaceManager } from './street-races.js?v=100';
 import {
   GtaAtmospherePass, TireSkidmarkPool, ExhaustNitroRig, WeatherController, WEATHER_LABELS,
   UnderglowNeonRig, NitroAndStatsManager, CrashSparkPool, DriftSmokePool, CelestialDisc,
   SkyCloudLayer, AchievementManager, ACHIEVEMENTS, RainRipplePool, FireworkShowPool,
-} from './gta-fx.js?v=99';
-import { WantedChaseManager } from './wanted-system.js?v=99';
-import { KrasnodarRadio } from './radio-system.js?v=99';
-import { OpenWorldActivitiesManager } from './open-world-activities.js?v=99';
-import { ImpromptuDuelManager } from './street-duels.js?v=99';
+} from './gta-fx.js?v=100';
+import { WantedChaseManager } from './wanted-system.js?v=100';
+import { KrasnodarRadio } from './radio-system.js?v=100';
+import { OpenWorldActivitiesManager } from './open-world-activities.js?v=100';
+import { ImpromptuDuelManager } from './street-duels.js?v=100';
+import { StoryContractManager, STORY_CONTRACTS } from './story-contracts.js?v=100';
 
 const params = new URLSearchParams(location.search);
 const INITIAL_DISTRICT = params.get('district') === 'krasnaya' ? 'krasnaya' : 'solnechny';
@@ -840,6 +841,7 @@ const photoMode = new PhotoModeManager({
   addMoney: delta => missions.addMoney(delta),
   cycleTimeMode: () => applyTimeOfDay(TIME_MODES[(TIME_MODES.indexOf(timeMode) + 1) % TIME_MODES.length]),
   onToggleHideCar: hide => { hero.visible = !hide; },
+  onCapture: (wx, wz) => storySys?.onPhotoCaptured?.(wx, wz),
   onToast: msg => showGpsToast(msg),
   onChime: () => audioSys?.playArrivalChime?.(),
 });
@@ -900,6 +902,19 @@ const achSys = new AchievementManager({
 });
 let stuntState = { airHeight: 0, jumpPitch: 0, timeScale: 1.0, airborne: false };
 
+const storySys = new StoryContractManager({
+  onRoute: target => buildGpsRouteTo(target),
+  onSetWanted: (stars, reason) => wantedSys.setWanted(stars, reason),
+  addMoney: delta => missions.addMoney(delta),
+  onToast: msg => showGpsToast(msg),
+  onChime: () => audioSys?.playArrivalChime?.(),
+  onFireworks: (fx, fz) => {
+    fireworkShow.triggerSalvo(fx, fz);
+  },
+  onStateChange: () => refreshPhoneUi(),
+});
+document.getElementById('storyCancelBtn')?.addEventListener('click', () => storySys.cancel());
+
 // GTA 6 Smartphone Career & Settings Overlay (I)
 const phoneModal = document.getElementById('phoneModal');
 function refreshPhoneUi() {
@@ -928,11 +943,32 @@ function refreshPhoneUi() {
   const achBtn = document.getElementById('phAchToggleBtn');
   const achList = document.getElementById('phoneAchList');
   if (achBtn) achBtn.textContent = `🏆 Достижения (${achSys.getCount()} / ${ACHIEVEMENTS.length})`;
-  // Compute overall GTA 100% World Completion % (Districts + Suns + Jumps + Traps + Photo-Safari + Achievements)
+  const storyBtn = document.getElementById('phStoryBtn');
+  const storyList = document.getElementById('phoneStoryList');
+  if (storyBtn) {
+    storyBtn.textContent = `📜 Сюжет 123 (${storySys.getCount()} / ${STORY_CONTRACTS.length})`;
+    storyBtn.classList.toggle('active', Boolean(storySys.active));
+  }
+  if (storyList) {
+    storyList.innerHTML = STORY_CONTRACTS.map(c => {
+      const done = storySys.completed.has(c.id);
+      const isAct = storySys.active?.spec?.id === c.id;
+      const cls = isAct ? ' active' : done ? ' done' : '';
+      const btnLabel = isAct ? 'Активен' : done ? 'Повтор' : 'Начать';
+      return `<div class="p-story-row${cls}"><div class="p-story-info"><b>${done ? '✓ ' : ''}${c.chapter}: ${c.title} (+${c.reward.toLocaleString('ru-RU')} ₽)</b><span>${c.sub}</span></div><button class="p-story-go" type="button" data-story-id="${c.id}">${btnLabel}</button></div>`;
+    }).join('');
+    storyList.querySelectorAll('.p-story-go').forEach(btn => {
+      btn.addEventListener('click', () => {
+        togglePhone(false);
+        storySys.startContract(btn.dataset.storyId);
+      });
+    });
+  }
+  // Compute overall GTA 100% World Completion % (Districts + Suns + Jumps + Traps + Photo-Safari + Achievements + Story)
   const compDone = garage.state.visited.length + activitiesSys.state.suns.length +
     Object.keys(activitiesSys.state.jumps).length + Object.keys(activitiesSys.state.traps).length +
-    (photoMode.safari?.length || 0) + achSys.getCount();
-  const compTotal = 32 + 25 + 14 + 12 + 8 + ACHIEVEMENTS.length;
+    (photoMode.safari?.length || 0) + achSys.getCount() + storySys.getCount();
+  const compTotal = 32 + 25 + 14 + 12 + 8 + ACHIEVEMENTS.length + STORY_CONTRACTS.length;
   const compPct = Math.min(100, Math.round((compDone / compTotal) * 100));
   const phHead = document.getElementById('phoneHeadTitle');
   if (phHead) {
@@ -1007,6 +1043,11 @@ document.getElementById('phAutoBtn')?.addEventListener('click', () => {
   togglePhone(false);
   toggleAutopilot();
 });
+document.getElementById('phStoryBtn')?.addEventListener('click', () => {
+  const list = document.getElementById('phoneStoryList');
+  if (list) list.classList.toggle('show');
+  refreshPhoneUi();
+});
 document.getElementById('phAchToggleBtn')?.addEventListener('click', () => {
   const list = document.getElementById('phoneAchList');
   if (list) list.classList.toggle('show');
@@ -1070,8 +1111,7 @@ document.getElementById('phContestBtn')?.addEventListener('click', () => {
   missions.addMoney(prize);
   audioSys?.playArrivalChime?.();
   if (pts >= 75) {
-    fireworkShow.launchBurst(hero.position.x, hero.position.y, hero.position.z);
-    audioSys?.playFireworkBoom?.();
+    fireworkShow.triggerSalvo(hero.position.x, hero.position.z);
   }
   showGpsToast(`🏆 Конкурс стиля: ${pts}/100 · ${rank} +${prize.toLocaleString('ru-RU')} ₽!`);
 });
@@ -2502,6 +2542,10 @@ function animate() {
   if (streetAcc > 0.25) {
     if (gpsRt) updateGpsHud(gpsRt);
     if (missions.active) renderMissionHud(missions.getSnapshot());
+    storySys.update({
+      x: activeX, z: activeZ, kmh: Math.abs(speed) * 3.6,
+      wantedStars: wantedSys.stars, driftScore: garage.driftScore || 0, bestDrift: garage.state.bestDrift || 0,
+    });
     // Check live GTA Achievement unlocks!
     if (nitroStats.stats.topKmh >= 200) achSys.unlock('speed_200');
     if (garage.state.bestDrift >= 500) achSys.unlock('drift_500');

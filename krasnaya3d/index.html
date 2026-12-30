@@ -87,7 +87,8 @@
     color: #eaf2fa; border-radius: 10px; padding: 8px 6px; font-size: 11px; font-weight: 700; cursor: pointer; }
   .phone-btns button:hover { background: rgba(83,182,255,.24); border-color: rgba(83,182,255,.55); color: #fff; }
   .phone-btns button.active { background: rgba(56,224,255,.24); border-color: rgba(56,224,255,.65); color: #aef7ff; }
-  .phone-ach-list { display: none; flex-direction: column; gap: 5px; max-height: 220px; overflow-y: auto; }
+  .phone-modal > * { flex-shrink: 0; }
+  .phone-ach-list { display: none; flex-direction: column; gap: 5px; max-height: 250px; overflow-y: auto; }
   .phone-ach-list.show { display: flex; }
   .p-ach { padding: 6px 8px; border-radius: 9px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); font-size: 11px; }
   .p-ach.done { border-color: rgba(255,214,82,.55); background: rgba(255,196,46,.12); }
@@ -376,8 +377,27 @@
     text-shadow: 0 4px 18px rgba(0,0,0,.85); }
   .district-banner span { font-size: 11px; font-weight: 700; letter-spacing: .12em; color: #ffd47a; text-transform: uppercase;
     text-shadow: 0 2px 10px rgba(0,0,0,.85); }
-  body.hud-hidden .compass-bar, body.hud-hidden .district-banner, body.hud-hidden .radio-mini,
-  body.photo-mode .compass-bar, body.photo-mode .district-banner, body.photo-mode .radio-mini { display: none !important; }
+  body.hud-hidden .compass-bar, body.hud-hidden .district-banner, body.hud-hidden .radio-mini, body.hud-hidden .story-banner,
+  body.photo-mode .compass-bar, body.photo-mode .district-banner, body.photo-mode .radio-mini, body.photo-mode .story-banner { display: none !important; }
+  .story-banner { position: fixed; left: 16px; top: 244px; z-index: 16; display: none; max-width: 318px;
+    padding: 9px 12px; border-radius: 12px; background: linear-gradient(135deg, rgba(22,15,44,.90), rgba(10,20,38,.88));
+    border: 1px solid rgba(255,212,110,.55); backdrop-filter: blur(10px); color: #fff6e0;
+    box-shadow: 0 12px 32px rgba(0,0,0,.55); }
+  .story-banner.show { display: flex; flex-direction: column; gap: 3px; }
+  .story-banner-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .story-banner-head b { font-size: 11.5px; font-weight: 800; color: #ffe08a; }
+  .story-banner-head button { border: 0; background: rgba(255,255,255,.12); color: #ffdca0; border-radius: 6px;
+    width: 20px; height: 20px; cursor: pointer; font-weight: 800; line-height: 1; }
+  .story-banner-sub { font-size: 11px; color: #dbe9ff; line-height: 1.3; }
+  .p-story-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 9px;
+    border-radius: 9px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.09); }
+  .p-story-row.done { border-color: rgba(68,236,154,.45); background: rgba(40,210,130,.10); }
+  .p-story-row.active { border-color: rgba(255,212,110,.65); background: rgba(255,204,80,.12); }
+  .p-story-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .p-story-info b { font-size: 11px; color: #fff2cc; }
+  .p-story-info span { font-size: 10px; color: #9eb4cc; line-height: 1.25; }
+  .p-story-go { flex-shrink: 0; border: 1px solid rgba(255,212,110,.5); background: rgba(255,204,80,.18);
+    color: #ffe8a8; border-radius: 7px; padding: 5px 8px; font-size: 10px; font-weight: 800; cursor: pointer; }
 
   /* GTA 6 Circular Radial Quick-Action Wheel (Tab) */
   .wheel-modal { position: fixed; inset: 0; z-index: 44; display: none; align-items: center; justify-content: center;
@@ -417,6 +437,13 @@
   <h1 id="districtTitle">Краснодар → Чёрное море (25 230 км²)</h1>
   <div class="street" id="streetName">ул. Кубанская</div>
   <p>WASD – езда · Shift – N2O · Space – дрифт · Tab – меню · C – вид · M – карта</p>
+</div>
+<div class="story-banner" id="storyBanner">
+  <div class="story-banner-head">
+    <b id="storyBannerTitle">📜 Глава 1: Король Красной</b>
+    <button id="storyCancelBtn" type="button" title="Снять контракт">×</button>
+  </div>
+  <div class="story-banner-sub" id="storyBannerSub">Разгонись до 140+ км/ч и приедь на сходку</div>
 </div>
 <div class="mission-hud" id="missionHud">
   <div class="mission-top">
@@ -571,6 +598,10 @@
     <h3 id="phoneHeadTitle">КРАСНОДАР OS · 19:35 · 0%</h3>
     <button id="phoneCloseBtn" class="map-close" type="button">×</button>
   </div>
+  <div class="phone-btns" style="margin-bottom:8px">
+    <button id="phStoryBtn" type="button" style="grid-column:span 2;border-color:rgba(255,214,110,.55);background:rgba(255,196,64,.16);color:#ffe8a8">📜 Сюжет 123 (0 / 5)</button>
+  </div>
+  <div class="phone-ach-list" id="phoneStoryList" style="margin-bottom:8px"></div>
   <div class="phone-stats">
     <div class="p-stat"><b id="phKm">0.0 км</b><span>Пробег</span></div>
     <div class="p-stat"><b id="phTopKmh">0 км/ч</b><span>Макс. скорость</span></div>
@@ -730,6 +761,6 @@
 <script src="../park-house-surroundings.js"></script>
 <script src="../park-veranda.js"></script>
 <script src="../park-planetarium.js"></script>
-<script type="module" src="./app.js?v=99"></script>
+<script type="module" src="./app.js?v=100"></script>
 </body>
 </html>

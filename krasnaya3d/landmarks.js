@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=99';
-import { createRealisticBlueSpruce } from './foliage-assets.js?v=99';
-import { createShimmerWaterMaterial } from './living-fx.js?v=99';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=100';
+import { createRealisticBlueSpruce } from './foliage-assets.js?v=100';
+import { createShimmerWaterMaterial } from './living-fx.js?v=100';
 
 function makeLandmarkSignTex(title, sub, bgHex = '#1b3556', fgHex = '#fff6e0', borderHex = '#e6c278') {
   const w = 512, h = 112;

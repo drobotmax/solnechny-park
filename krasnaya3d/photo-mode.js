@@ -1,5 +1,5 @@
 /**
- * Cinematic Photo Mode & Krasnodar Postcard Studio (?v=99):
+ * Cinematic Photo Mode & Krasnodar Postcard Studio (?v=100):
  * - Free 360° orbit, height, zoom & lens FOV (28°..75°) around your car or walker
  * - Live Time-of-Day toggle (День / Закат / Ночь) right inside Photo Mode
  * - 4 color-grading presets (Оригинал / 35мм Плёнка / Тёплый Юг / Неон Ночь)
@@ -59,7 +59,7 @@ function saveAlbum(list) {
 }
 
 export class PhotoModeManager {
-  constructor({ renderer, renderNow, getPlaceName, getCarName, getTimeMode, getWorldPos, addMoney, cycleTimeMode, onToggleHideCar, onToast, onChime }) {
+  constructor({ renderer, renderNow, getPlaceName, getCarName, getTimeMode, getWorldPos, addMoney, cycleTimeMode, onToggleHideCar, onCapture, onToast, onChime }) {
     this.renderer = renderer;
     this.renderNow = renderNow;
     this.getPlaceName = getPlaceName;
@@ -70,6 +70,7 @@ export class PhotoModeManager {
     this.safari = loadSafari();
     this.cycleTimeMode = cycleTimeMode;
     this.onToggleHideCar = onToggleHideCar || (() => {});
+    this.onCapture = onCapture || (() => {});
     this.carHidden = false;
     this.onToast = onToast || (() => {});
     this.onChime = onChime || (() => {});
@@ -406,6 +407,7 @@ export class PhotoModeManager {
     } else {
       this.onToast(`Открытка снята: «${place}»!`);
     }
+    this.onCapture(wp.x, wp.z, place);
     return dataUrl;
   }
 
