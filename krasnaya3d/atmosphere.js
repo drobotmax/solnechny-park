@@ -19,6 +19,14 @@ export function makeSkyTexture(mode = 'night') {
     g.addColorStop(0.51, '#d8e9f8');
     g.addColorStop(0.56, '#7a9ab8');
     g.addColorStop(1.00, '#3a546c');
+  } else if (mode === 'dawn') {
+    g.addColorStop(0.00, '#1e3564');
+    g.addColorStop(0.24, '#5a6a9c');
+    g.addColorStop(0.41, '#c8889a');
+    g.addColorStop(0.48, '#f6b88e');
+    g.addColorStop(0.515, '#ffe0a8');
+    g.addColorStop(0.56, '#7a6872');
+    g.addColorStop(1.00, '#2a2836');
   } else if (mode === 'sunset') {
     g.addColorStop(0.00, '#142048');
     g.addColorStop(0.24, '#363b6e');

@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=113';
-import { createRealisticBlueSpruce } from './foliage-assets.js?v=113';
-import { createShimmerWaterMaterial } from './living-fx.js?v=113';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=114';
+import { createRealisticBlueSpruce } from './foliage-assets.js?v=114';
+import { createShimmerWaterMaterial } from './living-fx.js?v=114';
 
 function makeLandmarkSignTex(title, sub, bgHex = '#1b3556', fgHex = '#fff6e0', borderHex = '#e6c278') {
   const w = 512, h = 112;
@@ -1453,6 +1453,36 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
     }
   }
 
+  // =========================================================================
+  // 17. SWEEPING VIP NIGHTLIFE SKY SEARCHLIGHT BEAMS (Galitsky / Krasnaya / Black Sea!)
+  // =========================================================================
+  const skyBeams = [];
+  {
+    const beamSpots = [
+      { px: -1820, pz: -3975, col: 0x38ecff },   // Park Galitsky Stadium
+      { px: -1860, pz: -3940, col: 0xffbe55 },
+      { px: -6185, pz: -3102, col: 0xff48a8 },   // Teatralnaya / Krasnaya Center
+      { px: -6210, pz: -3130, col: 0x38ecff },
+      { px: -100020, pz: 32020, col: 0x38ecff }, // Novorossiysk Black Sea Embankment
+      { px: -76930, pz: 49455, col: 0xffbe55 },  // Gelendzhik Bay Riviera
+      { px: -137390, pz: 12520, col: 0xff58b8 }, // Anapa Golden Beach
+    ];
+    const coneGeo = new THREE.CylinderGeometry(16, 1.4, 240, 12, 1, true);
+    coneGeo.translate(0, 120, 0);
+    for (let i = 0; i < beamSpots.length; i++) {
+      const bs = beamSpots[i];
+      const [bx, by, bz] = toWorld(bs.px, bs.pz);
+      const bMat = new THREE.MeshBasicMaterial({
+        color: bs.col, transparent: true, opacity: 0.08,
+        blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+      });
+      const cone = new THREE.Mesh(coneGeo, bMat);
+      cone.position.set(bx, by + 4, bz);
+      root.add(cone);
+      skyBeams.push({ mesh: cone, mat: bMat, phase: i * 1.35 });
+    }
+  }
+
   function setTimeMode(mode) {
     currentMode = mode;
     const sEm = mode === 'day' ? 0.14 : mode === 'sunset' ? 0.55 : 0.92;
@@ -1509,6 +1539,15 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
     for (const lb of ledBillboards) {
       if (currentMode !== 'day') {
         lb.mat.emissiveIntensity = 0.72 + 0.28 * Math.sin(t * 2.4 + lb.phase);
+      }
+    }
+    const showBeams = currentMode === 'night' || currentMode === 'sunset';
+    for (const sb of skyBeams) {
+      sb.mesh.visible = showBeams;
+      if (showBeams) {
+        sb.mesh.rotation.x = Math.sin(t * 0.48 + sb.phase) * 0.32;
+        sb.mesh.rotation.z = Math.cos(t * 0.39 + sb.phase * 1.2) * 0.32;
+        sb.mat.opacity = currentMode === 'night' ? 0.095 : 0.045;
       }
     }
   }

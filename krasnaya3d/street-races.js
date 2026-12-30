@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=113';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=114';
 
 /**
- * Krasnodar Street Racing & Time-Trial Checkpoints (?v=113):
+ * Krasnodar Street Racing & Time-Trial Checkpoints (?v=114):
  * - 4 real road-snapped Krasnodar street circuits routed along the real A* OSM road graph!
  * - Giant glowing 3D holographic checkpoint arch gates + vertical sky-beam beacons
  * - 3-2-1-GO start countdown, live stopwatch, Gold/Silver/Bronze medals & Garage ruble payouts!
@@ -577,10 +577,10 @@ export class StreetRaceManager {
       grp.add(under);
 
       const arrow = new THREE.Mesh(
-        new THREE.ConeGeometry(0.45, 1.05, 4),
+        new THREE.ConeGeometry(0.24, 0.56, 4),
         new THREE.MeshBasicMaterial({ color: sp.neon })
       );
-      arrow.rotation.x = Math.PI; arrow.position.y = 3.0;
+      arrow.rotation.x = Math.PI; arrow.position.y = 2.45;
       grp.add(arrow);
       this.aiPackGroup.add(grp);
 
@@ -733,7 +733,7 @@ export class StreetRaceManager {
       const gy0 = this.elevation ? this.elevation.heightWorld(g0[1], g0[2]) : 0;
       this.ghostMesh.position.set(g0[1], gy0, g0[2]);
       this.ghostMesh.rotation.y = g0[3];
-      this.ghostMesh.visible = true;
+      this.ghostMesh.visible = false; // Stay hidden during 3..2..1 countdown so Ferrari sits clean on grid!
       // Upgrade Ghost Car to glowing cyan translucent Studio GLB Lamborghini Centenario!
       if (!this.ghostGlbLoaded && this.loadGlbCar) {
         this.ghostGlbLoaded = true;
@@ -850,7 +850,7 @@ export class StreetRaceManager {
       const gy = this.elevation ? this.elevation.heightWorld(gx, gz) : 0;
       this.ghostMesh.position.set(gx, gy, gz);
       this.ghostMesh.rotation.y = gyaw;
-      this.ghostMesh.visible = true;
+      this.ghostMesh.visible = this.active.elapsed > 0.45;
     }
 
     // Advance Live 2-Car Studio GLB AI Opponent Pack along the real road polyline & compute live 1/3..3/3 rank!
@@ -884,7 +884,7 @@ export class StreetRaceManager {
         const ay = this.elevation ? this.elevation.heightWorld(ax, az) : 0;
         ar.group.position.set(ax, ay, az);
         ar.group.rotation.y = ayaw;
-        ar.arrow.position.y = 3.0 + Math.sin(t * 6.5) * 0.25;
+        ar.arrow.position.y = 2.45 + Math.sin(t * 6.5) * 0.16;
         ar.arrow.rotation.y = t * 3.0;
         for (const w of ar.wheels) w.rotation.x -= ar.speed * dt * 2.6;
       }
