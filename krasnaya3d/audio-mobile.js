@@ -439,9 +439,11 @@ export function createAudioSystem() {
         const wet = weather === 'rain' || weather === 'storm';
         const jetBoost = nearAirport ? 0.14 : 0.0;
         const surfWave = nearSea ? (0.14 + 0.12 * Math.sin(now * 1.15)) : 0.0;
-        const rainBoost = (weather === 'storm' ? 0.52 : wet ? 0.38 : (timeMode === 'night' ? 0.24 : 0.14)) + jetBoost + surfWave;
-        ambGain.gain.setTargetAtTime(rainBoost, now, 0.25);
-        ambFilt.frequency.setTargetAtTime(wet ? 1650 : nearSea ? (480 + 260 * Math.sin(now * 1.15)) : nearAirport ? 940 : 620, now, 0.25);
+        const windRush = (!onFoot && kmh > 115) ? Math.min(0.26, ((kmh - 115) / 140) * 0.26) : 0.0;
+        const rainBoost = (weather === 'storm' ? 0.52 : wet ? 0.38 : (timeMode === 'night' ? 0.24 : 0.14)) + jetBoost + surfWave + windRush;
+        ambGain.gain.setTargetAtTime(rainBoost, now, 0.20);
+        const baseHz = wet ? 1650 : nearSea ? (480 + 260 * Math.sin(now * 1.15)) : nearAirport ? 940 : 620;
+        ambFilt.frequency.setTargetAtTime(baseHz + windRush * 3600, now, 0.18);
       }
       if ((isPark || nearSea) && weather === 'clear') {
         birdTimer -= dt;

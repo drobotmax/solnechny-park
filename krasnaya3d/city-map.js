@@ -1,5 +1,5 @@
-import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=135';
-import { STUNT_JUMPS, SPEED_TRAPS, DRIFT_ZONES, PIT_STOPS } from './open-world-activities.js?v=135';
+import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=136';
+import { STUNT_JUMPS, SPEED_TRAPS, DRIFT_ZONES, PIT_STOPS } from './open-world-activities.js?v=136';
 
 /** Curated teleport locations across Solnechny Island and 54 km^2 of Krasnodar (park coords -> world coords) */
 export const CITY_TELEPORTS = [
@@ -757,6 +757,19 @@ export function createCityMapOverlay({ onTeleport, onRoute, getPlayerPose, drawR
       const [tx, ty] = toCanvas(tp.parkX, tp.parkZ);
       const d = Math.hypot(tx - cx, ty - cy);
       if (d < bestD) { bestD = d; nearest = tp; }
+    }
+    if (!nearest && viewZoom >= 2.0) {
+      const actPools = [
+        ...STUNT_JUMPS.map(a => ({ id: a.id, name: `▲ ${a.name}`, parkX: a.px, parkZ: a.pz, yaw: a.yaw || 0, mode: 'car' })),
+        ...SPEED_TRAPS.map(a => ({ id: a.id, name: `◆ ${a.name} (${a.targetKmh} км/ч)`, parkX: a.px, parkZ: a.pz, yaw: 0, mode: 'car' })),
+        ...DRIFT_ZONES.map(a => ({ id: a.id, name: `○ ${a.name}`, parkX: a.px, parkZ: a.pz, yaw: a.yaw || 0, mode: 'car' })),
+        ...PIT_STOPS.map(a => ({ id: a.id, name: `● ${a.name}`, parkX: a.px, parkZ: a.pz, yaw: a.yaw || 0, mode: 'car' })),
+      ];
+      for (const ap of actPools) {
+        const [tx, ty] = toCanvas(ap.parkX, ap.parkZ);
+        const d = Math.hypot(tx - cx, ty - cy);
+        if (d < 14 && d < bestD) { bestD = d; nearest = ap; }
+      }
     }
     hoveredTp = nearest;
     if (coordsEl) {

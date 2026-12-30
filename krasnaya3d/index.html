@@ -207,6 +207,11 @@
     color: #d4f4ff; border-radius: 7px; padding: 4px 6px; font-size: 10px; font-weight: 700; cursor: pointer; }
   .map-place-acts button:hover { background: rgba(56, 224, 255, .28); border-color: rgba(56, 224, 255, .58); color: #fff; }
 
+  .shift-leds { display: flex; justify-content: center; gap: 5px; margin-bottom: 3px; }
+  .shift-leds i { width: 8px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.12); transition: background .08s, box-shadow .08s; }
+  .shift-leds i.g { background: #2cf08a; box-shadow: 0 0 6px #2cf08a; }
+  .shift-leds i.y { background: #ffbe38; box-shadow: 0 0 6px #ffbe38; }
+  .shift-leds i.r { background: #ff3a30; box-shadow: 0 0 8px #ff3a30; }
   .drift-pill { position: fixed; right: 16px; bottom: 178px; z-index: 16; padding: 7px 14px; border-radius: 999px;
     background: linear-gradient(135deg, rgba(255,190,46,.92), rgba(240,104,28,.92)); color: #161006;
     font-size: 13px; font-weight: 800; letter-spacing: .04em; box-shadow: 0 8px 24px rgba(255,150,30,.38);
@@ -650,6 +655,7 @@
 </div>
 <div class="speed-limit-sign" id="speedLimitSign" title="Ограничение скорости">60</div>
 <div class="speed" id="speedBox" style="cursor:pointer;pointer-events:auto" title="Клик – переключить КМ/Ч ↔ MPH">
+  <div class="shift-leds" id="shiftLeds"><i></i><i></i><i></i><i></i><i></i></div>
   <svg class="rpm-svg" viewBox="0 0 124 22" aria-hidden="true">
     <path d="M 8 19 Q 62 1 116 19" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="4" stroke-linecap="round"/>
     <path id="rpmArcPath" d="M 8 19 Q 62 1 116 19" fill="none" stroke="#38e0ff" stroke-width="4" stroke-linecap="round" stroke-dasharray="116" stroke-dashoffset="116"/>
@@ -898,6 +904,6 @@
 <script src="../park-house-surroundings.js"></script>
 <script src="../park-veranda.js"></script>
 <script src="../park-planetarium.js"></script>
-<script type="module" src="./app.js?v=135"></script>
+<script type="module" src="./app.js?v=136"></script>
 </body>
 </html>
