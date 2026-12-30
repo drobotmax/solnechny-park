@@ -1,4 +1,4 @@
-import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=93';
+import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=94';
 
 /** Curated teleport locations across Solnechny Island and 54 km^2 of Krasnodar (park coords -> world coords) */
 export const CITY_TELEPORTS = [
@@ -110,7 +110,7 @@ export const CITY_TELEPORTS = [
   { id: 'city-timashevsk', group: 'ФМР, Север и ГМР', name: 'г. Тимашёвск · Север Кубани (74 км Север)', parkX: -8530.2, parkZ: -67361.6, yaw: -2.492, mode: 'car', hero: true },
   { id: 'city-krymsk', group: 'Аэропорт KRR и Адыгея', name: 'г. Крымск · Трасса А-146 (118 км Запад)', parkX: -83706.8, parkZ: 8651.8, yaw: -0.455, mode: 'car', hero: true },
   { id: 'city-slavyansk', group: 'ФМР, Север и ГМР', name: 'г. Славянск-на-Кубани · Трасса А-289 (88 км СЗ)', parkX: -73118.2, parkZ: -27371.8, yaw: 2.057, mode: 'car', hero: true },
-  { id: 'city-novorossiysk', group: 'Аэропорт KRR и Адыгея', name: '🌊 г. Новороссийск · Чёрное море (155 км ЮЗ)', parkX: -100217.4, parkZ: 31953.0, yaw: -0.835, mode: 'car', hero: true },
+  { id: 'city-novorossiysk', group: 'Аэропорт KRR и Адыгея', name: '🌊 г. Новороссийск · Чёрное море (Набережная)', parkX: -100006.7, parkZ: 32014.3, yaw: -0.84, mode: 'car', hero: true },
 ];
 
 export function parkToWorld(px, pz) {

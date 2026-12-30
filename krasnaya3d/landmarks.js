@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=93';
-import { createRealisticBlueSpruce } from './foliage-assets.js?v=93';
-import { createShimmerWaterMaterial } from './living-fx.js?v=93';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=94';
+import { createRealisticBlueSpruce } from './foliage-assets.js?v=94';
+import { createShimmerWaterMaterial } from './living-fx.js?v=94';
 
 function makeLandmarkSignTex(title, sub, bgHex = '#1b3556', fgHex = '#fff6e0', borderHex = '#e6c278') {
   const w = 512, h = 112;
@@ -216,6 +216,8 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
   const fountainJets = [];
   const musicalFountainJets = [];
   let musicalFountainLight = null;
+  let seaLighthouseBeam = null;
+  const seaShips = [];
   let currentMode = 'day';
 
   // Shared architectural PBR materials
@@ -1199,6 +1201,120 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
     boardB.position.set(0, 7.6, -0.32); boardB.rotation.y = Math.PI; gg.add(boardB);
   }
 
+  // =========================================================================
+  // 13. BLACK SEA WATERFRONT IN NOVOROSSIYSK: TSEMESS BAY, CRUISER "MIKHAIL KUTUZOV" & LIGHTHOUSE!
+  // =========================================================================
+  {
+    const [bx, by, bz] = toWorld(-98100.0, 32600.0);
+    const seaGroup = new THREE.Group();
+    seaGroup.position.set(bx, by - 0.15, bz);
+    root.add(seaGroup);
+
+    // Massive animated shimmering Black Sea water plane across Tsemess Bay!
+    const blackSeaMat = createShimmerWaterMaterial(0x1f6e8c, 38, 0.94);
+    const seaMesh = new THREE.Mesh(new THREE.PlaneGeometry(4200, 5600), blackSeaMat);
+    seaMesh.rotation.x = -Math.PI * 0.5;
+    seaMesh.position.set(200, 0, 200);
+    seaGroup.add(seaMesh);
+
+    // Iconic Museum Cruiser "Mikhail Kutuzov" moored right off Admiral Serebryakov Embankment!
+    const [kx, ky, kz] = toWorld(-99865.0, 31905.0);
+    const ship = new THREE.Group();
+    ship.position.set(kx, ky + 0.1, kz);
+    ship.rotation.y = 0.72;
+    root.add(ship);
+
+    const navalGrey = new THREE.MeshStandardMaterial({ color: 0x7a8896, roughness: 0.45, metalness: 0.35 });
+    const deckDark = new THREE.MeshStandardMaterial({ color: 0x4a525a, roughness: 0.7, metalness: 0.15 });
+    const portGlow = new THREE.MeshStandardMaterial({ color: 0xfff0c4, emissive: 0xffd078, emissiveIntensity: 0.85, roughness: 0.3 });
+    glowMats.push(portGlow);
+
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(11.5, 5.2, 86), navalGrey);
+    hull.position.y = 2.6; hull.castShadow = true; ship.add(hull);
+    const bow = new THREE.Mesh(new THREE.ConeGeometry(6.8, 18, 4), navalGrey);
+    bow.rotation.x = -Math.PI * 0.5; bow.rotation.z = Math.PI * 0.25;
+    bow.position.set(0, 2.8, -51); ship.add(bow);
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(11.2, 0.4, 84), deckDark);
+    deck.position.y = 5.3; ship.add(deck);
+
+    // Multi-tier bridge superstructure + dual smokestacks + radar mast
+    const super1 = new THREE.Mesh(new THREE.BoxGeometry(8.2, 6.2, 34), navalGrey);
+    super1.position.set(0, 8.4, -2); ship.add(super1);
+    const bridge = new THREE.Mesh(new THREE.BoxGeometry(7.2, 4.6, 12), navalGrey);
+    bridge.position.set(0, 13.5, -10); ship.add(bridge);
+    const bridgeWin = new THREE.Mesh(new THREE.BoxGeometry(7.4, 1.3, 4.2), portGlow);
+    bridgeWin.position.set(0, 14.5, -14.2); ship.add(bridgeWin);
+    for (const fz of [-4, 10]) {
+      const funnel = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.9, 8.5, 10), navalGrey);
+      funnel.position.set(0, 14.8, fz); ship.add(funnel);
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(1.55, 1.55, 1.4, 10), darkSteel);
+      cap.position.set(0, 19.2, fz); ship.add(cap);
+    }
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.45, 18, 8), navalGrey);
+    mast.position.set(0, 23, -10); ship.add(mast);
+
+    // 4 Main triple-barrel artillery turrets (fore & aft!)
+    for (const tz of [-34, -24, 24, 34]) {
+      const tur = new THREE.Mesh(new THREE.BoxGeometry(4.4, 2.2, 5.2), navalGrey);
+      tur.position.set(0, tz === -24 || tz === 24 ? 8.2 : 6.4, tz);
+      ship.add(tur);
+      for (const bxo of [-0.9, 0, 0.9]) {
+        const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 8.5, 6), darkSteel);
+        barrel.rotation.x = Math.PI * 0.48;
+        barrel.position.set(bxo, tur.position.y + 0.3, tz + (tz < 0 ? -5.6 : 5.6));
+        ship.add(barrel);
+      }
+    }
+    // Glowing deck string lights & waterfront sign
+    const kSign = makeSignMesh('КРЕЙСЕР «МИХАИЛ КУТУЗОВ»', 'ЧЁРНОЕ МОРЕ · НОВОРОССИЙСК', 16, 2.6, '#14263c', '#fff4d4', '#56d4ff', signMats);
+    kSign.position.set(-6.1, 7.6, 0);
+    kSign.rotation.y = -Math.PI * 0.5;
+    ship.add(kSign);
+
+    // Rotating Red-White Port Lighthouse Beacon on the Western Mole!
+    const [lx, ly, lz] = toWorld(-99420.0, 32210.0);
+    const lh = new THREE.Group();
+    lh.position.set(lx, ly, lz);
+    root.add(lh);
+    const lhRed = new THREE.MeshStandardMaterial({ color: 0xd82828, roughness: 0.4 });
+    const lhWhite = new THREE.MeshStandardMaterial({ color: 0xf4f6fa, roughness: 0.4 });
+    for (let s = 0; s < 5; s++) {
+      const seg = new THREE.Mesh(new THREE.CylinderGeometry(2.1 - s * 0.2, 2.3 - s * 0.2, 3.6, 12), s % 2 === 0 ? lhWhite : lhRed);
+      seg.position.y = 1.8 + s * 3.6;
+      lh.add(seg);
+    }
+    const beaconBulb = new THREE.Mesh(new THREE.SphereGeometry(1.1, 10, 8), portGlow);
+    beaconBulb.position.y = 19.2; lh.add(beaconBulb);
+    const beamPivot = new THREE.Group();
+    beamPivot.position.y = 19.2;
+    const beamGeo = new THREE.ConeGeometry(8.5, 95, 12, 1, true);
+    beamGeo.translate(0, -47.5, 0);
+    beamGeo.rotateX(Math.PI * 0.5);
+    const beamMat = new THREE.MeshBasicMaterial({
+      color: 0xffe49c, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+    });
+    const b1 = new THREE.Mesh(beamGeo, beamMat);
+    const b2 = new THREE.Mesh(beamGeo, beamMat); b2.rotation.y = Math.PI;
+    beamPivot.add(b1, b2);
+    lh.add(beamPivot);
+    seaLighthouseBeam = beamPivot;
+
+    // 2 Animated Sailing Black Sea Freighters gliding across Tsemess Bay!
+    for (let si = 0; si < 2; si++) {
+      const sg = new THREE.Group();
+      const sHull = new THREE.Mesh(new THREE.BoxGeometry(14, 6, 72), new THREE.MeshStandardMaterial({ color: si === 0 ? 0x8e2420 : 0x1e3c62, roughness: 0.5 }));
+      sHull.position.y = 3; sg.add(sHull);
+      const sBridge = new THREE.Mesh(new THREE.BoxGeometry(11, 11, 12), lhWhite);
+      sBridge.position.set(0, 11, 22); sg.add(sBridge);
+      const c1 = new THREE.Mesh(new THREE.BoxGeometry(11, 4.5, 32), new THREE.MeshStandardMaterial({ color: si === 0 ? 0x2276a8 : 0xd68428, roughness: 0.6 }));
+      c1.position.set(0, 8.2, -6); sg.add(c1);
+      const [sx0, sy0, sz0] = toWorld(-99150 + si * 650, 32400 + si * 520);
+      sg.position.set(sx0, sy0, sz0);
+      root.add(sg);
+      seaShips.push({ mesh: sg, cx: sx0, cz: sz0, y: sy0, rad: 320 + si * 180, speed: 0.055 + si * 0.02, phase: si * 2.8 });
+    }
+  }
+
   function setTimeMode(mode) {
     currentMode = mode;
     const sEm = mode === 'day' ? 0.14 : mode === 'sunset' ? 0.55 : 0.92;
@@ -1237,6 +1353,15 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
     }
     if (musicalFountainLight && currentMode !== 'day') {
       musicalFountainLight.color.setHSL((t * 0.08) % 1, 0.9, 0.58);
+    }
+    if (seaLighthouseBeam) {
+      seaLighthouseBeam.rotation.y = t * 0.85;
+      seaLighthouseBeam.visible = currentMode !== 'day';
+    }
+    for (const sh of seaShips) {
+      const a = t * sh.speed + sh.phase;
+      sh.mesh.position.set(sh.cx + Math.cos(a) * sh.rad, sh.y + Math.sin(t * 1.3 + sh.phase) * 0.18, sh.cz + Math.sin(a) * sh.rad);
+      sh.mesh.rotation.y = -a;
     }
   }
 
