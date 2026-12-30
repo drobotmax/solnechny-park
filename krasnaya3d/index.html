@@ -557,6 +557,7 @@
     <div class="photo-pills" id="photoFilters"></div>
     <div style="display:flex;gap:6px">
       <button id="photoTimeBtn" class="g-btn" type="button">Свет: День</button>
+      <button id="photoWeatherBtn" class="g-btn" type="button">Погода: Ясно</button>
       <button id="photoHideCarBtn" class="g-btn" type="button">Скрыть авто</button>
       <button id="photoSnapBtn" class="g-btn primary" type="button">Space · Снять открытку PNG</button>
       <button id="photoCloseBtn" class="g-btn" type="button">Esc · Выход</button>
@@ -672,6 +673,7 @@
     <button id="phNeonBtn" type="button">U · Неон: Выкл</button>
     <button id="phFsoBtn" type="button">🚨 Вспышки ФСО 123</button>
     <button id="phAutoCycleBtn" type="button">Цикл дня: Выкл</button>
+    <button id="phAutoWeatherBtn" type="button">Погода: Авто Выкл</button>
     <button id="phRadioBtn" type="button">🎵 Радио (8 FM)</button>
   </div>
   <div class="phone-ach-list" id="phoneRadioList" style="margin-bottom:6px"></div>
@@ -798,6 +800,7 @@
           <button type="button" data-gcam="wheel">Диски</button>
           <button type="button" data-gcam="cabin">Салон</button>
           <button type="button" data-gcam="rear">Номер</button>
+          <button type="button" id="garageRevBtn" style="border-color:rgba(255,176,56,.62);color:#ffd982">🔊 Газ!</button>
         </div>
         <span class="garage-bal" id="garageBalance">0 ₽</span>
       </div>
@@ -847,6 +850,6 @@
 <script src="../park-house-surroundings.js"></script>
 <script src="../park-veranda.js"></script>
 <script src="../park-planetarium.js"></script>
-<script type="module" src="./app.js?v=118"></script>
+<script type="module" src="./app.js?v=119"></script>
 </body>
 </html>

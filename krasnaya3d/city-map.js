@@ -1,4 +1,4 @@
-import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=118';
+import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=119';
 
 /** Curated teleport locations across Solnechny Island and 54 km^2 of Krasnodar (park coords -> world coords) */
 export const CITY_TELEPORTS = [
@@ -587,6 +587,24 @@ export function createCityMapOverlay({ onTeleport, onRoute, getPlayerPose, drawR
         ctx.fillStyle = isHover ? '#ffffff' : 'rgba(246, 239, 226, 0.92)';
         ctx.textAlign = 'left';
         ctx.fillText(lbl, lx + 1, ly + 10.5);
+      }
+    }
+
+    // Highlight 8 Street Car Meet neon hubs when zoomed in (>=2.5x) on Krasnodar!
+    if (viewZoom >= 2.5) {
+      const meets = [
+        [-1838, -3952], [-6172, -3118], [5140, -712], [-10540, -2942],
+        [-5745, -10325], [-9550, -530], [6635, -2950], [-11290, -7635],
+      ];
+      for (const [mx, mz] of meets) {
+        const [cx, cy] = toCanvas(mx, mz);
+        ctx.beginPath();
+        ctx.arc(cx, cy, 5.5, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(184, 72, 255, 0.35)';
+        ctx.fill();
+        ctx.strokeStyle = '#d478ff';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
       }
     }
 

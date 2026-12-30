@@ -1,5 +1,5 @@
 /**
- * Cinematic Photo Mode & Krasnodar Postcard Studio (?v=118):
+ * Cinematic Photo Mode & Krasnodar Postcard Studio (?v=119):
  * - Free 360° orbit, height, zoom & lens FOV (28°..75°) around your car or walker
  * - Live Time-of-Day toggle (День / Закат / Ночь) right inside Photo Mode
  * - 4 color-grading presets (Оригинал / 35мм Плёнка / Тёплый Юг / Неон Ночь)
@@ -60,16 +60,18 @@ function saveAlbum(list) {
 }
 
 export class PhotoModeManager {
-  constructor({ renderer, renderNow, getPlaceName, getCarName, getTimeMode, getWorldPos, addMoney, cycleTimeMode, onToggleHideCar, onCapture, onToast, onChime }) {
+  constructor({ renderer, renderNow, getPlaceName, getCarName, getTimeMode, getWeatherLabel, getWorldPos, addMoney, cycleTimeMode, cycleWeatherMode, onToggleHideCar, onCapture, onToast, onChime }) {
     this.renderer = renderer;
     this.renderNow = renderNow;
     this.getPlaceName = getPlaceName;
     this.getCarName = getCarName;
     this.getTimeMode = getTimeMode;
+    this.getWeatherLabel = getWeatherLabel || (() => 'Ясно');
     this.getWorldPos = getWorldPos || (() => ({ x: 0, z: 0 }));
     this.addMoney = addMoney || (() => {});
     this.safari = loadSafari();
     this.cycleTimeMode = cycleTimeMode;
+    this.cycleWeatherMode = cycleWeatherMode || (() => {});
     this.onToggleHideCar = onToggleHideCar || (() => {});
     this.onCapture = onCapture || (() => {});
     this.carHidden = false;
@@ -133,6 +135,10 @@ export class PhotoModeManager {
     document.getElementById('photoSnapBtn')?.addEventListener('click', () => this.capturePostcard());
     document.getElementById('photoTimeBtn')?.addEventListener('click', () => {
       this.cycleTimeMode();
+      this._syncControls();
+    });
+    document.getElementById('photoWeatherBtn')?.addEventListener('click', () => {
+      this.cycleWeatherMode();
       this._syncControls();
     });
     document.getElementById('photoHideCarBtn')?.addEventListener('click', () => {
@@ -231,7 +237,11 @@ export class PhotoModeManager {
     const tBtn = document.getElementById('photoTimeBtn');
     if (tBtn) {
       const m = this.getTimeMode();
-      tBtn.textContent = m === 'day' ? 'Свет: День' : m === 'sunset' ? 'Свет: Закат' : 'Свет: Ночь';
+      tBtn.textContent = m === 'day' ? 'Свет: День' : m === 'sunset' ? 'Свет: Закат' : m === 'dawn' ? 'Свет: Рассвет' : 'Свет: Ночь';
+    }
+    const wBtn = document.getElementById('photoWeatherBtn');
+    if (wBtn) {
+      wBtn.textContent = `Погода: ${this.getWeatherLabel()}`;
     }
     const hcBtn = document.getElementById('photoHideCarBtn');
     if (hcBtn) hcBtn.textContent = this.carHidden ? 'Показать авто' : 'Скрыть авто';
@@ -302,7 +312,7 @@ export class PhotoModeManager {
 
     const place = this.getPlaceName() || 'Краснодар 1:1';
     const carName = this.getCarName() || 'Краснодар 1:1';
-    const timeLabel = this.getTimeMode() === 'night' ? 'Ночной Краснодар' : this.getTimeMode() === 'sunset' ? 'Южный закат' : 'Солнечный день';
+    const timeLabel = this.getTimeMode() === 'night' ? 'Ночной Краснодар' : this.getTimeMode() === 'sunset' ? 'Южный закат' : this.getTimeMode() === 'dawn' ? 'Кубанский рассвет' : 'Солнечный день';
 
     if (this.frameId === 'postcard') {
       // Subtle crisp inner gold frame border
