@@ -1,10 +1,10 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=67';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=68';
 
 /**
  * Krasnodar Garage, Studio PBR GLB Fleet Loader (5 High-Detail 3D Cars),
  * Performance Tuning Shop, Live Clearcoat Paint & Underglow Neon,
- * Drift-Combo Scoring & 16-District Discovery Quest (?v=67).
+ * Drift-Combo Scoring & 16-District Discovery Quest (?v=68).
  */
 
 const GARAGE_KEY = 'krasnodar3d_garage_v2';
@@ -135,6 +135,19 @@ export const GARAGE_CARS = [
     driftMult: 2.75,
     desc: 'Карбоновый гиперкар V12 с жёлтым диффузором и разгоном до 196 км/ч.',
   },
+  {
+    id: 'gelik',
+    name: 'Mercedes-AMG G63 Brabus 123',
+    tag: 'КУБАНСКИЙ ГЕЛИК · CUSTOM PBR',
+    procedural: 'g63',
+    price: 7500,
+    maxSpeed: 29.5,
+    turboSpeed: 48.0,
+    accel: 22.0,
+    turboAccel: 31.5,
+    driftMult: 2.50,
+    desc: 'Легендарный чёрный Гелик 123 с панамериканой, LED-люстрой на крыше и боковым выхлопом AMG.',
+  },
 ];
 
 export const QUEST_DISTRICTS = [
@@ -238,6 +251,109 @@ export async function loadPlayableGlbCar(carId, paintHex, gltfLoader, ferrariTem
       });
     };
     return inst;
+  }
+
+  // Bespoke high-detail PBR Mercedes-AMG G63 Brabus 123 («Гелик»)
+  if (spec.procedural === 'g63') {
+    const car = new THREE.Group();
+    const defaultHex = 0x161920;
+    const bodyMat = new THREE.MeshPhysicalMaterial({
+      color: paintHex ?? defaultHex, roughness: 0.22, metalness: 0.55, clearcoat: 1.0, clearcoatRoughness: 0.08,
+    });
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0x14171c, roughness: 0.62, metalness: 0.35 });
+    const chromeMat = new THREE.MeshStandardMaterial({ color: 0xe6ecf4, roughness: 0.16, metalness: 0.92 });
+    const glassMat = new THREE.MeshPhysicalMaterial({ color: 0x111a26, roughness: 0.08, metalness: 0.2, transmission: 0.22, opacity: 0.88, transparent: true });
+    const ledMat = new THREE.MeshBasicMaterial({ color: 0xeef8ff });
+    const tailMat = new THREE.MeshBasicMaterial({ color: 0xff2230 });
+    const amberMat = new THREE.MeshBasicMaterial({ color: 0xffa820 });
+    const caliperMat = new THREE.MeshStandardMaterial({ color: 0xd91c24, roughness: 0.35, metalness: 0.45 });
+    const tireMat = new THREE.MeshStandardMaterial({ color: 0x15171b, roughness: 0.86 });
+
+    // Lower armored body + widebody Brabus fenders + tall iconic boxy G-Class greenhouse
+    const lower = new THREE.Mesh(new THREE.BoxGeometry(2.04, 0.78, 4.62), bodyMat);
+    lower.position.set(0, 0.84, 0); car.add(lower);
+    const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.94, 0.76, 2.95), bodyMat);
+    cabin.position.set(0, 1.58, 0.52); car.add(cabin);
+    const hoodBulge = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.12, 1.32), bodyMat);
+    hoodBulge.position.set(0, 1.26, -1.52); car.add(hoodBulge);
+    // Flared widebody fender arches
+    for (const [fx, fz] of [[-1.02, -1.45], [1.02, -1.45], [-1.02, 1.38], [1.02, 1.38]]) {
+      const arch = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.48, 1.02), trimMat);
+      arch.position.set(fx, 0.68, fz); car.add(arch);
+    }
+    // Tinted glass windshield, side windows & rear glass
+    const ws = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.62, 0.08), glassMat);
+    ws.position.set(0, 1.58, -0.96); ws.rotation.x = -0.14; car.add(ws);
+    const sideGl = new THREE.Mesh(new THREE.BoxGeometry(1.98, 0.56, 2.55), glassMat);
+    sideGl.position.set(0, 1.58, 0.54); car.add(sideGl);
+    const rearGl = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.54, 0.08), glassMat);
+    rearGl.position.set(0, 1.58, 2.00); car.add(rearGl);
+
+    // Panamericana vertical chrome grille + twin round G-Class LED angel-eye headlights + fender turn signals!
+    const grille = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.42, 0.10), trimMat);
+    grille.position.set(0, 0.94, -2.32); car.add(grille);
+    for (let gx = -0.48; gx <= 0.48; gx += 0.12) {
+      const slat = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.38, 0.12), chromeMat);
+      slat.position.set(gx, 0.94, -2.32); car.add(slat);
+    }
+    for (const sx of [-0.76, 0.76]) {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.03, 8, 18), ledMat);
+      ring.position.set(sx, 0.96, -2.32); car.add(ring);
+      const lens = new THREE.Mesh(new THREE.CircleGeometry(0.12, 14), ledMat);
+      lens.position.set(sx, 0.96, -2.33); lens.rotation.y = Math.PI; car.add(lens);
+      // Iconic top-of-fender G-Class amber indicators!
+      const ind = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.09, 0.22), amberMat);
+      ind.position.set(sx * 1.12, 1.28, -1.96); car.add(ind);
+      // Rear LED taillights
+      const tl = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.14, 0.08), tailMat);
+      tl.position.set(sx * 1.05, 0.74, 2.32); car.add(tl);
+      // Twin chrome side-exit AMG exhaust tips under running boards!
+      const step = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.08, 2.05), chromeMat);
+      step.position.set(sx * 1.38, 0.40, 0.02); car.add(step);
+      for (const ez of [0.76, 0.94]) {
+        const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.18, 8), chromeMat);
+        tip.rotation.z = Math.PI * 0.5; tip.position.set(sx * 1.40, 0.34, ez); car.add(tip);
+      }
+    }
+    // Roof Brabus LED Lightbar + Rear Mounted Spare Wheel Cover!
+    const roofPod = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.14, 0.28), trimMat);
+    roofPod.position.set(0, 2.01, -0.78); car.add(roofPod);
+    const roofLed = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.08, 0.08), ledMat);
+    roofLed.position.set(0, 2.01, -0.92); car.add(roofLed);
+    const spare = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.26, 20), trimMat);
+    spare.rotation.x = Math.PI * 0.5; spare.position.set(0, 1.12, 2.42); car.add(spare);
+    const spareRing = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.03, 8, 24), chromeMat);
+    spareRing.position.set(0, 1.12, 2.55); car.add(spareRing);
+
+    // 4 spinning 22" Brabus Monoblock wheels w/ red brake calipers!
+    const wheels = [];
+    const frontWheels = [];
+    for (const [wx, wz, isFront] of [[-0.98, -1.45, true], [0.98, -1.45, true], [-0.98, 1.38, false], [0.98, 1.38, false]]) {
+      const pivot = new THREE.Group();
+      pivot.position.set(wx, 0.44, wz);
+      const wheel = new THREE.Group();
+      const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.44, 0.32, 18), tireMat);
+      tire.rotation.z = Math.PI * 0.5; wheel.add(tire);
+      const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.30, 0.34, 10), chromeMat);
+      rim.rotation.z = Math.PI * 0.5; wheel.add(rim);
+      const cal = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.22, 0.16), caliperMat);
+      cal.position.set(wx > 0 ? 0.08 : -0.08, 0.05, 0.14); pivot.add(cal);
+      pivot.add(wheel);
+      car.add(pivot);
+      wheels.push(wheel);
+      if (isFront) frontWheels.push(pivot);
+    }
+
+    car.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    const sh = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 5.4), getShadowMat());
+    sh.rotation.x = -Math.PI * 0.5; sh.position.y = 0.025; car.add(sh);
+
+    return {
+      car,
+      wheels,
+      frontWheels,
+      setPaint: hex => bodyMat.color.setHex(hex ?? defaultHex),
+    };
   }
 
   let baseScene = glbCache.get(spec.id);

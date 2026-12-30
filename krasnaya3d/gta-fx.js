@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
 
 /**
- * GTA 6 Visual Polish & Driving Juice Module (?v=67):
+ * GTA 6 Visual Polish & Driving Juice Module (?v=68):
  * 1. GtaAtmospherePass: Filmic Vice-City / Kuban split-tone color grading per time-of-day,
  *    subtle cinema vignette, turbo radial chromatic-edge speed sense, lens raindrops & storm flash.
  * 2. TireSkidmarkPool: Persistent asphalt rubber skidmarks laid beneath rear tires on drift/hard brake.
@@ -569,7 +569,10 @@ export class NitroAndStatsManager {
     if (this.nearMissCooldown > 0) this.nearMissCooldown = Math.max(0, this.nearMissCooldown - dt);
     if (this.nearMissComboTimer > 0) {
       this.nearMissComboTimer -= dt;
-      if (this.nearMissComboTimer <= 0) this.nearMissCombo = 0;
+      if (this.nearMissComboTimer <= 0) {
+        this.nearMissCombo = 0;
+        document.getElementById('comboPill')?.classList.remove('show');
+      }
     }
 
     // Burn / recharge Nitro N2O (scaled by Garage N2O Tuning!)
@@ -590,6 +593,11 @@ export class NitroAndStatsManager {
       const reward = 150 * this.nearMissCombo;
       this.addMoney(reward);
       this.onChime();
+      const cp = document.getElementById('comboPill');
+      if (cp) {
+        cp.textContent = `⚡ РАЗЪЕЗД x${this.nearMissCombo} · +${reward} ₽ · +N2O`;
+        cp.classList.add('show');
+      }
       this.onToast(`⚡ БЛИЗКИЙ РАЗЪЕЗД x${this.nearMissCombo}! +${reward} ₽ · +N2O`);
       this._save();
     }
