@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=172';
-import { createRealisticBlueSpruce } from './foliage-assets.js?v=172';
-import { createShimmerWaterMaterial } from './living-fx.js?v=172';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=173';
+import { createRealisticBlueSpruce } from './foliage-assets.js?v=173';
+import { createShimmerWaterMaterial } from './living-fx.js?v=173';
 
 function makeLandmarkSignTex(title, sub, bgHex = '#1b3556', fgHex = '#fff6e0', borderHex = '#e6c278') {
   const w = 512, h = 112;
@@ -1711,9 +1711,11 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
   let anapaWheel = null;
   {
     const resorts = [
-      { px: -76955,  pz: 49455, yaw:  1.55, title: 'ГЕЛЕНДЖИК · РИВЬЕРА', sub: 'НАБЕРЕЖНАЯ БУХТЫ · 123 RUS', bg: '#161038', fg: '#ff8ad8', acc: '#4ef8ff' },
-      { px: -137219, pz: 12497, yaw:  1.55, title: 'АНАПА · ЗОЛОТОЙ ПЛЯЖ', sub: 'КУРОРТНЫЙ ПРОМЕНАД · ЧЁРНОЕ МОРЕ', bg: '#1a1230', fg: '#ffe47a', acc: '#ff64b8' },
-      { px: -99986,  pz: 31995, yaw: -0.84, title: 'НОВОРОССИЙСК · ГОРОД-ГЕРОЙ', sub: 'НАБЕРЕЖНАЯ АДМИРАЛА СЕРЕБРЯКОВА', bg: '#0c2246', fg: '#ffffff', acc: '#ffd65c' },
+      { px: -76955,  pz: 49455,  yaw:  1.55, beach: true,  title: 'ГЕЛЕНДЖИК · РИВЬЕРА', sub: 'НАБЕРЕЖНАЯ БУХТЫ · 123 RUS', bg: '#161038', fg: '#ff8ad8', acc: '#4ef8ff' },
+      { px: -137219, pz: 12497,  yaw:  1.55, beach: true,  title: 'АНАПА · ЗОЛОТОЙ ПЛЯЖ', sub: 'КУРОРТНЫЙ ПРОМЕНАД · ЧЁРНОЕ МОРЕ', bg: '#1a1230', fg: '#ffe47a', acc: '#ff64b8' },
+      { px: -99986,  pz: 31995,  yaw: -0.84, beach: false, title: 'НОВОРОССИЙСК · ГОРОД-ГЕРОЙ', sub: 'НАБЕРЕЖНАЯ АДМИРАЛА СЕРЕБРЯКОВА', bg: '#0c2246', fg: '#ffffff', acc: '#ffd65c' },
+      { px:  6442,   pz: 41280,  yaw: -1.85, beach: false, title: 'ГОРЯЧИЙ КЛЮЧ · КАВКАЗ', sub: 'КУРОРТНЫЙ ПРОСПЕКТ · ВОРОТА КАВКАЗА', bg: '#0d3624', fg: '#b8ffd6', acc: '#ffd65c' },
+      { px:  31036,  pz: -50570, yaw:  2.98, beach: false, title: 'КОРЕНОВСК · М-4 «ДОН»', sub: 'КУБАНСКИЙ СЕВЕР · 123 RUS', bg: '#162848', fg: '#ffe49c', acc: '#58f2ff' },
     ];
     const umbCols = [0xff4d7a, 0x38e4ff, 0xffbe38, 0x34e89a];
     for (const rs of resorts) {
@@ -1721,26 +1723,32 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
       const rg = new THREE.Group();
       rg.position.set(rx, ry, rz);
       rg.rotation.y = rs.yaw;
-      for (const sx of [-5.2, 5.2]) {
+      for (const sx of [-5.6, 5.6]) {
         const col = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 6.2, 8), creamPlaster);
         col.position.set(sx, 3.1, 0); rg.add(col);
       }
-      const arch = makeSignMesh(rs.title, rs.sub, 11.4, 2.4, rs.bg, rs.fg, rs.acc, signMats);
+      const arch = makeSignMesh(rs.title, rs.sub, 12.0, 2.4, rs.bg, rs.fg, rs.acc, signMats);
       arch.position.set(0, 6.4, 0); rg.add(arch);
-      // 4 Colorful beach umbrellas + warm glowing seafront lantern bollards along the dry boardwalk edge
+      // Warm sidewalk lantern bollards placed strictly outside the road carriageway (±6.4m)!
       const bollardGlow = new THREE.MeshBasicMaterial({ color: 0xffd278 });
-      for (let u = 0; u < 4; u++) {
-        const ux = -12 + u * 8;
-        const uz = 5.5;
-        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.6, 6), darkSteel);
-        pole.position.set(ux, 1.3, uz);
-        const top = new THREE.Mesh(new THREE.ConeGeometry(1.75, 0.65, 8), new THREE.MeshStandardMaterial({ color: umbCols[u % umbCols.length], roughness: 0.55 }));
-        top.position.set(ux, 2.55, uz);
-        const bPost = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 1.15, 6), darkSteel);
-        bPost.position.set(ux + 3.2, 0.58, 3.6);
-        const bCap = new THREE.Mesh(new THREE.SphereGeometry(0.19, 6, 5), bollardGlow);
-        bCap.position.set(ux + 3.2, 1.24, 3.6);
-        rg.add(pole, top, bPost, bCap);
+      for (const sx of [-6.4, 6.4]) {
+        for (const sz of [-3.5, 3.5]) {
+          const bPost = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 1.15, 6), darkSteel);
+          bPost.position.set(sx, 0.58, sz);
+          const bCap = new THREE.Mesh(new THREE.SphereGeometry(0.19, 6, 5), bollardGlow);
+          bCap.position.set(sx, 1.24, sz);
+          rg.add(bPost, bCap);
+        }
+      }
+      // Colorful beach umbrellas only at Black Sea resort beaches (outside the road!)
+      if (rs.beach) {
+        for (const [u, ux] of [-11.5, -7.8, 7.8, 11.5].entries()) {
+          const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.6, 6), darkSteel);
+          pole.position.set(ux, 1.3, 5.5);
+          const top = new THREE.Mesh(new THREE.ConeGeometry(1.75, 0.65, 8), new THREE.MeshStandardMaterial({ color: umbCols[u % umbCols.length], roughness: 0.55 }));
+          top.position.set(ux, 2.55, 5.5);
+          rg.add(pole, top);
+        }
       }
       root.add(rg);
     }
