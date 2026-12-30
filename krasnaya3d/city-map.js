@@ -1,4 +1,4 @@
-import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=107';
+import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=108';
 
 /** Curated teleport locations across Solnechny Island and 54 km^2 of Krasnodar (park coords -> world coords) */
 export const CITY_TELEPORTS = [
@@ -256,8 +256,20 @@ export function createCityMapOverlay({ onTeleport, onRoute, getPlayerPose, drawR
       return;
     }
 
+    const activeFilter = listEl.dataset.filter || 'all';
+    const filterMatches = tp => {
+      if (activeFilter === 'all') return true;
+      const n = (tp.name + ' ' + tp.group).toLowerCase();
+      if (activeFilter === 'sea') return n.includes('море') || n.includes('новороссийск') || n.includes('геленджик') || n.includes('анапа') || n.includes('бухта');
+      if (activeFilter === 'center') return n.includes('красная') || n.includes('галицк') || n.includes('ставропольск') || n.includes('парк') || n.includes('центр') || n.includes('солнечн');
+      if (activeFilter === 'south') return n.includes('аэропорт') || n.includes('krr') || n.includes('м-4') || n.includes('адыге') || n.includes('горячий') || n.includes('оз ');
+      if (activeFilter === 'cities') return n.includes('г. ') || n.includes('ст. ') || n.includes('пгт') || n.includes('славянск') || n.includes('тимаш') || n.includes('кореновск') || n.includes('усть-лабинск') || n.includes('абинск') || n.includes('крымск');
+      return true;
+    };
+
     const groups = new Map();
     for (const tp of CITY_TELEPORTS) {
+      if (!filterMatches(tp)) continue;
       if (!groups.has(tp.group)) groups.set(tp.group, []);
       groups.get(tp.group).push(tp);
     }
@@ -270,6 +282,13 @@ export function createCityMapOverlay({ onTeleport, onRoute, getPlayerPose, drawR
     }
   }
   searchInput?.addEventListener('input', () => buildSidebar(searchInput.value));
+  document.querySelectorAll('#mapFilterBar button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#mapFilterBar button').forEach(b => b.classList.toggle('active', b === btn));
+      listEl.dataset.filter = btn.dataset.mf || 'all';
+      buildSidebar(searchInput?.value || '');
+    });
+  });
 
   function draw() {
     if (!open) return;
@@ -550,11 +569,35 @@ export function createCityMapOverlay({ onTeleport, onRoute, getPlayerPose, drawR
     }
     hoveredTp = nearest;
     if (coordsEl) {
+      const pose = getPlayerPose();
+      let distStr = '';
+      if (pose) {
+        const dM = Math.hypot(parkX - pose.x, (parkZ + PARK_TO_WORLD_Z) - pose.z);
+        distStr = dM >= 1000 ? ` · ${(dM / 1000).toFixed(1)} км от тебя` : ` · ${Math.round(dM)} м от тебя`;
+      }
       coordsEl.textContent = nearest
-        ? `${nearest.name} (${Math.round(parkX)}, ${Math.round(parkZ)})`
-        : `Краснодар · X: ${Math.round(parkX)} м, Z: ${Math.round(parkZ)} м`;
+        ? `${nearest.name}${distStr} · ПКМ – телепорт`
+        : `X: ${Math.round(parkX)}, Z: ${Math.round(parkZ)}${distStr} · ПКМ – телепорт`;
     }
     draw();
+  });
+
+  // Right-click anywhere on the 25,230 km² map for instant teleport!
+  canvas.addEventListener('contextmenu', e => {
+    e.preventDefault();
+    const rect = canvas.getBoundingClientRect();
+    const cx = (e.clientX - rect.left) * (canvas.width / rect.width);
+    const cy = (e.clientY - rect.top) * (canvas.height / rect.height);
+    if (hoveredTp) {
+      const tp = hoveredTp;
+      close();
+      onTeleport({ x: tp.parkX, z: tp.parkZ + PARK_TO_WORLD_Z, yaw: tp.yaw ?? 0, name: tp.name, mode: tp.mode });
+      return;
+    }
+    const { parkX, parkZ } = fromCanvas(cx, cy);
+    if (parkX < bounds.minX || parkX > bounds.maxX || parkZ < bounds.minZ || parkZ > bounds.maxZ) return;
+    close();
+    onTeleport({ x: parkX, z: parkZ + PARK_TO_WORLD_Z, yaw: 0, name: `Телепорт (${Math.round(parkX)}, ${Math.round(parkZ)})`, mode: null });
   });
 
   canvas.addEventListener('click', e => {

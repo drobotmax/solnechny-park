@@ -186,6 +186,10 @@
     background: rgba(255,255,255,.06); color: #f6efe2; font-size: 12.5px; outline: none; margin-bottom: 4px; }
   .map-search:focus { border-color: #52e8ff; background: rgba(56,216,255,.10); }
   .map-search::placeholder { color: rgba(200,220,242,.52); }
+  .map-filter-bar { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 4px; }
+  .map-filter-bar button { border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.05); color: #cde2f8;
+    border-radius: 999px; padding: 3px 8px; font-size: 10px; font-weight: 700; cursor: pointer; }
+  .map-filter-bar button.active { background: rgba(56,224,255,.24); border-color: rgba(56,224,255,.6); color: #e2fbff; }
   .map-close { appearance: none; border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.06); color: #fff;
     border-radius: 8px; padding: 4px 10px; font-size: 12px; font-weight: 600; cursor: pointer; }
   .map-close:hover { background: rgba(255,190,85,.24); }
@@ -731,7 +735,9 @@
       <div class="help-item"><b>C / Z</b>6 камер (вкл. Салон) / Зеркало</div>
       <div class="help-item"><b>T / Y</b>Время / Погода</div>
       <div class="help-item"><b>Q / U</b>Радио 6 FM / Неон</div>
-      <div class="help-item"><b>J / L / X</b>На дорогу / Фары / Гудок</div>
+      <div class="help-item"><b>J / L / X</b>На дорогу / Фары+ФСО / Гудок</div>
+      <div class="help-item"><b>H</b>Скрыть HUD (Кино-режим)</div>
+      <div class="help-item"><b>I → Сюжет / Драг</b>5 глав, Драг 402м, Конвой, FPV Дрон</div>
     </div>
   </div>
 </div>
@@ -756,6 +762,13 @@
         <button id="mapCloseBtn" class="map-close" type="button">Esc · Закрыть</button>
       </div>
       <input id="mapSearchInput" class="map-search" type="search" placeholder="Поиск среди 4 675 улиц (Краснодар · Анапа · Новороссийск · Геленджик)…" autocomplete="off" />
+      <div class="map-filter-bar" id="mapFilterBar">
+        <button type="button" data-mf="all" class="active">Все</button>
+        <button type="button" data-mf="sea">🌊 Море</button>
+        <button type="button" data-mf="center">🏙 Центр</button>
+        <button type="button" data-mf="south">✈ KRR / М-4</button>
+        <button type="button" data-mf="cities">🏔 Города</button>
+      </div>
       <div id="mapPlaceList"></div>
     </div>
   </div>
@@ -820,6 +833,6 @@
 <script src="../park-house-surroundings.js"></script>
 <script src="../park-veranda.js"></script>
 <script src="../park-planetarium.js"></script>
-<script type="module" src="./app.js?v=107"></script>
+<script type="module" src="./app.js?v=108"></script>
 </body>
 </html>

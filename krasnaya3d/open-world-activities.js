@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=107';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=108';
 
 /**
- * GTA 6 Open-World Activities, Living Sky, Collectibles & 3rd-Person Playable Walker (?v=107):
+ * GTA 6 Open-World Activities, Living Sky, Collectibles & 3rd-Person Playable Walker (?v=108):
  * 1. 14 Stunt Jumps (Безумные прыжки) across Krasnodar with glowing launch ramps,
  *    physical airborne arcs, GTA slow-motion jump camera, air distance & cash payouts!
  * 2. 12 Roadside Speed Traps (Радары скорости) with record tracking & speed-flash rewards!
@@ -130,6 +130,7 @@ export class OpenWorldActivitiesManager {
     this.onToast = callbacks.onToast || (() => {});
     this.onChime = callbacks.onChime || (() => {});
     this.onPitStop = callbacks.onPitStop || (() => {});
+    this.onMegaJump = callbacks.onMegaJump || (() => {});
     this.loadGlbCar = callbacks.loadGlbCar || null;
 
     this.group = new THREE.Group();
@@ -933,7 +934,8 @@ export class OpenWorldActivitiesManager {
           if (flyDist >= 12 && this.activeJump) {
             const prevBest = this.state.jumps[this.activeJump.id] || 0;
             const isNew = prevBest === 0;
-            const reward = isNew ? 1500 : (flyDist > prevBest ? 600 : 250);
+            const distBonus = Math.round(flyDist * 28 / 50) * 50;
+            const reward = (isNew ? 1500 : (flyDist > prevBest ? 600 : 250)) + distBonus;
             if (flyDist > prevBest) {
               this.state.jumps[this.activeJump.id] = flyDist;
               this._saveState();
@@ -941,7 +943,8 @@ export class OpenWorldActivitiesManager {
             const doneCount = Object.keys(this.state.jumps).length;
             this.addMoney(reward);
             this.onChime();
-            this.onToast(`★ ПРЫЖОК ЗАСЧИТАН: ${flyDist} м! +${reward.toLocaleString('ru-RU')} ₽ (${doneCount}/${STUNT_JUMPS.length})`);
+            if (flyDist >= 42) this.onMegaJump(x, z);
+            this.onToast(`★ ${flyDist >= 42 ? 'МЕГА-ПРЫЖОК' : 'ПРЫЖОК'}: ${flyDist} м! +${reward.toLocaleString('ru-RU')} ₽ (${doneCount}/${STUNT_JUMPS.length})`);
           }
           this.activeJump = null;
         }
