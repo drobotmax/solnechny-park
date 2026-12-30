@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=140';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=141';
 
 /**
- * Krasnodar Street Racing & Time-Trial Checkpoints (?v=140):
+ * Krasnodar Street Racing & Time-Trial Checkpoints (?v=141):
  * - 4 real road-snapped Krasnodar street circuits routed along the real A* OSM road graph!
  * - Giant glowing 3D holographic checkpoint arch gates + vertical sky-beam beacons
  * - 3-2-1-GO start countdown, live stopwatch, Gold/Silver/Bronze medals & Garage ruble payouts!
@@ -428,6 +428,51 @@ export const STREET_RACES = [
       { px: -137195, pz: 12497 },
     ],
   },
+  {
+    id: 'novorossiysk_coastal_sprint',
+    name: '🌊 Новороссийск: Цемесский спринт',
+    sub: 'Быстрый прибрежный заезд вдоль Чёрного моря и крейсера «Михаил Кутузов»!',
+    timeOfDay: 'sunset',
+    goldSec: 88,
+    silverSec: 112,
+    bronzeSec: 145,
+    reward: 12000,
+    waypoints: [
+      { px: -100007, pz: 32014 },
+      { px: -101250, pz: 31120 },
+      { px: -102650, pz: 30150 },
+    ],
+  },
+  {
+    id: 'gelendzhik_bay_sprint',
+    name: '🌴 Геленджик: Бухта Ривьера',
+    sub: 'Закатный спринт вдоль пальмовой набережной Геленджикской бухты!',
+    timeOfDay: 'sunset',
+    goldSec: 85,
+    silverSec: 110,
+    bronzeSec: 140,
+    reward: 12000,
+    waypoints: [
+      { px: -76931, pz: 49455 },
+      { px: -78120, pz: 48620 },
+      { px: -79350, pz: 47780 },
+    ],
+  },
+  {
+    id: 'anapa_golden_beach_sprint',
+    name: '🏖 Анапа: Золотой берег',
+    sub: 'Курортный спринт у Золотого пляжа, Маяка и Колеса обозрения на закате!',
+    timeOfDay: 'sunset',
+    goldSec: 86,
+    silverSec: 112,
+    bronzeSec: 142,
+    reward: 12000,
+    waypoints: [
+      { px: -137195, pz: 12497 },
+      { px: -136120, pz: 11420 },
+      { px: -134950, pz: 10350 },
+    ],
+  },
 ];
 
 function loadRecords() {
@@ -451,7 +496,7 @@ export function formatRaceTime(sec) {
 }
 
 export class StreetRaceManager {
-  constructor(worldRoot, elevation, gpsNav, { onTeleportStart, onSetTime, addMoney, onToast, onChime, loadGlbCar }) {
+  constructor(worldRoot, elevation, gpsNav, { onTeleportStart, onSetTime, addMoney, onToast, onChime, loadGlbCar, onVictoryFireworks }) {
     this.worldRoot = worldRoot;
     this.elevation = elevation;
     this.gpsNav = gpsNav;
@@ -461,6 +506,7 @@ export class StreetRaceManager {
     this.onToast = onToast || (() => {});
     this.onChime = onChime || (() => {});
     this.loadGlbCar = loadGlbCar || null;
+    this.onVictoryFireworks = onVictoryFireworks || null;
     this.ghostGlbLoaded = false;
 
     this.records = loadRecords();
@@ -919,6 +965,7 @@ export class StreetRaceManager {
 
         this.addMoney(payout);
         const finalRank = this.active.posRank || 1;
+        if (finalRank === 1 && this.onVictoryFireworks) this.onVictoryFireworks(wx, wz);
         this.active = null;
         this.gateGroup.visible = false;
         this.nextBeam.visible = false;
@@ -976,6 +1023,10 @@ export class StreetRaceManager {
         deltaEl.style.borderColor = ahead ? 'rgba(88,247,166,.48)' : 'rgba(255,108,128,.48)';
       }
     }
+  }
+
+  getCompletedCount() {
+    return STREET_RACES.filter(r => this.records[r.id]).length;
   }
 
   renderModal() {

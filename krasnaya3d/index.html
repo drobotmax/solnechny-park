@@ -726,6 +726,8 @@
     <div class="p-stat"><b id="phDuels">0</b><span>⚔ Побед в дуэлях</span></div>
     <div class="p-stat"><b id="phZero100">–</b><span>⏱ Рекорд 0–100</span></div>
     <div class="p-stat"><b id="phBestDrift">0</b><span>🔥 Рекорд дрифта</span></div>
+    <div class="p-stat" id="phRacesCard" style="cursor:pointer;border-color:rgba(255,204,88,.38)" title="Клик – открыть все 25 уличных гонок (F)"><b id="phRaces">0 / 25</b><span>🏁 Гонки 123 (F →)</span></div>
+    <div class="p-stat" id="phPitCard" style="cursor:pointer;border-color:rgba(46,232,138,.36)" title="Клик – GPS к ближайшей АЗС (ремонт + 100% N2O)"><b id="phPitDist">АЗС 123</b><span>⛽ Ближ. АЗС (GPS →)</span></div>
   </div>
   <div class="phone-btns">
     <button id="phAutoBtn" type="button">O · Автопилот</button>
@@ -904,7 +906,7 @@
   <div class="garage-shell" style="grid-template-columns:1fr;max-width:680px">
     <div class="garage-left">
       <div class="garage-head">
-        <h2>Уличные гонки 3 АВТО · 22 трассы <span id="raceCupCount" style="color:#52f4ff;font-size:12.5px;margin-left:8px"></span></h2>
+        <h2>Уличные гонки 3 АВТО · 25 трасс <span id="raceCupCount" style="color:#52f4ff;font-size:12.5px;margin-left:8px"></span></h2>
         <button id="raceCloseBtn" class="map-close" type="button">Esc · Закрыть</button>
       </div>
       <div class="g-section-title"><span>Чекпоинты прямо по реальным дорогам OSM</span><span>Золото / Серебро / Бронза</span></div>
@@ -919,6 +921,6 @@
 <script src="../park-house-surroundings.js"></script>
 <script src="../park-veranda.js"></script>
 <script src="../park-planetarium.js"></script>
-<script type="module" src="./app.js?v=140"></script>
+<script type="module" src="./app.js?v=141"></script>
 </body>
 </html>
