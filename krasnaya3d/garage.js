@@ -1,10 +1,10 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=117';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=118';
 
 /**
  * Krasnodar Garage, Studio PBR GLB Fleet Loader (5 High-Detail 3D Cars),
  * Performance Tuning Shop, Live Clearcoat Paint & Underglow Neon,
- * Drift-Combo Scoring & 16-District Discovery Quest (?v=117).
+ * Drift-Combo Scoring & 16-District Discovery Quest (?v=118).
  */
 
 const GARAGE_KEY = 'krasnodar3d_garage_v2';
@@ -88,6 +88,13 @@ export const RIM_FINISHES = [
   { id: 'gold_bbs',    name: 'Диски: Золото BBS', hex: 0xd8a832, metal: 0.92, rough: 0.18, css: 'linear-gradient(135deg,#966c18,#f2cf62)' },
   { id: 'bronze',      name: 'Диски: Бронза',     hex: 0x7d5634, metal: 0.85, rough: 0.26, css: '#8a5e38' },
   { id: 'white_jdm',   name: 'Диски: Белый JDM',  hex: 0xf0f3f8, metal: 0.35, rough: 0.24, css: '#edf1f7' },
+];
+
+export const CALIPER_COLORS = [
+  { id: 'brembo_red', name: 'Суппорты: Brembo Red',  hex: 0xd81e24, css: '#d81e24' },
+  { id: 'ferrari_yel',name: 'Суппорты: Жёлтый GT',   hex: 0xf2c218, css: '#f2c218' },
+  { id: 'acid_green', name: 'Суппорты: Кислотный',   hex: 0x36e854, css: '#36e854' },
+  { id: 'cyan_neon',  name: 'Суппорты: Неон-Циан',   hex: 0x26ecff, css: '#26ecff' },
 ];
 
 export const PAINT_COLORS = [
@@ -230,6 +237,7 @@ function loadGarageState() {
         exhaustId: EXHAUST_MODES.some(e => e.id === p.exhaustId) ? p.exhaustId : 'stock',
         liveryId: LIVERY_STYLES.some(l => l.id === p.liveryId) ? p.liveryId : 'none',
         spoilerOn: Boolean(p.spoilerOn),
+        caliperId: CALIPER_COLORS.some(c => c.id === p.caliperId) ? p.caliperId : 'brembo_red',
         owned: Array.isArray(p.owned) ? Array.from(new Set(['ferrari', 'skyline', ...p.owned])) : ['ferrari', 'skyline'],
         visited: Array.isArray(p.visited) ? p.visited : [],
         allBonusClaimed: Boolean(p.allBonusClaimed),
@@ -252,6 +260,7 @@ function loadGarageState() {
     exhaustId: 'stock',
     liveryId: 'none',
     spoilerOn: false,
+    caliperId: 'brembo_red',
     owned: ['ferrari', 'skyline'],
     visited: [],
     allBonusClaimed: false,
@@ -524,13 +533,14 @@ export async function loadPlayableGlbCar(carId, paintHex, gltfLoader, ferrariTem
  * Manages Garage UI, car unlocks/test-drives, paint & rim styling, live Drift-Combo banking & 25-District Quest!
  */
 export class GarageAndQuestManager {
-  constructor({ onSelectCar, onSelectPaint, onSelectFinish, onSelectLivery, onToggleSpoiler, onSelectRim, onSelectTint, onSelectNeon, getActiveNeonId, onRouteDistrict, getMoney, addMoney, onToast, onChime }) {
+  constructor({ onSelectCar, onSelectPaint, onSelectFinish, onSelectLivery, onToggleSpoiler, onSelectCaliper, onSelectRim, onSelectTint, onSelectNeon, getActiveNeonId, onRouteDistrict, getMoney, addMoney, onToast, onChime }) {
     this.state = loadGarageState();
     this.onSelectCar = onSelectCar;
     this.onSelectPaint = onSelectPaint;
     this.onSelectFinish = onSelectFinish || (() => {});
     this.onSelectLivery = onSelectLivery || (() => {});
     this.onToggleSpoiler = onToggleSpoiler || (() => {});
+    this.onSelectCaliper = onSelectCaliper || (() => {});
     this.onSelectRim = onSelectRim || (() => {});
     this.onSelectTint = onSelectTint || (() => {});
     this.onSelectNeon = onSelectNeon || (() => {});
@@ -633,6 +643,10 @@ export class GarageAndQuestManager {
 
   getActiveLiverySpec() {
     return LIVERY_STYLES.find(l => l.id === this.state.liveryId) || LIVERY_STYLES[0];
+  }
+
+  getActiveCaliperSpec() {
+    return CALIPER_COLORS.find(c => c.id === this.state.caliperId) || CALIPER_COLORS[0];
   }
 
   toggle(force) {
@@ -758,6 +772,16 @@ export class GarageAndQuestManager {
     saveGarageState(this.state);
     this.onToggleSpoiler(this.state.spoilerOn);
     this.onToast(this.state.spoilerOn ? 'Аэродинамика: Карбон GT3 Спойлер установлен!' : 'Спойлер снят (Сток)');
+    this.render();
+  }
+
+  selectCaliper(caliperId) {
+    const c = CALIPER_COLORS.find(x => x.id === caliperId);
+    if (!c) return;
+    this.state.caliperId = caliperId;
+    saveGarageState(this.state);
+    this.onSelectCaliper(c);
+    this.onToast(c.name);
     this.render();
   }
 
@@ -930,6 +954,16 @@ export class GarageAndQuestManager {
         sw.style.background = r.css;
         sw.title = r.name;
         sw.onclick = () => this.selectRim(r.id);
+        rimsEl.appendChild(sw);
+      }
+      for (const cal of CALIPER_COLORS) {
+        const sw = document.createElement('button');
+        sw.type = 'button';
+        sw.className = 'g-swatch' + (this.state.caliperId === cal.id ? ' active' : '');
+        sw.style.background = cal.css;
+        sw.style.borderRadius = '6px';
+        sw.title = cal.name;
+        sw.onclick = () => this.selectCaliper(cal.id);
         rimsEl.appendChild(sw);
       }
     }

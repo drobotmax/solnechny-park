@@ -1,5 +1,5 @@
 /**
- * Procedural In-Car Radio System: "Радио Краснодар FM" (?v=117)
+ * Procedural In-Car Radio System: "Радио Краснодар FM" (?v=118)
  * 100% offline WebAudio multi-track groove synthesizer inspired by GTA 6 Vice City FM!
  * Stations:
  *   0: Off
@@ -16,6 +16,8 @@ export const RADIO_STATIONS = [
   { id: 'trap',      freq: '108.4 FM', name: 'Южный Trap 123',       track: 'Огни ночной Красной (808 Beat)',     bpm: 138 },
   { id: 'house',     freq: '99.5 FM',  name: 'Кубань Deep House',    track: 'Южная ночь · Парк Галицкого',        bpm: 122 },
   { id: 'dnb',       freq: '101.1 FM', name: 'Кубань DnB Highway',   track: 'М-4 Дон · 200 км/ч (Liquid DnB)',    bpm: 168 },
+  { id: 'riviera',   freq: '96.3 FM',  name: 'Ривьера Sunset Lounge',track: 'Бриз Геленджика · Чёрное море',      bpm: 104 },
+  { id: 'techno',    freq: '109.7 FM', name: 'М-4 Ночной Techno',    track: 'Неон Красной · 134 BPM Drive',       bpm: 134 },
 ];
 
 export class KrasnodarRadio {
@@ -60,6 +62,16 @@ export class KrasnodarRadio {
 
   getStation() {
     return RADIO_STATIONS[this.stationIndex];
+  }
+
+  selectStation(idx) {
+    const safe = Math.max(0, Math.min(RADIO_STATIONS.length - 1, Number(idx) || 0));
+    this.stationIndex = safe;
+    this.step = 0;
+    this.stepAccum = 0;
+    this._ensureBus();
+    this._syncUi(true);
+    return this.getStation();
   }
 
   cycleStation() {
@@ -272,6 +284,26 @@ export class KrasnodarRadio {
       if (beat === 0) {
         pad.forEach(f => this._tone(ctx, now, f, 0.85, 'triangle', 0.045, 2200));
       }
+    } else if (st.id === 'riviera') {
+      // Warm 104 BPM Black Sea coastal sunset synth-lounge
+      const bass = [65.41, 73.42, 82.41, 73.42][bar];
+      const ch = [
+        [261.63, 329.63, 392.0, 493.88],
+        [293.66, 349.23, 440.0, 523.25],
+        [329.63, 392.0, 493.88, 587.33],
+        [293.66, 349.23, 440.0, 523.25],
+      ][bar];
+      if (beat === 0 || beat === 8) this._kick(ctx, now, 0.85);
+      if (beat === 4 || beat === 12) this._hat(ctx, now, 0.055);
+      if (beat === 0 || beat === 6 || beat === 10) this._tone(ctx, now, bass, 0.36, 'sine', 0.22, 320);
+      if (beat % 4 === 0) this._tone(ctx, now, ch[(beat / 4) % 4], 0.42, 'triangle', 0.07, 1650);
+    } else if (st.id === 'techno') {
+      // Driving 134 BPM German/Kuban midnight Autobahn techno
+      const bass = [55.0, 55.0, 61.74, 49.0][bar];
+      if (beat % 4 === 0) this._kick(ctx, now, 1.25);
+      if (beat % 4 === 2) this._hat(ctx, now, 0.09);
+      if (beat % 2 === 1) this._tone(ctx, now, bass, 0.14, 'sawtooth', 0.18, 420 + (beat % 8) * 90);
+      if (beat === 4 || beat === 12) this._snare(ctx, now, 0.24);
     }
   }
 
