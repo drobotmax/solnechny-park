@@ -1,6 +1,6 @@
-import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=179';
-import { STUNT_JUMPS, SPEED_TRAPS, DRIFT_ZONES, PIT_STOPS } from './open-world-activities.js?v=179';
-import { PHOTO_SAFARI_SPOTS } from './photo-mode.js?v=179';
+import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=180';
+import { STUNT_JUMPS, SPEED_TRAPS, DRIFT_ZONES, PIT_STOPS } from './open-world-activities.js?v=180';
+import { PHOTO_SAFARI_SPOTS } from './photo-mode.js?v=180';
 
 /** Curated teleport locations across Solnechny Island and 54 km^2 of Krasnodar (park coords -> world coords) */
 export const CITY_TELEPORTS = [
@@ -221,6 +221,15 @@ export function createCityMapOverlay({ onTeleport, onRoute, onClearRoute = null,
   document.getElementById('mapZoomOut')?.addEventListener('click', () => setZoom(viewZoom / 1.65));
   document.getElementById('mapZoomReset')?.addEventListener('click', () => setZoom(1.0));
   document.getElementById('mapFocusCar')?.addEventListener('click', () => centerOnPlayer(6.0));
+  document.getElementById('mapFocusKrd')?.addEventListener('click', () => {
+    viewZoom = 5.5;
+    const { s, midX, midZ } = _baseTransform();
+    viewPanX = -(-3200 - midX) * s;
+    viewPanY = -(-2600 - midZ) * s;
+    const zLbl = document.getElementById('mapZoomReset');
+    if (zLbl) zLbl.textContent = '5.5×';
+    draw();
+  });
   document.getElementById('mapTogglePins')?.addEventListener('click', e => {
     forceShowPins = !forceShowPins;
     e.currentTarget.classList.toggle('active', forceShowPins);
@@ -575,12 +584,17 @@ export function createCityMapOverlay({ onTeleport, onRoute, onClearRoute = null,
       ctx.strokeRect(kx0, ky0, kx1 - kx0, ky1 - ky0);
     }
 
-    // Teleport pins with smart 2D label collision-avoidance so dense center labels never overlap!
+    // Teleport pins with smart 2-tier cartographic zoom hierarchy (regional cities at 1x, all Krasnodar districts at >=2.2x!)
     const placedBoxes = [];
+    const regionalIds = new Set([
+      'city-anapa', 'city-novorossiysk', 'city-gelendzhik', 'city-goryachy-klyuch', 'city-korenovsk',
+      'city-timashevsk', 'city-abinsk', 'city-krymsk', 'city-slavyansk', 'city-adygeysk',
+      'city-ust-labinsk-center', 'city-dinskaya', 'city-ilsky', 'city-kubanskaya-street',
+    ]);
     const majorIds = new Set([
       'city-anapa', 'city-novorossiysk', 'city-gelendzhik', 'city-goryachy-klyuch', 'city-korenovsk',
       'city-timashevsk', 'city-abinsk', 'city-krymsk', 'city-slavyansk', 'city-adygeysk', 'city-ilsky',
-      'city-ust-labinsk', 'city-kubanskaya-street', 'park-entrance', 'city-galitsky', 'city-kubsu', 'city-krasnodar-one',
+      'city-ust-labinsk', 'city-ust-labinsk-center', 'city-kubanskaya-street', 'park-entrance', 'city-galitsky', 'city-kubsu', 'city-krasnodar-one',
       'city-chistyakovskaya', 'city-alexandrovsky', 'city-teatralnaya', 'city-avrora', 'city-kissing-bridge',
       'city-chekistov', 'city-christmas-cathedral', 'city-botanical', 'city-park-pobedy', 'city-sbs', 'city-kmr-uralskaya',
       'city-fmr-atarbekova', 'city-zip-moskovskaya', 'city-krasnaya-ploshchad', 'city-basket-hall', 'city-nemetskaya', 'city-oz-mall', 'city-panorama', 'city-gmr-blagoeva',
@@ -589,29 +603,31 @@ export function createCityMapOverlay({ onTeleport, onRoute, onClearRoute = null,
     for (const tp of CITY_TELEPORTS) {
       const [cx, cy] = toCanvas(tp.parkX, tp.parkZ);
       const isHover = hoveredTp && hoveredTp.id === tp.id;
+      const isKrdHub = viewZoom < 2.2 && tp.id === 'city-kubanskaya-street';
+      const showLabel = isHover || (viewZoom < 2.2 ? regionalIds.has(tp.id) : majorIds.has(tp.id));
       ctx.beginPath();
-      ctx.arc(cx, cy, isHover ? 7 : tp.hero ? 5 : 3.5, 0, Math.PI * 2);
-      ctx.fillStyle = isHover ? '#fff4d4' : tp.hero ? '#ffbe55' : '#69c2ff';
+      ctx.arc(cx, cy, isHover ? 7 : isKrdHub ? 6.5 : tp.hero ? 4.5 : 3.2, 0, Math.PI * 2);
+      ctx.fillStyle = isHover ? '#fff4d4' : isKrdHub ? '#ff52a8' : tp.hero ? '#ffbe55' : '#69c2ff';
       ctx.fill();
       ctx.strokeStyle = '#08101c';
       ctx.lineWidth = 1.4;
       ctx.stroke();
 
-      if (isHover || majorIds.has(tp.id)) {
-        const lbl = tp.name.split('·')[0].trim();
-        ctx.font = isHover ? '700 12px -apple-system, sans-serif' : '600 10.5px -apple-system, sans-serif';
+      if (showLabel) {
+        const lbl = isKrdHub ? '★ г. Краснодар' : tp.name.split('·')[0].trim();
+        ctx.font = (isHover || isKrdHub) ? '700 12px -apple-system, sans-serif' : '600 10.5px -apple-system, sans-serif';
         const tw = ctx.measureText(lbl).width + 8;
         const th = 14;
         const flipLeft = cx > W - 145;
         let lx = flipLeft ? cx - tw - 5 : cx + 8;
         let ly = cy - 7;
-        const overlaps = (x, y) => placedBoxes.some(b => x < b[2] && x + tw > b[0] && y < b[3] && y + th > b[1]);
+        const overlaps = (x, y) => y < 34 || y + th > H - 24 || placedBoxes.some(b => x < b[2] && x + tw > b[0] && y < b[3] && y + th > b[1]);
         if (!isHover && overlaps(lx, ly)) {
           // Try vertical/opposite nudges before hiding redundant close label
           const alts = [[lx, ly - 15], [lx, ly + 15], [flipLeft ? cx + 8 : cx - tw - 5, ly]];
           let placed = false;
           for (const [ax, ay] of alts) {
-            if (!overlaps(ax, ay) && ax > 8 && ax + tw < W - 8 && ay > 8 && ay + th < H - 24) {
+            if (!overlaps(ax, ay) && ax > 8 && ax + tw < W - 8 && ay >= 34 && ay + th < H - 24) {
               lx = ax; ly = ay; placed = true; break;
             }
           }

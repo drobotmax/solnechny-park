@@ -40,6 +40,8 @@
   .speed .tag.drift { opacity: 1; background: rgba(255, 118, 56, .28); color: #ffba82; border: 1px solid rgba(255, 130, 62, .62); }
   .speed .bar { height: 4px; background: rgba(255,255,255,.12); border-radius: 2px; margin-top: 8px; overflow: hidden; }
   .speed .bar i { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, #ffbe55, #ff4b3a); }
+  #gearVal { display: inline-block; transition: transform .14s ease, color .12s ease; }
+  #gearVal.shift-pop { transform: scale(1.36); color: #54f4ff !important; }
   .speed .n2o-row { display: flex; align-items: center; gap: 6px; margin-top: 5px; }
   .speed .n2o-lbl { font-size: 9px; font-weight: 800; letter-spacing: .08em; color: #6eeeff; }
   .speed .n2o-bar { flex: 1; height: 4px; background: rgba(56,216,255,.16); border-radius: 2px; overflow: hidden; }
@@ -886,6 +888,7 @@
           <button id="mapZoomReset" type="button" title="Сбросить масштаб">1×</button>
           <button id="mapZoomOut" type="button" title="Отдалить">–</button>
           <button id="mapFocusCar" type="button" title="Центр на моей машине">🎯 Авто</button>
+          <button id="mapFocusKrd" type="button" title="Приблизить Краснодар (5.5×)">🏙 Краснодар</button>
           <button id="mapTogglePins" type="button" title="Показать все метки активностей на любом масштабе">🔥 Метки</button>
           <button id="mapClearGps" type="button" title="Сбросить текущий GPS-маршрут">× GPS</button>
         </div>
@@ -1003,6 +1006,6 @@
 <script src="../park-house-surroundings.js"></script>
 <script src="../park-veranda.js"></script>
 <script src="../park-planetarium.js"></script>
-<script type="module" src="./app.js?v=179"></script>
+<script type="module" src="./app.js?v=180"></script>
 </body>
 </html>
