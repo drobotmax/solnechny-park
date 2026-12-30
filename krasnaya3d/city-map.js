@@ -1,6 +1,6 @@
-import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=150';
-import { STUNT_JUMPS, SPEED_TRAPS, DRIFT_ZONES, PIT_STOPS } from './open-world-activities.js?v=150';
-import { PHOTO_SAFARI_SPOTS } from './photo-mode.js?v=150';
+import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=151';
+import { STUNT_JUMPS, SPEED_TRAPS, DRIFT_ZONES, PIT_STOPS } from './open-world-activities.js?v=151';
+import { PHOTO_SAFARI_SPOTS } from './photo-mode.js?v=151';
 
 /** Curated teleport locations across Solnechny Island and 54 km^2 of Krasnodar (park coords -> world coords) */
 export const CITY_TELEPORTS = [
@@ -692,7 +692,23 @@ export function createCityMapOverlay({ onTeleport, onRoute, getPlayerPose, drawR
       ctx.fillStyle = '#ff68c4'; ctx.fillText('● Фото', W - 88, 24);
     }
 
-    // Active GPS route overlay on full 54 km^2 map
+    // Glowing GTA target reticle ring around hovered landmark or activity pin!
+    if (hoveredTp) {
+      const [hx, hy] = toCanvas(hoveredTp.parkX, hoveredTp.parkZ);
+      ctx.save();
+      ctx.strokeStyle = '#4ef8ff';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(hx, hy, 12, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(hx - 16, hy); ctx.lineTo(hx - 8, hy);
+      ctx.moveTo(hx + 8, hy);  ctx.lineTo(hx + 16, hy);
+      ctx.moveTo(hx, hy - 16); ctx.lineTo(hx, hy - 8);
+      ctx.moveTo(hx, hy + 8);  ctx.lineTo(hx, hy + 16);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Active GPS route overlay on full 25,230 km^2 map
     if (drawRouteOverlay) drawRouteOverlay(ctx, toCanvas);
 
     // Highlight active mission destination star if any
