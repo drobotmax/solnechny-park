@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
 
 /**
- * Shared Living World FX & Photorealism Module (?v=138):
+ * Shared Living World FX & Photorealism Module (?v=139):
  * 1. Animated shimmering water surfaces (dual-layer rippling normal + caustic shimmer texture)
  *    for ALL Krasnodar fountains, ponds & pools across Districts 1-6 + landmarks.
  * 2. Swimming Koi fish orbital animation (Japanese Garden Oike Pond + Mirror Labyrinth).
@@ -309,6 +309,7 @@ export function createCarHeadlightRig(heroGroup) {
   rig.add(fsoPool);
 
   let modeFactor = 0.0;
+  let weatherWet = false;
   let beamOverride = 'auto'; // 'auto' | 'high' | 'fso' | 'off'
   let hazardTimer = 0;
   let flashTimer = 0;
@@ -316,12 +317,13 @@ export function createCarHeadlightRig(heroGroup) {
 
   function applyBeam() {
     const isHigh = beamOverride === 'high' || beamOverride === 'fso' || flashTimer > 0;
-    const eff = beamOverride === 'off' && flashTimer <= 0 ? 0.0 : isHigh ? 1.65 : modeFactor;
+    const wetBase = weatherWet ? Math.max(modeFactor, 0.72) : modeFactor;
+    const eff = beamOverride === 'off' && flashTimer <= 0 ? 0.0 : isHigh ? 1.65 : wetBase;
     const colHex = bulbHex != null ? bulbHex : (isHigh ? 0xdceeff : 0xfff0cc);
     beamMat.color.setHex(colHex);
     coneMat.color.setHex(colHex);
-    beamMat.opacity = Math.min(0.32, eff * 0.16);
-    coneMat.opacity = Math.min(0.28, eff * 0.12);
+    beamMat.opacity = Math.min(0.36, eff * (weatherWet ? 0.21 : 0.16));
+    coneMat.opacity = Math.min(0.34, eff * (weatherWet ? 0.18 : 0.12));
     for (const cm of coneMeshes) {
       cm.scale.set(isHigh ? 1.18 : 1.0, isHigh ? 1.65 : 1.0, 1);
       cm.position.z = isHigh ? -7.6 : -5.8;
@@ -334,7 +336,11 @@ export function createCarHeadlightRig(heroGroup) {
 
   return {
     setTimeMode(mode) {
-      modeFactor = mode === 'night' ? 1.0 : (mode === 'sunset' ? 0.34 : 0.0);
+      modeFactor = mode === 'night' ? 1.0 : mode === 'dawn' ? 0.42 : (mode === 'sunset' ? 0.36 : 0.0);
+      applyBeam();
+    },
+    setWeatherWet(wet) {
+      weatherWet = !!wet;
       applyBeam();
     },
     setBulbTint(hex) {

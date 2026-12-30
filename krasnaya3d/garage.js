@@ -1,10 +1,10 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=138';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=139';
 
 /**
  * Krasnodar Garage, Studio PBR GLB Fleet Loader (5 High-Detail 3D Cars),
  * Performance Tuning Shop, Live Clearcoat Paint & Underglow Neon,
- * Drift-Combo Scoring & 16-District Discovery Quest (?v=138).
+ * Drift-Combo Scoring & 16-District Discovery Quest (?v=139).
  */
 
 const GARAGE_KEY = 'krasnodar3d_garage_v2';
@@ -860,6 +860,34 @@ export class GarageAndQuestManager {
     this.render();
   }
 
+  randomizeBuild() {
+    const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+    this.state.paintId = pick(PAINT_COLORS).id;
+    this.state.finishId = pick(PAINT_FINISHES).id;
+    this.state.rimId = pick(RIM_FINISHES).id;
+    this.state.caliperId = pick(CALIPER_COLORS).id;
+    this.state.tintId = pick(TINT_LEVELS).id;
+    this.state.bulbId = pick(HEADLIGHT_TINTS).id;
+    this.state.liveryId = pick(LIVERY_STYLES).id;
+    this.state.spoilerOn = Math.random() > 0.45;
+    this.state.smokeId = pick(SMOKE_COLORS).id;
+    this.state.exhaustId = pick(EXHAUST_MODES).id;
+    const neonPick = pick(NEON_SWATCHES);
+    saveGarageState(this.state);
+    this.onSelectPaint(this.getActivePaintSpec());
+    this.onSelectFinish(this.getActiveFinishSpec());
+    this.onSelectRim(this.getActiveRimSpec());
+    this.onSelectCaliper(this.getActiveCaliperSpec());
+    this.onSelectTint(this.getActiveTintSpec());
+    this.onSelectBulb(this.getActiveBulbSpec());
+    this.onSelectLivery(this.getActiveLiverySpec());
+    this.onToggleSpoiler(this.state.spoilerOn);
+    this.onSelectNeon(neonPick.id);
+    this.onChime();
+    this.onToast(`🎲 Случайный шоу-билд: ${this.getActivePaintSpec().name} + ${this.getActiveFinishSpec().name}!`);
+    this.render();
+  }
+
   onCrash() {
     if (this.driftScore > 80) {
       this.onToast(`Дрифт-комбо ${Math.round(this.driftScore)} сорвалось из-за ДТП!`);
@@ -1021,6 +1049,14 @@ export class GarageAndQuestManager {
         b.onclick = () => this.applyPreset(pr.id);
         presEl.appendChild(b);
       }
+      const rnd = document.createElement('button');
+      rnd.type = 'button';
+      rnd.className = 'g-btn';
+      rnd.style.borderColor = 'rgba(56,224,255,.55)';
+      rnd.style.color = '#9ef4ff';
+      rnd.textContent = '🎲 Случайный билд';
+      rnd.onclick = () => this.randomizeBuild();
+      presEl.appendChild(rnd);
     }
 
     paintsEl.innerHTML = '';

@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=138';
-import { createRealisticBlueSpruce } from './foliage-assets.js?v=138';
-import { createShimmerWaterMaterial } from './living-fx.js?v=138';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=139';
+import { createRealisticBlueSpruce } from './foliage-assets.js?v=139';
+import { createShimmerWaterMaterial } from './living-fx.js?v=139';
 
 function makeLandmarkSignTex(title, sub, bgHex = '#1b3556', fgHex = '#fff6e0', borderHex = '#e6c278') {
   const w = 512, h = 112;
@@ -1769,6 +1769,27 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
     anapaWheel = { rim: awRim, mat: rimMat };
   }
 
+  // Pulsing Crimson Rooftop Aviation Obstruction Beacons atop tall Krasnodar & Riviera towers!
+  const skyBeacons = [];
+  {
+    const beaconPts = [
+      [-6504, -3656, 25.5],   // Shukhov Hyperboloid Tower
+      [6820,  -2660, 32.8],   // Airport KRR ATC Control Tower
+      [-1826, -3978, 36.0],   // Stadium Krasnodar Crown
+      [-137268, 12552, 38.0], // Anapa Observation Wheel Crest
+      [-6228, -3706, 32.4],   // Krasnodar Circus Spire
+    ];
+    const bGeo = new THREE.SphereGeometry(0.65, 8, 6);
+    for (const [idx, [px, pz, hOff]] of beaconPts.entries()) {
+      const [bx, by, bz] = toWorld(px, pz);
+      const bm = new THREE.MeshBasicMaterial({ color: 0xff2036, transparent: true, opacity: 0.9 });
+      const orb = new THREE.Mesh(bGeo, bm);
+      orb.position.set(bx, by + hOff, bz);
+      root.add(orb);
+      skyBeacons.push({ mat: bm, phase: idx * 1.15 });
+    }
+  }
+
   // =========================================================================
   // 22. NIGHTTIME RAINBOW LED HALO BEACON AT SOLNECHNY OSTROV FERRIS WHEEL!
   // =========================================================================
@@ -1930,6 +1951,10 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
     if (anapaWheel) {
       anapaWheel.rim.rotation.z = t * 0.18;
       anapaWheel.mat.color.setHSL((t * 0.07 + 0.5) % 1, 0.92, 0.62);
+    }
+    for (const bk of skyBeacons) {
+      const pulse = 0.5 + 0.5 * Math.sin(t * 3.4 + bk.phase);
+      bk.mat.opacity = currentMode === 'day' ? 0.15 : (0.18 + pulse * 0.82);
     }
     if (krrRabbitStrobes.length) {
       const activeIdx = Math.floor(t * 14) % krrRabbitStrobes.length;
