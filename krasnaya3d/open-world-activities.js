@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=143';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=144';
 
 /**
- * GTA 6 Open-World Activities, Living Sky, Collectibles & 3rd-Person Playable Walker (?v=143):
+ * GTA 6 Open-World Activities, Living Sky, Collectibles & 3rd-Person Playable Walker (?v=144):
  * 1. 14 Stunt Jumps (Безумные прыжки) across Krasnodar with glowing launch ramps,
  *    physical airborne arcs, GTA slow-motion jump camera, air distance & cash payouts!
  * 2. 12 Roadside Speed Traps (Радары скорости) with record tracking & speed-flash rewards!
@@ -567,8 +567,11 @@ export class OpenWorldActivitiesManager {
       { px: -120,  pz: -520,  alt: 78, c1: '#ff6628', c2: '#ffd448' }, // Over Solnechny / Kubanskaya!
       { px: -1750, pz: -4050, alt: 92, c1: '#168848', c2: '#f4f8fc' }, // FC Krasnodar over Park Galitskogo!
       { px: -6850, pz: -1450, alt: 86, c1: '#2874e8', c2: '#68f0ff' }, // Over Kuban Embankment!
-      { px: -6080, pz: -3950, alt: 98, c1: '#c82442', c2: '#ffbe55' }, // Over Krasnaya Center!
-      { px: 7600,  pz: -2850, alt: 105, c1: '#7e36e8', c2: '#ff68a8' }, // Near Airport KRR!
+      { px: -6080,   pz: -3950, alt: 98,  c1: '#c82442', c2: '#ffbe55' }, // Over Krasnaya Center!
+      { px:  7600,   pz: -2850, alt: 105, c1: '#7e36e8', c2: '#ff68a8' }, // Near Airport KRR!
+      { px: -100080, pz: 32120, alt: 96,  c1: '#1888e8', c2: '#ffe478' }, // Novorossiysk Bay!
+      { px: -77020,  pz: 49520, alt: 92,  c1: '#ff4898', c2: '#38ecff' }, // Gelendzhik Bay!
+      { px: -137290, pz: 12560, alt: 88,  c1: '#ff9628', c2: '#fff0a8' }, // Anapa Golden Beach!
     ];
     const basketMat = new THREE.MeshStandardMaterial({ color: 0x6b4426, roughness: 0.85 });
     const ropeMat = new THREE.MeshBasicMaterial({ color: 0x2a2420 });
@@ -615,8 +618,11 @@ export class OpenWorldActivitiesManager {
       { id: 'meet-yumr',        name: 'Сходка 123 · Набережная ЮМР',       px: -10540.0, pz:  -2942.0, yaw:  2.12 },
       { id: 'meet-kraspl',      name: 'Сходка 123 · ТРК Красная Площадь',  px: -5745.0,  pz: -10325.0, yaw: -0.36 },
       { id: 'meet-mega',        name: 'Сходка 123 · МЕГА Адыгея',          px: -9550.0,  pz:   -530.0, yaw:  1.15 },
-      { id: 'meet-airport',     name: 'Сходка 123 · Аэропорт KRR',         px:  6635.0,  pz:  -2950.0, yaw: -1.57 },
-      { id: 'meet-nemetskaya',  name: 'Сходка 123 · Немецкая деревня',     px: -11290.0, pz:  -7635.0, yaw:  2.73 },
+      { id: 'meet-airport',     name: 'Сходка 123 · Аэропорт KRR',         px:  6635.0,   pz:  -2950.0, yaw: -1.57 },
+      { id: 'meet-nemetskaya',  name: 'Сходка 123 · Немецкая деревня',     px: -11290.0,  pz:  -7635.0, yaw:  2.73 },
+      { id: 'meet-novoros',     name: 'Сходка 123 · Новороссийск Море',    px: -100048.0, pz:  32048.0, yaw: -0.84 },
+      { id: 'meet-gelendzhik',  name: 'Сходка 123 · Геленджик Ривьера',    px: -76902.0,  pz:  49448.0, yaw:  1.55 },
+      { id: 'meet-anapa',       name: 'Сходка 123 · Анапа Золотой пляж',   px: -137168.0, pz:  12492.0, yaw:  1.55 },
     ];
     const palette = [
       { body: 0xd91c34, neon: 0xff2858 },
@@ -1032,7 +1038,7 @@ export class OpenWorldActivitiesManager {
         this.onChime();
         this.onToast(
           allDone
-            ? `☀ ВСЕ 25 ЗОЛОТЫХ СОЛНЦ КРАСНОДАРА СОБРАНЫ! Супербонус +26 000 ₽!`
+            ? `☀ ВСЕ ${GOLDEN_SUNS.length} ЗОЛОТЫХ СОЛНЦ КУБАНИ И РИВЬЕРЫ СОБРАНЫ! Супербонус +26 000 ₽!`
             : `☀ Золотое Солнце (${n}/${GOLDEN_SUNS.length}): ${s.spec.name} · +1 000 ₽!`
         );
       }

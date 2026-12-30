@@ -1,6 +1,6 @@
-import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=143';
-import { STUNT_JUMPS, SPEED_TRAPS, DRIFT_ZONES, PIT_STOPS } from './open-world-activities.js?v=143';
-import { PHOTO_SAFARI_SPOTS } from './photo-mode.js?v=143';
+import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=144';
+import { STUNT_JUMPS, SPEED_TRAPS, DRIFT_ZONES, PIT_STOPS } from './open-world-activities.js?v=144';
+import { PHOTO_SAFARI_SPOTS } from './photo-mode.js?v=144';
 
 /** Curated teleport locations across Solnechny Island and 54 km^2 of Krasnodar (park coords -> world coords) */
 export const CITY_TELEPORTS = [
@@ -640,6 +640,7 @@ export function createCityMapOverlay({ onTeleport, onRoute, getPlayerPose, drawR
       const meets = [
         [-1838, -3952], [-6172, -3118], [5140, -712], [-10540, -2942],
         [-5745, -10325], [-9550, -530], [6635, -2950], [-11290, -7635],
+        [-100048, 32048], [-76902, 49448], [-137168, 12492],
       ];
       for (const [mx, mz] of meets) {
         const [cx, cy] = toCanvas(mx, mz);
