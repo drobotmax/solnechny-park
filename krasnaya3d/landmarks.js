@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=165';
-import { createRealisticBlueSpruce } from './foliage-assets.js?v=165';
-import { createShimmerWaterMaterial } from './living-fx.js?v=165';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=166';
+import { createRealisticBlueSpruce } from './foliage-assets.js?v=166';
+import { createShimmerWaterMaterial } from './living-fx.js?v=166';
 
 function makeLandmarkSignTex(title, sub, bgHex = '#1b3556', fgHex = '#fff6e0', borderHex = '#e6c278') {
   const w = 512, h = 112;
@@ -1911,6 +1911,20 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
     bRoof.position.set(0, 4.2, -0.5); boat.add(bRoof);
     root.add(boat);
     seaShips.push({ mesh: boat, cx: rx, cz: rz, y: ry - 0.1, rad: 145, speed: 0.08, phase: 0.9 });
+
+    // Illuminated Black Sea Cruise Liner ("Князь Владимир") gliding majestically off Gelendzhik Bay!
+    const [lx, ly, lz] = toWorld(-77420, 49620);
+    const liner = new THREE.Group();
+    const lHull = new THREE.Mesh(new THREE.BoxGeometry(18, 8.5, 96), new THREE.MeshStandardMaterial({ color: 0xf4f7fc, roughness: 0.3 }));
+    lHull.position.y = 4.2; liner.add(lHull);
+    const lDeck1 = new THREE.Mesh(new THREE.BoxGeometry(16, 6.2, 74), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffd278, emissiveIntensity: 0.72, roughness: 0.25 }));
+    lDeck1.position.set(0, 11.4, -2); liner.add(lDeck1);
+    const lDeck2 = new THREE.Mesh(new THREE.BoxGeometry(12.5, 4.2, 54), new THREE.MeshStandardMaterial({ color: 0xeef4fa, emissive: 0x72ecff, emissiveIntensity: 0.55, roughness: 0.22 }));
+    lDeck2.position.set(0, 16.5, -4); liner.add(lDeck2);
+    const lFunnel = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 3.2, 7.2, 10), new THREE.MeshStandardMaterial({ color: 0x144c98, roughness: 0.38 }));
+    lFunnel.position.set(0, 21.8, 12); liner.add(lFunnel);
+    root.add(liner);
+    seaShips.push({ mesh: liner, cx: lx, cz: lz, y: ly - 0.2, rad: 340, speed: 0.025, phase: 1.7 });
 
     // 2 Floating Illuminated Musical Water-Fountain Barges on Kuban River near Zaton / Kissing Bridge!
     for (const [bIdx, [bx, bz]] of [[-7145, -1425], [-7310, -1565]].entries()) {
