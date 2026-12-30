@@ -474,10 +474,13 @@ def main():
         # 720 km2 Full Agglomeration Ring: Kolosisty NW + Hutor Lenina East (past KRR!)
         box(-14848, -14848, -8192, -8192),
         box(12032, -4608, 16384, 768),
+        # 945 km2 Greater Krasnodar Region: Yuzhny/Novotitarovskaya North + Starokorsunskaya Far East!
+        box(-8192, -18432, 4864, -14848),
+        box(16384, -4608, 20480, 768),
     ])
     min_x = min(min_x, -17920)
-    max_x = max(max_x, 16384)
-    min_z = min(min_z, -14848)
+    max_x = max(max_x, 20480)
+    min_z = min(min_z, -18432)
     max_z = max(max_z, 6144)
     ix_min = int(math.floor(min_x / TILE_SIZE))
     ix_max = int(math.ceil(max_x / TILE_SIZE)) - 1

@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
 
 /**
- * GTA 6 Visual Polish & Driving Juice Module (?v=58):
+ * GTA 6 Visual Polish & Driving Juice Module (?v=59):
  * 1. GtaAtmospherePass: Filmic Vice-City / Kuban split-tone color grading per time-of-day,
  *    subtle cinema vignette, turbo radial chromatic-edge speed sense, lens raindrops & storm flash.
  * 2. TireSkidmarkPool: Persistent asphalt rubber skidmarks laid beneath rear tires on drift/hard brake.
@@ -23,6 +23,7 @@ export class GtaAtmospherePass {
       uTurbo: { value: 0 },          // 0..1 smooth turbo intensity
       uRain: { value: 0 },           // 0..1 lens droplets
       uLightning: { value: 0 },      // 0..1 brief sky flash
+      uFocus: { value: 0 },          // 0..1 GTA Franklin Driving Focus slow-mo tint
       uTimeMode: { value: 1 },       // 0=day, 1=sunset, 2=night
       uVignette: { value: 0.24 },
     };
@@ -45,6 +46,7 @@ export class GtaAtmospherePass {
         uniform float uTurbo;
         uniform float uRain;
         uniform float uLightning;
+        uniform float uFocus;
         uniform float uTimeMode;
         uniform float uVignette;
         varying vec2 vUv;
@@ -122,6 +124,13 @@ export class GtaAtmospherePass {
           // Distant storm lightning sky flash
           if (uLightning > 0.005) {
             col += vec3(0.24, 0.30, 0.42) * uLightning * (0.45 + 0.55 * smoothstep(0.35, 1.0, uv.y));
+          }
+
+          // GTA 6 Franklin Driving Focus (N) bullet-time electric cyan-gold filmic tint!
+          if (uFocus > 0.01) {
+            vec3 focusTint = mix(vec3(0.84, 0.98, 1.14), vec3(1.02, 1.08, 1.18), luma);
+            col = mix(col, col * focusTint, uFocus * 0.72);
+            col *= 1.0 - smoothstep(0.32, 0.90, dist) * (uFocus * 0.28);
           }
 
           // Gentle cinema vignette (slightly stronger at turbo speeds)
@@ -967,6 +976,99 @@ export class RainRipplePool {
       it.m.scale.set(sc, 1, sc);
       it.mat.opacity = (1 - it.phase) * 0.38;
     }
+  }
+}
+
+/** Festive Night Fireworks Show bursting high over Park Galitskogo, Teatralnaya & Solnechny Island! */
+export class FireworkShowPool {
+  constructor(parent, parkToWorldZ = 415) {
+    this.sites = [
+      { wx: -1760, wz: -4020 + parkToWorldZ }, // Park Galitskogo / Stadium
+      { wx: -6185, wz: -3102 + parkToWorldZ }, // Teatralnaya Square / Krasnaya
+      { wx: -20,   wz: -280  + parkToWorldZ }, // Solnechny Island
+      { wx: -348,  wz: -640  + parkToWorldZ }, // Kubanskaya / ChMR
+    ];
+    this.colors = [0xffd248, 0x3ef0ff, 0xff3ea8, 0x42ff8c, 0xff7838];
+    this.count = 84;
+    this.pos = new Float32Array(this.count * 3);
+    this.vel = new Float32Array(this.count * 3);
+    this.life = new Float32Array(this.count);
+    for (let i = 0; i < this.count; i++) this.pos[i * 3 + 1] = -999;
+
+    this.geo = new THREE.BufferGeometry();
+    this.geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
+    this.mat = new THREE.PointsMaterial({
+      color: 0xffd248,
+      size: 2.8,
+      transparent: true,
+      opacity: 0.92,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    this.mesh = new THREE.Points(this.geo, this.mat);
+    this.mesh.frustumCulled = false;
+    parent.add(this.mesh);
+    this.burstTimer = 1.4;
+    this.siteIdx = 0;
+  }
+
+  _burst(wx, wy, wz) {
+    const col = this.colors[Math.floor(Math.random() * this.colors.length)];
+    this.mat.color.setHex(col);
+    for (let i = 0; i < this.count; i++) {
+      const th = Math.random() * Math.PI * 2;
+      const ph = Math.acos(2 * Math.random() - 1);
+      const spd = 14 + Math.random() * 18;
+      this.pos[i * 3] = wx;
+      this.pos[i * 3 + 1] = wy;
+      this.pos[i * 3 + 2] = wz;
+      this.vel[i * 3] = Math.sin(ph) * Math.cos(th) * spd;
+      this.vel[i * 3 + 1] = Math.cos(ph) * spd;
+      this.vel[i * 3 + 2] = Math.sin(ph) * Math.sin(th) * spd;
+      this.life[i] = 1.1 + Math.random() * 0.7;
+    }
+    this.geo.attributes.position.needsUpdate = true;
+  }
+
+  update(dt, { isNight, playerX, playerZ }) {
+    this.mesh.visible = isNight;
+    if (!isNight) return;
+    this.burstTimer -= dt;
+    if (this.burstTimer <= 0) {
+      this.burstTimer = 3.2 + Math.random() * 2.5;
+      // Pick site closest to player (so fireworks are always visible on night horizon!)
+      let best = this.sites[this.siteIdx % this.sites.length];
+      let bestD = 1e9;
+      for (const s of this.sites) {
+        const d = Math.hypot(s.wx - playerX, s.wz - playerZ);
+        if (d < bestD) { bestD = d; best = s; }
+      }
+      this.siteIdx++;
+      const ox = (Math.random() - 0.5) * 90;
+      const oz = (Math.random() - 0.5) * 90;
+      if (bestD > 1200) {
+        this._burst(playerX + (Math.random() - 0.5) * 180, 74 + Math.random() * 34, playerZ + (Math.random() - 0.5) * 180);
+      } else {
+        this._burst(best.wx + ox, 78 + Math.random() * 38, best.wz + oz);
+      }
+    }
+    let any = false;
+    for (let i = 0; i < this.count; i++) {
+      if (this.life[i] <= 0) continue;
+      any = true;
+      this.life[i] -= dt;
+      if (this.life[i] <= 0) {
+        this.pos[i * 3 + 1] = -999;
+      } else {
+        this.vel[i * 3 + 1] -= 9.5 * dt;
+        this.vel[i * 3] *= 1 - dt * 0.9;
+        this.vel[i * 3 + 2] *= 1 - dt * 0.9;
+        this.pos[i * 3] += this.vel[i * 3] * dt;
+        this.pos[i * 3 + 1] += this.vel[i * 3 + 1] * dt;
+        this.pos[i * 3 + 2] += this.vel[i * 3 + 2] * dt;
+      }
+    }
+    if (any) this.geo.attributes.position.needsUpdate = true;
   }
 }
 
