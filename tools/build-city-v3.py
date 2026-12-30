@@ -499,9 +499,13 @@ def main():
         box(-8192, -28672, 4864, -22016),
         box(4864, -28672, 16384, -24576),
         box(20480, -16384, 28672, -6144),
+        # 2,550 km2 Krasnodar Krai Mega-Corridor: Severskaya Town SW, Ust-Labinsk West, Plastunovskaya East!
+        box(-32768, 0, -24576, 8192),
+        box(28672, -14336, 36864, -4608),
+        box(16384, -28672, 28672, -21504),
     ])
-    min_x = min(min_x, -24576)
-    max_x = max(max_x, 28672)
+    min_x = min(min_x, -32768)
+    max_x = max(max_x, 36864)
     min_z = min(min_z, -28672)
     max_z = max(max_z, 8192)
     ix_min = int(math.floor(min_x / TILE_SIZE))
