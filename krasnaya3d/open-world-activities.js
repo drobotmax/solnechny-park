@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=144';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=145';
 
 /**
- * GTA 6 Open-World Activities, Living Sky, Collectibles & 3rd-Person Playable Walker (?v=144):
+ * GTA 6 Open-World Activities, Living Sky, Collectibles & 3rd-Person Playable Walker (?v=145):
  * 1. 14 Stunt Jumps (Безумные прыжки) across Krasnodar with glowing launch ramps,
  *    physical airborne arcs, GTA slow-motion jump camera, air distance & cash payouts!
  * 2. 12 Roadside Speed Traps (Радары скорости) with record tracking & speed-flash rewards!
@@ -108,7 +108,7 @@ export const SPEED_TRAPS = [
   { id: 'trap-partizan',   name: 'Радар · ул. Красных Партизан', px: -7208.0,  pz: -4739.0, targetKmh: 115 },
   { id: 'trap-machugi',    name: 'Радар · ул. Мачуги / ГМР',     px: 1071.0,   pz: -565.0,  targetKmh: 120 },
   { id: 'trap-novoros',    name: 'Радар · Новороссийск Набережная', px: -100060.0, pz: 32060.0, targetKmh: 105 },
-  { id: 'trap-gelendzh',   name: 'Радар · Геленджик Прибойная',  px: -76945.0, pz: 49455.0, targetKmh: 100 },
+  { id: 'trap-gelendzh',   name: 'Радар · Геленджик Прибойная',  px: -76945.0, pz: 49465.0, targetKmh: 100 },
   { id: 'trap-anapa',      name: 'Радар · Анапа Променад',       px: -137210.0,pz: 12525.0, targetKmh: 100 },
 ];
 

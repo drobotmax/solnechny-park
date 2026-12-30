@@ -56,6 +56,10 @@
     background: rgba(10,16,28,.88); border: 1px solid rgba(56,224,255,.55); backdrop-filter: blur(10px);
     box-shadow: 0 10px 28px rgba(0,0,0,.55); pointer-events: none; }
   .enter-car-pill.show { display: block; }
+  .foot-hint-pill { position: fixed; left: 50%; bottom: 86px; transform: translateX(-50%); z-index: 18; display: none;
+    padding: 6px 14px; border-radius: 999px; background: rgba(7, 12, 22, .84); border: 1px solid rgba(255, 214, 110, .42);
+    color: #ffe8b0; font-size: 11px; font-weight: 700; pointer-events: none; white-space: nowrap; }
+  .foot-hint-pill.show { display: block; }
   .help-modal { position: fixed; inset: 0; z-index: 44; display: none; align-items: center; justify-content: center;
     background: rgba(5, 9, 18, .78); backdrop-filter: blur(10px); padding: 18px; }
   .help-modal.open { display: flex; }
@@ -660,6 +664,7 @@
   <button id="radioNextBtn" type="button" aria-label="Следующая станция">▶</button>
 </div>
 <div class="enter-car-pill" id="enterCarPill">E · Сесть в авто</div>
+<div class="foot-hint-pill" id="footHintPill">WASD Ходьба · Shift Бег · Space Прыжок · X Помахать · E В авто</div>
 <div class="telem-hud" id="telemHud">
   <div class="gforce-box"><div class="gforce-dot" id="gforceDot"></div></div>
   <div class="telem-meta">
@@ -892,6 +897,7 @@
         <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap" id="garageTints"></div>
         <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap" id="garageExhausts"></div>
         <input id="garagePlateInput" type="text" maxlength="9" value="К 123 МД" title="Свой номер 123 RUS" style="width:94px;padding:5px 8px;border-radius:7px;border:1px solid rgba(255,216,130,.45);background:#f6f8fc;color:#11151c;font-weight:900;font-size:12px;letter-spacing:.04em;text-align:center;text-transform:uppercase" />
+        <button id="garagePlateRegionBtn" type="button" class="g-btn" style="padding:5px 8px;font-size:11px;border-color:rgba(255,216,130,.5)" title="Переключить код региона Кубани (123 / 93 / 23 / 193)">123 RUS</button>
       </div>
       <div class="g-section-title"><span>Тюнинг-ателье (работает на всех авто)</span><span>Stage 1–3</span></div>
       <div class="g-tune-grid" id="garageTuning"></div>
@@ -927,6 +933,6 @@
 <script src="../park-house-surroundings.js"></script>
 <script src="../park-veranda.js"></script>
 <script src="../park-planetarium.js"></script>
-<script type="module" src="./app.js?v=144"></script>
+<script type="module" src="./app.js?v=145"></script>
 </body>
 </html>
