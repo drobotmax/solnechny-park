@@ -65,9 +65,9 @@
   .speed .hp-bar i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #ff4438, #ffbe3b, #44e888); transition: width .15s; }
 
   /* GTA 6 Smartphone Career & Live Settings Overlay (I) */
-  .phone-modal { position: fixed; right: 20px; bottom: 138px; width: 292px; display: none; flex-direction: column; gap: 10px;
+  .phone-modal { position: fixed; right: 20px; bottom: 132px; width: 292px; max-height: calc(100vh - 196px); overflow-y: auto; display: none; flex-direction: column; gap: 7px;
     background: linear-gradient(165deg, rgba(11, 18, 32, .95), rgba(7, 11, 20, .96)); backdrop-filter: blur(16px);
-    border: 1px solid rgba(112, 214, 255, .42); border-radius: 24px; padding: 14px; z-index: 28;
+    border: 1px solid rgba(112, 214, 255, .42); border-radius: 22px; padding: 11px 13px; z-index: 28;
     box-shadow: 0 22px 54px rgba(0,0,0,.78); }
   .phone-modal.show { display: flex; }
   .phone-head { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,.10); padding-bottom: 8px; }
@@ -686,6 +686,6 @@
 <script src="../park-house-surroundings.js"></script>
 <script src="../park-veranda.js"></script>
 <script src="../park-planetarium.js"></script>
-<script type="module" src="./app.js?v=71"></script>
+<script type="module" src="./app.js?v=72"></script>
 </body>
 </html>

@@ -876,21 +876,21 @@ export function createCityMaterials(wallPBR, asphPBR, pavePBR) {
     const wet = lastWeather === 'rain' || lastWeather === 'storm';
     const storm = lastWeather === 'storm';
     if (wet) {
-      roadMajor.roughness = mode === 'night' ? 0.36 : 0.24;
-      roadMajor.color.setHex(mode === 'night' ? 0x1b212b : (storm ? 0x545e6c : 0x646e7c));
-      roadMajor.envMapIntensity = mode === 'night' ? 0.24 : 0.54;
-      roadMinor.roughness = mode === 'night' ? 0.40 : 0.28;
-      roadMinor.color.setHex(mode === 'night' ? 0x191f28 : 0x5e6874);
-      roadMinor.envMapIntensity = mode === 'night' ? 0.20 : 0.44;
+      roadMajor.roughness = mode === 'night' ? 0.42 : 0.24;
+      roadMajor.color.setHex(mode === 'night' ? 0x181e28 : (storm ? 0x545e6c : 0x646e7c));
+      roadMajor.envMapIntensity = mode === 'night' ? 0.14 : 0.54;
+      roadMinor.roughness = mode === 'night' ? 0.46 : 0.28;
+      roadMinor.color.setHex(mode === 'night' ? 0x161c24 : 0x5e6874);
+      roadMinor.envMapIntensity = mode === 'night' ? 0.12 : 0.44;
       walk.roughness = 0.42;
       walk.color.setHex(mode === 'night' ? 0x343b46 : 0x949ea9);
     } else {
-      roadMajor.roughness = mode === 'night' ? 0.68 : 0.74;
-      roadMajor.color.setHex(mode === 'night' ? 0x262c36 : 0xffffff);
-      roadMajor.envMapIntensity = mode === 'night' ? 0.16 : 0.22;
-      roadMinor.roughness = mode === 'night' ? 0.72 : 0.82;
-      roadMinor.color.setHex(mode === 'night' ? 0x242a34 : 0xffffff);
-      roadMinor.envMapIntensity = mode === 'night' ? 0.14 : 0.18;
+      roadMajor.roughness = mode === 'night' ? 0.72 : 0.74;
+      roadMajor.color.setHex(mode === 'night' ? 0x1e242e : 0xffffff);
+      roadMajor.envMapIntensity = mode === 'night' ? 0.08 : 0.22;
+      roadMinor.roughness = mode === 'night' ? 0.76 : 0.82;
+      roadMinor.color.setHex(mode === 'night' ? 0x1c222c : 0xffffff);
+      roadMinor.envMapIntensity = mode === 'night' ? 0.07 : 0.18;
       walk.roughness = 0.74;
       walk.color.setHex(mode === 'night' ? 0x5a606a : 0xffffff);
     }
