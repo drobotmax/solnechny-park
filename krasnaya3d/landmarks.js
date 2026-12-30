@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=124';
-import { createRealisticBlueSpruce } from './foliage-assets.js?v=124';
-import { createShimmerWaterMaterial } from './living-fx.js?v=124';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=125';
+import { createRealisticBlueSpruce } from './foliage-assets.js?v=125';
+import { createShimmerWaterMaterial } from './living-fx.js?v=125';
 
 function makeLandmarkSignTex(title, sub, bgHex = '#1b3556', fgHex = '#fff6e0', borderHex = '#e6c278') {
   const w = 512, h = 112;
@@ -1605,6 +1605,49 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
     }
   }
 
+  // =========================================================================
+  // 21. ANIMATED KRASNODAR AIRPORT (KRR) TAKEOFF/LANDING PASSENGER JETLINER!
+  // =========================================================================
+  let krrJet = null;
+  {
+    const [jx, jy, jz] = toWorld(7650, -3040);
+    const jet = new THREE.Group();
+    const fuseMat = new THREE.MeshStandardMaterial({ color: 0xf4f7fc, roughness: 0.28, metalness: 0.22 });
+    const tailMat = new THREE.MeshStandardMaterial({ color: 0x1652b8, roughness: 0.32, metalness: 0.25 });
+    const engMat = new THREE.MeshStandardMaterial({ color: 0x2a3240, roughness: 0.4, metalness: 0.65 });
+    const fuse = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 1.9, 34, 12), fuseMat);
+    fuse.rotation.x = Math.PI * 0.5;
+    jet.add(fuse);
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(1.8, 6.2, 12), fuseMat);
+    nose.rotation.x = -Math.PI * 0.5;
+    nose.position.z = -20.1;
+    jet.add(nose);
+    const wing = new THREE.Mesh(new THREE.BoxGeometry(32, 0.45, 5.2), fuseMat);
+    wing.position.set(0, -0.35, -1.5);
+    jet.add(wing);
+    const hStab = new THREE.Mesh(new THREE.BoxGeometry(11.5, 0.32, 2.8), fuseMat);
+    hStab.position.set(0, 0.5, 14.5);
+    jet.add(hStab);
+    const vStab = new THREE.Mesh(new THREE.BoxGeometry(0.42, 6.8, 4.6), tailMat);
+    vStab.position.set(0, 3.8, 14.2);
+    jet.add(vStab);
+    for (const ex of [-6.8, 6.8]) {
+      const eng = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.85, 3.6, 10), engMat);
+      eng.rotation.x = Math.PI * 0.5;
+      eng.position.set(ex, -1.25, -2.6);
+      jet.add(eng);
+    }
+    const navL = new THREE.Mesh(new THREE.SphereGeometry(0.55, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff2432 }));
+    navL.position.set(-16.1, -0.2, -1.5);
+    const navR = new THREE.Mesh(new THREE.SphereGeometry(0.55, 8, 6), new THREE.MeshBasicMaterial({ color: 0x24ff68 }));
+    navR.position.set(16.1, -0.2, -1.5);
+    const landL = new THREE.Mesh(new THREE.SphereGeometry(0.65, 8, 6), new THREE.MeshBasicMaterial({ color: 0xfff4d4 }));
+    landL.position.set(0, -1.6, -15.5);
+    jet.add(navL, navR, landL);
+    root.add(jet);
+    krrJet = { mesh: jet, cx: jx, cy: jy, cz: jz, navL, navR };
+  }
+
   function setTimeMode(mode) {
     currentMode = mode;
     const sEm = mode === 'day' ? 0.14 : mode === 'sunset' ? 0.55 : 0.92;
@@ -1679,6 +1722,18 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
       go.mat.emissive.copy(orbCol);
       go.mat.emissiveIntensity = currentMode === 'day' ? 0.18 : currentMode === 'night' ? 1.15 : 0.72;
       go.mesh.position.y = go.baseY + Math.sin(t * 1.8 + go.phase) * 0.14;
+    }
+    if (krrJet) {
+      // Smooth low-altitude takeoff & climb pass right over Airport KRR runway (yaw -0.92)!
+      const cycle = (t * 0.042) % 1;
+      const dist = -850 + cycle * 2600;
+      const fwdX = -Math.sin(-0.92), fwdZ = -Math.cos(-0.92);
+      const climbAlt = cycle < 0.25 ? 24 : 24 + Math.pow((cycle - 0.25) / 0.75, 1.35) * 165;
+      krrJet.mesh.position.set(krrJet.cx + fwdX * dist, krrJet.cy + climbAlt, krrJet.cz + fwdZ * dist);
+      krrJet.mesh.rotation.set(cycle < 0.25 ? 0.04 : 0.14, -0.92, 0);
+      const strobeOn = Math.sin(t * 9) > 0.2;
+      krrJet.navL.visible = strobeOn;
+      krrJet.navR.visible = strobeOn;
     }
   }
 
