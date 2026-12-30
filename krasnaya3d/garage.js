@@ -1,10 +1,10 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=72';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=73';
 
 /**
  * Krasnodar Garage, Studio PBR GLB Fleet Loader (5 High-Detail 3D Cars),
  * Performance Tuning Shop, Live Clearcoat Paint & Underglow Neon,
- * Drift-Combo Scoring & 16-District Discovery Quest (?v=72).
+ * Drift-Combo Scoring & 16-District Discovery Quest (?v=73).
  */
 
 const GARAGE_KEY = 'krasnodar3d_garage_v2';
@@ -329,8 +329,8 @@ export async function loadPlayableGlbCar(carId, paintHex, gltfLoader, ferrariTem
   shadowPlane.position.y = 0.035;
   root.add(shadowPlane);
 
-  // Subtle hero rear taillight glow + forward headlamp spotlight (matches Ferrari rig!)
-  const tailGlow = new THREE.PointLight(0xff1e10, 10, 10, 1.8);
+  // Subtle balanced rear taillight glow (no blinding ground blowout!)
+  const tailGlow = new THREE.PointLight(0xff1e10, 2.8, 6.5, 2.0);
   tailGlow.position.set(0, 0.72, spec.targetLength * 0.52);
   root.add(tailGlow);
 
