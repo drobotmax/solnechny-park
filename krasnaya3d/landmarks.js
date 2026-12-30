@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=177';
-import { createRealisticBlueSpruce } from './foliage-assets.js?v=177';
-import { createShimmerWaterMaterial } from './living-fx.js?v=177';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=178';
+import { createRealisticBlueSpruce } from './foliage-assets.js?v=178';
+import { createShimmerWaterMaterial } from './living-fx.js?v=178';
 
 function makeLandmarkSignTex(title, sub, bgHex = '#1b3556', fgHex = '#fff6e0', borderHex = '#e6c278') {
   const w = 512, h = 112;
@@ -1752,8 +1752,17 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
       { px: -5750,   pz: -10366, yaw: -0.36, beach: false, title: 'ТРК «КРАСНАЯ ПЛОЩАДЬ»', sub: 'УЛ. ДЗЕРЖИНСКОГО · СЕВЕР КРАСНОДАРА', bg: '#260e20', fg: '#ffffff', acc: '#ff5c9c' },
       { px: -9586,   pz: -551,   yaw:  1.15, beach: false, title: 'МЕГА АДЫГЕЯ-КУБАНЬ', sub: 'НОВАЯ АДЫГЕЯ · ЮЖНЫЙ ВЫЕЗД', bg: '#0c2c68', fg: '#ffe658', acc: '#48e6ff' },
       { px:  5156,   pz: -741,   yaw: -0.47, beach: false, title: 'OZ МОЛЛ · КРАСНОДАР', sub: 'ТРАССА М-4 «ДОН» · АЭРОПОРТ KRR ✈', bg: '#141c2c', fg: '#ffd668', acc: '#54e8ff' },
+      { px:  10597,  pz:  13880, yaw: -0.01, beach: false, title: 'АДЫГЕЙСК · М-4 «ДОН»', sub: 'РЕСПУБЛИКА АДЫГЕЯ · ЮЖНЫЙ КОРИДОР', bg: '#0c3820', fg: '#ffe478', acc: '#48f09c' },
+      { px:  49919,  pz: -22579, yaw: -3.13, beach: false, title: 'УСТЬ-ЛАБИНСК · КУБАНЬ', sub: 'ОКТЯБРЬСКАЯ УЛИЦА · 123 RUS', bg: '#142648', fg: '#ffffff', acc: '#ffd65c' },
+      { px: -70425,  pz:  15646, yaw: -2.72, beach: false, title: 'АБИНСК · ТРАССА А-146', sub: 'КУБАНСКИЕ ПРЕДГОРЬЯ · К МОРЮ', bg: '#1a283c', fg: '#92f0ff', acc: '#ffbe58' },
+      { px: -8516,   pz: -67342, yaw: -2.49, beach: false, title: 'ТИМАШЁВСК · СЕВЕР 123', sub: 'СЕВЕРНЫЙ КУБАНСКИЙ УЗЕЛ', bg: '#1c1836', fg: '#ffd878', acc: '#58e4ff' },
+      { px: -83696,  pz:  8630,  yaw: -0.46, beach: false, title: 'КРЫМСК · ВОРОТА ТАМАНИ', sub: 'ТРАССА А-146 · НА НОВОРОССИЙСК', bg: '#0e2c48', fg: '#ffffff', acc: '#4ef0ff' },
+      { px: -73139,  pz: -27361, yaw:  2.06, beach: false, title: 'СЛАВЯНСК-НА-КУБАНИ', sub: 'ТРАССА А-289 · ДЕЛЬТА КУБАНИ', bg: '#123228', fg: '#ffe48c', acc: '#54f0b4' },
     ];
     const umbCols = [0xff4d7a, 0x38e4ff, 0xffbe38, 0x34e89a];
+    const palmTrunkMat = new THREE.MeshStandardMaterial({ color: 0x7c5c3e, roughness: 0.85 });
+    const palmFrondMat = new THREE.MeshStandardMaterial({ color: 0x248c44, emissive: 0x0a2e16, emissiveIntensity: 0.25, roughness: 0.65, side: THREE.DoubleSide });
+    const palmGlowMat = new THREE.MeshBasicMaterial({ color: 0xffc864, transparent: true, opacity: 0.65 });
     for (const rs of resorts) {
       const [rx, ry, rz] = toWorld(rs.px, rs.pz);
       const rg = new THREE.Group();
@@ -1776,7 +1785,7 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
           rg.add(bPost, bCap);
         }
       }
-      // Colorful beach umbrellas only at Black Sea resort beaches (outside the road!)
+      // Colorful beach umbrellas & swaying Vice Riviera Palm Boulevards at Black Sea beaches (outside the road!)
       if (rs.beach) {
         for (const [u, ux] of [-11.5, -7.8, 7.8, 11.5].entries()) {
           const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.6, 6), darkSteel);
@@ -1784,6 +1793,34 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
           const top = new THREE.Mesh(new THREE.ConeGeometry(1.75, 0.65, 8), new THREE.MeshStandardMaterial({ color: umbCols[u % umbCols.length], roughness: 0.55 }));
           top.position.set(ux, 2.55, 5.5);
           rg.add(pole, top);
+        }
+        // Swaying Vice-City Black Sea Palm Tree Boulevard along both landward promenade sidewalks (±8.4m!)
+        for (const pzOff of [4, 14, 24, 34]) {
+          for (const side of [-1, 1]) {
+            const pg = new THREE.Group();
+            pg.position.set(side * 8.4, 0, pzOff);
+            const lean = side * 0.12;
+            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.34, 7.6, 7), palmTrunkMat);
+            trunk.position.set(lean * 2.2, 3.8, 0);
+            trunk.rotation.z = -lean;
+            pg.add(trunk);
+            const uplight = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.58, 10), palmGlowMat);
+            uplight.rotation.x = -Math.PI * 0.5;
+            uplight.position.set(0, 0.06, 0);
+            pg.add(uplight);
+            const crown = new THREE.Group();
+            crown.position.set(lean * 4.4, 7.55, 0);
+            for (let f = 0; f < 7; f++) {
+              const fa = (f / 7) * Math.PI * 2;
+              const frond = new THREE.Mesh(new THREE.ConeGeometry(0.55, 3.2, 4), palmFrondMat);
+              frond.scale.set(1.0, 1.0, 0.25);
+              frond.position.set(Math.cos(fa) * 1.4, -0.25, Math.sin(fa) * 1.4);
+              frond.rotation.set(0, -fa + Math.PI * 0.5, 1.18);
+              crown.add(frond);
+            }
+            pg.add(crown);
+            rg.add(pg);
+          }
         }
       }
       root.add(rg);
