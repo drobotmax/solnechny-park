@@ -871,14 +871,14 @@ export function createCityMaterials(wallPBR, asphPBR, pavePBR) {
     const wet = lastWeather === 'rain' || lastWeather === 'storm';
     const storm = lastWeather === 'storm';
     if (wet) {
-      roadMajor.roughness = mode === 'night' ? 0.36 : 0.34;
-      roadMajor.color.setHex(mode === 'night' ? 0x262d38 : (storm ? 0x626c7a : 0x727c8a));
-      roadMajor.envMapIntensity = mode === 'night' ? 0.24 : 0.36;
-      roadMinor.roughness = mode === 'night' ? 0.38 : 0.36;
-      roadMinor.color.setHex(mode === 'night' ? 0x242b36 : 0x6c7480);
-      roadMinor.envMapIntensity = mode === 'night' ? 0.22 : 0.34;
-      walk.roughness = 0.42;
-      walk.color.setHex(mode === 'night' ? 0x3e4652 : 0x9aa4b0);
+      roadMajor.roughness = mode === 'night' ? 0.48 : 0.36;
+      roadMajor.color.setHex(mode === 'night' ? 0x1e242e : (storm ? 0x5c6674 : 0x6c7684));
+      roadMajor.envMapIntensity = mode === 'night' ? 0.16 : 0.30;
+      roadMinor.roughness = mode === 'night' ? 0.52 : 0.38;
+      roadMinor.color.setHex(mode === 'night' ? 0x1c222c : 0x66707c);
+      roadMinor.envMapIntensity = mode === 'night' ? 0.14 : 0.28;
+      walk.roughness = 0.46;
+      walk.color.setHex(mode === 'night' ? 0x343b46 : 0x949ea9);
     } else {
       roadMajor.roughness = mode === 'night' ? 0.44 : 0.74;
       roadMajor.color.setHex(mode === 'night' ? 0x464c56 : 0xffffff);
