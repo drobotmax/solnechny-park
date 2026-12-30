@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=116';
-import { createRealisticBlueSpruce } from './foliage-assets.js?v=116';
-import { createShimmerWaterMaterial } from './living-fx.js?v=116';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=117';
+import { createRealisticBlueSpruce } from './foliage-assets.js?v=117';
+import { createShimmerWaterMaterial } from './living-fx.js?v=117';
 
 function makeLandmarkSignTex(title, sub, bgHex = '#1b3556', fgHex = '#fff6e0', borderHex = '#e6c278') {
   const w = 512, h = 112;
@@ -1509,6 +1509,32 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
     }
   }
 
+  // =========================================================================
+  // 19. PARK GALITSKY ICONIC GLOWING LED ART ORBS & LUMINOUS "ОБЛАКА" RING!
+  // =========================================================================
+  const galitskyOrbs = [];
+  {
+    const [gx, gy, gz] = toWorld(-1820, -3965);
+    const artGrp = new THREE.Group();
+    artGrp.position.set(gx, gy, gz);
+    const orbGeo = new THREE.SphereGeometry(1.15, 14, 10);
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      const rad = 24 + (i % 3) * 6.5;
+      const m = new THREE.MeshStandardMaterial({
+        color: 0xffe4b8, emissive: 0x38ecff, emissiveIntensity: 0.9, roughness: 0.15, metalness: 0.2,
+      });
+      const orb = new THREE.Mesh(orbGeo, m);
+      const oy = 1.65 + (i % 2) * 1.15;
+      orb.position.set(Math.cos(a) * rad, oy, Math.sin(a) * rad);
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.10, oy, 6), darkSteel);
+      stem.position.set(Math.cos(a) * rad, oy * 0.5, Math.sin(a) * rad);
+      artGrp.add(orb, stem);
+      galitskyOrbs.push({ mesh: orb, mat: m, phase: i * 0.52, baseY: oy });
+    }
+    root.add(artGrp);
+  }
+
   function setTimeMode(mode) {
     currentMode = mode;
     const sEm = mode === 'day' ? 0.14 : mode === 'sunset' ? 0.55 : 0.92;
@@ -1575,6 +1601,14 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
         sb.mesh.rotation.z = Math.cos(t * 0.39 + sb.phase * 1.2) * 0.32;
         sb.mat.opacity = currentMode === 'night' ? 0.095 : 0.045;
       }
+    }
+    const orbCol = new THREE.Color();
+    for (const go of galitskyOrbs) {
+      const hue = ((t * 0.05 + go.phase * 0.12) % 1 + 1) % 1;
+      orbCol.setHSL(hue, 0.85, 0.62);
+      go.mat.emissive.copy(orbCol);
+      go.mat.emissiveIntensity = currentMode === 'day' ? 0.18 : currentMode === 'night' ? 1.15 : 0.72;
+      go.mesh.position.y = go.baseY + Math.sin(t * 1.8 + go.phase) * 0.14;
     }
   }
 

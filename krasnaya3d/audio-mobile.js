@@ -152,6 +152,30 @@ export function createAudioSystem() {
   }
 
   let lastHornAt = 0;
+  function playSguChirp() {
+    ensureStarted();
+    if (!ctx || muted || ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+    if (now - lastHornAt < 0.35) return;
+    lastHornAt = now;
+    // Authentic Russian VIP/DPS SGU "Крякалка" double rapid frequency sweep!
+    [0, 0.16].forEach(off => {
+      const osc = ctx.createOscillator();
+      const filt = ctx.createBiquadFilter();
+      const g = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(520, now + off);
+      osc.frequency.exponentialRampToValueAtTime(1180, now + off + 0.065);
+      osc.frequency.exponentialRampToValueAtTime(480, now + off + 0.13);
+      filt.type = 'bandpass'; filt.frequency.value = 1100; filt.Q.value = 1.8;
+      g.gain.setValueAtTime(0.001, now + off);
+      g.gain.linearRampToValueAtTime(0.18, now + off + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + off + 0.14);
+      osc.connect(filt); filt.connect(g); g.connect(master);
+      osc.start(now + off); osc.stop(now + off + 0.15);
+    });
+  }
+
   function playHorn(replyNearby = false) {
     ensureStarted();
     if (!ctx || muted || ctx.state !== 'running') return;
@@ -293,6 +317,7 @@ export function createAudioSystem() {
     playArrivalChime,
     playBump,
     playHorn,
+    playSguChirp,
     playThunder,
     playTurboFlutter,
     playAirSuspensionHiss,
