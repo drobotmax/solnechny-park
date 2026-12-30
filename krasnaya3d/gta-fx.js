@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
 
 /**
- * GTA 6 Visual Polish & Driving Juice Module (?v=149):
+ * GTA 6 Visual Polish & Driving Juice Module (?v=150):
  * 1. GtaAtmospherePass: Filmic Vice-City / Kuban split-tone color grading per time-of-day,
  *    subtle cinema vignette, turbo radial chromatic-edge speed sense, lens raindrops & storm flash.
  * 2. TireSkidmarkPool: Persistent asphalt rubber skidmarks laid beneath rear tires on drift/hard brake.
@@ -1021,6 +1021,11 @@ export const ACHIEVEMENTS = [
   { id: 'story_hero',title: 'Герой Сюжета 123',      sub: 'Выполнить первую главу Сюжета Краснодара',       reward: 3500 },
   { id: 'donut_king',title: 'Мастер Пятаков',        sub: 'Устроить дымное шоу дрифт-донатов (I → Пятаки)', reward: 2000 },
   { id: 'custom_gt3',title: 'Стиль GT3 Challenge',   sub: 'Установить гоночные полосы или спойлер GT3',     reward: 2500 },
+  { id: 'photo_pro', title: 'Фотограф 123',          sub: 'Снять первую открытку в Фото-режиме (P)',        reward: 2000 },
+  { id: 'drag_402m', title: 'Звезда Драга 402м',     sub: 'Выйти на старт Драг-рейсинга 402м на ВПП KRR',   reward: 3000 },
+  { id: 'drone_fpv', title: 'Пилот Дрона FPV',       sub: 'Запустить свободную FPV Дрон-камеру над городом',reward: 2000 },
+  { id: 'drift_1k',  title: 'Бог Заноса 1 000+',     sub: 'Набрать 1 000+ очков в одном непрерывном дрифте',reward: 4000 },
+  { id: 'radio_dj',  title: 'Волна 8 FM',            sub: 'Настроить любимую радиостанцию Краснодар FM (Q)',reward: 1500 },
 ];
 
 /** Persistent GTA 6 Trophy / Achievement Unlock Popups */

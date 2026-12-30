@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=149';
-import { createRealisticBlueSpruce } from './foliage-assets.js?v=149';
-import { createShimmerWaterMaterial } from './living-fx.js?v=149';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=150';
+import { createRealisticBlueSpruce } from './foliage-assets.js?v=150';
+import { createShimmerWaterMaterial } from './living-fx.js?v=150';
 
 function makeLandmarkSignTex(title, sub, bgHex = '#1b3556', fgHex = '#fff6e0', borderHex = '#e6c278') {
   const w = 512, h = 112;
@@ -1909,6 +1909,9 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
   }
 
   function update(t) {
+    if (currentMode !== 'day') {
+      stadiumGlowMat.emissiveIntensity = (currentMode === 'night' ? 1.0 : 0.62) + 0.22 * Math.sin(t * 2.8);
+    }
     if (!musicalFountainJets.length) return;
     const nightBoost = currentMode === 'night' ? 1.0 : currentMode === 'sunset' ? 0.88 : 0.62;
     const tmpCol = new THREE.Color();

@@ -159,8 +159,9 @@
     border: 2px solid rgba(255,214,140,.52); background: rgba(8,14,26,.90); overflow: hidden;
     box-shadow: 0 10px 30px rgba(0,0,0,.68); cursor: pointer; z-index: 9; transition: border-color .2s, box-shadow .2s; }
   .minimap canvas { width: 100%; height: 100%; }
-  .badge { position: fixed; top: 16px; right: 16px; background: rgba(7,11,20,.74); border: 1px solid rgba(255,190,85,.42);
-    color: #ffe2a8; border-radius: 999px; padding: 6px 13px; font-size: 12px; font-weight: 600; pointer-events: none; z-index: 9; }
+  .badge { position: fixed; left: 20px; bottom: 164px; background: rgba(7,11,20,.80); border: 1px solid rgba(255,190,85,.42);
+    color: #ffe2a8; border-radius: 999px; padding: 4px 11px; font-size: 11px; font-weight: 700; pointer-events: auto; cursor: pointer; z-index: 10; }
+  .badge:hover { background: rgba(56,224,255,.22); border-color: rgba(56,224,255,.65); color: #fff; }
   .osm-attr { position: fixed; left: 226px; bottom: 24px; font-size: 11px; color: rgba(246,239,226,.52); pointer-events: none; z-index: 9; }
   body.hud-hidden .hud-top, body.hud-hidden .nav-bar, body.hud-hidden .mission-hud,
   body.hud-hidden .tp-bar, body.hud-hidden .badge, body.hud-hidden .osm-attr,
@@ -655,7 +656,7 @@
   <span class="sep"></span>
   <a class="classic" href="../park.html">Классика</a>
 </nav>
-<div class="badge" id="fpsBadge">60 FPS</div>
+<div class="badge" id="fpsBadge" style="cursor:pointer;pointer-events:auto" title="Клик – переключить графику Ультра ↔ 60 FPS">60 FPS</div>
 <div class="minimap" id="minimapBox" title="Открыть карту города (M)"><canvas id="mm" width="220" height="152"></canvas></div>
 <div class="osm-attr">карта © OpenStreetMap · рельеф GEDTM30</div>
 <div class="tp-bar" id="tpBar">
@@ -792,7 +793,7 @@
     <button id="phRivieraBtn" type="button">🌴 Тур по Ривьере</button>
     <button id="phDonutBtn" type="button">🍩 Пятаки / Донаты</button>
     <button id="phFocusBtn" type="button">⚡ N · Фокус (Slow-Mo)</button>
-    <button id="phAchToggleBtn" type="button" style="grid-column:span 2">🏆 Достижения (0 / 15)</button>
+    <button id="phAchToggleBtn" type="button" style="grid-column:span 2">🏆 Достижения (0 / 20)</button>
   </div>
   <div class="phone-ach-list" id="phoneAchList"></div>
 </div>
@@ -952,6 +953,6 @@
 <script src="../park-house-surroundings.js"></script>
 <script src="../park-veranda.js"></script>
 <script src="../park-planetarium.js"></script>
-<script type="module" src="./app.js?v=149"></script>
+<script type="module" src="./app.js?v=150"></script>
 </body>
 </html>
