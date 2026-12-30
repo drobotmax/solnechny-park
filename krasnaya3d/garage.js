@@ -1,10 +1,10 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=56';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=57';
 
 /**
  * Krasnodar Garage, Studio PBR GLB Fleet Loader (5 High-Detail 3D Cars),
  * Performance Tuning Shop, Live Clearcoat Paint & Underglow Neon,
- * Drift-Combo Scoring & 16-District Discovery Quest (?v=56).
+ * Drift-Combo Scoring & 16-District Discovery Quest (?v=57).
  */
 
 const GARAGE_KEY = 'krasnodar3d_garage_v2';
@@ -286,9 +286,22 @@ export async function loadPlayableGlbCar(carId, paintHex, gltfLoader, ferrariTem
     }
     const nm = (obj.name || '').toLowerCase();
     if ((nm.startsWith('wheel') || nm.includes('wheel_') || nm.includes('wheel-')) && !seenWheelObjs.has(obj)) {
-      seenWheelObjs.add(obj);
-      wheels.push(obj);
-      if (nm.includes('fl') || nm.includes('fr') || nm.includes('front')) frontWheels.push(obj);
+      // Only animate wheels whose local geometry pivot is actually centered on the wheel axle (prevents baked-origin GLB wheels from orbiting through the roof!)
+      let centeredPivot = false;
+      if (obj.isMesh && obj.geometry) {
+        obj.geometry.computeBoundingBox();
+        const bb = obj.geometry.boundingBox;
+        if (bb) {
+          const c = bb.getCenter(new THREE.Vector3());
+          const sz = bb.getSize(new THREE.Vector3());
+          if (c.length() < Math.max(sz.x, sz.y, sz.z) * 0.32) centeredPivot = true;
+        }
+      }
+      if (centeredPivot) {
+        seenWheelObjs.add(obj);
+        wheels.push(obj);
+        if (nm.includes('fl') || nm.includes('fr') || nm.includes('front')) frontWheels.push(obj);
+      }
     }
   });
 

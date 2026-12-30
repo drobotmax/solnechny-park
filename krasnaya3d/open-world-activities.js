@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=56';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=57';
 
 /**
- * GTA 6 Open-World Activities, Living Sky, Collectibles & 3rd-Person Playable Walker (?v=56):
+ * GTA 6 Open-World Activities, Living Sky, Collectibles & 3rd-Person Playable Walker (?v=57):
  * 1. 14 Stunt Jumps (Безумные прыжки) across Krasnodar with glowing launch ramps,
  *    physical airborne arcs, GTA slow-motion jump camera, air distance & cash payouts!
  * 2. 12 Roadside Speed Traps (Радары скорости) with record tracking & speed-flash rewards!
@@ -159,6 +159,7 @@ export class OpenWorldActivitiesManager {
     this._buildPitStopsAndDriftZones();
     this.eventBeacon = this._buildEventBeacon();
     this.boats = this._buildRiverBoats();
+    this.balloons = this._buildHotAirBalloons();
     this.heli = this._buildHelicopter();
     this.birds = this._buildBirdFlock();
     this.avatar = this._buildPlayerAvatar();
@@ -511,6 +512,50 @@ export class OpenWorldActivitiesManager {
     return boats;
   }
 
+  _buildHotAirBalloons() {
+    const spots = [
+      { px: -120,  pz: -520,  alt: 78, c1: '#ff6628', c2: '#ffd448' }, // Over Solnechny / Kubanskaya!
+      { px: -1750, pz: -4050, alt: 92, c1: '#168848', c2: '#f4f8fc' }, // FC Krasnodar over Park Galitskogo!
+      { px: -6850, pz: -1450, alt: 86, c1: '#2874e8', c2: '#68f0ff' }, // Over Kuban Embankment!
+      { px: -6080, pz: -3950, alt: 98, c1: '#c82442', c2: '#ffbe55' }, // Over Krasnaya Center!
+      { px: 7600,  pz: -2850, alt: 105, c1: '#7e36e8', c2: '#ff68a8' }, // Near Airport KRR!
+    ];
+    const basketMat = new THREE.MeshStandardMaterial({ color: 0x6b4426, roughness: 0.85 });
+    const ropeMat = new THREE.MeshBasicMaterial({ color: 0x2a2420 });
+    const balloons = [];
+    for (let i = 0; i < spots.length; i++) {
+      const sp = spots[i];
+      const c = document.createElement('canvas'); c.width = 256; c.height = 128;
+      const ctx = c.getContext('2d');
+      for (let s = 0; s < 12; s++) {
+        ctx.fillStyle = s % 2 === 0 ? sp.c1 : sp.c2;
+        ctx.fillRect((s / 12) * 256, 0, 256 / 12 + 1, 128);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      const envMat = new THREE.MeshStandardMaterial({
+        map: tex, emissive: 0xffa838, emissiveIntensity: 0.25, roughness: 0.55,
+      });
+
+      const g = new THREE.Group();
+      const env = new THREE.Mesh(new THREE.SphereGeometry(6.8, 16, 12), envMat);
+      env.scale.set(1.0, 1.22, 1.0); env.position.y = 10.5; g.add(env);
+      const throat = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 1.5, 3.2, 12), envMat);
+      throat.position.y = 2.6; g.add(throat);
+      const flame = new THREE.Mesh(new THREE.SphereGeometry(0.95, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffcc48 }));
+      flame.position.y = 1.4; g.add(flame);
+      const basket = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.6, 2.2), basketMat);
+      basket.position.y = -1.8; g.add(basket);
+      for (const [rx, rz] of [[-0.9, -0.9], [0.9, -0.9], [-0.9, 0.9], [0.9, 0.9]]) {
+        const rp = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 3.4, 4), ropeMat);
+        rp.position.set(rx, 0.1, rz); g.add(rp);
+      }
+      this.group.add(g);
+      balloons.push({ group: g, envMat, flame, px: sp.px, pz: sp.pz, alt: sp.alt, phase: i * 1.4 });
+    }
+    return balloons;
+  }
+
   _buildHelicopter() {
     const g = new THREE.Group();
     const bodyMat = new THREE.MeshStandardMaterial({ color: 0x1e2c44, roughness: 0.34, metalness: 0.55 });
@@ -660,6 +705,11 @@ export class OpenWorldActivitiesManager {
     if (this.boats) {
       for (const bt of this.boats) {
         bt.winMat.emissiveIntensity = mode === 'night' ? 1.15 : mode === 'sunset' ? 0.65 : 0.05;
+      }
+    }
+    if (this.balloons) {
+      for (const bl of this.balloons) {
+        bl.envMat.emissiveIntensity = mode === 'night' ? 0.62 : mode === 'sunset' ? 0.34 : 0.04;
       }
     }
   }
@@ -888,6 +938,19 @@ export class OpenWorldActivitiesManager {
         const yaw = Math.atan2(-(p1[0] - p0[0]) * dir, -(p1[1] - p0[1]) * dir);
         bt.group.position.set(wx, this._groundY(wx, wz) + 0.05 + Math.sin(t * 2.4 + bt.phase * 6) * 0.08, wz);
         bt.group.rotation.set(Math.sin(t * 1.9 + bt.phase * 5) * 0.025, yaw, Math.cos(t * 1.6) * 0.03);
+      }
+    }
+
+    // 4.2. Iconic Krasnodar Hot-Air Balloons drifting high with warm burner glow!
+    if (this.balloons) {
+      for (const bl of this.balloons) {
+        const wx = bl.px + Math.sin(t * 0.06 + bl.phase) * 42;
+        const wz = bl.pz + PARK_TO_WORLD_Z + Math.cos(t * 0.05 + bl.phase) * 34;
+        const wy = this._groundY(wx, wz) + bl.alt + Math.sin(t * 0.25 + bl.phase) * 4.5;
+        bl.group.position.set(wx, wy, wz);
+        bl.group.rotation.y = t * 0.08 + bl.phase;
+        const burn = Math.sin(t * 1.4 + bl.phase * 3) > 0.35;
+        bl.flame.visible = burn;
       }
     }
 

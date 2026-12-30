@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
 
 /**
- * GTA 6 Visual Polish & Driving Juice Module (?v=56):
+ * GTA 6 Visual Polish & Driving Juice Module (?v=57):
  * 1. GtaAtmospherePass: Filmic Vice-City / Kuban split-tone color grading per time-of-day,
  *    subtle cinema vignette, turbo radial chromatic-edge speed sense, lens raindrops & storm flash.
  * 2. TireSkidmarkPool: Persistent asphalt rubber skidmarks laid beneath rear tires on drift/hard brake.
@@ -479,7 +479,7 @@ export class NitroAndStatsManager {
     this.lastX = null;
     this.lastZ = null;
 
-    this.stats = { totalKm: 0, topKmh: 0, nearMisses: 0 };
+    this.stats = { totalKm: 0, topKmh: 0, nearMisses: 0, bestZero100: 0 };
     try {
       const raw = localStorage.getItem('krasnodar3d_stats_v1');
       if (raw) {
@@ -487,8 +487,12 @@ export class NitroAndStatsManager {
         this.stats.totalKm = Number(p.totalKm) || 0;
         this.stats.topKmh = Number(p.topKmh) || 0;
         this.stats.nearMisses = Number(p.nearMisses) || 0;
+        this.stats.bestZero100 = Number(p.bestZero100) || 0;
       }
     } catch {}
+    this.dragActive = false;
+    this.dragTime = 0;
+    this.dragHit100 = false;
     this.saveAcc = 0;
     this.barEl = document.getElementById('nitroBar');
   }
@@ -516,6 +520,34 @@ export class NitroAndStatsManager {
 
     const kmh = Math.round(Math.abs(speed) * 3.6);
     if (!onFoot && kmh > this.stats.topKmh && kmh < 320) this.stats.topKmh = kmh;
+
+    // Live 0–100 & 0–200 km/h Drag-Strip Telemetry Timer (arms at standstill, runs on hard launch!)
+    if (!onFoot) {
+      if (kmh <= 2) {
+        this.dragActive = false;
+        this.dragTime = 0;
+        this.dragHit100 = false;
+      } else if (!this.dragActive && kmh > 3 && kmh < 22 && speed > 0) {
+        this.dragActive = true;
+        this.dragTime = 0;
+        this.dragHit100 = false;
+      } else if (this.dragActive) {
+        this.dragTime += dt;
+        if (this.dragTime > 18 || speed < 1) {
+          this.dragActive = false;
+        } else if (!this.dragHit100 && kmh >= 100) {
+          this.dragHit100 = true;
+          const t100 = Number(this.dragTime.toFixed(2));
+          const isRec = this.stats.bestZero100 <= 0 || t100 < this.stats.bestZero100;
+          if (isRec) { this.stats.bestZero100 = t100; this._save(); }
+          this.onToast(`⏱ Разгон 0–100 км/ч: ${t100.toFixed(2)}с${isRec ? ' · НОВЫЙ РЕКОРД!' : ''}`);
+        } else if (this.dragHit100 && kmh >= 200) {
+          this.dragActive = false;
+          this.onChime();
+          this.onToast(`🚀 ГИПЕРРАЗГОН 0–200 км/ч: ${this.dragTime.toFixed(2)}с!`);
+        }
+      }
+    }
 
     if (this.nearMissCooldown > 0) this.nearMissCooldown = Math.max(0, this.nearMissCooldown - dt);
     if (this.nearMissComboTimer > 0) {
