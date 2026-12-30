@@ -1,6 +1,6 @@
-import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=161';
-import { STUNT_JUMPS, SPEED_TRAPS, DRIFT_ZONES, PIT_STOPS } from './open-world-activities.js?v=161';
-import { PHOTO_SAFARI_SPOTS } from './photo-mode.js?v=161';
+import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=162';
+import { STUNT_JUMPS, SPEED_TRAPS, DRIFT_ZONES, PIT_STOPS } from './open-world-activities.js?v=162';
+import { PHOTO_SAFARI_SPOTS } from './photo-mode.js?v=162';
 
 /** Curated teleport locations across Solnechny Island and 54 km^2 of Krasnodar (park coords -> world coords) */
 export const CITY_TELEPORTS = [
@@ -762,6 +762,31 @@ export function createCityMapOverlay({ onTeleport, onRoute, getPlayerPose, drawR
         ctx.fillStyle = '#ffe8b4';
         ctx.fillText(sTxt, 19, 24.5);
       }
+    }
+
+    // Dynamic Cartographic Metric Scale Bar (bottom-right of map canvas, auto-adapts to 1x..14x zoom!)
+    {
+      const { s } = _baseTransform();
+      const targetPx = 76;
+      const rawMeters = targetPx / Math.max(1e-6, s);
+      const niceSteps = [250, 500, 1000, 2000, 5000, 10000, 20000, 50000];
+      let meters = niceSteps[niceSteps.length - 1];
+      for (const st of niceSteps) {
+        if (st >= rawMeters * 0.72) { meters = st; break; }
+      }
+      const barW = Math.max(24, Math.min(130, meters * s));
+      const bx = W - 18 - barW;
+      const by = H - 16;
+      ctx.strokeStyle = 'rgba(246, 239, 226, 0.85)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(bx, by - 5); ctx.lineTo(bx, by); ctx.lineTo(bx + barW, by); ctx.lineTo(bx + barW, by - 5);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(246, 239, 226, 0.90)';
+      ctx.font = '700 10px -apple-system, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(meters >= 1000 ? `${meters / 1000} км` : `${meters} м`, bx + barW * 0.5, by - 6);
+      ctx.textAlign = 'left';
     }
 
     // Scale bar & compass
