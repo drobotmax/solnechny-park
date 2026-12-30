@@ -1,0 +1,241 @@
+/**
+ * Procedural In-Car Radio System: "Радио Краснодар FM" (?v=36)
+ * 100% offline WebAudio multi-track groove synthesizer inspired by GTA 6 Vice City FM!
+ * Stations:
+ *   0: Off
+ *   1: 102.7 FM · Кубань Synthwave (112 BPM sunset driving synthwave arpeggio + bass + drums)
+ *   2: 106.8 FM · Ночной Дрифт Phonk (126 BPM Memphis/Kuban cowbell phonk + 808 sub + hats)
+ *   3: 104.2 FM · Краснодар Chill (88 BPM warm Rhodes chord lo-fi groove)
+ */
+
+export const RADIO_STATIONS = [
+  { id: 'off',       freq: 'OFF',      name: 'Радио Выкл',           track: 'Тишина города',                      bpm: 0 },
+  { id: 'synthwave', freq: '102.7 FM', name: 'Кубань Synthwave',     track: 'Закат на Ставропольской',            bpm: 112 },
+  { id: 'phonk',     freq: '106.8 FM', name: 'Ночной Дрифт Phonk',   track: 'Дрифт у Парка Галицкого (123)',      bpm: 126 },
+  { id: 'chill',     freq: '104.2 FM', name: 'Краснодар Chill',      track: 'Утро на Кубанской набережной',       bpm: 88 },
+];
+
+export class KrasnodarRadio {
+  constructor({ getAudioContext, getMasterNode, isMuted, onToast }) {
+    this.getAudioContext = getAudioContext;
+    this.getMasterNode = getMasterNode;
+    this.isMuted = isMuted;
+    this.onToast = onToast || (() => {});
+
+    this.stationIndex = 0; // starts OFF until user presses Q or clicks Radio button
+    this.step = 0;
+    this.stepAccum = 0;
+    this.radioGain = null;
+    this.noiseBuf = null;
+    this.bannerTimer = null;
+
+    this.btnEl = document.getElementById('radioBtn');
+    this.bannerEl = document.getElementById('radioBanner');
+    this.bannerFreqEl = document.getElementById('radioFreq');
+    this.bannerNameEl = document.getElementById('radioName');
+    this.bannerTrackEl = document.getElementById('radioTrack');
+    this._syncUi(false);
+  }
+
+  _ensureBus() {
+    const ctx = this.getAudioContext();
+    const master = this.getMasterNode();
+    if (!ctx || !master) return null;
+    if (!this.radioGain) {
+      this.radioGain = ctx.createGain();
+      this.radioGain.gain.value = 0.24;
+      this.radioGain.connect(master);
+    }
+    if (!this.noiseBuf) {
+      const len = Math.floor(ctx.sampleRate * 0.2);
+      this.noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const d = this.noiseBuf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    }
+    return ctx;
+  }
+
+  getStation() {
+    return RADIO_STATIONS[this.stationIndex];
+  }
+
+  cycleStation() {
+    this.stationIndex = (this.stationIndex + 1) % RADIO_STATIONS.length;
+    this.step = 0;
+    this.stepAccum = 0;
+    this._ensureBus();
+    this._syncUi(true);
+    return this.getStation();
+  }
+
+  setStationById(id) {
+    const idx = RADIO_STATIONS.findIndex(s => s.id === id);
+    if (idx < 0) return;
+    this.stationIndex = idx;
+    this.step = 0;
+    this.stepAccum = 0;
+    this._ensureBus();
+    this._syncUi(true);
+  }
+
+  _syncUi(showBanner) {
+    const st = this.getStation();
+    if (this.btnEl) {
+      this.btnEl.textContent = st.id === 'off' ? 'Q · Радио' : `♪ ${st.freq}`;
+      this.btnEl.classList.toggle('active', st.id !== 'off');
+    }
+    if (showBanner && this.bannerEl) {
+      if (this.bannerFreqEl) this.bannerFreqEl.textContent = st.freq;
+      if (this.bannerNameEl) this.bannerNameEl.textContent = st.name;
+      if (this.bannerTrackEl) this.bannerTrackEl.textContent = st.track;
+      this.bannerEl.classList.add('show');
+      if (this.bannerTimer) clearTimeout(this.bannerTimer);
+      this.bannerTimer = setTimeout(() => this.bannerEl.classList.remove('show'), 3200);
+    }
+  }
+
+  _kick(ctx, t, punch = 1.0) {
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(145 * punch, t);
+    osc.frequency.exponentialRampToValueAtTime(40, t + 0.14);
+    g.gain.setValueAtTime(0.42, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.19);
+    osc.connect(g); g.connect(this.radioGain);
+    osc.start(t); osc.stop(t + 0.21);
+  }
+
+  _snare(ctx, t, vol = 0.22) {
+    if (!this.noiseBuf) return;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuf;
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'highpass'; hp.frequency.value = 1100;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+    src.connect(hp); hp.connect(g); g.connect(this.radioGain);
+    src.start(t); src.stop(t + 0.15);
+  }
+
+  _hat(ctx, t, vol = 0.08) {
+    if (!this.noiseBuf) return;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuf;
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'highpass'; hp.frequency.value = 6500;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.04);
+    src.connect(hp); hp.connect(g); g.connect(this.radioGain);
+    src.start(t); src.stop(t + 0.045);
+  }
+
+  _tone(ctx, t, freq, dur, type = 'sawtooth', vol = 0.14, cutoff = 1400) {
+    const osc = ctx.createOscillator();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t);
+    const filt = ctx.createBiquadFilter();
+    filt.type = 'lowpass';
+    filt.frequency.setValueAtTime(cutoff, t);
+    filt.frequency.exponentialRampToValueAtTime(Math.max(180, cutoff * 0.35), t + dur);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.linearRampToValueAtTime(vol, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    osc.connect(filt); filt.connect(g); g.connect(this.radioGain);
+    osc.start(t); osc.stop(t + dur + 0.02);
+  }
+
+  _cowbell(ctx, t, freq, vol = 0.16) {
+    // Classic 808 drift phonk dual-square bandpass cowbell!
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass'; bp.frequency.value = freq * 1.15; bp.Q.value = 2.6;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+    bp.connect(g); g.connect(this.radioGain);
+    [1.0, 1.498].forEach(m => {
+      const o = ctx.createOscillator();
+      o.type = 'square';
+      o.frequency.setValueAtTime(freq * m, t);
+      o.connect(bp);
+      o.start(t); o.stop(t + 0.19);
+    });
+  }
+
+  _triggerStep(ctx, st, s) {
+    const now = ctx.currentTime + 0.015;
+    const bar = Math.floor(s / 16) % 4;
+    const beat = s % 16;
+
+    if (st.id === 'synthwave') {
+      // Vice-City Sunset Synthwave (A minor -> F -> C -> G)
+      const roots = [55.0, 43.65, 65.41, 49.0];
+      const arps = [
+        [220, 261.6, 329.6, 440],
+        [174.6, 220, 261.6, 349.2],
+        [261.6, 329.6, 392.0, 523.2],
+        [196.0, 246.9, 293.7, 392.0],
+      ];
+      if (beat % 4 === 0) this._kick(ctx, now, 1.0);
+      if (beat === 4 || beat === 12) this._snare(ctx, now, 0.24);
+      if (beat % 2 === 1) this._hat(ctx, now, 0.065);
+      // Driving 8th-note rolling analog bass
+      if (beat % 2 === 0) this._tone(ctx, now, roots[bar], 0.16, 'sawtooth', 0.18, 620);
+      // Shimmering 16th-note sunset arp
+      const note = arps[bar][beat % 4];
+      this._tone(ctx, now, note, 0.14, 'triangle', 0.095, 2200);
+      if (beat === 0) {
+        arps[bar].slice(0, 3).forEach(f => this._tone(ctx, now, f * 0.5, 0.85, 'sawtooth', 0.045, 900));
+      }
+    } else if (st.id === 'phonk') {
+      // Krasnodar Night Drift Phonk (punchy 808 + cowbell hook)
+      const cowNotes = [587.3, 0, 587.3, 698.5, 0, 659.3, 587.3, 0, 523.3, 0, 587.3, 0, 698.5, 659.3, 523.3, 0];
+      const subRoots = [46.25, 46.25, 41.20, 43.65];
+      if (beat === 0 || beat === 6 || beat === 10) this._kick(ctx, now, 1.18);
+      if (beat === 4 || beat === 12) this._snare(ctx, now, 0.26);
+      this._hat(ctx, now, beat % 2 === 0 ? 0.075 : 0.04);
+      if (beat === 0 || beat === 10) this._tone(ctx, now, subRoots[bar], 0.38, 'sine', 0.26, 260);
+      const cn = cowNotes[beat];
+      if (cn > 0) this._cowbell(ctx, now, cn * (bar === 3 ? 0.89 : 1.0), 0.13);
+    } else if (st.id === 'chill') {
+      // Krasnodar Morning Chill Rhodes lo-fi
+      const chords = [
+        [261.6, 329.6, 392.0, 493.9], // Cmaj7
+        [220.0, 261.6, 329.6, 392.0], // Am7
+        [174.6, 220.0, 261.6, 329.6], // Fmaj7
+        [196.0, 246.9, 293.7, 349.2], // G7
+      ];
+      if (beat === 0 || beat === 10) this._kick(ctx, now, 0.85);
+      if (beat === 4 || beat === 12) this._snare(ctx, now, 0.12);
+      if (beat % 4 === 2) this._hat(ctx, now, 0.045);
+      if (beat === 0) {
+        chords[bar].forEach(f => this._tone(ctx, now, f, 1.15, 'sine', 0.055, 1100));
+        this._tone(ctx, now, chords[bar][0] * 0.5, 0.9, 'triangle', 0.12, 420);
+      } else if (beat === 6 || beat === 14) {
+        const f = chords[bar][(beat + bar) % 4] * 1.5;
+        this._tone(ctx, now, f, 0.32, 'sine', 0.05, 1400);
+      }
+    }
+  }
+
+  update(dt, onFoot) {
+    const st = this.getStation();
+    if (st.id === 'off' || this.isMuted()) return;
+    const ctx = this._ensureBus();
+    if (!ctx || ctx.state !== 'running') return;
+    if (this.radioGain) {
+      // Softly muffle radio when stepping outside the car (realistic GTA open-door vibe!)
+      this.radioGain.gain.setTargetAtTime(onFoot ? 0.06 : 0.24, ctx.currentTime, 0.12);
+    }
+    const stepDur = 60 / (st.bpm * 4); // 16th-note step
+    this.stepAccum += dt;
+    while (this.stepAccum >= stepDur) {
+      this.stepAccum -= stepDur;
+      this._triggerStep(ctx, st, this.step);
+      this.step = (this.step + 1) % 64;
+    }
+  }
+}

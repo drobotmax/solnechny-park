@@ -1,0 +1,412 @@
+import * as THREE from './vendor/three-bundle.js';
+import { buildVehicle } from './vehicles.js?v=36';
+
+/**
+ * GTA 6 Wanted Level & Krasnodar DPS 123 Police Pursuit System (?v=36):
+ * - 1..5 Wanted Stars triggered by traffic collisions, hitting police, or reckless speeding (>130 km/h)
+ * - Live DPS 123 Interceptor sedans with flashing red/blue lightbars & road-cast strobe pools
+ * - Distance-attenuated procedural Russian DPS wail/yelp siren
+ * - GTA-style Escape / Cooldown phase (blinking stars when out of sight > 115m -> cash escape bonus!)
+ * - GTA Pay 'n' Spray mechanic: repainting car in Garage immediately clears Wanted Level!
+ * - Flashing red/blue radar cones & blips on the HUD minimap
+ */
+export class WantedChaseManager {
+  constructor(worldRoot, elevation, callbacks = {}) {
+    this.root = worldRoot;
+    this.elevation = elevation;
+    this.isBlocked = callbacks.isBlocked || (() => false);
+    this.onToast = callbacks.onToast || (() => {});
+    this.addMoney = callbacks.addMoney || (() => {});
+    this.onChime = callbacks.onChime || (() => {});
+    this.getAudioContext = callbacks.getAudioContext || (() => null);
+    this.getMasterNode = callbacks.getMasterNode || (() => null);
+    this.isMuted = callbacks.isMuted || (() => false);
+
+    this.stars = 0;            // 0..5
+    this.heat = 0;             // continuous escalation meter
+    this.evading = false;      // blinking stars when out of sight
+    this.evadeTimer = 0;       // counts down to 0 -> wanted cleared!
+    this.evadeDuration = 12.0;
+    this.speedingTimer = 0;
+    this.bustedTimer = 0;
+    this.cooldownGrace = 0;
+
+    this.units = [];           // active DPS interceptor units
+    this.group = new THREE.Group();
+    this.root.add(this.group);
+
+    // Procedural DPS wail/yelp siren oscillator nodes (lazily created on first chase)
+    this.sirenOsc = null;
+    this.sirenGain = null;
+
+    this.hudEl = document.getElementById('wantedHud');
+    this.starsEl = document.getElementById('wantedStars');
+    this.statusEl = document.getElementById('wantedStatus');
+    this.mmBox = document.getElementById('minimapBox');
+    this._renderHud();
+  }
+
+  setElevation(elev) {
+    this.elevation = elev;
+  }
+
+  _groundY(wx, wz) {
+    return this.elevation ? this.elevation.heightWorld(wx, wz) : 0;
+  }
+
+  _ensureSiren() {
+    if (this.sirenOsc) return;
+    const ctx = this.getAudioContext();
+    const master = this.getMasterNode();
+    if (!ctx || !master) return;
+    const osc = ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.value = 680;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 1100;
+    bp.Q.value = 1.8;
+    const g = ctx.createGain();
+    g.gain.value = 0.0;
+    osc.connect(bp); bp.connect(g); g.connect(master);
+    osc.start();
+    this.sirenOsc = osc;
+    this.sirenGain = g;
+  }
+
+  _updateSiren(t, minDist) {
+    if (this.stars <= 0 || this.isMuted() || minDist > 160) {
+      if (this.sirenGain) {
+        const ctx = this.getAudioContext();
+        if (ctx) this.sirenGain.gain.setTargetAtTime(0.0, ctx.currentTime, 0.08);
+      }
+      return;
+    }
+    this._ensureSiren();
+    const ctx = this.getAudioContext();
+    if (!ctx || ctx.state !== 'running' || !this.sirenOsc || !this.sirenGain) return;
+    // Authentic alternating Russian DPS siren (yelp at 3+ stars, wail at 1-2 stars)
+    const rate = this.stars >= 3 ? 5.2 : 2.1;
+    const wave = 0.5 + 0.5 * Math.sin(t * rate * Math.PI);
+    const freq = 640 + wave * 340;
+    const prox = Math.max(0, 1 - minDist / 150);
+    const vol = Math.min(0.11, prox * prox * 0.12);
+    this.sirenOsc.frequency.setTargetAtTime(freq, ctx.currentTime, 0.04);
+    this.sirenGain.gain.setTargetAtTime(vol, ctx.currentTime, 0.06);
+  }
+
+  setWanted(level, reason = '') {
+    const next = Math.max(0, Math.min(5, Math.round(level)));
+    if (next === 0) {
+      this.clearWanted(reason);
+      return;
+    }
+    const raised = next > this.stars;
+    this.stars = next;
+    this.evading = false;
+    this.evadeDuration = 10 + this.stars * 2.5;
+    this.evadeTimer = this.evadeDuration;
+    this.bustedTimer = 0;
+    if (raised && reason) {
+      this.onToast(`★ Розыск ДПС (${this.stars}★): ${reason}`);
+    }
+    this._renderHud();
+  }
+
+  addStar(delta = 1, reason = '') {
+    if (this.cooldownGrace > 0 && this.stars === 0) return;
+    const target = Math.min(5, this.stars + delta);
+    if (target > this.stars) {
+      this.setWanted(target, reason);
+    } else if (this.stars > 0) {
+      this.evading = false;
+      this.evadeTimer = this.evadeDuration;
+    }
+  }
+
+  clearWanted(toastMsg = '') {
+    this.stars = 0;
+    this.heat = 0;
+    this.evading = false;
+    this.evadeTimer = 0;
+    this.bustedTimer = 0;
+    this.cooldownGrace = 4.0;
+    for (const u of this.units) this.group.remove(u.mesh);
+    this.units.length = 0;
+    this._updateSiren(0, 999);
+    if (toastMsg) this.onToast(toastMsg);
+    this._renderHud();
+  }
+
+  onRepaintCar() {
+    if (this.stars > 0) {
+      this.clearWanted('Покраска в Гараже сбросила розыск ДПС 123!');
+      this.onChime();
+    }
+  }
+
+  onTrafficCrash(impact, isPolice = false) {
+    if (isPolice) {
+      this.addStar(this.stars < 2 ? 2 : 1, 'Столкновение с патрулём ДПС 123!');
+      return;
+    }
+    if (impact > 0.34) {
+      this.heat += impact * 1.45;
+      if (this.stars === 0 && this.heat >= 0.85) {
+        this.heat = 0;
+        this.addStar(1, 'ДТП с транспортом');
+      } else if (this.stars > 0 && this.heat >= 1.35) {
+        this.heat = 0;
+        this.addStar(1, 'Опасное вождение и таран');
+      }
+    }
+  }
+
+  _spawnInterceptor(px, pz, pyaw) {
+    const v = buildVehicle('police', 0xf6f8fc, true);
+    const carMesh = v.car;
+    // Add glowing red/blue strobe ground pools under the police interceptor
+    const redGlow = new THREE.PointLight(0xff2030, 5.5, 16, 1.8);
+    redGlow.position.set(-0.45, 1.95, 0.05);
+    const blueGlow = new THREE.PointLight(0x2078ff, 5.5, 16, 1.8);
+    blueGlow.position.set(0.45, 1.95, 0.05);
+    carMesh.add(redGlow);
+    carMesh.add(blueGlow);
+
+    // Pick a clear spawn point 78..105m behind or ahead-side of the player
+    let sx = px, sz = pz;
+    const baseAngles = [Math.PI, 0.25, -0.25, Math.PI * 0.72, -Math.PI * 0.72, Math.PI * 0.45];
+    for (let k = 0; k < baseAngles.length; k++) {
+      const ang = pyaw + baseAngles[(k + this.units.length) % baseAngles.length] + (Math.random() - 0.5) * 0.25;
+      const dist = 74 + Math.random() * 26;
+      const cx = px - Math.sin(ang) * dist;
+      const cz = pz - Math.cos(ang) * dist;
+      if (!this.isBlocked(cx, cz)) {
+        sx = cx; sz = cz;
+        break;
+      }
+    }
+    const sy = this._groundY(sx, sz);
+    const yawToPlayer = Math.atan2(-(px - sx), -(pz - sz));
+    carMesh.position.set(sx, sy, sz);
+    carMesh.rotation.y = yawToPlayer;
+    this.group.add(carMesh);
+
+    this.units.push({
+      mesh: carMesh,
+      wheels: v.wheels || [],
+      redGlow,
+      blueGlow,
+      x: sx,
+      z: sz,
+      yaw: yawToPlayer,
+      speed: 14,
+      stuckTime: 0,
+      phase: this.units.length * 1.9,
+    });
+  }
+
+  _renderHud() {
+    if (!this.hudEl || !this.starsEl) return;
+    if (this.stars <= 0) {
+      this.hudEl.classList.remove('show', 'evading');
+      this.mmBox?.classList.remove('wanted-flash');
+      return;
+    }
+    this.hudEl.classList.add('show');
+    this.hudEl.classList.toggle('evading', this.evading);
+    this.mmBox?.classList.toggle('wanted-flash', !this.evading);
+
+    let html = '';
+    for (let i = 1; i <= 5; i++) {
+      html += `<span class="w-star${i <= this.stars ? ' on' : ''}">★</span>`;
+    }
+    this.starsEl.innerHTML = html;
+    if (this.statusEl) {
+      if (this.bustedTimer > 0.6) {
+        this.statusEl.textContent = `ОСТАНОВИТЕСЬ! ДПС (${Math.ceil(3.5 - this.bustedTimer)}с)`;
+      } else if (this.evading) {
+        this.statusEl.textContent = `УХОД ОТ ПОГОНИ · ${Math.ceil(this.evadeTimer)}с`;
+      } else {
+        this.statusEl.textContent = `ПОГОНЯ ДПС 123 · ${this.units.length} экипаж${this.units.length > 1 ? 'а' : ''}`;
+      }
+    }
+  }
+
+  update(dt, t, { x, z, yaw, speed, onFoot, isRacing }) {
+    if (this.cooldownGrace > 0) this.cooldownGrace = Math.max(0, this.cooldownGrace - dt);
+    if (this.heat > 0) this.heat = Math.max(0, this.heat - dt * 0.08);
+
+    // Reckless speeding > 135 km/h outside official street races can trigger a 1-star pursuit!
+    const kmh = Math.abs(speed) * 3.6;
+    if (!onFoot && !isRacing && kmh > 136 && this.stars === 0 && this.cooldownGrace <= 0) {
+      this.speedingTimer += dt;
+      if (this.speedingTimer > 5.0) {
+        this.speedingTimer = 0;
+        this.addStar(1, 'Превышение скорости >135 км/ч');
+      }
+    } else {
+      this.speedingTimer = Math.max(0, this.speedingTimer - dt * 1.4);
+    }
+
+    if (this.stars <= 0) return;
+
+    const desiredUnits = this.stars >= 4 ? 3 : this.stars >= 2 ? 2 : 1;
+    while (this.units.length < desiredUnits) {
+      this._spawnInterceptor(x, z, yaw);
+    }
+    while (this.units.length > desiredUnits) {
+      const rem = this.units.pop();
+      this.group.remove(rem.mesh);
+    }
+
+    let minDist = 1e9;
+    let closeBlocking = false;
+    const maxChaseSpeed = 24 + this.stars * 4.2; // up to ~162 km/h at 5 stars
+
+    for (let i = 0; i < this.units.length; i++) {
+      const u = this.units[i];
+      // Flank offset so multiple interceptors don't stack on top of each other
+      const flank = i === 0 ? 0 : (i % 2 === 1 ? 4.2 : -4.2);
+      const tx = x + Math.cos(yaw) * flank;
+      const tz = z - Math.sin(yaw) * flank;
+      const dx = tx - u.x;
+      const dz = tz - u.z;
+      const dist = Math.hypot(dx, dz);
+      const realDist = Math.hypot(x - u.x, z - u.z);
+      if (realDist < minDist) minDist = realDist;
+
+      // Relocate stuck or ultra-far units ahead of player if still actively pursued
+      if (realDist > 260 && !this.evading) {
+        const ang = yaw + (Math.random() - 0.5) * 0.7;
+        const nx = x - Math.sin(ang) * 115;
+        const nz = z - Math.cos(ang) * 115;
+        if (!this.isBlocked(nx, nz)) {
+          u.x = nx; u.z = nz; u.stuckTime = 0;
+        }
+      }
+
+      const desiredYaw = Math.atan2(-dx, -dz);
+      let dYaw = desiredYaw - u.yaw;
+      while (dYaw > Math.PI) dYaw -= Math.PI * 2;
+      while (dYaw < -Math.PI) dYaw += Math.PI * 2;
+      u.yaw += Math.max(-2.6 * dt, Math.min(2.6 * dt, dYaw * 3.4 * dt));
+
+      const targetSp = realDist < 8.5 ? Math.max(2.0, Math.abs(speed) * 0.9) : maxChaseSpeed;
+      u.speed += (targetSp - u.speed) * Math.min(1, dt * 2.8);
+
+      const fx = -Math.sin(u.yaw), fz = -Math.cos(u.yaw);
+      const candX = u.x + fx * u.speed * dt;
+      const candZ = u.z + fz * u.speed * dt;
+
+      if (!this.isBlocked(candX, candZ)) {
+        u.x = candX; u.z = candZ;
+        u.stuckTime = Math.max(0, u.stuckTime - dt * 2);
+      } else {
+        // Steer cleanly around building/curb obstacle
+        const altYaw = u.yaw + (i % 2 === 0 ? 1.05 : -1.05);
+        const ax = u.x - Math.sin(altYaw) * u.speed * 0.65 * dt;
+        const az = u.z - Math.cos(altYaw) * u.speed * 0.65 * dt;
+        if (!this.isBlocked(ax, az)) {
+          u.x = ax; u.z = az; u.yaw = altYaw;
+        } else {
+          u.yaw += 1.8 * dt;
+          u.speed *= 0.6;
+          u.stuckTime += dt;
+        }
+      }
+
+      // Soft separation between police cars
+      for (let j = i + 1; j < this.units.length; j++) {
+        const o = this.units[j];
+        const sdx = u.x - o.x, sdz = u.z - o.z;
+        const sd = Math.hypot(sdx, sdz);
+        if (sd > 0.01 && sd < 4.5) {
+          const push = (4.5 - sd) * 0.5;
+          u.x += (sdx / sd) * push; u.z += (sdz / sd) * push;
+          o.x -= (sdx / sd) * push; o.z -= (sdz / sd) * push;
+        }
+      }
+
+      const gy = this._groundY(u.x, u.z);
+      u.mesh.position.set(u.x, gy, u.z);
+      u.mesh.rotation.y = u.yaw;
+      for (const w of u.wheels) w.rotation.x -= u.speed * dt * 2.6;
+
+      // Alternate red/blue roof & ground glow strobe!
+      const strobe = Math.sin(t * 15 + u.phase) > 0;
+      u.redGlow.intensity = strobe ? 6.2 : 0.4;
+      u.blueGlow.intensity = strobe ? 0.4 : 6.2;
+
+      if (realDist < 7.8) closeBlocking = true;
+    }
+
+    // Escape / Evade timer when >112m away from all DPS units
+    if (minDist > 112) {
+      this.evading = true;
+      this.evadeTimer -= dt;
+      if (this.evadeTimer <= 0) {
+        const bonus = this.stars * 500;
+        this.addMoney(bonus);
+        this.onChime();
+        this.clearWanted(`Ушёл от погони ДПС! +${bonus.toLocaleString('ru-RU')} ₽`);
+        return;
+      }
+    } else {
+      this.evading = false;
+      this.evadeTimer = Math.min(this.evadeDuration, this.evadeTimer + dt * 2.5);
+    }
+
+    // Busted / Fine if pinned stationary right next to a DPS unit
+    if (closeBlocking && Math.abs(speed) < 1.8) {
+      this.bustedTimer += dt;
+      if (this.bustedTimer >= 3.5) {
+        const fine = this.stars * 300;
+        this.addMoney(-fine);
+        this.clearWanted(`Остановлен ДПС 123 · Штраф -${fine.toLocaleString('ru-RU')} ₽`);
+        return;
+      }
+    } else {
+      this.bustedTimer = Math.max(0, this.bustedTimer - dt * 1.6);
+    }
+
+    this._updateSiren(t, minDist);
+    this._renderHud();
+  }
+
+  /** Draw live flashing red/blue DPS units and vision cones on the HUD minimap */
+  drawOnMinimap(ctx, activeX, activeZ, sc, t) {
+    if (this.stars <= 0 || !this.units.length) return;
+    const redPhase = Math.sin(t * 14) > 0;
+    for (const u of this.units) {
+      const mx = (u.x - activeX) * sc;
+      const my = (u.z - activeZ) * sc;
+      if (mx * mx + my * my > 78 * 78) continue;
+
+      // Vision cone
+      ctx.save();
+      ctx.translate(mx, my);
+      ctx.rotate(-u.yaw - Math.PI * 0.5);
+      ctx.fillStyle = redPhase ? 'rgba(255, 58, 72, 0.24)' : 'rgba(56, 152, 255, 0.24)';
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, 26, -0.45, 0.45);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      // Pulsing police blip
+      ctx.fillStyle = redPhase ? '#ff3044' : '#389cff';
+      ctx.beginPath();
+      ctx.arc(mx, my, 3.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+    }
+  }
+
+  getState() {
+    return { stars: this.stars, evading: this.evading, units: this.units.length };
+  }
+}
