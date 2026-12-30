@@ -1,5 +1,6 @@
-import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=142';
-import { STUNT_JUMPS, SPEED_TRAPS, DRIFT_ZONES, PIT_STOPS } from './open-world-activities.js?v=142';
+import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=143';
+import { STUNT_JUMPS, SPEED_TRAPS, DRIFT_ZONES, PIT_STOPS } from './open-world-activities.js?v=143';
+import { PHOTO_SAFARI_SPOTS } from './photo-mode.js?v=143';
 
 /** Curated teleport locations across Solnechny Island and 54 km^2 of Krasnodar (park coords -> world coords) */
 export const CITY_TELEPORTS = [
@@ -650,18 +651,29 @@ export function createCityMapOverlay({ onTeleport, onRoute, getPlayerPose, drawR
         ctx.lineWidth = 1.6;
         ctx.stroke();
       }
+      for (const sp of PHOTO_SAFARI_SPOTS) {
+        const [cx, cy] = toCanvas(sp.wx, sp.wz - PARK_TO_WORLD_Z);
+        ctx.beginPath();
+        ctx.arc(cx, cy, 4.4, 0, Math.PI * 2);
+        ctx.fillStyle = '#ff68c4';
+        ctx.fill();
+        ctx.strokeStyle = '#fff0fa';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      }
       // Crisp top-right activity legend pill (zero overlap with bottom caption)
       ctx.fillStyle = 'rgba(6, 12, 22, 0.86)';
-      ctx.fillRect(W - 352, 10, 340, 22);
+      ctx.fillRect(W - 404, 10, 392, 22);
       ctx.strokeStyle = 'rgba(56, 224, 255, 0.35)';
       ctx.lineWidth = 1;
-      ctx.strokeRect(W - 352, 10, 340, 22);
+      ctx.strokeRect(W - 404, 10, 392, 22);
       ctx.font = '600 10px -apple-system, sans-serif';
-      ctx.fillStyle = '#ffbe38'; ctx.fillText('▲ Трамплин', W - 344, 24);
-      ctx.fillStyle = '#38ecff'; ctx.fillText('◆ Радар', W - 268, 24);
-      ctx.fillStyle = '#ff54b8'; ctx.fillText('○ Дрифт', W - 208, 24);
-      ctx.fillStyle = '#2ee88a'; ctx.fillText('● АЗС', W - 148, 24);
-      ctx.fillStyle = '#d478ff'; ctx.fillText('◎ Сходка', W - 98, 24);
+      ctx.fillStyle = '#ffbe38'; ctx.fillText('▲ Трамплин', W - 396, 24);
+      ctx.fillStyle = '#38ecff'; ctx.fillText('◆ Радар', W - 320, 24);
+      ctx.fillStyle = '#ff54b8'; ctx.fillText('○ Дрифт', W - 262, 24);
+      ctx.fillStyle = '#2ee88a'; ctx.fillText('● АЗС', W - 204, 24);
+      ctx.fillStyle = '#d478ff'; ctx.fillText('◎ Сходка', W - 154, 24);
+      ctx.fillStyle = '#ff68c4'; ctx.fillText('● Фото', W - 88, 24);
     }
 
     // Active GPS route overlay on full 54 km^2 map
@@ -764,6 +776,7 @@ export function createCityMapOverlay({ onTeleport, onRoute, getPlayerPose, drawR
         ...SPEED_TRAPS.map(a => ({ id: a.id, name: `◆ ${a.name} (${a.targetKmh} км/ч)`, parkX: a.px, parkZ: a.pz, yaw: 0, mode: 'car' })),
         ...DRIFT_ZONES.map(a => ({ id: a.id, name: `○ ${a.name}`, parkX: a.px, parkZ: a.pz, yaw: a.yaw || 0, mode: 'car' })),
         ...PIT_STOPS.map(a => ({ id: a.id, name: `● ${a.name}`, parkX: a.px, parkZ: a.pz, yaw: a.yaw || 0, mode: 'car' })),
+        ...PHOTO_SAFARI_SPOTS.map(a => ({ id: a.id, name: `📸 Фото-сафари · ${a.name}`, parkX: a.wx, parkZ: a.wz - PARK_TO_WORLD_Z, yaw: 0, mode: 'car' })),
       ];
       for (const ap of actPools) {
         const [tx, ty] = toCanvas(ap.parkX, ap.parkZ);

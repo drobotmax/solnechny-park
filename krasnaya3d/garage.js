@@ -1,10 +1,10 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=142';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=143';
 
 /**
  * Krasnodar Garage, Studio PBR GLB Fleet Loader (5 High-Detail 3D Cars),
  * Performance Tuning Shop, Live Clearcoat Paint & Underglow Neon,
- * Drift-Combo Scoring & 16-District Discovery Quest (?v=142).
+ * Drift-Combo Scoring & 16-District Discovery Quest (?v=143).
  */
 
 const GARAGE_KEY = 'krasnodar3d_garage_v2';
@@ -899,7 +899,8 @@ export class GarageAndQuestManager {
     this._updateDriftHUD();
   }
 
-  update(dt, wx, wz, speed, isDrifting, onFoot) {
+  update(dt, wx, wz, speed, isDrifting, onFoot, driftAngle = 0) {
+    this.driftAngleDeg = Math.round(Math.abs(driftAngle) * (180 / Math.PI));
     if (!onFoot && isDrifting && Math.abs(speed) > 6.5) {
       this.driftIdle = 0;
       this.driftTime += dt;
@@ -962,7 +963,8 @@ export class GarageAndQuestManager {
     if (!el) return;
     if (this.driftScore > 25) {
       el.classList.add('show');
-      el.textContent = `ДРИФТ x${this.driftMult} · ${Math.round(this.driftScore)} очк.`;
+      const ang = this.driftAngleDeg ? ` · ${this.driftAngleDeg}°` : '';
+      el.textContent = `🔥 ДРИФТ x${this.driftMult}${ang} · ${Math.round(this.driftScore)} очк.`;
     } else {
       el.classList.remove('show');
     }

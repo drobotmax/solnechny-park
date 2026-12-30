@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three-bundle.js';
-import { CityElevation, PARK_TO_WORLD_Z } from './elevation.js?v=142';
+import { CityElevation, PARK_TO_WORLD_Z } from './elevation.js?v=143';
 
 const MAGIC_1 = 0x3148534d; // 'MSH1' (20-byte stride)
 const MAGIC_2 = 0x3248534d; // 'MSH2' (28-byte stride)
