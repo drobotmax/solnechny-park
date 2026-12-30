@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=81';
-import { createRealisticBlueSpruce } from './foliage-assets.js?v=81';
-import { createShimmerWaterMaterial } from './living-fx.js?v=81';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=82';
+import { createRealisticBlueSpruce } from './foliage-assets.js?v=82';
+import { createShimmerWaterMaterial } from './living-fx.js?v=82';
 
 function makeLandmarkSignTex(title, sub, bgHex = '#1b3556', fgHex = '#fff6e0', borderHex = '#e6c278') {
   const w = 512, h = 112;
@@ -1129,6 +1129,48 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
     signBack.position.set(0, 9.2, -1.15);
     signBack.rotation.y = Math.PI;
     vm.add(signBack);
+  }
+
+  // =========================================================================
+  // 11. PARK GALITSKY JAPANESE GARDEN TORII GATE & LANTERN ARCH
+  // =========================================================================
+  {
+    const [wx, wy, wz] = toWorld(-1290.0, -4180.0);
+    const tg = new THREE.Group();
+    tg.position.set(wx, wy, wz);
+    tg.rotation.y = 0.52;
+    root.add(tg);
+
+    const vermilion = new THREE.MeshStandardMaterial({ color: 0xc8241c, roughness: 0.34, metalness: 0.08 });
+    const ebony = new THREE.MeshStandardMaterial({ color: 0x16181e, roughness: 0.42, metalness: 0.12 });
+    const lanternMat = new THREE.MeshStandardMaterial({
+      color: 0xffe4a8, emissive: 0xff9830, emissiveIntensity: 0.85, roughness: 0.3,
+    });
+    glowMats.push(lanternMat);
+
+    for (const sx of [-4.2, 4.2]) {
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.44, 8.6, 12), vermilion);
+      col.position.set(sx, 4.3, 0); col.castShadow = true; tg.add(col);
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.62, 1.0, 12), ebony);
+      base.position.set(sx, 0.5, 0); tg.add(base);
+    }
+    const lowerBeam = new THREE.Mesh(new THREE.BoxGeometry(10.8, 0.62, 0.65), vermilion);
+    lowerBeam.position.set(0, 6.7, 0); tg.add(lowerBeam);
+    const upperBeam = new THREE.Mesh(new THREE.BoxGeometry(12.6, 0.78, 0.95), vermilion);
+    upperBeam.position.set(0, 8.35, 0); tg.add(upperBeam);
+    const roofCap = new THREE.Mesh(new THREE.BoxGeometry(13.4, 0.42, 1.35), ebony);
+    roofCap.position.set(0, 8.95, 0); tg.add(roofCap);
+
+    // Glowing Japanese paper lanterns suspended from lower lintel
+    for (const lx of [-2.4, 0, 2.4]) {
+      const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8), lanternMat);
+      lantern.scale.set(0.85, 1.25, 0.85);
+      lantern.position.set(lx, 5.75, 0);
+      tg.add(lantern);
+    }
+    const sign = makeSignMesh('ЯПОНСКИЙ САД', 'ПАРК КРАСНОДАР · ГАЛИЦКОГО', 7.2, 1.45, '#181414', '#ffe8bc', '#e85234', signMats);
+    sign.position.set(0, 7.55, 0.48);
+    tg.add(sign);
   }
 
   function setTimeMode(mode) {

@@ -114,6 +114,43 @@ export function createAudioSystem() {
     src.start(now); src.stop(now + 0.28);
   }
 
+  function playAirSuspensionHiss() {
+    ensureStarted();
+    if (!ctx || muted || ctx.state !== 'running' || !noiseBuf) return;
+    const now = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = noiseBuf;
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.setValueAtTime(2400, now);
+    hp.frequency.exponentialRampToValueAtTime(980, now + 0.36);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.16, now + 0.03);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.38);
+    src.connect(hp); hp.connect(g); g.connect(master);
+    src.start(now); src.stop(now + 0.40);
+  }
+
+  function playBackfirePop() {
+    if (!ctx || muted || ctx.state !== 'running' || !noiseBuf) return;
+    const now = ctx.currentTime;
+    [0, 0.095].forEach((delay, idx) => {
+      const src = ctx.createBufferSource();
+      src.buffer = noiseBuf;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(idx === 0 ? 420 : 540, now + delay);
+      bp.Q.value = 1.6;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.001, now + delay);
+      g.gain.linearRampToValueAtTime(idx === 0 ? 0.22 : 0.16, now + delay + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + delay + 0.085);
+      src.connect(bp); bp.connect(g); g.connect(master);
+      src.start(now + delay); src.stop(now + delay + 0.095);
+    });
+  }
+
   let lastHornAt = 0;
   function playHorn(replyNearby = false) {
     ensureStarted();
@@ -258,6 +295,8 @@ export function createAudioSystem() {
     playHorn,
     playThunder,
     playTurboFlutter,
+    playAirSuspensionHiss,
+    playBackfirePop,
     playFireworkBoom,
     update(dt, { onFoot, speed, isPark, nearAirport = false, timeMode, drifting = false, turbo = false, weather = 'clear' }) {
       if (!ctx || ctx.state !== 'running') return;
