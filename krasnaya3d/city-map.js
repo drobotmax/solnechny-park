@@ -1,4 +1,4 @@
-import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=63';
+import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=64';
 
 /** Curated teleport locations across Solnechny Island and 54 km^2 of Krasnodar (park coords -> world coords) */
 export const CITY_TELEPORTS = [
@@ -88,6 +88,8 @@ export const CITY_TELEPORTS = [
   { id: 'city-starokorsunskaya', group: 'Аэропорт KRR и Адыгея', name: 'ст. Старокорсунская · Дальний Восток', parkX: 18764.4, parkZ: -3109.0, yaw: 1.52, mode: 'car', hero: true },
   { id: 'city-afipsky', group: 'Аэропорт KRR и Адыгея', name: 'пгт. Афипский · Трасса А-146 (ЮЗ)', parkX: -13253.9, parkZ: 4201.7, yaw: -1.10, mode: 'car', hero: true },
   { id: 'city-takhtamukay', group: 'Аэропорт KRR и Адыгея', name: 'аул Тахтамукай · Юг Адыгеи', parkX: -5041.1, parkZ: 7228.5, yaw: 0.20, mode: 'car', hero: true },
+  { id: 'city-tlyustenkhabl', group: 'Аэропорт KRR и Адыгея', name: 'пгт. Тлюстенхабль · Дамба Кубанского моря', parkX: 4085.2, parkZ: 5935.2, yaw: -0.45, mode: 'car', hero: true },
+  { id: 'city-agronom', group: 'Аэропорт KRR и Адыгея', name: 'п. Агроном · Трасса М-4 Восток', parkX: 14768.9, parkZ: -7552.2, yaw: 0.15, mode: 'car' },
 ];
 
 export function parkToWorld(px, pz) {
@@ -319,6 +321,8 @@ export function createCityMapOverlay({ onTeleport, onRoute, getPlayerPose, drawR
         [-10240, 2816, -2048, 8192, 'rgba(255, 144, 118, 0.18)'],
         [-24576, -6144, -17920, 0, 'rgba(255, 196, 86, 0.20)'],
         [2048, -24576, 10240, -18432, 'rgba(116, 210, 248, 0.18)'],
+        [-2048, 2816, 6144, 8192, 'rgba(78, 196, 224, 0.18)'],
+        [10240, -11264, 20480, -4608, 'rgba(128, 226, 166, 0.18)'],
       ]) {
         const [mx0, my0] = toCanvas(ex0, ez0);
         const [mx1, my1] = toCanvas(ex1, ez1);
@@ -403,7 +407,7 @@ export function createCityMapOverlay({ onTeleport, onRoute, getPlayerPose, drawR
       'city-chistyakovskaya', 'city-alexandrovsky', 'city-teatralnaya', 'city-avrora', 'city-kissing-bridge',
       'city-chekistov', 'city-christmas-cathedral', 'city-botanical', 'city-park-pobedy', 'city-sbs', 'city-kmr-uralskaya',
       'city-fmr-atarbekova', 'city-zip-moskovskaya', 'city-krasnaya-ploshchad', 'city-basket-hall', 'city-nemetskaya', 'city-oz-mall', 'city-panorama', 'city-gmr-blagoeva',
-      'city-yuzhny', 'city-novotitarovskaya', 'city-dinskaya', 'city-starokorsunskaya', 'city-afipsky', 'city-takhtamukay', 'city-elizavetinskaya', 'city-maryanskaya', 'city-enem', 'city-airport-krr',
+      'city-yuzhny', 'city-novotitarovskaya', 'city-dinskaya', 'city-starokorsunskaya', 'city-afipsky', 'city-takhtamukay', 'city-tlyustenkhabl', 'city-elizavetinskaya', 'city-maryanskaya', 'city-enem', 'city-airport-krr',
     ]);
     for (const tp of CITY_TELEPORTS) {
       const [cx, cy] = toCanvas(tp.parkX, tp.parkZ);

@@ -1,10 +1,10 @@
 import * as THREE from '../vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from '../elevation.js?v=63';
-import { createRealisticBlueSpruce } from '../foliage-assets.js?v=63';
-import { createShimmerWaterMaterial } from '../living-fx.js?v=63';
+import { PARK_TO_WORLD_Z } from '../elevation.js?v=64';
+import { createRealisticBlueSpruce } from '../foliage-assets.js?v=64';
+import { createShimmerWaterMaterial } from '../living-fx.js?v=64';
 
 /**
- * Handcrafted Expansion Districts #8 & #9 (?v=63):
+ * Handcrafted Expansion Districts #8 & #9 (?v=64):
  * - District 8 (West): ЮМР (Юбилейный микрорайон) – Храм Рождества Христова (5 golden onion domes),
  *   Рождественская набережная promenade & Проспект Чекистов boulevard pylon.
  * - District 9 (East): СБС Мегамолл glowing LED pylon & portal + ТРК «Галактика» / Океанариум
@@ -1222,29 +1222,37 @@ export function buildYumrSbsExpansionDistricts(root, elevation) {
   }
 
   // =========================================================================
-  // 25. ЖК «БОЛЬШОЙ» (Iconic Terraced Luxury Skyscraper · Красная / Одесская)
+  // 25. ЖК «БОЛЬШОЙ» (Iconic Terraced Luxury Skyscraper · Красная / Одесская — clean off-road!)
   // =========================================================================
   {
-    const [bx, by, bz] = toWorld(-6060.0, -4025.0, 0);
+    const [bx, by, bz] = toWorld(-5905.0, -4042.0, 0);
     const bol = new THREE.Group();
     bol.position.set(bx, by, bz);
     bol.rotation.y = -0.23;
     group.add(bol);
 
     const glassTower = new THREE.MeshStandardMaterial({ color: 0x1e344e, roughness: 0.22, metalness: 0.72 });
+    const podiumMat = new THREE.MeshStandardMaterial({ color: 0x263244, roughness: 0.42, metalness: 0.48 });
+    const winWarm = new THREE.MeshStandardMaterial({
+      color: 0xffe4aa, emissive: 0xffc864, emissiveIntensity: 0.72, roughness: 0.25,
+    });
     const goldCrown = new THREE.MeshStandardMaterial({
       color: 0xffd268, emissive: 0xffb830, emissiveIntensity: 0.78, roughness: 0.28, metalness: 0.65,
     });
-    emissiveMats.push(goldCrown);
+    emissiveMats.push(goldCrown, winWarm);
 
-    // 3 stepped luxury residential wings rising over 2-story shopping podium!
-    const podium = new THREE.Mesh(new THREE.BoxGeometry(38, 9, 18), creamTrim);
-    podium.position.y = 4.5; bol.add(podium);
-    for (const [wxo, h] of [[-12, 46], [0, 58], [12, 46]]) {
-      const tw = new THREE.Mesh(new THREE.BoxGeometry(9.6, h, 12.5), glassTower);
-      tw.position.set(wxo, 9 + h * 0.5, 0); bol.add(tw);
-      const rim = new THREE.Mesh(new THREE.BoxGeometry(10.1, 0.9, 13.0), goldCrown);
-      rim.position.set(wxo, 9 + h + 0.4, 0); bol.add(rim);
+    // 3 stepped luxury residential wings rising over illuminated glass shopping podium!
+    const podium = new THREE.Mesh(new THREE.BoxGeometry(30, 8.5, 14), podiumMat);
+    podium.position.y = 4.25; bol.add(podium);
+    for (let wi = -11; wi <= 11; wi += 4.4) {
+      const wPane = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 4.6), winWarm);
+      wPane.position.set(wi, 3.2, 7.05); bol.add(wPane);
+    }
+    for (const [wxo, h] of [[-9.5, 44], [0, 56], [9.5, 44]]) {
+      const tw = new THREE.Mesh(new THREE.BoxGeometry(7.8, h, 10.5), glassTower);
+      tw.position.set(wxo, 8.5 + h * 0.5, 0); bol.add(tw);
+      const rim = new THREE.Mesh(new THREE.BoxGeometry(8.3, 0.9, 11.0), goldCrown);
+      rim.position.set(wxo, 8.5 + h + 0.4, 0); bol.add(rim);
     }
     const bTex = makeSignTex(512, 128, (ctx, w, h) => {
       ctx.fillStyle = '#141822'; ctx.fillRect(0, 0, w, h);
@@ -1257,8 +1265,8 @@ export function buildYumrSbsExpansionDistricts(root, elevation) {
     });
     const bMat = new THREE.MeshStandardMaterial({ map: bTex, emissive: 0xffffff, emissiveMap: bTex, emissiveIntensity: 0.68, roughness: 0.45 });
     emissiveMats.push(bMat);
-    const bSign = new THREE.Mesh(new THREE.PlaneGeometry(16, 4), bMat);
-    bSign.position.set(0, 7.2, 9.2); bol.add(bSign);
+    const bSign = new THREE.Mesh(new THREE.PlaneGeometry(14, 3.5), bMat);
+    bSign.position.set(0, 7.6, 7.12); bol.add(bSign);
   }
 
   return {
