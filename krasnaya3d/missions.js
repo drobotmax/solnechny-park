@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=28';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=29';
 
 const STORAGE_KEY = 'krasnodar3d_career_v1';
 
@@ -267,6 +267,12 @@ export class MissionManager {
         this.onStateChange(this.getSnapshot());
       }
     }
+  }
+
+  addMoney(delta) {
+    this.career.money = Math.max(0, Math.round(this.career.money + delta));
+    saveCareer(this.career);
+    this.onStateChange(this.getSnapshot());
   }
 
   getSnapshot() {
