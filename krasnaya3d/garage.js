@@ -1,10 +1,10 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=114';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=115';
 
 /**
  * Krasnodar Garage, Studio PBR GLB Fleet Loader (5 High-Detail 3D Cars),
  * Performance Tuning Shop, Live Clearcoat Paint & Underglow Neon,
- * Drift-Combo Scoring & 16-District Discovery Quest (?v=114).
+ * Drift-Combo Scoring & 16-District Discovery Quest (?v=115).
  */
 
 const GARAGE_KEY = 'krasnodar3d_garage_v2';
@@ -72,6 +72,14 @@ export const EXHAUST_MODES = [
   { id: 'stock',    name: 'Выхлоп: V8',      pitchMult: 1.0,  harm2: 1.498, filtBoost: 0,   gainBoost: 0.0 },
   { id: 'straight', name: 'Выхлоп: Прямоток', pitchMult: 0.92, harm2: 1.333, filtBoost: 340, gainBoost: 0.045 },
   { id: 'v12',      name: 'Выхлоп: V12 Титан',pitchMult: 1.24, harm2: 1.995, filtBoost: 520, gainBoost: 0.055 },
+];
+
+export const LIVERY_STYLES = [
+  { id: 'none',       name: 'Без полос',     stripes: [] },
+  { id: 'dual_white', name: 'Полосы Спорт',  stripes: [{ x: -0.15, w: 0.14, col: 0xf4f7fc }, { x: 0.15, w: 0.14, col: 0xf4f7fc }] },
+  { id: 'gold_gt',    name: 'Золото GT3',    stripes: [{ x: -0.16, w: 0.15, col: 0xe6b638 }, { x: 0.16, w: 0.15, col: 0xe6b638 }] },
+  { id: 'tricolor',   name: 'Триколор 123',  stripes: [{ x: -0.16, w: 0.11, col: 0xffffff }, { x: 0.0, w: 0.11, col: 0x1652c8 }, { x: 0.16, w: 0.11, col: 0xd82028 }] },
+  { id: 'vice_neon',  name: 'Vice Неон',     stripes: [{ x: -0.15, w: 0.14, col: 0xff36a8 }, { x: 0.15, w: 0.14, col: 0x26ecff }] },
 ];
 
 export const RIM_FINISHES = [
@@ -220,6 +228,7 @@ function loadGarageState() {
         smokeId: SMOKE_COLORS.some(s => s.id === p.smokeId) ? p.smokeId : 'stock',
         finishId: PAINT_FINISHES.some(f => f.id === p.finishId) ? p.finishId : 'gloss',
         exhaustId: EXHAUST_MODES.some(e => e.id === p.exhaustId) ? p.exhaustId : 'stock',
+        liveryId: LIVERY_STYLES.some(l => l.id === p.liveryId) ? p.liveryId : 'none',
         owned: Array.isArray(p.owned) ? Array.from(new Set(['ferrari', 'skyline', ...p.owned])) : ['ferrari', 'skyline'],
         visited: Array.isArray(p.visited) ? p.visited : [],
         allBonusClaimed: Boolean(p.allBonusClaimed),
@@ -240,6 +249,7 @@ function loadGarageState() {
     smokeId: 'stock',
     finishId: 'gloss',
     exhaustId: 'stock',
+    liveryId: 'none',
     owned: ['ferrari', 'skyline'],
     visited: [],
     allBonusClaimed: false,
@@ -512,11 +522,12 @@ export async function loadPlayableGlbCar(carId, paintHex, gltfLoader, ferrariTem
  * Manages Garage UI, car unlocks/test-drives, paint & rim styling, live Drift-Combo banking & 25-District Quest!
  */
 export class GarageAndQuestManager {
-  constructor({ onSelectCar, onSelectPaint, onSelectFinish, onSelectRim, onSelectTint, onSelectNeon, getActiveNeonId, onRouteDistrict, getMoney, addMoney, onToast, onChime }) {
+  constructor({ onSelectCar, onSelectPaint, onSelectFinish, onSelectLivery, onSelectRim, onSelectTint, onSelectNeon, getActiveNeonId, onRouteDistrict, getMoney, addMoney, onToast, onChime }) {
     this.state = loadGarageState();
     this.onSelectCar = onSelectCar;
     this.onSelectPaint = onSelectPaint;
     this.onSelectFinish = onSelectFinish || (() => {});
+    this.onSelectLivery = onSelectLivery || (() => {});
     this.onSelectRim = onSelectRim || (() => {});
     this.onSelectTint = onSelectTint || (() => {});
     this.onSelectNeon = onSelectNeon || (() => {});
@@ -615,6 +626,10 @@ export class GarageAndQuestManager {
 
   getActiveExhaustSpec() {
     return EXHAUST_MODES.find(e => e.id === this.state.exhaustId) || EXHAUST_MODES[0];
+  }
+
+  getActiveLiverySpec() {
+    return LIVERY_STYLES.find(l => l.id === this.state.liveryId) || LIVERY_STYLES[0];
   }
 
   toggle(force) {
@@ -722,6 +737,16 @@ export class GarageAndQuestManager {
     this.state.exhaustId = exhaustId;
     saveGarageState(this.state);
     this.onToast(`Звук мотора: ${e.name}`);
+    this.render();
+  }
+
+  selectLivery(liveryId) {
+    const l = LIVERY_STYLES.find(x => x.id === liveryId);
+    if (!l) return;
+    this.state.liveryId = liveryId;
+    saveGarageState(this.state);
+    this.onSelectLivery(l);
+    this.onToast(`Винил / Полосы: ${l.name}`);
     this.render();
   }
 
@@ -963,6 +988,19 @@ export class GarageAndQuestManager {
         b.textContent = ex.name;
         b.onclick = () => this.selectExhaust(ex.id);
         exhEl.appendChild(b);
+      }
+    }
+
+    const livEl = document.getElementById('garageLiveries');
+    if (livEl) {
+      livEl.innerHTML = '';
+      for (const lv of LIVERY_STYLES) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'g-btn' + (this.state.liveryId === lv.id ? ' active' : '');
+        b.textContent = lv.name;
+        b.onclick = () => this.selectLivery(lv.id);
+        livEl.appendChild(b);
       }
     }
 

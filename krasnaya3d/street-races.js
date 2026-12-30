@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=114';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=115';
 
 /**
- * Krasnodar Street Racing & Time-Trial Checkpoints (?v=114):
+ * Krasnodar Street Racing & Time-Trial Checkpoints (?v=115):
  * - 4 real road-snapped Krasnodar street circuits routed along the real A* OSM road graph!
  * - Giant glowing 3D holographic checkpoint arch gates + vertical sky-beam beacons
  * - 3-2-1-GO start countdown, live stopwatch, Gold/Silver/Bronze medals & Garage ruble payouts!
@@ -981,6 +981,11 @@ export class StreetRaceManager {
   renderModal() {
     const listEl = document.getElementById('raceList');
     if (!listEl) return;
+    const cupEl = document.getElementById('raceCupCount');
+    if (cupEl) {
+      const done = STREET_RACES.filter(r => this.records[r.id]).length;
+      cupEl.textContent = `🏆 Кубок 123: ${done} / ${STREET_RACES.length}`;
+    }
     listEl.innerHTML = '';
     for (const r of STREET_RACES) {
       const best = this.records[r.id];
