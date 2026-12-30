@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=47';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=48';
 
 /** Crisp animated chevron texture for the 3D holographic GPS road ribbon */
 function makeGpsRibbonTex() {
@@ -100,10 +100,10 @@ export class GpsNavigator {
     this.ribbonTex = makeGpsRibbonTex();
     this.ribbonMat = new THREE.MeshBasicMaterial({
       map: this.ribbonTex,
+      color: 0x8ce8ff,
       transparent: true,
-      opacity: 0.90,
+      opacity: 0.62,
       depthWrite: false,
-      blending: THREE.AdditiveBlending,
       polygonOffset: true,
       polygonOffsetFactor: -4,
     });

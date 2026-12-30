@@ -1,10 +1,10 @@
 import * as THREE from '../vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from '../elevation.js?v=47';
-import { createRealisticBlueSpruce } from '../foliage-assets.js?v=47';
-import { createShimmerWaterMaterial } from '../living-fx.js?v=47';
+import { PARK_TO_WORLD_Z } from '../elevation.js?v=48';
+import { createRealisticBlueSpruce } from '../foliage-assets.js?v=48';
+import { createShimmerWaterMaterial } from '../living-fx.js?v=48';
 
 /**
- * Handcrafted Expansion Districts #8 & #9 (?v=47):
+ * Handcrafted Expansion Districts #8 & #9 (?v=48):
  * - District 8 (West): ЮМР (Юбилейный микрорайон) – Храм Рождества Христова (5 golden onion domes),
  *   Рождественская набережная promenade & Проспект Чекистов boulevard pylon.
  * - District 9 (East): СБС Мегамолл glowing LED pylon & portal + ТРК «Галактика» / Океанариум
@@ -923,6 +923,51 @@ export function buildYumrSbsExpansionDistricts(root, elevation) {
     sf.position.set(0, 3.2, 0.28); sea.add(sf);
     const sbk = new THREE.Mesh(new THREE.PlaneGeometry(8.2, 3.4), seaMat);
     sbk.position.set(0, 3.2, -0.28); sbk.rotation.y = Math.PI; sea.add(sbk);
+  }
+
+  // =========================================================================
+  // 17. KRASNODAR DIGITAL LED MEDIA BILLBOARDS (6 Iconic Avenue Screens!)
+  // =========================================================================
+  const BILLBOARDS = [
+    { px: -690.0,   pz: -895.0,   yaw: 1.18, bg1: '#0a2e22', bg2: '#146c3e', accent: '#68ff9a', title: 'ФК КРАСНОДАР · МАТЧ ДНЯ', sub: 'СТАДИОН · ПАРК ГАЛИЦКОГО · 123' },
+    { px: -4435.0,  pz: -3212.0,  yaw: 1.38, bg1: '#2a1246', bg2: '#7a205c', accent: '#ffbe55', title: 'НОЧНОЙ КРАСНОДАР 1:1', sub: 'УЛИЧНЫЕ ДУЭЛИ (K) · ДРИФТ-ЗОНЫ' },
+    { px: -6160.0,  pz: -3480.0,  yaw: -0.23, bg1: '#0c244a', bg2: '#185496', accent: '#6eeeff', title: 'ТРЦ ГАЛЕРЕЯ · ЦЕНТР', sub: 'УЛ. КРАСНАЯ · КИНО · ШОПИНГ' },
+    { px: -1785.0,  pz: -3955.0,  yaw: 0.87, bg1: '#142a20', bg2: '#245e40', accent: '#ffd978', title: 'ЯПОНСКИЙ САД · ПАРК ОБЛАКОВ', sub: 'ВОСТОЧНО-КРУГЛИКОВСКАЯ · ВХОД' },
+    { px: -6458.0,  pz: -6800.0,  yaw: 2.82, bg1: '#3a1420', bg2: '#9a2034', accent: '#ffe078', title: 'ТРК КРАСНАЯ ПЛОЩАДЬ →', sub: '500 МАГАЗИНОВ · БАСКЕТ-ХОЛЛ 2 КМ' },
+    { px: 1968.0,   pz: -3262.0,  yaw: -1.43, bg1: '#0d2240', bg2: '#164c8c', accent: '#62f0ff', title: 'АЭРОПОРТ КРАСНОДАР · KRR →', sub: 'МЕЖДУНАРОДНЫЙ ТЕРМИНАЛ · ВПП 3 КМ' },
+  ];
+  for (const bb of BILLBOARDS) {
+    const [bx, by, bz] = toWorld(bb.px, bb.pz, 0);
+    const g = new THREE.Group();
+    g.position.set(bx, by, bz);
+    g.rotation.y = bb.yaw;
+    // Offset cleanly off roadway shoulder (+10.5m)
+    const inner = new THREE.Group();
+    inner.position.set(10.5, 0, 0);
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.48, 7.2, 8), darkSteel);
+    leg.position.y = 3.6; leg.castShadow = true; inner.add(leg);
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(9.6, 4.2, 0.52), darkSteel);
+    frame.position.y = 8.8; frame.castShadow = true; inner.add(frame);
+
+    const tex = makeSignTex(512, 224, (ctx, w, h) => {
+      const gr = ctx.createLinearGradient(0, 0, w, h);
+      gr.addColorStop(0, bb.bg1); gr.addColorStop(1, bb.bg2);
+      ctx.fillStyle = gr; ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = bb.accent; ctx.lineWidth = 7; ctx.strokeRect(6, 6, w - 12, h - 12);
+      ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = '900 34px -apple-system, sans-serif';
+      ctx.fillText(bb.title, w * 0.5, 82, w - 36);
+      ctx.fillStyle = bb.accent; ctx.font = '700 21px -apple-system, sans-serif';
+      ctx.fillText(bb.sub, w * 0.5, 152, w - 36);
+    });
+    const mat = new THREE.MeshStandardMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.72, roughness: 0.42 });
+    emissiveMats.push(mat);
+    const f = new THREE.Mesh(new THREE.PlaneGeometry(9.1, 3.8), mat);
+    f.position.set(0, 8.8, 0.28); inner.add(f);
+    const bk = new THREE.Mesh(new THREE.PlaneGeometry(9.1, 3.8), mat);
+    bk.position.set(0, 8.8, -0.28); bk.rotation.y = Math.PI; inner.add(bk);
+    g.add(inner);
+    group.add(g);
   }
 
   return {

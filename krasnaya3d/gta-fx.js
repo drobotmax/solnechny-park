@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
 
 /**
- * GTA 6 Visual Polish & Driving Juice Module (?v=47):
+ * GTA 6 Visual Polish & Driving Juice Module (?v=48):
  * 1. GtaAtmospherePass: Filmic Vice-City / Kuban split-tone color grading per time-of-day,
  *    subtle cinema vignette, turbo radial chromatic-edge speed sense, lens raindrops & storm flash.
  * 2. TireSkidmarkPool: Persistent asphalt rubber skidmarks laid beneath rear tires on drift/hard brake.
@@ -128,6 +128,14 @@ export class GtaAtmospherePass {
           float vigAmt = uVignette + uTurbo * 0.14 + uSpeedNorm * 0.08;
           float vig = 1.0 - smoothstep(0.46, 0.96, dist) * vigAmt;
           col *= vig;
+
+          // Extreme-speed peripheral GTA radial motion streaks (>145 km/h or turbo runway sprint!)
+          if (uSpeedNorm > 0.45) {
+            float ang = atan(center.y, center.x);
+            float streak = pow(max(0.0, sin(ang * 34.0 + uTime * 18.0) * sin(ang * 19.0 - uTime * 11.0)), 4.0);
+            float edge = smoothstep(0.36, 0.78, dist) * smoothstep(0.45, 1.0, uSpeedNorm);
+            col += vec3(0.75, 0.90, 1.0) * streak * edge * (0.14 + uTurbo * 0.12);
+          }
 
           gl_FragColor = vec4(max(col, 0.0), 1.0);
         }

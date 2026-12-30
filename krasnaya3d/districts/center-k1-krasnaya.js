@@ -1,8 +1,8 @@
 import * as THREE from '../vendor/three-bundle.js';
 import { mergeGeometries } from '../vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from '../elevation.js?v=47';
-import { createRealisticBlueSpruce } from '../foliage-assets.js?v=47';
-import { createShimmerWaterMaterial } from '../living-fx.js?v=47';
+import { PARK_TO_WORLD_Z } from '../elevation.js?v=48';
+import { createRealisticBlueSpruce } from '../foliage-assets.js?v=48';
+import { createShimmerWaterMaterial } from '../living-fx.js?v=48';
 
 /**
  * Handcrafted Photo-Referenced District #3:

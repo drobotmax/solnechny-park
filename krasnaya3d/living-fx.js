@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
 
 /**
- * Shared Living World FX & Photorealism Module (?v=47):
+ * Shared Living World FX & Photorealism Module (?v=48):
  * 1. Animated shimmering water surfaces (dual-layer rippling normal + caustic shimmer texture)
  *    for ALL Krasnodar fountains, ponds & pools across Districts 1-6 + landmarks.
  * 2. Swimming Koi fish orbital animation (Japanese Garden Oike Pond + Mirror Labyrinth).
@@ -279,13 +279,18 @@ export function createCarHeadlightRig(heroGroup) {
   brakePool.position.set(0, 0.05, 4.4);
   rig.add(brakePool);
 
-  // Amber hazard flashers (front & rear corners) triggered briefly after crashes
-  const hazMat = new THREE.MeshBasicMaterial({ color: 0xffa618, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false });
+  // Amber hazard & dynamic turn-signal corner indicators (left & right groups)
+  const hazMatL = new THREE.MeshBasicMaterial({ color: 0xffa618, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false });
+  const hazMatR = new THREE.MeshBasicMaterial({ color: 0xffa618, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false });
+  const revMat = new THREE.MeshBasicMaterial({ color: 0xeef6ff, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false });
   const hazGeo = new THREE.SphereGeometry(0.16, 6, 6);
-  for (const [hx, hz] of [[-0.86, -2.08], [0.86, -2.08], [-0.86, 2.12], [0.86, 2.12]]) {
-    const hm = new THREE.Mesh(hazGeo, hazMat);
-    hm.position.set(hx, 0.56, hz);
-    rig.add(hm);
+  for (const hz of [-2.08, 2.12]) {
+    const ml = new THREE.Mesh(hazGeo, hazMatL); ml.position.set(-0.86, 0.56, hz); rig.add(ml);
+    const mr = new THREE.Mesh(hazGeo, hazMatR); mr.position.set(0.86, 0.56, hz); rig.add(mr);
+  }
+  for (const rx of [-0.42, 0.42]) {
+    const rv = new THREE.Mesh(new THREE.SphereGeometry(0.14, 6, 6), revMat);
+    rv.position.set(rx, 0.58, 2.16); rig.add(rv);
   }
 
   let modeFactor = 0.0;
@@ -315,17 +320,22 @@ export function createCarHeadlightRig(heroGroup) {
       hazardTimer = Math.max(hazardTimer, sec);
       applyBeam();
     },
-    update(isBraking, isParked = false, dt = 0.016, t = 0) {
+    update(isBraking, isParked = false, dt = 0.016, t = 0, steer = 0, isReversing = false) {
+      const blink = Math.sin(t * 11) > 0;
       if (hazardTimer > 0) {
         hazardTimer = Math.max(0, hazardTimer - dt);
-        hazMat.opacity = Math.sin(t * 11) > 0 ? 0.92 : 0.0;
+        hazMatL.opacity = blink ? 0.92 : 0.0;
+        hazMatR.opacity = blink ? 0.92 : 0.0;
       } else {
-        hazMat.opacity = 0.0;
+        hazMatL.opacity = (!isParked && steer > 0.55 && blink) ? 0.85 : 0.0;
+        hazMatR.opacity = (!isParked && steer < -0.55 && blink) ? 0.85 : 0.0;
       }
+      revMat.opacity = (!isParked && isReversing) ? 0.88 : 0.0;
       const eff = beamOverride === 'off' ? 0.0 : beamOverride === 'high' ? 1.55 : modeFactor;
-      rig.visible = (eff > 0.01 && !isParked) || hazardTimer > 0;
+      const anySignal = hazMatL.opacity > 0 || hazMatR.opacity > 0 || revMat.opacity > 0 || isBraking;
+      rig.visible = ((eff > 0.01 || anySignal) && !isParked) || hazardTimer > 0;
       if (!rig.visible) return;
-      const targetBrake = Math.max(0.15, eff) * (isBraking ? 0.82 : 0.28);
+      const targetBrake = isBraking ? 0.88 : Math.max(0.14, eff) * 0.28;
       brakeMat.opacity += (targetBrake - brakeMat.opacity) * 0.25;
     },
   };
