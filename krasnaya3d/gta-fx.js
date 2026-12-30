@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
 
 /**
- * GTA 6 Visual Polish & Driving Juice Module (?v=119):
+ * GTA 6 Visual Polish & Driving Juice Module (?v=120):
  * 1. GtaAtmospherePass: Filmic Vice-City / Kuban split-tone color grading per time-of-day,
  *    subtle cinema vignette, turbo radial chromatic-edge speed sense, lens raindrops & storm flash.
  * 2. TireSkidmarkPool: Persistent asphalt rubber skidmarks laid beneath rear tires on drift/hard brake.
@@ -998,6 +998,11 @@ export const ACHIEVEMENTS = [
   { id: 'wanted_ok', title: 'Неуловимый 123',        sub: 'Уйти от погони ДПС и очистить розыск',           reward: 3000 },
   { id: 'car_meet',  title: 'Тусовщик Сходки 123',   sub: 'Приехать на любую ночную авто-сходку суперкаров',reward: 2500 },
   { id: 'drag_fast', title: 'Драг-Король 0–100',     sub: 'Поставить рекорд разгона 0–100 км/ч (< 4.5с)',   reward: 2500 },
+  { id: 'riviera_sea',title: 'Курортник Ривьеры',    sub: 'Добраться до Чёрного моря (Новороссийск/Геленджик/Анапа)', reward: 3500 },
+  { id: 'convoy_123',title: 'Лидер Конвоя 123',      sub: 'Собрать кортеж из 3 суперкаров GLB в городе',    reward: 2500 },
+  { id: 'story_hero',title: 'Герой Сюжета 123',      sub: 'Выполнить первую главу Сюжета Краснодара',       reward: 3500 },
+  { id: 'donut_king',title: 'Мастер Пятаков',        sub: 'Устроить дымное шоу дрифт-донатов (I → Пятаки)', reward: 2000 },
+  { id: 'custom_gt3',title: 'Стиль GT3 Challenge',   sub: 'Установить гоночные полосы или спойлер GT3',     reward: 2500 },
 ];
 
 /** Persistent GTA 6 Trophy / Achievement Unlock Popups */

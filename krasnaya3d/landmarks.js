@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=119';
-import { createRealisticBlueSpruce } from './foliage-assets.js?v=119';
-import { createShimmerWaterMaterial } from './living-fx.js?v=119';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=120';
+import { createRealisticBlueSpruce } from './foliage-assets.js?v=120';
+import { createShimmerWaterMaterial } from './living-fx.js?v=120';
 
 function makeLandmarkSignTex(title, sub, bgHex = '#1b3556', fgHex = '#fff6e0', borderHex = '#e6c278') {
   const w = 512, h = 112;
@@ -1533,6 +1533,33 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
       galitskyOrbs.push({ mesh: orb, mat: m, phase: i * 0.52, baseY: oy });
     }
     root.add(artGrp);
+  }
+
+  // =========================================================================
+  // 20. ILLUMINATED INTERCITY MOTORWAY GANTRY SIGNBOARDS (Black Sea / M-4!)
+  // =========================================================================
+  {
+    const gantries = [
+      { px: -12850, pz: 4050,   yaw: 1.15,  title: 'А-146 · НОВОРОССИЙСК 98 КМ', sub: 'КРЫМСК · АНАПА 145 КМ · ЧЁРНОЕ МОРЕ', bg: '#0c3c8c' },
+      { px:  5420,  pz: 1580,   yaw: -0.35, title: 'М-4 «ДОН» · ГОРЯЧИЙ КЛЮЧ 42 КМ', sub: 'АДЫГЕЙСК · ГЕЛЕНДЖИК 168 КМ · СОЧИ', bg: '#0e5c34' },
+      { px: -91200, pz: 38800,  yaw: -0.78, title: 'ГЕЛЕНДЖИК 28 КМ · БУХТА', sub: 'КАБАРДИНКА · ЧЕРНОМОРСКАЯ РИВЬЕРА', bg: '#0c3c8c' },
+    ];
+    for (const gt of gantries) {
+      const [gx, gy, gz] = toWorld(gt.px, gt.pz);
+      const grp = new THREE.Group();
+      grp.position.set(gx, gy, gz);
+      grp.rotation.y = gt.yaw;
+      for (const sx of [-7.5, 7.5]) {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 8.6, 8), darkSteel);
+        leg.position.set(sx, 4.3, 0); grp.add(leg);
+      }
+      const truss = new THREE.Mesh(new THREE.BoxGeometry(15.6, 0.55, 0.55), darkSteel);
+      truss.position.set(0, 8.4, 0); grp.add(truss);
+      const board = makeSignMesh(gt.title, gt.sub, 11.4, 2.7, gt.bg, '#ffffff', '#ffe48a', signMats);
+      board.position.set(0, 8.5, 0.36);
+      grp.add(board);
+      root.add(grp);
+    }
   }
 
   function setTimeMode(mode) {
