@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=91';
-import { createRealisticBlueSpruce } from './foliage-assets.js?v=91';
-import { createShimmerWaterMaterial } from './living-fx.js?v=91';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=92';
+import { createRealisticBlueSpruce } from './foliage-assets.js?v=92';
+import { createShimmerWaterMaterial } from './living-fx.js?v=92';
 
 function makeLandmarkSignTex(title, sub, bgHex = '#1b3556', fgHex = '#fff6e0', borderHex = '#e6c278') {
   const w = 512, h = 112;
@@ -1171,6 +1171,32 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
     const sign = makeSignMesh('ЯПОНСКИЙ САД', 'ПАРК КРАСНОДАР · ГАЛИЦКОГО', 7.2, 1.45, '#181414', '#ffe8bc', '#e85234', signMats);
     sign.position.set(0, 7.55, 0.48);
     tg.add(sign);
+  }
+
+  // =========================================================================
+  // 12. ILLUMINATED RUSSIAN HIGHWAY GANTRY PORTALS (М-4 «ДОН» & А-146)
+  // =========================================================================
+  for (const gp of [
+    { px:  5145, pz:  -660, yaw: -0.47, title: 'М-4 «ДОН» · УСТЬ-ЛАБИНСК 60  КОРЕНОВСК 68', sub: 'АЭРОПОРТ KRR ✈ · МОСКВА ↑', bg: '#0c5c30' },
+    { px:  4085, pz:  5890, yaw: -0.45, title: 'М-4 «ДОН» · АДЫГЕЙСК 15  ГОРЯЧИЙ КЛЮЧ 55', sub: 'К ЧЁРНОМУ МОРЮ ↓ · ДЖУБГА / СОЧИ', bg: '#0c5c30' },
+    { px: -9180, pz:  -160, yaw:  1.15, title: 'А-146 · СЕВЕРСКАЯ 32  ИЛЬСКИЙ 58  АБИНСК 98', sub: 'НОВОРОССИЙСК / ГЕЛЕНДЖИК ←', bg: '#0e4884' },
+  ]) {
+    const [gx, gy, gz] = toWorld(gp.px, gp.pz);
+    const gg = new THREE.Group();
+    gg.position.set(gx, gy, gz);
+    gg.rotation.y = gp.yaw;
+    root.add(gg);
+
+    for (const sx of [-9.5, 9.5]) {
+      const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.32, 7.8, 8), darkSteel);
+      mast.position.set(sx, 3.9, 0); gg.add(mast);
+    }
+    const truss = new THREE.Mesh(new THREE.BoxGeometry(19.6, 0.45, 0.45), darkSteel);
+    truss.position.set(0, 7.6, 0); gg.add(truss);
+    const board = makeSignMesh(gp.title, gp.sub, 16.5, 2.45, gp.bg, '#ffffff', '#e8f4ff', signMats);
+    board.position.set(0, 7.6, 0.32); gg.add(board);
+    const boardB = makeSignMesh(gp.title, gp.sub, 16.5, 2.45, gp.bg, '#ffffff', '#e8f4ff', signMats);
+    boardB.position.set(0, 7.6, -0.32); boardB.rotation.y = Math.PI; gg.add(boardB);
   }
 
   function setTimeMode(mode) {

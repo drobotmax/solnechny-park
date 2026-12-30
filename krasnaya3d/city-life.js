@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three-bundle.js';
 import { mergeGeometries } from './vendor/three-bundle.js';
-import { buildVehicle, setVehicleTimeMode, updateVehicleFX, samplePolylineOffset } from './vehicles.js?v=91';
-import { getSignalState } from './street-details.js?v=91';
-import { PARK_TO_WORLD_Z, KRASNAYA_WORLD_X, KRASNAYA_WORLD_Z } from './elevation.js?v=91';
+import { buildVehicle, setVehicleTimeMode, updateVehicleFX, samplePolylineOffset } from './vehicles.js?v=92';
+import { getSignalState } from './street-details.js?v=92';
+import { PARK_TO_WORLD_Z, KRASNAYA_WORLD_X, KRASNAYA_WORLD_Z } from './elevation.js?v=92';
 
 const BRAKE_GLOW_MAT = new THREE.MeshBasicMaterial({ color: 0xff1e12 });
 const BRAKE_BAR_GEO = new THREE.BoxGeometry(1.55, 0.14, 0.08);
@@ -931,6 +931,24 @@ export class CityLifeManager {
     return { parked: bestParked, moving: bestMoving };
   }
 
+  /** Honking horn (X) makes nearby AI vehicles ahead politely pull right and yield! */
+  honkAtTraffic(px, pz, pyaw) {
+    const pfx = -Math.sin(pyaw), pfz = -Math.cos(pyaw);
+    let yielded = 0;
+    for (const c of this.cars) {
+      if (!c.mesh.visible) continue;
+      const dx = c.wx - px, dz = c.wz - pz;
+      const d = Math.hypot(dx, dz);
+      if (d > 28 || d < 2.2) continue;
+      const fwd = dx * pfx + dz * pfz;
+      if (fwd > 1.5) {
+        c.yieldTimer = 4.2;
+        yielded++;
+      }
+    }
+    return yielded;
+  }
+
   update(dt, t, playerX, playerZ, cityV3, playerInCar = true) {
     updateVehicleFX(t);
     this.reseedAcc += dt;
@@ -1084,7 +1102,14 @@ export class CityLifeManager {
           c.curSpeed = c.maxSpeed * 0.65;
         }
 
-        const p = samplePolylineOffset(c.road.pts, Math.max(0, Math.min(c.road.len, c.dist)), c.laneOff);
+        if (c.yieldTimer > 0) {
+          c.yieldTimer = Math.max(0, c.yieldTimer - dt);
+          targetSp = Math.min(targetSp, c.maxSpeed * 0.55);
+        }
+        const yieldTarget = c.yieldTimer > 0 ? 1.25 * (c.dir >= 0 ? 1 : -1) : 0;
+        c.yieldOff = (c.yieldOff || 0) + (yieldTarget - (c.yieldOff || 0)) * Math.min(1, dt * 3.5);
+
+        const p = samplePolylineOffset(c.road.pts, Math.max(0, Math.min(c.road.len, c.dist)), c.laneOff + c.yieldOff);
         c.wx = p.x; c.wz = p.z;
         c.yaw = p.yaw + (c.dir < 0 ? Math.PI : 0);
         c.fx = -Math.sin(c.yaw); c.fz = -Math.cos(c.yaw);

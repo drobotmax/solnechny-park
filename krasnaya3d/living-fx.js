@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
 
 /**
- * Shared Living World FX & Photorealism Module (?v=91):
+ * Shared Living World FX & Photorealism Module (?v=92):
  * 1. Animated shimmering water surfaces (dual-layer rippling normal + caustic shimmer texture)
  *    for ALL Krasnodar fountains, ponds & pools across Districts 1-6 + landmarks.
  * 2. Swimming Koi fish orbital animation (Japanese Garden Oike Pond + Mirror Labyrinth).
@@ -252,11 +252,13 @@ export function createCarHeadlightRig(heroGroup) {
     depthWrite: false,
     side: THREE.DoubleSide,
   });
-  for (const sx of [-0.66, 0.66]) {
-    const glow = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 6.2), coneMat);
-    glow.rotation.x = -Math.PI * 0.44;
-    glow.position.set(sx, 0.46, -5.0);
+  const coneMeshes = [];
+  for (const sx of [-0.62, 0.62]) {
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 6.2), coneMat);
+    glow.rotation.x = -Math.PI * 0.46;
+    glow.position.set(sx, 0.36, -5.8);
     rig.add(glow);
+    coneMeshes.push(glow);
   }
 
   // Balanced dynamic PointLight casting warm illumination onto facades/signs/asphalt ahead at night!
@@ -298,11 +300,17 @@ export function createCarHeadlightRig(heroGroup) {
   let hazardTimer = 0;
 
   function applyBeam() {
-    const eff = beamOverride === 'off' ? 0.0 : beamOverride === 'high' ? 1.55 : modeFactor;
-    beamMat.opacity = Math.min(0.24, eff * 0.14);
-    coneMat.opacity = Math.min(0.20, eff * 0.10);
-    frontLight.intensity = eff * 1.65;
-    frontLight.distance = beamOverride === 'high' ? 32 : 20;
+    const isHigh = beamOverride === 'high';
+    const eff = beamOverride === 'off' ? 0.0 : isHigh ? 1.65 : modeFactor;
+    beamMat.opacity = Math.min(0.28, eff * 0.15);
+    coneMat.opacity = Math.min(0.24, eff * 0.11);
+    for (const cm of coneMeshes) {
+      cm.scale.set(isHigh ? 1.18 : 1.0, isHigh ? 1.65 : 1.0, 1);
+      cm.position.z = isHigh ? -7.6 : -5.8;
+    }
+    frontLight.color.setHex(isHigh ? 0xdceeff : 0xfff0cc);
+    frontLight.intensity = eff * (isHigh ? 2.15 : 1.65);
+    frontLight.distance = isHigh ? 38 : 20;
     rig.visible = eff > 0.01 || hazardTimer > 0;
   }
 
