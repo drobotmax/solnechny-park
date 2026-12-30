@@ -1,5 +1,5 @@
 /**
- * Cinematic Photo Mode & Krasnodar Postcard Studio (?v=139):
+ * Cinematic Photo Mode & Krasnodar Postcard Studio (?v=140):
  * - Free 360° orbit, height, zoom & lens FOV (28°..75°) around your car or walker
  * - Live Time-of-Day toggle (День / Закат / Ночь) right inside Photo Mode
  * - 4 color-grading presets (Оригинал / 35мм Плёнка / Тёплый Юг / Неон Ночь)
@@ -86,6 +86,8 @@ export class PhotoModeManager {
     this.dist = 6.8;
     this.fov = 44;
     this.heightOff = 1.25;
+    this.rollDeg = 0;
+    this.autoOrbit = false;
     this.filterId = 'none';
     this.frameId = 'postcard';
     this.dragging = false;
@@ -118,6 +120,8 @@ export class PhotoModeManager {
       this.dist = 6.8;
       this.fov = 44;
       this.heightOff = 1.18;
+      this.rollDeg = 0;
+      this.autoOrbit = false;
       this._syncControls();
       this._applyLiveFilter();
       this._renderAlbum();
@@ -157,6 +161,13 @@ export class PhotoModeManager {
       this.carHidden = !this.carHidden;
       this.onToggleHideCar(this.carHidden);
       this._syncControls();
+    });
+    document.getElementById('photoAutoOrbitBtn')?.addEventListener('click', () => {
+      this.autoOrbit = !this.autoOrbit;
+      this._syncControls();
+    });
+    document.getElementById('photoRoll')?.addEventListener('input', e => {
+      this.rollDeg = Number(e.target.value) || 0;
     });
     document.getElementById('photoDownloadBtn')?.addEventListener('click', () => this.downloadLast());
     document.getElementById('photoPreviewClose')?.addEventListener('click', () => {
@@ -244,6 +255,12 @@ export class PhotoModeManager {
     setVal('photoDist', this.dist.toFixed(1));
     setVal('photoFov', Math.round(this.fov));
     setVal('photoHeight', this.heightOff.toFixed(2));
+    setVal('photoRoll', Math.round(this.rollDeg));
+    const aoBtn = document.getElementById('photoAutoOrbitBtn');
+    if (aoBtn) {
+      aoBtn.classList.toggle('active', this.autoOrbit);
+      aoBtn.textContent = this.autoOrbit ? '⏸ Орбита' : '↻ Орбита';
+    }
     document.querySelectorAll('#photoFilters button').forEach(b => b.classList.toggle('active', b.dataset.fid === this.filterId));
     document.querySelectorAll('#photoFrames button').forEach(b => b.classList.toggle('active', b.dataset.frid === this.frameId));
     const tBtn = document.getElementById('photoTimeBtn');
@@ -265,6 +282,7 @@ export class PhotoModeManager {
     const zoom = (keys.KeyW || keys.ArrowUp ? -1 : 0) + (keys.KeyS || keys.ArrowDown ? 1 : 0);
     const elev = (keys.KeyE ? 1 : 0) - (keys.KeyQ ? 1 : 0);
     if (turn) this.orbitYaw += turn * dt * 1.45;
+    else if (this.autoOrbit && !this.dragging) this.orbitYaw += dt * 0.42;
     if (zoom) this.dist = Math.max(3.2, Math.min(26.0, this.dist + zoom * dt * 7.5));
     if (elev) this.heightOff = Math.max(0.35, Math.min(12.0, this.heightOff + elev * dt * 4.5));
 
@@ -282,6 +300,8 @@ export class PhotoModeManager {
       Math.max(activeY + 0.35, lookY + vert),
       relZ + Math.cos(yaw) * horiz
     );
+    const rr = (this.rollDeg * Math.PI) / 180;
+    camera.up.set(Math.sin(rr) * Math.cos(yaw), Math.cos(rr), -Math.sin(rr) * Math.sin(yaw));
     camera.lookAt(relX, lookY, relZ);
   }
 

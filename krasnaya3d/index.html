@@ -594,12 +594,14 @@
       <button type="button" data-ppr="low">Низкий</button>
       <button type="button" data-ppr="wheel">Диск</button>
       <button type="button" data-ppr="drone">Дрон</button>
+      <button id="photoAutoOrbitBtn" type="button">↻ Орбита</button>
     </div>
     <div class="photo-sliders">
       <span>Мышь / WASD – орбита · Q/E – высота</span>
       <label>Зум <input id="photoDist" type="range" min="3.2" max="24" step="0.2" value="6.8"></label>
       <label>FOV <input id="photoFov" type="range" min="28" max="74" step="1" value="44"></label>
       <label>Высота <input id="photoHeight" type="range" min="0.4" max="10" step="0.1" value="1.2"></label>
+      <label>Наклон <input id="photoRoll" type="range" min="-24" max="24" step="1" value="0"></label>
     </div>
     <div class="photo-album" id="photoAlbumStrip"></div>
   </div>
@@ -917,6 +919,6 @@
 <script src="../park-house-surroundings.js"></script>
 <script src="../park-veranda.js"></script>
 <script src="../park-planetarium.js"></script>
-<script type="module" src="./app.js?v=139"></script>
+<script type="module" src="./app.js?v=140"></script>
 </body>
 </html>

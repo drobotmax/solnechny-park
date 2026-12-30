@@ -127,13 +127,28 @@ export function makeSkyTexture(mode = 'night') {
   }
 
   if (mode === 'night') {
-    for (let i = 0; i < 120; i++) {
+    // Warm Krasnodar urban horizon glow dome + crisp stars
+    const hg = ctx.createLinearGradient(0, h * 0.42, 0, h * 0.54);
+    hg.addColorStop(0.0, 'rgba(255, 168, 92, 0.0)');
+    hg.addColorStop(0.65, 'rgba(255, 152, 78, 0.16)');
+    hg.addColorStop(1.0, 'rgba(180, 96, 62, 0.0)');
+    ctx.fillStyle = hg;
+    ctx.fillRect(0, h * 0.42, w, h * 0.12);
+    for (let i = 0; i < 180; i++) {
       const sx = rand() * w;
-      const sy = rand() * h * 0.28;
-      const a = 0.15 + rand() * 0.45;
-      ctx.fillStyle = `rgba(215, 228, 255, ${a.toFixed(2)})`;
-      ctx.fillRect(sx, sy, 1.4, 1.4);
+      const sy = rand() * h * 0.30;
+      const a = 0.16 + rand() * 0.52;
+      const sz = rand() > 0.88 ? 2.1 : 1.3;
+      ctx.fillStyle = `rgba(218, 232, 255, ${a.toFixed(2)})`;
+      ctx.fillRect(sx, sy, sz, sz);
     }
+  } else if (mode === 'dawn') {
+    const dg = ctx.createRadialGradient(w * 0.72, h * 0.49, 10, w * 0.72, h * 0.49, 260);
+    dg.addColorStop(0.0, 'rgba(255, 224, 152, 0.72)');
+    dg.addColorStop(0.45, 'rgba(248, 154, 128, 0.28)');
+    dg.addColorStop(1.0, 'rgba(200, 120, 148, 0.0)');
+    ctx.fillStyle = dg;
+    ctx.fillRect(0, h * 0.20, w, h * 0.36);
   }
 
   const tex = new THREE.CanvasTexture(c);
