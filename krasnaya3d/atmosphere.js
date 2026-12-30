@@ -152,8 +152,8 @@ export function buildNightSkyDome(scene, initialMode = 'night') {
   return dome;
 }
 
-/** Soft radial glow texture for streetlights, headlights & taillights */
-export function makeGlowTexture(innerRgba, midRgba) {
+/** Soft radial glow texture with optional subtle GTA 6 anamorphic horizontal streak */
+export function makeGlowTexture(innerRgba, midRgba, anamorphic = false) {
   const s = 128;
   const c = document.createElement('canvas');
   c.width = s; c.height = s;
@@ -164,16 +164,30 @@ export function makeGlowTexture(innerRgba, midRgba) {
   g.addColorStop(1.0, 'rgba(0,0,0,0)');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, s, s);
+  if (anamorphic) {
+    ctx.save();
+    ctx.translate(s / 2, s / 2);
+    ctx.scale(1.0, 0.12);
+    const ag = ctx.createRadialGradient(0, 0, 2, 0, 0, s * 0.48);
+    ag.addColorStop(0.0, innerRgba);
+    ag.addColorStop(0.45, midRgba);
+    ag.addColorStop(1.0, 'rgba(0,0,0,0)');
+    ctx.fillStyle = ag;
+    ctx.beginPath();
+    ctx.arc(0, 0, s * 0.48, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
 
-/** Add soft atmospheric halos to Krasnaya streetlamps */
+/** Add soft atmospheric halos + GTA 6 anamorphic lens starbursts to Krasnaya streetlamps */
 export function buildLampHalos(scene) {
-  const haloTex = makeGlowTexture('rgba(255, 232, 175, 0.72)', 'rgba(255, 186, 92, 0.24)');
+  const haloTex = makeGlowTexture('rgba(255, 236, 186, 0.78)', 'rgba(255, 188, 96, 0.28)', true);
   const mat = new THREE.SpriteMaterial({
-    map: haloTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.78,
+    map: haloTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.82,
   });
   const axCos = Math.cos(0.23), axSin = Math.sin(0.23);
   for (let s = -320; s <= 320; s += 20) {
@@ -181,14 +195,14 @@ export function buildLampHalos(scene) {
     [-15.5, 15.5].forEach(lat => {
       const sp = new THREE.Sprite(mat);
       sp.position.set(cx + lat * axCos, 8.1, cz + lat * axSin);
-      sp.scale.set(4.2, 4.2, 1);
+      sp.scale.set(5.4, 3.6, 1);
       scene.add(sp);
     });
     if (Math.abs(s) >= 22 && Math.abs(s) % 24 === 0) {
       [-6.6, 6.6].forEach(lat => {
         const sp = new THREE.Sprite(mat);
         sp.position.set(cx + lat * axCos, 4.35, cz + lat * axSin);
-        sp.scale.set(2.8, 2.8, 1);
+        sp.scale.set(3.4, 2.5, 1);
         scene.add(sp);
       });
     }
