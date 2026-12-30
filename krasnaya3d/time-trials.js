@@ -1,9 +1,9 @@
-import { PARK_TO_WORLD_Z } from './elevation.js?v=166';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=167';
 
 const STORAGE_KEY = 'krasnodar3d_trials_v1';
 
 /**
- * 3 Official GTA 6 Time-Trial Speedrun Challenges across Krasnodar & Black Sea Riviera (?v=166):
+ * 3 Official GTA 6 Time-Trial Speedrun Challenges across Krasnodar & Black Sea Riviera (?v=167):
  * Gold / Silver / Bronze medal tiers + persistent localStorage best times!
  */
 export const TIME_TRIALS = [

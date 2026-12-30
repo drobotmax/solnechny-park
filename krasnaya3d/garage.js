@@ -1,10 +1,10 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=166';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=167';
 
 /**
  * Krasnodar Garage, Studio PBR GLB Fleet Loader (5 High-Detail 3D Cars),
  * Performance Tuning Shop, Live Clearcoat Paint & Underglow Neon,
- * Drift-Combo Scoring & 16-District Discovery Quest (?v=166).
+ * Drift-Combo Scoring & 16-District Discovery Quest (?v=167).
  */
 
 const GARAGE_KEY = 'krasnodar3d_garage_v2';
@@ -148,6 +148,7 @@ export const GARAGE_CARS = [
     targetLength: 4.55,
     rotY: 0,
     price: 0,
+    hp: 570,
     maxSpeed: 29.0,
     turboSpeed: 47.0,
     accel: 21.0,
@@ -163,6 +164,7 @@ export const GARAGE_CARS = [
     targetLength: 4.62,
     rotY: 0,
     price: 0,
+    hp: 340,
     maxSpeed: 28.0,
     turboSpeed: 45.5,
     accel: 21.5,
@@ -178,6 +180,7 @@ export const GARAGE_CARS = [
     targetLength: 4.52,
     rotY: 0,
     price: 2500,
+    hp: 290,
     maxSpeed: 27.5,
     turboSpeed: 44.5,
     accel: 21.0,
@@ -193,6 +196,7 @@ export const GARAGE_CARS = [
     targetLength: 4.54,
     rotY: 0,
     price: 5000,
+    hp: 480,
     maxSpeed: 30.5,
     turboSpeed: 49.0,
     accel: 22.5,
@@ -208,6 +212,7 @@ export const GARAGE_CARS = [
     targetLength: 4.92,
     rotY: 0,
     price: 10000,
+    hp: 770,
     maxSpeed: 33.5,
     turboSpeed: 54.5,
     accel: 25.0,
@@ -995,6 +1000,7 @@ export class GarageAndQuestManager {
       const card = document.createElement('div');
       card.className = 'g-car' + (active ? ' active' : '');
       const topKmh = Math.round(c.turboSpeed * engMult * 3.6);
+      const liveHp = Math.round((c.hp || 450) * engMult);
       const driftB = this.getTuningBonus().driftAngleMult;
       const spdBase = Math.min(100, Math.round((c.turboSpeed / 56) * 76));
       const spdTune = Math.min(100 - spdBase, Math.round((engMult - 1) * 75));
@@ -1005,7 +1011,7 @@ export class GarageAndQuestManager {
       card.innerHTML = `
         <div class="g-car-top">
           <div><div class="g-car-name">${c.name}</div><div class="g-car-tag">${c.tag}</div></div>
-          <div class="g-car-spd">${topKmh} км/ч</div>
+          <div class="g-car-spd">${liveHp} л.с. · ${topKmh} км/ч</div>
         </div>
         <div class="g-car-desc">${c.desc}</div>
         <div class="g-bars">

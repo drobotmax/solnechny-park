@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three-bundle.js';
 import { mergeGeometries } from './vendor/three-bundle.js';
-import { buildVehicle, setVehicleTimeMode, updateVehicleFX, samplePolylineOffset } from './vehicles.js?v=166';
-import { getSignalState } from './street-details.js?v=166';
-import { PARK_TO_WORLD_Z, KRASNAYA_WORLD_X, KRASNAYA_WORLD_Z } from './elevation.js?v=166';
+import { buildVehicle, setVehicleTimeMode, updateVehicleFX, samplePolylineOffset } from './vehicles.js?v=167';
+import { getSignalState } from './street-details.js?v=167';
+import { PARK_TO_WORLD_Z, KRASNAYA_WORLD_X, KRASNAYA_WORLD_Z } from './elevation.js?v=167';
 
 const BRAKE_GLOW_MAT = new THREE.MeshBasicMaterial({ color: 0xff1e12 });
 const BRAKE_BAR_GEO = new THREE.BoxGeometry(1.55, 0.14, 0.08);
@@ -385,11 +385,27 @@ function buildKrasnodarTram(routeNum, modern = false) {
   const shoe = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.06, 0.14), steelMat);
   shoe.position.set(0, 5.02, -0.4); g.add(shoe);
 
-  // Rear red brake lamps
+  // Rear red brake lamps + warm front rail headlight beam pool (illuminated at sunset/night/rain!)
   for (const sx of [-0.88, 0.88]) {
     const tl = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.16, 0.08), tailMat);
     tl.position.set(sx, 1.05, 7.22); g.add(tl);
   }
+  const hlC = document.createElement('canvas'); hlC.width = 64; hlC.height = 128;
+  const hlCtx = hlC.getContext('2d');
+  const hlG = hlCtx.createRadialGradient(32, 118, 4, 32, 64, 62);
+  hlG.addColorStop(0.0, 'rgba(255,244,210,0.85)');
+  hlG.addColorStop(0.45, 'rgba(255,224,160,0.32)');
+  hlG.addColorStop(1.0, 'rgba(255,220,150,0.0)');
+  hlCtx.fillStyle = hlG; hlCtx.fillRect(0, 0, 64, 128);
+  const hlMat = new THREE.MeshBasicMaterial({
+    map: new THREE.CanvasTexture(hlC), transparent: true, opacity: 0.25,
+    blending: THREE.AdditiveBlending, depthWrite: false,
+  });
+  const hlPool = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 9.5), hlMat);
+  hlPool.rotation.x = -Math.PI * 0.5;
+  hlPool.position.set(0, 0.07, -11.4);
+  g.add(hlPool);
+  g.userData.hlMat = hlMat;
 
   // Soft AO ground contact shadow beneath tram chassis (glues tram cleanly onto the rails!)
   const shTex = (() => {
@@ -693,6 +709,10 @@ export class CityLifeManager {
     const effMode = (this._isWet && mode === 'day') ? 'sunset' : mode;
     const winEm = effMode === 'day' ? 0.04 : (effMode === 'sunset' || effMode === 'dawn') ? 0.44 : 0.88;
     for (const m of this.tramWinMats) m.emissiveIntensity = winEm;
+    const tramHl = effMode === 'day' ? 0.0 : (effMode === 'sunset' || effMode === 'dawn') ? 0.22 : 0.44;
+    for (const tr of this.trams) {
+      if (tr.group.userData?.hlMat) tr.group.userData.hlMat.opacity = tramHl;
+    }
     setVehicleTimeMode(effMode);
   }
 

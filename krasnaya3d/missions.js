@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=166';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=167';
 
 const STORAGE_KEY = 'krasnodar3d_career_v1';
 
