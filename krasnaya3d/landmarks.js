@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=136';
-import { createRealisticBlueSpruce } from './foliage-assets.js?v=136';
-import { createShimmerWaterMaterial } from './living-fx.js?v=136';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=137';
+import { createRealisticBlueSpruce } from './foliage-assets.js?v=137';
+import { createShimmerWaterMaterial } from './living-fx.js?v=137';
 
 function makeLandmarkSignTex(title, sub, bgHex = '#1b3556', fgHex = '#fff6e0', borderHex = '#e6c278') {
   const w = 512, h = 112;
@@ -1648,6 +1648,95 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
     krrJet = { mesh: jet, cx: jx, cy: jy, cz: jz, navL, navR };
   }
 
+  // Airport KRR Glowing Runway Edge Lights + Animated Sequential Rabbit Strobes + ATC Control Tower Radar!
+  let krrRadar = null;
+  const krrRabbitStrobes = [];
+  {
+    const yaw = -0.92;
+    const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+    const rx = Math.cos(yaw), rz = -Math.sin(yaw);
+    const bulbGeo = new THREE.SphereGeometry(0.42, 6, 5);
+    const edgeWMat = new THREE.MeshBasicMaterial({ color: 0xfff0c8 });
+    const edgeAMat = new THREE.MeshBasicMaterial({ color: 0xff9b28 });
+    const threshMat = new THREE.MeshBasicMaterial({ color: 0x2cff7a });
+    for (let i = 0; i < 30; i++) {
+      const dist = i * 68;
+      const mat = i === 0 ? threshMat : (i > 23 ? edgeAMat : edgeWMat);
+      for (const side of [-23, 23]) {
+        const px = 6895 + fx * dist + rx * side;
+        const pz = -2465 + fz * dist + rz * side;
+        const [wx, wy, wz] = toWorld(px, pz);
+        const lamp = new THREE.Mesh(bulbGeo, mat);
+        lamp.position.set(wx, wy + 0.55, wz);
+        root.add(lamp);
+      }
+    }
+    for (let s = 0; s < 8; s++) {
+      const px = 6895 - fx * (45 + s * 32);
+      const pz = -2465 - fz * (45 + s * 32);
+      const [wx, wy, wz] = toWorld(px, pz);
+      const sm = new THREE.MeshBasicMaterial({ color: 0x8ef8ff, transparent: true, opacity: 0.2 });
+      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.68, 8, 6), sm);
+      orb.position.set(wx, wy + 1.1, wz);
+      root.add(orb);
+      krrRabbitStrobes.push({ mat: sm, idx: s });
+    }
+    // ATC Control Tower + Spinning Radar Dish beside Airport KRR apron
+    const [tx, ty, tz] = toWorld(6820, -2660);
+    const atc = new THREE.Group();
+    atc.position.set(tx, ty, tz);
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 4.4, 24, 12), creamPlaster);
+    shaft.position.y = 12; atc.add(shaft);
+    const cab = new THREE.Mesh(new THREE.CylinderGeometry(5.6, 4.2, 4.6, 12), foyerGlassMat);
+    cab.position.y = 26.2; atc.add(cab);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(6.2, 5.8, 1.1, 12), darkSteel);
+    cap.position.y = 29.0; atc.add(cap);
+    const radar = new THREE.Group();
+    radar.position.y = 31.2;
+    const dish = new THREE.Mesh(new THREE.BoxGeometry(5.4, 1.2, 0.35), new THREE.MeshStandardMaterial({ color: 0xf0f4f8, metalness: 0.6, roughness: 0.3 }));
+    const rTip = new THREE.Mesh(new THREE.SphereGeometry(0.45, 6, 5), new THREE.MeshBasicMaterial({ color: 0xff2838 }));
+    rTip.position.y = 1.2;
+    radar.add(dish, rTip);
+    atc.add(radar);
+    const atcSign = makeSignMesh('АЭРОПОРТ КРАСНОДАР · KRR', 'ПАШКОВСКИЙ · МЕЖДУНАРОДНЫЙ', 11.0, 2.4, '#0c2654', '#ffffff', '#68f2ff', signMats);
+    atcSign.position.set(0, 17.5, 4.2);
+    atc.add(atcSign);
+    root.add(atc);
+    krrRadar = radar;
+  }
+
+  // Black Sea Vice-City Illuminated Resort Promenade Arches + Colorful Sun Umbrellas!
+  {
+    const resorts = [
+      { px: -76955,  pz: 49455, yaw: 1.55, title: 'ГЕЛЕНДЖИК · РИВЬЕРА', sub: 'НАБЕРЕЖНАЯ БУХТЫ · 123 RUS', bg: '#161038', fg: '#ff8ad8', acc: '#4ef8ff' },
+      { px: -137219, pz: 12497, yaw: 1.55, title: 'АНАПА · ЗОЛОТОЙ ПЛЯЖ', sub: 'КУРОРТНЫЙ ПРОМЕНАД · ЧЁРНОЕ МОРЕ', bg: '#1a1230', fg: '#ffe47a', acc: '#ff64b8' },
+    ];
+    const umbCols = [0xff4d7a, 0x38e4ff, 0xffbe38, 0x34e89a];
+    for (const rs of resorts) {
+      const [rx, ry, rz] = toWorld(rs.px, rs.pz);
+      const rg = new THREE.Group();
+      rg.position.set(rx, ry, rz);
+      rg.rotation.y = rs.yaw;
+      for (const sx of [-5.2, 5.2]) {
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 6.2, 8), creamPlaster);
+        col.position.set(sx, 3.1, 0); rg.add(col);
+      }
+      const arch = makeSignMesh(rs.title, rs.sub, 11.4, 2.4, rs.bg, rs.fg, rs.acc, signMats);
+      arch.position.set(0, 6.4, 0); rg.add(arch);
+      // 4 Colorful beach umbrellas along the dry boardwalk edge
+      for (let u = 0; u < 4; u++) {
+        const ux = -12 + u * 8;
+        const uz = 5.5;
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.6, 6), darkSteel);
+        pole.position.set(ux, 1.3, uz);
+        const top = new THREE.Mesh(new THREE.ConeGeometry(1.75, 0.65, 8), new THREE.MeshStandardMaterial({ color: umbCols[u % umbCols.length], roughness: 0.55 }));
+        top.position.set(ux, 2.55, uz);
+        rg.add(pole, top);
+      }
+      root.add(rg);
+    }
+  }
+
   // =========================================================================
   // 22. NIGHTTIME RAINBOW LED HALO BEACON AT SOLNECHNY OSTROV FERRIS WHEEL!
   // =========================================================================
@@ -1804,6 +1893,13 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
       const strobeOn = Math.sin(t * 9) > 0.2;
       krrJet.navL.visible = strobeOn;
       krrJet.navR.visible = strobeOn;
+    }
+    if (krrRadar) krrRadar.rotation.y = t * 1.45;
+    if (krrRabbitStrobes.length) {
+      const activeIdx = Math.floor(t * 14) % krrRabbitStrobes.length;
+      for (const rs of krrRabbitStrobes) {
+        rs.mat.opacity = rs.idx === activeIdx ? 0.98 : 0.14;
+      }
     }
     if (parkWheelHalo) {
       parkWheelHalo.mesh.visible = currentMode !== 'day';

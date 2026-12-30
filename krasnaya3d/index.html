@@ -207,6 +207,13 @@
     color: #d4f4ff; border-radius: 7px; padding: 4px 6px; font-size: 10px; font-weight: 700; cursor: pointer; }
   .map-place-acts button:hover { background: rgba(56, 224, 255, .28); border-color: rgba(56, 224, 255, .58); color: #fff; }
 
+  .cruise-pill { position: fixed; right: 196px; bottom: 84px; z-index: 12; display: none; align-items: center; gap: 5px;
+    background: rgba(6, 18, 34, .88); border: 1px solid rgba(56, 224, 255, .62); border-radius: 999px;
+    padding: 4px 8px; color: #9af4ff; font-size: 11px; font-weight: 800; box-shadow: 0 6px 18px rgba(0,0,0,.45); }
+  .cruise-pill.show { display: flex; }
+  .cruise-pill button { appearance: none; border: 1px solid rgba(56,224,255,.45); background: rgba(56,224,255,.16);
+    color: #fff; width: 20px; height: 20px; border-radius: 50%; cursor: pointer; font-weight: 900; line-height: 1; }
+  .cruise-pill button:hover { background: rgba(56,224,255,.4); }
   .shift-leds { display: flex; justify-content: center; gap: 5px; margin-bottom: 3px; }
   .shift-leds i { width: 8px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.12); transition: background .08s, box-shadow .08s; }
   .shift-leds i.g { background: #2cf08a; box-shadow: 0 0 6px #2cf08a; }
@@ -653,6 +660,11 @@
     <span id="telemSlipVal">Зацеп шин: 100%</span>
   </div>
 </div>
+<div class="cruise-pill" id="cruisePill">
+  <button id="cruiseMinusBtn" type="button">–</button>
+  <span id="cruiseValTxt">🛣 90</span>
+  <button id="cruisePlusBtn" type="button">+</button>
+</div>
 <div class="speed-limit-sign" id="speedLimitSign" title="Ограничение скорости">60</div>
 <div class="speed" id="speedBox" style="cursor:pointer;pointer-events:auto" title="Клик – переключить КМ/Ч ↔ MPH">
   <div class="shift-leds" id="shiftLeds"><i></i><i></i><i></i><i></i><i></i></div>
@@ -904,6 +916,6 @@
 <script src="../park-house-surroundings.js"></script>
 <script src="../park-veranda.js"></script>
 <script src="../park-planetarium.js"></script>
-<script type="module" src="./app.js?v=136"></script>
+<script type="module" src="./app.js?v=137"></script>
 </body>
 </html>
