@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=170';
-import { createRealisticBlueSpruce } from './foliage-assets.js?v=170';
-import { createShimmerWaterMaterial } from './living-fx.js?v=170';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=171';
+import { createRealisticBlueSpruce } from './foliage-assets.js?v=171';
+import { createShimmerWaterMaterial } from './living-fx.js?v=171';
 
 function makeLandmarkSignTex(title, sub, bgHex = '#1b3556', fgHex = '#fff6e0', borderHex = '#e6c278') {
   const w = 512, h = 112;
@@ -1900,6 +1900,17 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
     kSign.position.set(0, 4.4, 0.39); kubsu.add(kSign);
     root.add(kubsu);
 
+    // Iconic Illuminated «КРАСНОДАР · 123» Waterfront Landmark Monument at Kissing Bridge / Kuban Embankment!
+    const [ex, ey, ez] = toWorld(-7022, -1495);
+    const embSign = new THREE.Group();
+    embSign.position.set(ex, ey, ez);
+    embSign.rotation.y = 0.68;
+    const ePlinth = new THREE.Mesh(new THREE.BoxGeometry(11.6, 1.1, 1.8), granite);
+    ePlinth.position.y = 0.55; embSign.add(ePlinth);
+    const eBoard = makeSignMesh('КРАСНОДАР · 123', 'НАБЕРЕЖНАЯ РЕКИ КУБАНЬ · МОСТ ПОЦЕЛУЕВ', 11.2, 2.5, '#12182c', '#ff74c4', '#4ef8ff', signMats);
+    eBoard.position.set(0, 2.4, 0); embSign.add(eBoard);
+    root.add(embSign);
+
     // Animated Kuban River Pleasure Steamboat ("Кубань") cruising past Kissing Bridge!
     const [rx, ry, rz] = toWorld(-7140, -1530);
     const boat = new THREE.Group();
@@ -1925,6 +1936,32 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
     lFunnel.position.set(0, 21.8, 12); liner.add(lFunnel);
     root.add(liner);
     seaShips.push({ mesh: liner, cx: lx, cz: lz, y: ly - 0.2, rad: 340, speed: 0.025, phase: 1.7 });
+  }
+
+  // Animated Silver-Red «Ласточка» Coastal Express Train gliding past Krasnodar-1 Railway Station!
+  let lastochkaTrain = null;
+  {
+    const [tx, ty, tz] = toWorld(-5165, -1355);
+    const tr = new THREE.Group();
+    const trBodyMat = new THREE.MeshStandardMaterial({ color: 0xeaf0f6, roughness: 0.25, metalness: 0.35 });
+    const trStripeMat = new THREE.MeshStandardMaterial({ color: 0xd42228, roughness: 0.32 });
+    const trWinMat = new THREE.MeshStandardMaterial({ color: 0x1a283c, emissive: 0xffd478, emissiveIntensity: 0.8, roughness: 0.15 });
+    for (let c = 0; c < 4; c++) {
+      const czOff = (c - 1.5) * 19.5;
+      const car = new THREE.Mesh(new THREE.BoxGeometry(3.2, 3.4, 18.4), trBodyMat);
+      car.position.set(0, 2.0, czOff);
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(3.28, 0.52, 18.5), trStripeMat);
+      stripe.position.set(0, 1.15, czOff);
+      const win = new THREE.Mesh(new THREE.BoxGeometry(3.26, 1.1, 16.6), trWinMat);
+      win.position.set(0, 2.45, czOff);
+      tr.add(car, stripe, win);
+    }
+    tr.rotation.y = 1.48;
+    root.add(tr);
+    lastochkaTrain = { mesh: tr, cx: tx, cy: ty, cz: tz, winMat: trWinMat };
+  }
+
+  {
 
     // 2 Floating Illuminated Musical Water-Fountain Barges on Kuban River near Zaton / Kissing Bridge!
     for (const [bIdx, [bx, bz]] of [[-7145, -1425], [-7310, -1565]].entries()) {
@@ -2062,6 +2099,14 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
       sb.group.position.y = sb.baseY + Math.sin(t * 2.1 + sb.phase) * 0.22;
       sb.group.rotation.z = Math.sin(t * 1.7 + sb.phase) * 0.12;
       sb.lm.opacity = Math.sin(t * 4.5 + sb.phase) > 0 ? 0.98 : 0.15;
+    }
+    if (lastochkaTrain) {
+      const cyc = (t * 0.032) % 2;
+      const u = cyc <= 1 ? cyc : (2 - cyc);
+      const offset = -280 + u * 560;
+      const fx = -Math.sin(1.48), fz = -Math.cos(1.48);
+      lastochkaTrain.mesh.position.set(lastochkaTrain.cx + fx * offset, lastochkaTrain.cy, lastochkaTrain.cz + fz * offset);
+      lastochkaTrain.winMat.emissiveIntensity = currentMode === 'day' ? 0.12 : 0.85;
     }
     if (krrRabbitStrobes.length) {
       const activeIdx = Math.floor(t * 14) % krrRabbitStrobes.length;
