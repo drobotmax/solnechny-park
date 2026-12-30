@@ -1,0 +1,400 @@
+import * as THREE from './vendor/three-bundle.js';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=32';
+
+/**
+ * Krasnodar Street Racing & Time-Trial Checkpoints (?v=32):
+ * - 4 real road-snapped Krasnodar street circuits routed along the real A* OSM road graph!
+ * - Giant glowing 3D holographic checkpoint arch gates + vertical sky-beam beacons
+ * - 3-2-1-GO start countdown, live stopwatch, Gold/Silver/Bronze medals & Garage ruble payouts!
+ */
+
+const RACE_KEY = 'krasnodar3d_races_v1';
+
+export const STREET_RACES = [
+  {
+    id: 'krasnaya_sprint',
+    name: 'Прострел по Красной',
+    sub: 'Пушкинская пл. → Театральная → Цирк → Арка → Аврора',
+    timeOfDay: 'night',
+    goldSec: 115,
+    silverSec: 145,
+    bronzeSec: 185,
+    reward: 3500,
+    waypoints: [
+      { px: -6360, pz: -1025 },
+      { px: -6185, pz: -3102 },
+      { px: -6218, pz: -3648 },
+      { px: -5984, pz: -4250 },
+      { px: -5908, pz: -4620 },
+    ],
+  },
+  {
+    id: 'stavropolskaya_run',
+    name: 'Ставропольский экспресс',
+    sub: 'Табрис ЧМР → к/т Болгария → КубГУ → Вишняки',
+    timeOfDay: 'sunset',
+    goldSec: 120,
+    silverSec: 155,
+    bronzeSec: 195,
+    reward: 3500,
+    waypoints: [
+      { px:  -476, pz:  -550 },
+      { px: -1374, pz: -1012 },
+      { px: -1835, pz: -1295 },
+      { px: -4329, pz: -1498 },
+    ],
+  },
+  {
+    id: 'north_galitsky',
+    name: 'Северное кольцо Галицкого',
+    sub: 'Чистяковская роща → Северные мосты → Парк Галицкого',
+    timeOfDay: 'day',
+    goldSec: 105,
+    silverSec: 135,
+    bronzeSec: 175,
+    reward: 3000,
+    waypoints: [
+      { px: -4210, pz: -4640 },
+      { px: -4420, pz: -3238 },
+      { px: -1820, pz: -3975 },
+    ],
+  },
+  {
+    id: 'grand_krasnodar',
+    name: 'Гран-при «Большой Краснодар»',
+    sub: 'ЧМР → Краснодар-1 → Красная → Северные мосты → Парк Галицкого',
+    timeOfDay: 'sunset',
+    goldSec: 235,
+    silverSec: 295,
+    bronzeSec: 360,
+    reward: 7500,
+    waypoints: [
+      { px:  -476, pz:  -550 },
+      { px: -5175, pz: -1292 },
+      { px: -6185, pz: -3102 },
+      { px: -4420, pz: -3238 },
+      { px: -1820, pz: -3975 },
+    ],
+  },
+];
+
+function loadRecords() {
+  try {
+    const raw = localStorage.getItem(RACE_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch {}
+  return {};
+}
+
+function saveRecords(rec) {
+  try { localStorage.setItem(RACE_KEY, JSON.stringify(rec)); } catch {}
+}
+
+export function formatRaceTime(sec) {
+  const s = Math.max(0, sec);
+  const m = Math.floor(s / 60);
+  const rem = Math.floor(s % 60);
+  const ms = Math.floor((s - Math.floor(s)) * 10);
+  return `${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}.${ms}`;
+}
+
+export class StreetRaceManager {
+  constructor(worldRoot, elevation, gpsNav, { onTeleportStart, onSetTime, addMoney, onToast, onChime }) {
+    this.worldRoot = worldRoot;
+    this.elevation = elevation;
+    this.gpsNav = gpsNav;
+    this.onTeleportStart = onTeleportStart;
+    this.onSetTime = onSetTime;
+    this.addMoney = addMoney;
+    this.onToast = onToast || (() => {});
+    this.onChime = onChime || (() => {});
+
+    this.records = loadRecords();
+    this.modal = document.getElementById('raceModal');
+    this.hud = document.getElementById('raceHud');
+    this.countdownEl = document.getElementById('raceCountdown');
+    this.open = false;
+
+    this.active = null; // { race, checkpoints: [{wx,wz,yaw}], idx, elapsed, countdown, finished }
+
+    // 3D Holographic Active Checkpoint Arch Gate + Vertical Sky Beacon + Next-Gate Preview Ring!
+    this.gateGroup = new THREE.Group();
+    this.gateGroup.visible = false;
+    worldRoot.add(this.gateGroup);
+
+    this.gateMat = new THREE.MeshBasicMaterial({
+      color: 0x26f0ff, transparent: true, opacity: 0.86, side: THREE.DoubleSide,
+    });
+    this.beamMat = new THREE.MeshBasicMaterial({
+      color: 0x26f0ff, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+    });
+
+    // Twin vertical holographic gate pylons (11.5m wide clear opening so cars blast straight through!)
+    const pylonGeo = new THREE.BoxGeometry(0.45, 7.2, 0.45);
+    const pL = new THREE.Mesh(pylonGeo, this.gateMat); pL.position.set(-5.8, 3.6, 0);
+    const pR = new THREE.Mesh(pylonGeo, this.gateMat); pR.position.set( 5.8, 3.6, 0);
+    const topArch = new THREE.Mesh(new THREE.BoxGeometry(12.2, 0.65, 0.55), this.gateMat);
+    topArch.position.set(0, 7.2, 0);
+    this.gateGroup.add(pL, pR, topArch);
+
+    // Floating rotating chevron diamond at top center
+    this.gateDiamond = new THREE.Mesh(new THREE.OctahedronGeometry(1.05, 0), new THREE.MeshBasicMaterial({ color: 0xffe46b }));
+    this.gateDiamond.position.set(0, 8.9, 0);
+    this.gateGroup.add(this.gateDiamond);
+
+    // Tall vertical sky-beam beacon visible 1 km down the avenue!
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 3.2, 68, 12, 1, true), this.beamMat);
+    beam.position.set(0, 34, 0);
+    this.gateGroup.add(beam);
+
+    // Ground ring marking the checkpoint trigger radius
+    const ring = new THREE.Mesh(new THREE.RingGeometry(5.6, 6.4, 32), this.gateMat);
+    ring.rotation.x = -Math.PI * 0.5;
+    ring.position.y = 0.24;
+    this.gateGroup.add(ring);
+
+    // Subtle preview beacon for checkpoint (idx + 1) so the driver sees the next turn early!
+    this.nextBeam = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.45, 1.8, 42, 10, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0xffc842, transparent: true, opacity: 0.14, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    this.nextBeam.visible = false;
+    worldRoot.add(this.nextBeam);
+
+    this._bindUI();
+    this.renderModal();
+  }
+
+  setElevation(e) { this.elevation = e; }
+  isOpen() { return this.open; }
+  isRacing() { return Boolean(this.active); }
+  isCountingDown() { return Boolean(this.active && this.active.countdown > 0); }
+
+  toggleModal(force) {
+    this.open = typeof force === 'boolean' ? force : !this.open;
+    if (this.modal) this.modal.classList.toggle('open', this.open);
+    if (this.open) this.renderModal();
+  }
+
+  _bindUI() {
+    document.getElementById('raceNavBtn')?.addEventListener('click', () => this.toggleModal());
+    document.getElementById('raceCloseBtn')?.addEventListener('click', () => this.toggleModal(false));
+    document.getElementById('raceQuitBtn')?.addEventListener('click', () => this.cancelRace());
+    this.modal?.addEventListener('click', e => { if (e.target === this.modal) this.toggleModal(false); });
+  }
+
+  /** Build road-snapped checkpoints (~280m spacing) by chaining real A* road routes between waypoints! */
+  _buildCheckpoints(race) {
+    const pts = [];
+    for (let i = 0; i < race.waypoints.length - 1; i++) {
+      const a = race.waypoints[i], b = race.waypoints[i + 1];
+      const awx = a.px, awz = a.pz + PARK_TO_WORLD_Z;
+      const bwx = b.px, bwz = b.pz + PARK_TO_WORLD_Z;
+      const rt = this.gpsNav && this.gpsNav.ready ? this.gpsNav.setRoute(awx, awz, bwx, bwz, race.name) : null;
+      if (rt && rt.pts && rt.pts.length >= 2) {
+        for (const p of rt.pts) {
+          const px = p.wx ?? p.x;
+          const pz = p.wz ?? p.z;
+          if (!Number.isFinite(px) || !Number.isFinite(pz)) continue;
+          if (!pts.length || Math.hypot(px - pts[pts.length - 1].x, pz - pts[pts.length - 1].z) > 10) {
+            pts.push({ x: px, z: pz });
+          }
+        }
+      } else {
+        pts.push({ x: awx, z: awz }, { x: bwx, z: bwz });
+      }
+    }
+    this.gpsNav?.clearRoute();
+    if (pts.length < 2) return null;
+
+    // Sample checkpoints: first gate ~110m right ahead of start line, then every ~260m + exact finish gate!
+    const checkpoints = [];
+    let acc = 0;
+    const startYaw = Math.atan2(-(pts[1].x - pts[0].x), -(pts[1].z - pts[0].z));
+    for (let i = 1; i < pts.length; i++) {
+      const seg = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
+      acc += seg;
+      const step = checkpoints.length === 0 ? 110 : 260;
+      if (acc >= step || i === pts.length - 1) {
+        acc = 0;
+        const prev = pts[Math.max(0, i - 1)];
+        const yaw = Math.atan2(-(pts[i].x - prev.x), -(pts[i].z - prev.z));
+        checkpoints.push({ wx: pts[i].x, wz: pts[i].z, yaw });
+      }
+    }
+    return { start: { wx: pts[0].x, wz: pts[0].z, yaw: startYaw }, checkpoints };
+  }
+
+  async startRace(raceId) {
+    const race = STREET_RACES.find(r => r.id === raceId);
+    if (!race) return;
+    if (!this.gpsNav || !this.gpsNav.ready) {
+      this.onToast('Дорожный граф ещё загружается…');
+      return;
+    }
+
+    const built = this._buildCheckpoints(race);
+    if (!built || !built.checkpoints.length) {
+      this.onToast('Не удалось построить трассу гонки');
+      return;
+    }
+
+    this.toggleModal(false);
+    if (race.timeOfDay && this.onSetTime) this.onSetTime(race.timeOfDay);
+
+    await this.onTeleportStart({
+      x: built.start.wx,
+      z: built.start.wz,
+      yaw: built.start.yaw,
+      name: `Гонка: ${race.name}`,
+      mode: 'car',
+    });
+
+    this.active = {
+      race,
+      checkpoints: built.checkpoints,
+      idx: 0,
+      elapsed: 0,
+      countdown: 3.1,
+    };
+
+    this._positionGates();
+    this._updateRaceHud();
+    if (this.hud) this.hud.classList.add('open');
+    this.onToast(`Гонка «${race.name}»: ${built.checkpoints.length} чекпоинтов!`);
+  }
+
+  cancelRace() {
+    this.active = null;
+    this.gateGroup.visible = false;
+    this.nextBeam.visible = false;
+    if (this.hud) this.hud.classList.remove('open');
+    if (this.countdownEl) this.countdownEl.classList.remove('show');
+    this.gpsNav?.clearRoute();
+    this.onToast('Гонка отменена');
+  }
+
+  _positionGates() {
+    if (!this.active) return;
+    const cp = this.active.checkpoints[this.active.idx];
+    const isFinish = this.active.idx === this.active.checkpoints.length - 1;
+    const gy = this.elevation ? this.elevation.heightWorld(cp.wx, cp.wz) : 0;
+
+    this.gateGroup.position.set(cp.wx, gy, cp.wz);
+    this.gateGroup.rotation.y = cp.yaw;
+    this.gateMat.color.setHex(isFinish ? 0xffc832 : 0x26f0ff);
+    this.beamMat.color.setHex(isFinish ? 0xffc832 : 0x26f0ff);
+    this.gateGroup.visible = true;
+
+    // Guide GPS line cleanly to the active checkpoint!
+    const next = this.active.checkpoints[this.active.idx + 1];
+    if (next) {
+      const ny = this.elevation ? this.elevation.heightWorld(next.wx, next.wz) : 0;
+      this.nextBeam.position.set(next.wx, ny + 21, next.wz);
+      this.nextBeam.visible = true;
+    } else {
+      this.nextBeam.visible = false;
+    }
+  }
+
+  update(dt, t, wx, wz) {
+    if (!this.active) return;
+    this.gateDiamond.rotation.y = t * 2.6;
+    this.gateDiamond.position.y = 8.9 + Math.sin(t * 4.2) * 0.45;
+
+    if (this.active.countdown > 0) {
+      this.active.countdown -= dt;
+      if (this.countdownEl) {
+        this.countdownEl.classList.add('show');
+        if (this.active.countdown > 2) this.countdownEl.textContent = '3';
+        else if (this.active.countdown > 1) this.countdownEl.textContent = '2';
+        else if (this.active.countdown > 0) this.countdownEl.textContent = '1';
+        else {
+          this.countdownEl.textContent = 'СТАРТ!';
+          this.onChime();
+          const cp = this.active.checkpoints[0];
+          this.gpsNav?.setRoute(wx, wz, cp.wx, cp.wz, `КП 1 / ${this.active.checkpoints.length}`);
+          setTimeout(() => this.countdownEl?.classList.remove('show'), 650);
+        }
+      }
+      return;
+    }
+
+    this.active.elapsed += dt;
+    const cp = this.active.checkpoints[this.active.idx];
+    const dist = Math.hypot(wx - cp.wx, wz - cp.wz);
+
+    if (dist < 16.5) {
+      this.onChime();
+      this.active.idx++;
+      if (this.active.idx >= this.active.checkpoints.length) {
+        // Race Finished! Compute medal & payout
+        const r = this.active.race;
+        const sec = this.active.elapsed;
+        let medal = 'Бронза', mult = 0.5;
+        if (sec <= r.goldSec) { medal = 'Золото'; mult = 1.0; }
+        else if (sec <= r.silverSec) { medal = 'Серебро'; mult = 0.75; }
+        const payout = Math.round((r.reward * mult) / 10) * 10;
+
+        const prevBest = this.records[r.id];
+        const isRecord = !prevBest || sec < prevBest;
+        if (isRecord) {
+          this.records[r.id] = Number(sec.toFixed(2));
+          saveRecords(this.records);
+        }
+
+        this.addMoney(payout);
+        this.active = null;
+        this.gateGroup.visible = false;
+        this.nextBeam.visible = false;
+        if (this.hud) this.hud.classList.remove('open');
+        this.gpsNav?.clearRoute();
+        this.onToast(`ФИНИШ «${r.name}»! ${formatRaceTime(sec)} (${medal}${isRecord ? ' · РЕКОРД!' : ''}) · +${payout.toLocaleString('ru-RU')} ₽!`);
+        return;
+      } else {
+        this._positionGates();
+        const nextCp = this.active.checkpoints[this.active.idx];
+        this.gpsNav?.setRoute(wx, wz, nextCp.wx, nextCp.wz, `КП ${this.active.idx + 1} / ${this.active.checkpoints.length}`);
+      }
+    }
+
+    this._updateRaceHud(dist);
+  }
+
+  _updateRaceHud(dist = 0) {
+    if (!this.active) return;
+    const tEl = document.getElementById('raceTimerVal');
+    const cpEl = document.getElementById('raceCpVal');
+    const nmEl = document.getElementById('raceTitleVal');
+    const dEl = document.getElementById('raceDistVal');
+    if (nmEl) nmEl.textContent = this.active.race.name;
+    if (tEl) tEl.textContent = formatRaceTime(this.active.elapsed);
+    if (cpEl) cpEl.textContent = `КП ${this.active.idx + 1} / ${this.active.checkpoints.length}`;
+    if (dEl) dEl.textContent = `${Math.round(dist)} м · Золото < ${formatRaceTime(this.active.race.goldSec)}`;
+  }
+
+  renderModal() {
+    const listEl = document.getElementById('raceList');
+    if (!listEl) return;
+    listEl.innerHTML = '';
+    for (const r of STREET_RACES) {
+      const best = this.records[r.id];
+      const card = document.createElement('div');
+      card.className = 'g-car';
+      card.innerHTML = `
+        <div class="g-car-top">
+          <div><div class="g-car-name">${r.name}</div><div class="g-car-tag">ЗОЛОТО &lt; ${formatRaceTime(r.goldSec)} · ПРИЗ ДО ${r.reward.toLocaleString('ru-RU')} ₽</div></div>
+          <div class="g-car-spd">${best ? 'Рекорд ' + formatRaceTime(best) : 'Новая трасса'}</div>
+        </div>
+        <div class="g-car-desc">${r.sub}</div>
+        <div class="g-car-acts"></div>
+      `;
+      const btn = document.createElement('button');
+      btn.className = 'g-btn primary';
+      btn.textContent = 'Старт гонки →';
+      btn.onclick = () => this.startRace(r.id);
+      card.querySelector('.g-car-acts').appendChild(btn);
+      listEl.appendChild(card);
+    }
+  }
+}
