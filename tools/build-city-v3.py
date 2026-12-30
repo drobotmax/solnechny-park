@@ -516,10 +516,13 @@ def main():
         # 10,070 km2 (100x100 km!) Krasnodar Krai North: st. Medvedovskaya & Korenovsk (M-4 Don North)!
         box(-14848, -55296, 14336, -28160),
         box(14336, -55296, 38912, -28160),
+        # 15,570 km2 (131x119 km!) Mega-Krai: Abinsk & Kholmskaya (A-146 West) + Timashevsk (Far North)!
+        box(-75776, 8192, -44544, 24064),
+        box(-18432, -73728, 4096, -54784),
     ])
-    min_x = min(min_x, -45056)
+    min_x = min(min_x, -75776)
     max_x = max(max_x, 55296)
-    min_z = min(min_z, -55296)
+    min_z = min(min_z, -73728)
     max_z = max(max_z, 45056)
     ix_min = int(math.floor(min_x / TILE_SIZE))
     ix_max = int(math.ceil(max_x / TILE_SIZE)) - 1

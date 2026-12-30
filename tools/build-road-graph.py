@@ -52,9 +52,9 @@ def main():
                 seen_way_ids.add(e.get("id"))
                 ways.append(e)
 
-    # World bounds in park coords (~10,070 km2 100x100 km Krasnodar Krai: Ilsky .. Ust-Labinsk, Korenovsk .. Goryachy Klyuch!)
-    MIN_X, MAX_X = -45200.0, 55500.0
-    MIN_Z, MAX_Z = -55400.0, 45200.0
+    # World bounds in park coords (~15,570 km2 131x119 km Krasnodar Krai: Abinsk .. Ust-Labinsk, Timashevsk .. Goryachy Klyuch!)
+    MIN_X, MAX_X = -75900.0, 55500.0
+    MIN_Z, MAX_Z = -73900.0, 45200.0
 
     # Snap nodes onto 1.2m grid so shared intersections merge cleanly
     node_map = {}

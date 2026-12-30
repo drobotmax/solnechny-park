@@ -1,10 +1,10 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=87';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=88';
 
 /**
  * Krasnodar Garage, Studio PBR GLB Fleet Loader (5 High-Detail 3D Cars),
  * Performance Tuning Shop, Live Clearcoat Paint & Underglow Neon,
- * Drift-Combo Scoring & 16-District Discovery Quest (?v=87).
+ * Drift-Combo Scoring & 16-District Discovery Quest (?v=88).
  */
 
 const GARAGE_KEY = 'krasnodar3d_garage_v2';
@@ -177,6 +177,8 @@ export const QUEST_DISTRICTS = [
   { id: 'd23', name: '23. г. Горячий Ключ · Ворота Кавказа',sub: 'ул. Революции · Курорт предгорья', px: 6422, pz: 41274, rad: 1850 },
   { id: 'd24', name: '24. ст. Медведовская · Ейское ш.',    sub: 'Северная магистраль · 55 км Север', px: -4696, pz: -48850, rad: 1750 },
   { id: 'd25', name: '25. г. Кореновск · М-4 «Дон» Север',  sub: 'Красная ул. · 69 км Север', px: 31032, pz: -50591, rad: 1950 },
+  { id: 'd26', name: '26. г. Абинск · Трасса А-146',        sub: 'Путь к Чёрному морю · 99 км Запад', px: -70435, pz: 15624, rad: 2100 },
+  { id: 'd27', name: '27. г. Тимашёвск · Север Кубани',     sub: 'ул. Дружбы · 74 км Север', px: -8530, pz: -67362, rad: 2100 },
 ];
 
 function loadGarageState() {

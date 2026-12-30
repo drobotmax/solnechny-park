@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=87';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=88';
 
 /**
- * Krasnodar Street Racing & Time-Trial Checkpoints (?v=87):
+ * Krasnodar Street Racing & Time-Trial Checkpoints (?v=88):
  * - 4 real road-snapped Krasnodar street circuits routed along the real A* OSM road graph!
  * - Giant glowing 3D holographic checkpoint arch gates + vertical sky-beam beacons
  * - 3-2-1-GO start countdown, live stopwatch, Gold/Silver/Bronze medals & Garage ruble payouts!
@@ -362,6 +362,23 @@ export const STREET_RACES = [
       { px:   5150, pz:   -700 },
       { px:  10597, pz:  13904 },
       { px:   6422, pz:  41274 },
+    ],
+  },
+  {
+    id: 'mega_kuban_161km',
+    name: 'Мега-Кубань 161 км (Абинск → Краснодар → Усть-Лабинск)',
+    sub: 'Абсолютный 161-километровый кросс через 15 570 км² края от Абинска через Краснодар до центра Усть-Лабинска!',
+    timeOfDay: 'sunset',
+    goldSec: 3400,
+    silverSec: 4200,
+    bronzeSec: 5100,
+    reward: 350000,
+    waypoints: [
+      { px: -70435, pz:  15624 },
+      { px: -38732, pz:  17830 },
+      { px:  -6185, pz:  -3102 },
+      { px:   6627, pz:  -2966 },
+      { px:  49919, pz: -22603 },
     ],
   },
 ];
