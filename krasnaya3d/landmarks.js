@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=16';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=18';
 
 function makeLandmarkSignTex(title, sub, bgHex = '#1b3556', fgHex = '#fff6e0', borderHex = '#e6c278') {
   const w = 512, h = 112;
@@ -561,7 +561,10 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
   }
 
   // =========================================================================
-  // 5. KUBAN STATE UNIVERSITY (KubSU on Stavropolskaya, 149 - Full Architectural Upgrade)
+  // 5. KUBAN STATE UNIVERSITY (KubSU on Stavropolskaya, 149 - Photo-Matched to ref_kubsu_2.jpg!)
+  //    Iconic Soviet-modernist white travertine palace: 14 full-height vertical white stone fins,
+  //    4-story cantilevered glass curtain gallery, clean white top frieze with spaced bronze/silver
+  //    lettering "КУБАНСКИЙ ГОСУДАРСТВЕННЫЙ УНИВЕРСИТЕТ", checkered student plaza & river-stone planters!
   // =========================================================================
   {
     const [wx, wy, wz] = toWorld(-1830.8, -1362.7);
@@ -570,68 +573,148 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
     ku.rotation.y = 0.28;
     root.add(ku);
 
-    const kuFacadeMat = makeLandmarkFacadeMat({
-      baseHex: '#dbd4c6', trimHex: '#f2ece0', cols: 8, rows: 4, repeatX: 2.2, repeatY: 1,
+    const kuWhiteStone = new THREE.MeshStandardMaterial({
+      color: 0xeae6de, normalMap: wallPBR?.normalMap || null, normalScale: new THREE.Vector2(0.25, 0.25),
+      roughness: 0.66, metalness: 0.04, envMapIntensity: 0.26,
     });
-    glowMats.push(kuFacadeMat);
+    const kuSideMat = makeLandmarkFacadeMat({
+      baseHex: '#e4dfd6', trimHex: '#f5f2ec', cols: 8, rows: 4, repeatX: 2.2, repeatY: 1,
+    });
+    const kuGlassMat = new THREE.MeshStandardMaterial({
+      color: 0x3b586e, emissive: new THREE.Color(0xffcf88), emissiveIntensity: 0.14,
+      roughness: 0.14, metalness: 0.34, envMapIntensity: 0.72,
+    });
+    glowMats.push(kuSideMat, kuGlassMat);
 
-    // Granite plinth & ceremonial entrance steps (sunk -1.6m below datum so sloped Krasnodar terrain never shows gaps)
-    const plinth = new THREE.Mesh(new THREE.BoxGeometry(62, 3.4, 30), granite);
-    plinth.position.y = 0.1; plinth.castShadow = true; plinth.receiveShadow = true; ku.add(plinth);
-    for (let s = 0; s < 4; s++) {
-      const step = new THREE.Mesh(new THREE.BoxGeometry(27 + s * 1.4, 1.5, 3.6 + s * 1.1), granite);
-      step.position.set(0, -0.35 + (3 - s) * 0.36, 16.4 + s * 0.55);
-      step.receiveShadow = true; ku.add(step);
+    // Granite base plinth & recessed ground-floor glass lobby (sunk -1.6m for sloped terrain)
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(66, 2.8, 30), granite);
+    plinth.position.y = -0.3; plinth.receiveShadow = true; ku.add(plinth);
+
+    const lowerBody = new THREE.Mesh(new THREE.BoxGeometry(62, 4.8, 24), kuSideMat);
+    lowerBody.position.set(0, 3.0, -1.2); lowerBody.castShadow = true; ku.add(lowerBody);
+    const lobbyGlass = new THREE.Mesh(new THREE.BoxGeometry(56, 4.2, 0.8), kuGlassMat);
+    lobbyGlass.position.set(0, 3.1, 10.95); ku.add(lobbyGlass);
+    // Dark steel mullions & central university entrance doors on recessed ground lobby (ref_kubsu_2.jpg)
+    for (let x = -27; x <= 27; x += 4.5) {
+      const lm = new THREE.Mesh(new THREE.BoxGeometry(0.22, 4.4, 0.95), darkSteel);
+      lm.position.set(x, 3.1, 11.0); ku.add(lm);
+    }
+    const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(9.6, 3.6, 1.15), darkSteel);
+    doorFrame.position.set(0, 2.7, 11.05); ku.add(doorFrame);
+    const doorGlass = new THREE.Mesh(new THREE.BoxGeometry(8.8, 3.2, 1.22), foyerGlassMat);
+    doorGlass.position.set(0, 2.7, 11.08); ku.add(doorGlass);
+
+    // Cantilevered upper 4-story glass-curtain palace volume (ref_kubsu_2.jpg!)
+    const upperBody = new THREE.Mesh(new THREE.BoxGeometry(64, 11.8, 28), kuSideMat);
+    upperBody.position.set(0, 11.2, 0.2); upperBody.castShadow = true; upperBody.receiveShadow = true; ku.add(upperBody);
+
+    // Panoramic dark-blue daylight glass curtain behind the 14 iconic white stone fins
+    const curtainGlass = new THREE.Mesh(new THREE.BoxGeometry(59.6, 10.6, 0.6), kuGlassMat);
+    curtainGlass.position.set(0, 11.0, 14.05); ku.add(curtainGlass);
+
+    // Crisp horizontal white spandrel floor ribbons dividing the 4 glass stories (ref_kubsu_2.jpg)
+    for (const fy of [5.6, 8.6, 11.6, 14.6]) {
+      const band = new THREE.Mesh(new THREE.BoxGeometry(64.2, 0.52, 1.35), kuWhiteStone);
+      band.position.set(0, fy, 14.35); band.castShadow = true; ku.add(band);
+    }
+    // Fine vertical white aluminum window mullions between the main stone fins
+    for (let x = -28.5; x <= 28.5; x += 1.5) {
+      const mul = new THREE.Mesh(new THREE.BoxGeometry(0.10, 10.8, 0.24), kuWhiteStone);
+      mul.position.set(x, 11.0, 14.32); ku.add(mul);
     }
 
-    // Main textured 4-story university building + cornice + roof balustrade
-    const body = new THREE.Mesh(new THREE.BoxGeometry(60, 16.4, 28), kuFacadeMat);
-    body.position.y = 1.6 + 8.2; body.castShadow = true; body.receiveShadow = true; ku.add(body);
-    const roofCornice = new THREE.Mesh(new THREE.BoxGeometry(61.4, 0.85, 29.4), limestone);
-    roofCornice.position.y = 18.2; ku.add(roofCornice);
-    const roofParapet = new THREE.Mesh(new THREE.BoxGeometry(60.6, 0.9, 28.6), creamPlaster);
-    roofParapet.position.y = 19.0; ku.add(roofParapet);
-
-    // Illuminated panoramic lobby + dark steel vertical mullions
-    const lobby = new THREE.Mesh(new THREE.BoxGeometry(24, 12.2, 1.0), foyerGlassMat);
-    lobby.position.set(0, 7.6, 14.1); ku.add(lobby);
-    for (let m = -10; m <= 10; m += 2.5) {
-      const mul = new THREE.Mesh(new THREE.BoxGeometry(0.16, 12.4, 1.18), darkSteel);
-      mul.position.set(m, 7.6, 14.15); ku.add(mul);
+    // 14 iconic tall white travertine vertical fins/pilasters (exact signature of KubSU in ref_kubsu_2.jpg!)
+    for (let i = 0; i < 14; i++) {
+      const fx = -29.25 + i * 4.5;
+      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.72, 11.6, 1.85), kuWhiteStone);
+      fin.position.set(fx, 11.1, 14.85); fin.castShadow = true; ku.add(fin);
     }
-    for (const ty of [4.8, 8.6, 12.0]) {
-      const trans = new THREE.Mesh(new THREE.BoxGeometry(24.2, 0.18, 1.18), darkSteel);
-      trans.position.set(0, ty, 14.15); ku.add(trans);
+    // Solid white travertine side wing piers framing the glass facade
+    for (const sx of [-31.1, 31.1]) {
+      const wing = new THREE.Mesh(new THREE.BoxGeometry(2.6, 16.4, 29.4), kuWhiteStone);
+      wing.position.set(sx, 9.2, 0.4); wing.castShadow = true; ku.add(wing);
     }
 
-    // Classical 8-column portico with bases, shafts & sculpted capitals facing Stavropolskaya (+Z)
-    for (let i = 0; i < 8; i++) {
-      const cx = -12.6 + (i / 7) * 25.2;
-      const baseB = new THREE.Mesh(new THREE.BoxGeometry(1.35, 1.1, 1.35), granite);
-      baseB.position.set(cx, 2.0, 16.4); ku.add(baseB);
-      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.50, 13.8, 12), creamPlaster);
-      col.position.set(cx, 9.4, 16.4); col.castShadow = true; ku.add(col);
-      const cap = new THREE.Mesh(new THREE.BoxGeometry(1.28, 0.65, 1.28), limestone);
-      cap.position.set(cx, 16.45, 16.4); ku.add(cap);
+    // Iconic clean white travertine top frieze with wide-spaced dark lettering (ref_kubsu_2.jpg!)
+    const frieze = new THREE.Mesh(new THREE.BoxGeometry(64.8, 3.1, 30.2), kuWhiteStone);
+    frieze.position.set(0, 18.2, 0.5); frieze.castShadow = true; ku.add(frieze);
+
+    const kuFriezeTex = (() => {
+      const c = document.createElement('canvas'); c.width = 1024; c.height = 128;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#ece8e0';
+      ctx.fillRect(0, 0, 1024, 128);
+      // Subtle travertine stone seam grid
+      ctx.strokeStyle = 'rgba(120,114,104,0.16)';
+      ctx.lineWidth = 2;
+      for (let x = 0; x < 1024; x += 64) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 128); ctx.stroke(); }
+      ctx.fillStyle = '#3b3935';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '600 30px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      const spaced = 'КУБАНСКИЙ  ГОСУДАРСТВЕННЫЙ  УНИВЕРСИТЕТ'.split('').join(' ');
+      ctx.fillText(spaced, 512, 66, 980);
+      const t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = 8;
+      return t;
+    })();
+    const friezeFace = new THREE.Mesh(
+      new THREE.PlaneGeometry(62.0, 2.85),
+      new THREE.MeshStandardMaterial({ map: kuFriezeTex, roughness: 0.64, metalness: 0.06 })
+    );
+    friezeFace.position.set(0, 18.2, 15.64);
+    ku.add(friezeFace);
+
+    // Checkered beige/terracotta paved student plaza + low natural river-stone border walls (ref_kubsu_2.jpg!)
+    const plazaTex = (() => {
+      const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      for (let y = 0; y < 256; y += 32) {
+        for (let x = 0; x < 256; x += 32) {
+          ctx.fillStyle = ((x / 32 + y / 32) % 2 === 0) ? '#cabca6' : '#b29d86';
+          ctx.fillRect(x + 1, y + 1, 30, 30);
+        }
+      }
+      const t = new THREE.CanvasTexture(c);
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(16, 10);
+      t.colorSpace = THREE.SRGBColorSpace;
+      return t;
+    })();
+    const studentPlaza = new THREE.Mesh(
+      new THREE.BoxGeometry(62.0, 1.4, 24.0),
+      new THREE.MeshStandardMaterial({ map: plazaTex, roughness: 0.80 })
+    );
+    studentPlaza.position.set(0, -0.78, 24.5); studentPlaza.receiveShadow = true; ku.add(studentPlaza);
+
+    // Low natural river-stone garden curbs + manicured rose/shrub beds flanking the plaza (ref_kubsu_2.jpg)
+    const cobbleMat = new THREE.MeshStandardMaterial({ color: 0x7c7468, roughness: 0.88 });
+    const bushMat = new THREE.MeshStandardMaterial({ color: 0x2e5e2e, roughness: 0.86 });
+    const roseMat = new THREE.MeshStandardMaterial({ color: 0xd95674, roughness: 0.72 });
+    for (const sx of [-21.5, 21.5]) {
+      const curbWall = new THREE.Mesh(new THREE.BoxGeometry(15.0, 0.55, 6.2), cobbleMat);
+      curbWall.position.set(sx, 0.16, 20.5); ku.add(curbWall);
+      const lawn = new THREE.Mesh(new THREE.BoxGeometry(14.0, 0.18, 5.2), bushMat);
+      lawn.position.set(sx, 0.44, 20.5); ku.add(lawn);
+      for (let b = -4.5; b <= 4.5; b += 3.0) {
+        const sh = new THREE.Mesh(new THREE.DodecahedronGeometry(0.65, 0), bushMat);
+        sh.position.set(sx + b, 0.85, 20.5); ku.add(sh);
+        const fl = new THREE.Mesh(new THREE.SphereGeometry(0.24, 6, 5), roseMat);
+        fl.position.set(sx + b + 0.3, 1.15, 20.9); ku.add(fl);
+      }
     }
-    const entablature = new THREE.Mesh(new THREE.BoxGeometry(29.2, 2.6, 5.2), creamPlaster);
-    entablature.position.set(0, 17.8, 15.2); entablature.castShadow = true; ku.add(entablature);
 
-    const sign = makeSignMesh('КУБАНСКИЙ ГОСУДАРСТВЕННЫЙ УНИВЕРСИТЕТ', 'КубГУ · СТАВРОПОЛЬСКАЯ, 149', 24.5, 3.1, '#1c3a62', '#fff8e8', '#d8b464', signMats);
-    sign.position.set(0, 17.8, 17.88); ku.add(sign);
-
-    // Paved campus plaza + granite fountain + decorative blue spruces (flush with sloped terrain)
-    const plaza = new THREE.Mesh(new THREE.CylinderGeometry(14.5, 15.2, 1.4, 32), granite);
-    plaza.position.set(0, -0.82, 24.5); plaza.receiveShadow = true; ku.add(plaza);
+    // Iconic granite campus fountain + decorative blue spruces
     const fRim = new THREE.Mesh(new THREE.CylinderGeometry(4.6, 5.1, 1.5, 24), granite);
-    fRim.position.set(0, 0.12, 24.5); fRim.castShadow = true; ku.add(fRim);
+    fRim.position.set(0, 0.12, 26.5); fRim.castShadow = true; ku.add(fRim);
     const fW = new THREE.Mesh(new THREE.CylinderGeometry(4.1, 4.1, 0.12, 24), waterPoolMat);
-    fW.position.set(0, 0.84, 24.5); ku.add(fW);
-    addFountainJets(ku, 0, 0.96, 24.5, 42, 2.1);
+    fW.position.set(0, 0.84, 26.5); ku.add(fW);
+    addFountainJets(ku, 0, 0.96, 26.5, 42, 2.1);
 
     const spruceMat = new THREE.MeshStandardMaterial({ color: 0x264c42, roughness: 0.88 });
     const trunkMat = new THREE.MeshStandardMaterial({ color: 0x423124, roughness: 0.92 });
-    for (const [sx, sz] of [[-18, 20], [-14, 24], [14, 24], [18, 20]]) {
+    for (const [sx, sz] of [[-18, 28], [-13, 30], [13, 30], [18, 28]]) {
       const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.24, 3.0, 6), trunkMat);
       tr.position.set(sx, 0.3, sz); ku.add(tr);
       for (let tier = 0; tier < 4; tier++) {
@@ -969,10 +1052,10 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
   // 12. VISHNYAKOVSKY MARKET PORTICO (Backlit Entrance Archway off Stavropolskaya / Vishnyakovoy)
   // =========================================================================
   {
-    const [wx, wy, wz] = toWorld(-4288.1, -1536.0);
+    const [wx, wy, wz] = toWorld(-4288.0, -1530.0);
     const vm = new THREE.Group();
     vm.position.set(wx, wy, wz);
-    vm.rotation.y = 0.25;
+    vm.rotation.y = 0;
     root.add(vm);
 
     const colL = new THREE.Mesh(new THREE.BoxGeometry(1.4, 8.2, 1.4), creamPlaster);
