@@ -1,10 +1,10 @@
 import * as THREE from '../vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from '../elevation.js?v=64';
-import { createRealisticBlueSpruce } from '../foliage-assets.js?v=64';
-import { createShimmerWaterMaterial } from '../living-fx.js?v=64';
+import { PARK_TO_WORLD_Z } from '../elevation.js?v=65';
+import { createRealisticBlueSpruce } from '../foliage-assets.js?v=65';
+import { createShimmerWaterMaterial } from '../living-fx.js?v=65';
 
 /**
- * Handcrafted Expansion Districts #8 & #9 (?v=64):
+ * Handcrafted Expansion Districts #8 & #9 (?v=65):
  * - District 8 (West): ЮМР (Юбилейный микрорайон) – Храм Рождества Христова (5 golden onion domes),
  *   Рождественская набережная promenade & Проспект Чекистов boulevard pylon.
  * - District 9 (East): СБС Мегамолл glowing LED pylon & portal + ТРК «Галактика» / Океанариум

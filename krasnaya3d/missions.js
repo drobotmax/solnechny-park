@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=64';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=65';
 
 const STORAGE_KEY = 'krasnodar3d_career_v1';
 
@@ -125,6 +125,36 @@ export class MissionManager {
     this.diamondMesh = new THREE.Mesh(new THREE.OctahedronGeometry(1.15, 0), this.diamondMat);
     this.diamondMesh.position.y = 5.4;
     this.zoneGroup.add(this.diamondMesh);
+
+    // Tall translucent sky beacon so the pickup/dropoff is visible down the avenue!
+    this.beamMat = new THREE.MeshBasicMaterial({
+      color: 0xffc83d, transparent: true, opacity: 0.14, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+    });
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 2.2, 48, 12, 1, true), this.beamMat);
+    beam.position.y = 24;
+    this.zoneGroup.add(beam);
+
+    // 3D Animated Waving VIP Passenger Avatar standing beside the pickup ring!
+    this.passenger = new THREE.Group();
+    this.passenger.position.set(2.4, 0, 0);
+    const suitMat = new THREE.MeshStandardMaterial({ color: 0x1b273c, roughness: 0.55 });
+    const tieMat = new THREE.MeshStandardMaterial({ color: 0xe6363c, roughness: 0.5 });
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0xedb99c, roughness: 0.6 });
+    const legs = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.78, 0.24), suitMat);
+    legs.position.y = 0.39; this.passenger.add(legs);
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.66, 0.26), suitMat);
+    torso.position.y = 1.11; this.passenger.add(torso);
+    const tie = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.34, 0.04), tieMat);
+    tie.position.set(0, 1.14, 0.14); this.passenger.add(tie);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), skinMat);
+    head.position.y = 1.62; this.passenger.add(head);
+    this.waveArm = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.54, 0.13), suitMat);
+    this.waveArm.position.set(0.30, 1.48, 0);
+    this.passenger.add(this.waveArm);
+    const brief = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.32, 0.42), new THREE.MeshStandardMaterial({ color: 0x6b3e1e, roughness: 0.5 }));
+    brief.position.set(-0.30, 0.72, 0); this.passenger.add(brief);
+    this.zoneGroup.add(this.passenger);
+
     parent.add(this.zoneGroup);
   }
 
@@ -142,6 +172,8 @@ export class MissionManager {
     this.zoneGroup.position.set(wx, gy, wz);
     this.ringMat.color.setHex(isPickup ? 0xffbe3b : 0x26f0a8);
     this.diamondMat.color.setHex(isPickup ? 0xffe68a : 0x8effd4);
+    if (this.beamMat) this.beamMat.color.setHex(isPickup ? 0xffbe3b : 0x26f0a8);
+    if (this.passenger) this.passenger.visible = isPickup;
     this.zoneGroup.visible = true;
   }
 
@@ -229,11 +261,15 @@ export class MissionManager {
   update(dt, t, playerX, playerZ) {
     if (!this.active) return;
 
-    // Animate 3D zone ring & floating diamond
+    // Animate 3D zone ring, floating diamond & waving VIP passenger!
     const pulse = 1.0 + Math.sin(t * 4.5) * 0.12;
     this.ringMesh.scale.set(pulse, pulse, 1);
     this.diamondMesh.rotation.y = t * 2.2;
     this.diamondMesh.position.y = 5.2 + Math.sin(t * 3.4) * 0.65;
+    if (this.passenger && this.passenger.visible) {
+      this.passenger.rotation.y = Math.atan2(playerX - this.zoneGroup.position.x, playerZ - this.zoneGroup.position.z);
+      this.waveArm.rotation.z = 2.45 + Math.sin(t * 8.5) * 0.45;
+    }
 
     this.active.timeLeft = Math.max(0, this.active.timeLeft - dt);
     if (this.active.timeLeft <= 0) {

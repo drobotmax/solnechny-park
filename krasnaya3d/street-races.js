@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=64';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=65';
 
 /**
- * Krasnodar Street Racing & Time-Trial Checkpoints (?v=64):
+ * Krasnodar Street Racing & Time-Trial Checkpoints (?v=65):
  * - 4 real road-snapped Krasnodar street circuits routed along the real A* OSM road graph!
  * - Giant glowing 3D holographic checkpoint arch gates + vertical sky-beam beacons
  * - 3-2-1-GO start countdown, live stopwatch, Gold/Silver/Bronze medals & Garage ruble payouts!
@@ -263,6 +263,23 @@ export const STREET_RACES = [
       { px:  -6185, pz:  -3102 },
       { px:   6635, pz: -11399 },
       { px:  14453, pz: -22855 },
+    ],
+  },
+  {
+    id: 'kuban_express_60km',
+    name: 'Кубанский Экспресс 60 км (Северская → Центр → Пластуновская)',
+    sub: '58+ км рекордный марафон через весь край 1 750 км²: ЮЗ А-146 → Яблоновский → Красная → М-4 → Пластуновская!',
+    timeOfDay: 'day',
+    goldSec: 1280,
+    silverSec: 1560,
+    bronzeSec: 1900,
+    reward: 85000,
+    waypoints: [
+      { px: -17549, pz:   7747 },
+      { px:  -7439, pz:    350 },
+      { px:  -6185, pz:  -3102 },
+      { px:  14453, pz: -22855 },
+      { px:  20972, pz: -21444 },
     ],
   },
 ];

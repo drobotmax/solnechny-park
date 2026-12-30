@@ -488,9 +488,13 @@ def main():
         box(2048, -24576, 10240, -18432),
         box(-2048, 2816, 6144, 8192),
         box(10240, -11264, 20480, -4608),
+        # 1,850+ km2 Krasnodar Krai Metro (250K+ Real OSM Buildings): Severskaya SW, Vasiurinskaya Far East, Plastunovskaya NE!
+        box(-24576, 0, -16384, 8192),
+        box(20480, -6144, 28672, 768),
+        box(16384, -24576, 24576, -16384),
     ])
     min_x = min(min_x, -24576)
-    max_x = max(max_x, 20480)
+    max_x = max(max_x, 28672)
     min_z = min(min_z, -24576)
     max_z = max(max_z, 8192)
     ix_min = int(math.floor(min_x / TILE_SIZE))
