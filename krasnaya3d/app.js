@@ -10,27 +10,27 @@ import {
   UnrealBloomPass,
   OutputPass,
 } from './vendor/three-bundle.js';
-import { buildDistrictBuildings } from './facades.js?v=171';
-import { buildKrasnayaStorefronts, buildStreetfrontRetailBays } from './storefronts.js?v=171';
-import { buildBoulevardAndArch } from './boulevard.js?v=171';
-import { spawnCityTraffic, spawnParkedCars, samplePolylineOffset } from './vehicles.js?v=171';
-import { buildBoulevardTreesAndBenches } from './living-street.js?v=171';
-import { buildNightSkyDome, makeSkyTexture, buildLampHalos, buildStreetMicroDetails } from './atmosphere.js?v=171';
-import { buildSolnechnyDistrict, spawnRealTrees } from './solnechny-district.js?v=171';
-import { buildKrasnodarLandmarks } from './landmarks.js?v=171';
-import { buildStavropolskayaCmrDistrict } from './districts/stavropolskaya-cmr.js?v=171';
-import { buildStavropolskayaKubsuVishnyakiDistrict } from './districts/stavropolskaya-kubsu-vishnyaki.js?v=171';
-import { buildCenterK1KrasnayaDistrict } from './districts/center-k1-krasnaya.js?v=171';
-import { buildKrasnayaCenterDistrict } from './districts/krasnaya-center.js?v=171';
-import { buildParkGalitskogoDistrict } from './districts/park-galitskogo.js?v=171';
-import { buildChistyakovskayaSevernayaDistrict } from './districts/chistyakovskaya-severnaya.js?v=171';
-import { buildKubanEmbankmentDistrict } from './districts/kuban-embankment.js?v=171';
-import { buildKubanskayaStartDistrict } from './districts/kubanskaya-start.js?v=171';
-import { buildYumrSbsExpansionDistricts } from './districts/yumr-sbs-expansion.js?v=171';
-import { CityLifeManager } from './city-life.js?v=171';
-import { ParkStreamLoader } from './park-stream-loader.js?v=171';
-import { CityStreamerV3 } from './city-streamer.js?v=171';
-import { createAudioSystem, bindTouchControls } from './audio-mobile.js?v=171';
+import { buildDistrictBuildings } from './facades.js?v=172';
+import { buildKrasnayaStorefronts, buildStreetfrontRetailBays } from './storefronts.js?v=172';
+import { buildBoulevardAndArch } from './boulevard.js?v=172';
+import { spawnCityTraffic, spawnParkedCars, samplePolylineOffset } from './vehicles.js?v=172';
+import { buildBoulevardTreesAndBenches } from './living-street.js?v=172';
+import { buildNightSkyDome, makeSkyTexture, buildLampHalos, buildStreetMicroDetails } from './atmosphere.js?v=172';
+import { buildSolnechnyDistrict, spawnRealTrees } from './solnechny-district.js?v=172';
+import { buildKrasnodarLandmarks } from './landmarks.js?v=172';
+import { buildStavropolskayaCmrDistrict } from './districts/stavropolskaya-cmr.js?v=172';
+import { buildStavropolskayaKubsuVishnyakiDistrict } from './districts/stavropolskaya-kubsu-vishnyaki.js?v=172';
+import { buildCenterK1KrasnayaDistrict } from './districts/center-k1-krasnaya.js?v=172';
+import { buildKrasnayaCenterDistrict } from './districts/krasnaya-center.js?v=172';
+import { buildParkGalitskogoDistrict } from './districts/park-galitskogo.js?v=172';
+import { buildChistyakovskayaSevernayaDistrict } from './districts/chistyakovskaya-severnaya.js?v=172';
+import { buildKubanEmbankmentDistrict } from './districts/kuban-embankment.js?v=172';
+import { buildKubanskayaStartDistrict } from './districts/kubanskaya-start.js?v=172';
+import { buildYumrSbsExpansionDistricts } from './districts/yumr-sbs-expansion.js?v=172';
+import { CityLifeManager } from './city-life.js?v=172';
+import { ParkStreamLoader } from './park-stream-loader.js?v=172';
+import { CityStreamerV3 } from './city-streamer.js?v=172';
+import { createAudioSystem, bindTouchControls } from './audio-mobile.js?v=172';
 import {
   PARK_TO_WORLD_Z,
   KRASNAYA_PARK_X,
@@ -38,27 +38,27 @@ import {
   KRASNAYA_WORLD_X,
   KRASNAYA_WORLD_Z,
   KRASNAYA_HERO_INNER,
-} from './elevation.js?v=171';
-import { CITY_TELEPORTS, createCityMapOverlay } from './city-map.js?v=171';
-import { GpsNavigator } from './gps-nav.js?v=171';
-import { MissionManager } from './missions.js?v=171';
-import { FastSSAOPass } from './ssao-pass.js?v=171';
-import { createCarHeadlightRig, updateLivingWorldFX, setLivingWaterTimeMode } from './living-fx.js?v=171';
-import { GarageAndQuestManager, loadPlayableGlbCar, EXHAUST_MODES } from './garage.js?v=171';
-import { PhotoModeManager, PHOTO_SAFARI_SPOTS } from './photo-mode.js?v=171';
-import { StreetRaceManager, STREET_RACES } from './street-races.js?v=171';
+} from './elevation.js?v=172';
+import { CITY_TELEPORTS, createCityMapOverlay } from './city-map.js?v=172';
+import { GpsNavigator } from './gps-nav.js?v=172';
+import { MissionManager } from './missions.js?v=172';
+import { FastSSAOPass } from './ssao-pass.js?v=172';
+import { createCarHeadlightRig, updateLivingWorldFX, setLivingWaterTimeMode } from './living-fx.js?v=172';
+import { GarageAndQuestManager, loadPlayableGlbCar, EXHAUST_MODES } from './garage.js?v=172';
+import { PhotoModeManager, PHOTO_SAFARI_SPOTS } from './photo-mode.js?v=172';
+import { StreetRaceManager, STREET_RACES } from './street-races.js?v=172';
 import {
   GtaAtmospherePass, TireSkidmarkPool, ExhaustNitroRig, WeatherController, WEATHER_LABELS,
   UnderglowNeonRig, NitroAndStatsManager, CrashSparkPool, DriftSmokePool, CelestialDisc,
   SkyCloudLayer, AchievementManager, ACHIEVEMENTS, RainRipplePool, FireworkShowPool,
-} from './gta-fx.js?v=171';
-import { WantedChaseManager } from './wanted-system.js?v=171';
-import { KrasnodarRadio, RADIO_STATIONS } from './radio-system.js?v=171';
-import { OpenWorldActivitiesManager, PIT_STOPS } from './open-world-activities.js?v=171';
-import { ImpromptuDuelManager } from './street-duels.js?v=171';
-import { StoryContractManager, STORY_CONTRACTS } from './story-contracts.js?v=171';
-import { SupercarConvoyManager } from './convoy.js?v=171';
-import { TimeTrialManager, TIME_TRIALS } from './time-trials.js?v=171';
+} from './gta-fx.js?v=172';
+import { WantedChaseManager } from './wanted-system.js?v=172';
+import { KrasnodarRadio, RADIO_STATIONS } from './radio-system.js?v=172';
+import { OpenWorldActivitiesManager, PIT_STOPS } from './open-world-activities.js?v=172';
+import { ImpromptuDuelManager } from './street-duels.js?v=172';
+import { StoryContractManager, STORY_CONTRACTS } from './story-contracts.js?v=172';
+import { SupercarConvoyManager } from './convoy.js?v=172';
+import { TimeTrialManager, TIME_TRIALS } from './time-trials.js?v=172';
 
 const params = new URLSearchParams(location.search);
 const INITIAL_DISTRICT = params.get('district') === 'krasnaya' ? 'krasnaya' : 'solnechny';
@@ -2282,6 +2282,7 @@ const cityMap = createCityMapOverlay({
   onClearRoute: () => { gpsNav.clearRoute(); updateGpsHud(null); },
   searchStreets: (q, lim) => gpsNav.searchStreets(q, lim),
   getStatsSummary: () => `📍 ${garage.state.visited.length}/32 · ☀ ${activitiesSys.state.suns.length}/30 · 🚀 ${Object.keys(activitiesSys.state.jumps).length}/17 · 🏁 ${streetRaces.getCompletedCount()}/${STREET_RACES.length} · 📜 ${storySys.getCount()}/${STORY_CONTRACTS.length}`,
+  getStoryTarget: () => storySys.active?.spec?.gpsTarget || null,
 });
 
 document.getElementById('gpsClearBtn')?.addEventListener('click', () => {
@@ -2712,6 +2713,11 @@ window.addEventListener('keydown', e => {
     donutMode = !donutMode;
     document.getElementById('phDonutBtn')?.classList.toggle('active', donutMode);
     if (donutMode) { achSys.unlock('donut_king'); showGpsToast('🍩 Шоу Пятаков 123! (F2 / W / Esc – стоп)'); }
+    return;
+  }
+  if (e.code === 'F4') {
+    e.preventDefault();
+    document.getElementById('phViceBtn')?.click();
     return;
   }
   if (e.code === 'F9') {

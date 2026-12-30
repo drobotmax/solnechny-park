@@ -1,6 +1,6 @@
-import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=171';
-import { STUNT_JUMPS, SPEED_TRAPS, DRIFT_ZONES, PIT_STOPS } from './open-world-activities.js?v=171';
-import { PHOTO_SAFARI_SPOTS } from './photo-mode.js?v=171';
+import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=172';
+import { STUNT_JUMPS, SPEED_TRAPS, DRIFT_ZONES, PIT_STOPS } from './open-world-activities.js?v=172';
+import { PHOTO_SAFARI_SPOTS } from './photo-mode.js?v=172';
 
 /** Curated teleport locations across Solnechny Island and 54 km^2 of Krasnodar (park coords -> world coords) */
 export const CITY_TELEPORTS = [
@@ -121,7 +121,7 @@ export function parkToWorld(px, pz) {
   return { x: px, z: pz + PARK_TO_WORLD_Z };
 }
 
-export function createCityMapOverlay({ onTeleport, onRoute, onClearRoute = null, getPlayerPose, drawRouteOverlay = null, searchStreets = null, getStatsSummary = null }) {
+export function createCityMapOverlay({ onTeleport, onRoute, onClearRoute = null, getPlayerPose, drawRouteOverlay = null, searchStreets = null, getStatsSummary = null, getStoryTarget = null }) {
   const modal = document.getElementById('mapModal');
   const canvas = document.getElementById('cityMapCanvas');
   const listEl = document.getElementById('mapPlaceList');
@@ -715,6 +715,17 @@ export function createCityMapOverlay({ onTeleport, onRoute, onClearRoute = null,
 
     // Active GPS route overlay on full 25,230 km^2 map
     if (drawRouteOverlay) drawRouteOverlay(ctx, toCanvas);
+
+    // Highlight active Story 123 destination beacon if any
+    const stT = getStoryTarget ? getStoryTarget() : null;
+    if (stT) {
+      const [sx, sy] = toCanvas(stT.x, stT.z - PARK_TO_WORLD_Z);
+      ctx.beginPath(); ctx.arc(sx, sy, 10, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255, 84, 184, 0.34)'; ctx.fill();
+      ctx.strokeStyle = '#ff68c4'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = '#ffe89c'; ctx.font = '900 12px -apple-system, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('📜', sx, sy + 4); ctx.textAlign = 'left';
+    }
 
     // Highlight active mission destination star if any
     const ms = window.__missionState?.();

@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
 
 /**
- * GTA 6 Visual Polish & Driving Juice Module (?v=171):
+ * GTA 6 Visual Polish & Driving Juice Module (?v=172):
  * 1. GtaAtmospherePass: Filmic Vice-City / Kuban split-tone color grading per time-of-day,
  *    subtle cinema vignette, turbo radial chromatic-edge speed sense, lens raindrops & storm flash.
  * 2. TireSkidmarkPool: Persistent asphalt rubber skidmarks laid beneath rear tires on drift/hard brake.
@@ -929,6 +929,13 @@ export class CelestialDisc {
     this.boltAngle = 0.4;
     this.wasLit = false;
     scene.add(this.bolt);
+
+    // Subtle periodic shooting star streaking gracefully across clear Kuban night skies!
+    const mGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(-28, 12, -16)]);
+    this.meteorMat = new THREE.LineBasicMaterial({ color: 0xe6f8ff, transparent: true, opacity: 0.0, fog: false });
+    this.meteor = new THREE.Line(mGeo, this.meteorMat);
+    this.meteor.visible = false;
+    scene.add(this.meteor);
   }
 
   setTimeMode(mode) {
@@ -984,6 +991,21 @@ export class CelestialDisc {
           camPos.x + Math.cos(this.boltAngle) * 520,
           camPos.y - 10,
           camPos.z + Math.sin(this.boltAngle) * 520
+        );
+      }
+    }
+    if (this.meteor) {
+      const isNight = this.starMat.opacity > 0.5;
+      const cyc = (performance.now() * 0.001) % 14.0;
+      const showM = isNight && cyc < 1.1;
+      this.meteor.visible = showM;
+      if (showM) {
+        const u = cyc / 1.1;
+        this.meteorMat.opacity = Math.sin(u * Math.PI) * 0.85;
+        this.meteor.position.set(
+          camPos.x + 280 - u * 420,
+          camPos.y + 340 - u * 110,
+          camPos.z - 520 + u * 180
         );
       }
     }
