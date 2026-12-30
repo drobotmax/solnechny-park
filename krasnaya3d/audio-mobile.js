@@ -139,6 +139,25 @@ export function createAudioSystem() {
     });
   }
 
+  let lastRadarBeepAt = 0;
+  function playRadarBeep() {
+    if (!ctx || muted || ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+    if (now - lastRadarBeepAt < 6.0) return;
+    lastRadarBeepAt = now;
+    [0, 0.11, 0.22].forEach(off => {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(2480, now + off);
+      g.gain.setValueAtTime(0.001, now + off);
+      g.gain.linearRampToValueAtTime(0.055, now + off + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + off + 0.07);
+      osc.connect(g); g.connect(master);
+      osc.start(now + off); osc.stop(now + off + 0.08);
+    });
+  }
+
   function playPoliceRadioBlip() {
     if (!ctx || muted || ctx.state !== 'running') return;
     const now = ctx.currentTime;
@@ -421,6 +440,7 @@ export function createAudioSystem() {
     playSguChirp,
     playTramBell,
     playThunder,
+    playRadarBeep,
     playPoliceRadioBlip,
     playNearMissWhoosh,
     playTurboFlutter,
@@ -460,7 +480,8 @@ export function createAudioSystem() {
         const fb = exhaust?.filtBoost || 0;
         const gb = exhaust?.gainBoost || 0;
         const targetGain = onFoot ? 0.0 : Math.min(0.32, 0.045 + gb + rpmNorm * 0.14 + (turbo ? 0.06 : 0));
-        const baseFreq = (46 + rpmNorm * 112 + (turbo ? 16 : 0)) * pm;
+        const idleLope = (kmh < 4 && exhaust && exhaust.id !== 'stock') ? (1 + 0.022 * Math.sin(now * 24)) : 1.0;
+        const baseFreq = (46 + rpmNorm * 112 + (turbo ? 16 : 0)) * pm * idleLope;
         engGain.gain.setTargetAtTime(targetGain, now, 0.06);
         engOsc.frequency.setTargetAtTime(baseFreq, now, 0.05);
         engOsc2.frequency.setTargetAtTime(baseFreq * h2, now, 0.05);

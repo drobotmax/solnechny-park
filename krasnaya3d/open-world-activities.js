@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=158';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=159';
 
 /**
- * GTA 6 Open-World Activities, Living Sky, Collectibles & 3rd-Person Playable Walker (?v=158):
+ * GTA 6 Open-World Activities, Living Sky, Collectibles & 3rd-Person Playable Walker (?v=159):
  * 1. 14 Stunt Jumps (Безумные прыжки) across Krasnodar with glowing launch ramps,
  *    physical airborne arcs, GTA slow-motion jump camera, air distance & cash payouts!
  * 2. 12 Roadside Speed Traps (Радары скорости) with record tracking & speed-flash rewards!
@@ -143,6 +143,7 @@ export class OpenWorldActivitiesManager {
     this.addMoney = callbacks.addMoney || (() => {});
     this.onToast = callbacks.onToast || (() => {});
     this.onChime = callbacks.onChime || (() => {});
+    this.onRadarBeep = callbacks.onRadarBeep || (() => {});
     this.onPitStop = callbacks.onPitStop || (() => {});
     this.onMegaJump = callbacks.onMegaJump || (() => {});
     this.loadGlbCar = callbacks.loadGlbCar || null;
@@ -995,9 +996,16 @@ export class OpenWorldActivitiesManager {
     const kmh = Math.round(Math.abs(speed) * 3.6);
     for (const tr of this.traps) {
       if (tr.cooldown > 0) tr.cooldown = Math.max(0, tr.cooldown - dt);
+      if (tr.warnCd > 0) tr.warnCd = Math.max(0, tr.warnCd - dt);
       if (onFoot || tr.cooldown > 0 || kmh < 50) continue;
       const dx = x - tr.wx, dz = z - tr.wz;
-      if (dx * dx + dz * dz < 49.0) {
+      const d2 = dx * dx + dz * dz;
+      if (d2 < 145 * 145 && d2 >= 49.0 && !tr.warnCd && kmh >= 60) {
+        tr.warnCd = 16.0;
+        this.onRadarBeep();
+        this.onToast(`📡 Радар-детектор: ${tr.spec.name} через ${Math.round(Math.sqrt(d2))} м (цель ${tr.spec.targetKmh} км/ч · жми Shift!)`);
+      }
+      if (d2 < 49.0) {
         tr.cooldown = 12.0;
         const fl = document.getElementById('photoFlash');
         if (fl) { fl.classList.add('flash'); setTimeout(() => fl.classList.remove('flash'), 120); }
