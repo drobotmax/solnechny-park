@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
 
 /**
- * Shared Living World FX & Photorealism Module (?v=120):
+ * Shared Living World FX & Photorealism Module (?v=121):
  * 1. Animated shimmering water surfaces (dual-layer rippling normal + caustic shimmer texture)
  *    for ALL Krasnodar fountains, ponds & pools across Districts 1-6 + landmarks.
  * 2. Swimming Koi fish orbital animation (Japanese Garden Oike Pond + Mirror Labyrinth).
@@ -285,10 +285,10 @@ export function createCarHeadlightRig(heroGroup) {
   const hazMatL = new THREE.MeshBasicMaterial({ color: 0xffa618, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false });
   const hazMatR = new THREE.MeshBasicMaterial({ color: 0xffa618, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false });
   const revMat = new THREE.MeshBasicMaterial({ color: 0xeef6ff, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false });
-  const hazGeo = new THREE.SphereGeometry(0.16, 6, 6);
-  for (const hz of [-2.08, 2.12]) {
-    const ml = new THREE.Mesh(hazGeo, hazMatL); ml.position.set(-0.86, 0.56, hz); rig.add(ml);
-    const mr = new THREE.Mesh(hazGeo, hazMatR); mr.position.set(0.86, 0.56, hz); rig.add(mr);
+  const hazGeo = new THREE.SphereGeometry(0.085, 8, 8);
+  for (const hz of [-2.06, 2.12]) {
+    const ml = new THREE.Mesh(hazGeo, hazMatL); ml.position.set(-0.78, 0.62, hz); rig.add(ml);
+    const mr = new THREE.Mesh(hazGeo, hazMatR); mr.position.set(0.78, 0.62, hz); rig.add(mr);
   }
   for (const rx of [-0.42, 0.42]) {
     const rv = new THREE.Mesh(new THREE.SphereGeometry(0.14, 6, 6), revMat);
