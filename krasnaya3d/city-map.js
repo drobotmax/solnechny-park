@@ -1,4 +1,4 @@
-import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=80';
+import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=81';
 
 /** Curated teleport locations across Solnechny Island and 54 km^2 of Krasnodar (park coords -> world coords) */
 export const CITY_TELEPORTS = [
@@ -22,7 +22,7 @@ export const CITY_TELEPORTS = [
 
   // Центр и ул. Красная
   { id: 'city-alexandrovsky', group: 'Центр и ул. Красная', name: 'ул. Красная · Триумфальная арка (PBR)', parkX: KRASNAYA_PARK_X + 18.0, parkZ: KRASNAYA_PARK_Z + 36.0, yaw: -0.23, mode: 'car', hero: true },
-  { id: 'city-teatralnaya', group: 'Центр и ул. Красная', name: 'Театральная площадь · Драмтеатр', parkX: -6185.0, parkZ: -3102.0, yaw: -1.81, mode: 'foot', hero: true },
+  { id: 'city-teatralnaya', group: 'Центр и ул. Красная', name: 'Театральная площадь · Драмтеатр', parkX: -6208.0, parkZ: -3102.0, yaw: -1.57, mode: 'foot', hero: true },
   { id: 'city-galereya', group: 'Центр и ул. Красная', name: 'ТРК «Галерея Краснодар» · Шуховская башня', parkX: -6476.0, parkZ: -3704.0, yaw: 3.12, mode: 'car', hero: true },
   { id: 'city-circus', group: 'Центр и ул. Красная', name: 'Краснодарский государственный цирк', parkX: -6218.0, parkZ: -3648.0, yaw: 0.17, mode: 'car', hero: true },
   { id: 'city-avrora', group: 'Центр и ул. Красная', name: 'Кинотеатр «Аврора» · Статуя и фонтан', parkX: -5908.0, parkZ: -4620.0, yaw: -1.79, mode: 'car', hero: true },

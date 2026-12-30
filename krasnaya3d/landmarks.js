@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=80';
-import { createRealisticBlueSpruce } from './foliage-assets.js?v=80';
-import { createShimmerWaterMaterial } from './living-fx.js?v=80';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=81';
+import { createRealisticBlueSpruce } from './foliage-assets.js?v=81';
+import { createShimmerWaterMaterial } from './living-fx.js?v=81';
 
 function makeLandmarkSignTex(title, sub, bgHex = '#1b3556', fgHex = '#fff6e0', borderHex = '#e6c278') {
   const w = 512, h = 112;
@@ -214,6 +214,9 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
   const signMats = [];
   const glowMats = [];
   const fountainJets = [];
+  const musicalFountainJets = [];
+  let musicalFountainLight = null;
+  let currentMode = 'day';
 
   // Shared architectural PBR materials
   const travertine = new THREE.MeshStandardMaterial({
@@ -490,8 +493,52 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
     sign.rotation.y = -Math.PI * 0.5;
     dt.add(sign);
 
-    // Flat illuminated dry fountain moved cleanly onto Teatralnaya Square center (-6190, -3102, +31.4m off roads)
-    // (Geometric dry-fountain plaza & 42m Kuban flagpole are rendered by krasnaya-center.js!)
+    // Iconic Animated Musical LED Dancing Fountain on Teatralnaya Square center (-6190, -3102, +31.4m off roads)!
+    const [fx, fy, fz] = toWorld(-6190.0, -3102.0);
+    const mf = new THREE.Group();
+    mf.position.set(fx, fy + 0.08, fz);
+    root.add(mf);
+
+    const fountainPad = new THREE.Mesh(
+      new THREE.CylinderGeometry(13.5, 14.0, 0.22, 32),
+      new THREE.MeshStandardMaterial({ color: 0x263448, roughness: 0.28, metalness: 0.25 })
+    );
+    fountainPad.position.y = 0.05;
+    mf.add(fountainPad);
+
+    const jetGeo = new THREE.CylinderGeometry(0.10, 0.21, 1.0, 10, 1, true);
+    jetGeo.translate(0, 0.5, 0);
+    const baseLedGeo = new THREE.RingGeometry(0.28, 0.65, 12);
+    baseLedGeo.rotateX(-Math.PI * 0.5);
+    const mfPalette = [0x24e8ff, 0xff3ea8, 0xffc838, 0x28ff9c, 0x7c5cff];
+
+    for (let gx = -2; gx <= 2; gx++) {
+      for (let gz = -2; gz <= 2; gz++) {
+        const px = gx * 4.2, pz = gz * 4.2;
+        const radial = Math.hypot(gx, gz);
+        const colHex = mfPalette[Math.abs(gx + gz) % mfPalette.length];
+        const jMat = new THREE.MeshBasicMaterial({
+          color: colHex, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false,
+        });
+        const jet = new THREE.Mesh(jetGeo, jMat);
+        jet.position.set(px, 0.16, pz);
+        mf.add(jet);
+
+        const ledMat = new THREE.MeshBasicMaterial({ color: colHex, transparent: true, opacity: 0.9 });
+        const led = new THREE.Mesh(baseLedGeo, ledMat);
+        led.position.set(px, 0.18, pz);
+        mf.add(led);
+
+        musicalFountainJets.push({
+          jet, jMat, ledMat, radial, isCenter: gx === 0 && gz === 0,
+          phase: radial * 0.85 + (gx - gz) * 0.35,
+        });
+      }
+    }
+    const mfLight = new THREE.PointLight(0x38d8ff, 4.5, 36, 1.6);
+    mfLight.position.set(0, 6.5, 0);
+    mf.add(mfLight);
+    musicalFountainLight = mfLight;
   }
 
   // =========================================================================
@@ -1085,6 +1132,7 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
   }
 
   function setTimeMode(mode) {
+    currentMode = mode;
     const sEm = mode === 'day' ? 0.14 : mode === 'sunset' ? 0.55 : 0.92;
     const gEm = mode === 'day' ? 0.10 : mode === 'sunset' ? 0.48 : 0.85;
     for (const m of signMats) m.emissiveIntensity = sEm;
@@ -1093,7 +1141,36 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
     travertine.color.setHex(mode === 'night' ? 0x8e8678 : 0xe0d5c0);
     limestone.color.setHex(mode === 'night' ? 0x7e8088 : 0xded8cc);
     creamPlaster.color.setHex(mode === 'night' ? 0x848078 : 0xe6dac2);
+    if (musicalFountainLight) {
+      musicalFountainLight.intensity = mode === 'night' ? 6.5 : mode === 'sunset' ? 4.2 : 1.2;
+    }
   }
 
-  return { root, fountainJets, setTimeMode };
+  function update(t) {
+    if (!musicalFountainJets.length) return;
+    const nightBoost = currentMode === 'night' ? 1.0 : currentMode === 'sunset' ? 0.88 : 0.62;
+    const tmpCol = new THREE.Color();
+    for (const mj of musicalFountainJets) {
+      const wave = 0.5 + 0.5 * Math.sin(t * 2.6 - mj.radial * 1.15);
+      const pulse = 0.5 + 0.5 * Math.sin(t * 5.2 + mj.phase);
+      const maxH = mj.isCenter ? 14.5 : (mj.radial < 1.5 ? 9.5 : 6.2);
+      const h = 1.1 + (wave * 0.68 + pulse * 0.32) * maxH;
+      mj.jet.scale.set(1 + wave * 0.22, h, 1 + wave * 0.22);
+      if (currentMode === 'day') {
+        mj.jMat.color.setHex(0xc8f4ff);
+        mj.jMat.opacity = 0.55;
+      } else {
+        const hue = ((t * 0.08 + mj.radial * 0.14) % 1 + 1) % 1;
+        tmpCol.setHSL(hue, 0.92, 0.62);
+        mj.jMat.color.copy(tmpCol);
+        mj.ledMat.color.copy(tmpCol);
+        mj.jMat.opacity = 0.78 * nightBoost;
+      }
+    }
+    if (musicalFountainLight && currentMode !== 'day') {
+      musicalFountainLight.color.setHSL((t * 0.08) % 1, 0.9, 0.58);
+    }
+  }
+
+  return { root, fountainJets, setTimeMode, update };
 }
