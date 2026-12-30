@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=19';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=21';
 
 function makeLandmarkSignTex(title, sub, bgHex = '#1b3556', fgHex = '#fff6e0', borderHex = '#e6c278') {
   const w = 512, h = 112;
@@ -490,13 +490,8 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
     sign.rotation.y = -Math.PI * 0.5;
     dt.add(sign);
 
-    // Famous flat illuminated fountain on Teatralnaya Square (-6155, -3098)
-    const [fx, fy, fz] = toWorld(-6155.0, -3098.0);
-    const fBase = new THREE.Mesh(new THREE.BoxGeometry(28, 0.22, 22), granite);
-    fBase.position.set(fx, fy + 0.11, fz); root.add(fBase);
-    const fWater = new THREE.Mesh(new THREE.BoxGeometry(25, 0.26, 19), waterPoolMat);
-    fWater.position.set(fx, fy + 0.13, fz); root.add(fWater);
-    addFountainJets(root, fx, fy + 0.3, fz, 64, 8.5);
+    // Flat illuminated dry fountain moved cleanly onto Teatralnaya Square center (-6190, -3102, +31.4m off roads)
+    // (Geometric dry-fountain plaza & 42m Kuban flagpole are rendered by krasnaya-center.js!)
   }
 
   // =========================================================================
