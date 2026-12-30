@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
 
 /**
- * GTA 6 Supercar Convoy Wingmen (🚗 Конвой 123) (?v=147):
+ * GTA 6 Supercar Convoy Wingmen (🚗 Конвой 123) (?v=148):
  * Spawns 2 photorealistic Studio High-Poly GLB Wingmen (Nissan Skyline GT-R R34 + Lamborghini Centenario)
  * with matching glowing neon underglow that smoothly cruise in V-echelon formation beside/behind the player!
  */
@@ -16,6 +16,7 @@ export class SupercarConvoyManager {
     this.group = new THREE.Group();
     this.root.add(this.group);
     this.active = false;
+    this.formation = 'echelon'; // 'echelon' | 'column'
     this.wingmen = [];
   }
 
@@ -40,6 +41,13 @@ export class SupercarConvoyManager {
   }
 
   async toggle(heroX, heroZ, heroYaw, force) {
+    if (typeof force !== 'boolean' && this.active && this.formation === 'echelon') {
+      this.formation = 'column';
+      if (this.wingmen[0]) { this.wingmen[0].sideOff = 0.0; this.wingmen[0].backOff = 7.4; }
+      if (this.wingmen[1]) { this.wingmen[1].sideOff = 0.0; this.wingmen[1].backOff = 14.8; }
+      this.onToast('🚗 Конвой 123: строй КОЛОННА (1 полоса · нажми ещё раз – распустить)');
+      return true;
+    }
     const want = typeof force === 'boolean' ? force : !this.active;
     if (!want) {
       this.clear(false);
@@ -47,6 +55,7 @@ export class SupercarConvoyManager {
     }
     this.clear(true);
     this.active = true;
+    this.formation = 'echelon';
 
     const specs = [
       { id: 'skyline', paint: 0x16448a, neon: 0x26ecff, sideOff: -3.6, backOff: 6.8, name: 'GT-R R34' },
@@ -79,11 +88,21 @@ export class SupercarConvoyManager {
       under.rotation.x = -Math.PI * 0.5;
       under.position.y = 0.08;
       slot.add(under);
+      // Warm night xenon headlight beam pool ahead of each convoy supercar!
+      const hlMat = new THREE.MeshBasicMaterial({
+        map: new THREE.CanvasTexture(nc), color: 0xeef6ff, transparent: true, opacity: 0.24,
+        blending: THREE.AdditiveBlending, depthWrite: false,
+      });
+      const hlPool = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 7.5), hlMat);
+      hlPool.rotation.x = -Math.PI * 0.5;
+      hlPool.position.set(0, 0.09, -5.6);
+      slot.add(hlPool);
       this.group.add(slot);
 
       const wm = {
         slot,
         glowMat,
+        hlMat,
         wheels: [],
         x: sx,
         z: sz,
@@ -130,6 +149,7 @@ export class SupercarConvoyManager {
     for (let i = 0; i < this.wingmen.length; i++) {
       const wm = this.wingmen[i];
       wm.glowMat.opacity = neonAlpha + 0.10 * Math.sin(t * 4.2 + i * 1.8);
+      if (wm.hlMat) wm.hlMat.opacity = timeMode === 'day' ? 0.0 : timeMode === 'sunset' ? 0.16 : 0.30;
 
       // Dynamic formation target smoothly stretches slightly at high speeds
       const stretch = Math.min(4.0, Math.abs(heroSpeed) * 0.12);
