@@ -1,5 +1,5 @@
 /**
- * Procedural In-Car Radio System: "Радио Краснодар FM" (?v=49)
+ * Procedural In-Car Radio System: "Радио Краснодар FM" (?v=50)
  * 100% offline WebAudio multi-track groove synthesizer inspired by GTA 6 Vice City FM!
  * Stations:
  *   0: Off
@@ -83,6 +83,12 @@ export class KrasnodarRadio {
     if (this.btnEl) {
       this.btnEl.textContent = st.id === 'off' ? 'Q · Радио' : `♪ ${st.freq}`;
       this.btnEl.classList.toggle('active', st.id !== 'off');
+    }
+    const mini = document.getElementById('radioMiniPill');
+    const miniTxt = document.getElementById('radioMiniText');
+    if (mini && miniTxt) {
+      mini.classList.toggle('show', st.id !== 'off');
+      if (st.id !== 'off') miniTxt.textContent = `${st.freq} · ${st.name}`;
     }
     if (showBanner && this.bannerEl) {
       if (this.bannerFreqEl) this.bannerFreqEl.textContent = st.freq;

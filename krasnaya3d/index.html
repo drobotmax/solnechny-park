@@ -300,6 +300,16 @@
   .radio-freq { font-size: 11px; font-weight: 800; letter-spacing: .12em; color: #ffbe55; }
   .radio-name { font-size: 16px; font-weight: 800; color: #fff; margin-top: 2px; }
   .radio-track { font-size: 11px; color: rgba(220, 234, 248, .78); margin-top: 2px; }
+  .radio-mini { position: fixed; right: 20px; bottom: 146px; display: none; align-items: center; gap: 8px;
+    background: rgba(8, 13, 24, .84); backdrop-filter: blur(10px); border: 1px solid rgba(255, 196, 86, .42);
+    border-radius: 999px; padding: 5px 12px; font-size: 11px; font-weight: 700; color: #ffe2a4; z-index: 9; pointer-events: none; }
+  .radio-mini.show { display: flex; }
+  .eq-bars { display: flex; align-items: flex-end; gap: 2px; height: 11px; }
+  .eq-bars i { display: block; width: 2.5px; background: #ffbe55; border-radius: 2px; animation: eqBounce .65s infinite alternate; }
+  .eq-bars i:nth-child(2) { animation-delay: .15s; }
+  .eq-bars i:nth-child(3) { animation-delay: .32s; }
+  .eq-bars i:nth-child(4) { animation-delay: .48s; }
+  @keyframes eqBounce { from { height: 3px; } to { height: 11px; } }
 
   /* GTA 6 Trophy / Achievement Slide-In Popup */
   .ach-banner { position: fixed; top: 68px; left: 50%; transform: translateX(-50%) translateY(-20px); opacity: 0; pointer-events: none;
@@ -326,7 +336,7 @@
 <body>
 <div id="loading">Загрузка единого Краснодара 1:1 (PBR + OSM + Рельеф)…</div>
 <div class="hud-top">
-  <h1 id="districtTitle">Краснодар 1:1 · Большой город (415 км²)</h1>
+  <h1 id="districtTitle">Краснодар 1:1 · Мегаполис (530 км²)</h1>
   <div class="street" id="streetName">ул. Кубанская</div>
   <p>WASD – езда · Shift – N2O · Space – дрифт · C – вид · Z – назад · B – гараж · M – карта</p>
 </div>
@@ -441,6 +451,10 @@
   <button data-tp="city-galitsky">6 · Галицкого</button>
 </div>
 <div class="drift-pill" id="driftPill">ДРИФТ x1 · 0 очк.</div>
+<div class="radio-mini" id="radioMiniPill">
+  <span class="eq-bars"><i></i><i></i><i></i><i></i></span>
+  <span id="radioMiniText">102.7 FM · Кубань Synthwave</span>
+</div>
 <div class="speed">
   <div class="tag" id="driveTag">TURBO</div>
   <div><span class="v" id="spVal">0</span><span class="u" id="spUnit">КМ/Ч</span><span class="u" id="gearVal" style="color:#ffd978;margin-left:8px;font-weight:800">N</span></div>
@@ -465,11 +479,11 @@
     <div class="p-stat"><b id="phDuels">0</b><span>⚔ Побед в дуэлях</span></div>
   </div>
   <div class="phone-btns">
+    <button id="phAutoBtn" type="button">O · Автопилот</button>
     <button id="phDuelBtn" type="button">K · Дуэль 1v1</button>
     <button id="phNeonBtn" type="button">U · Неон: Выкл</button>
     <button id="phAutoCycleBtn" type="button">Цикл дня: Выкл</button>
     <button id="phRadioBtn" type="button">Q · Радио</button>
-    <button id="phWeatherBtn" type="button">Y · Погода</button>
     <button id="phPoliceBtn" type="button">★ Тест ДПС 2★</button>
   </div>
 </div>
@@ -482,7 +496,7 @@
   <div class="map-shell">
     <div class="map-left">
       <div class="map-header">
-        <h2>Краснодар 1:1 · 415 км² (3 859 тайлов · 116 748 зданий · 1 482 улицы)</h2>
+        <h2>Краснодар 1:1 · 530 км² (4 697 тайлов · 137 264 здания · 1 730 улиц)</h2>
         <div class="map-mode-toggle">
           <button id="mapModeGps" type="button" class="active">GPS-маршрут</button>
           <button id="mapModeTp" type="button">Телепорт</button>
@@ -498,7 +512,7 @@
         <span>Поиск улиц и районов</span>
         <button id="mapCloseBtn" class="map-close" type="button">Esc · Закрыть</button>
       </div>
-      <input id="mapSearchInput" class="map-search" type="search" placeholder="Поиск среди 1 482 улиц Краснодара…" autocomplete="off" />
+      <input id="mapSearchInput" class="map-search" type="search" placeholder="Поиск среди 1 730 улиц Краснодара…" autocomplete="off" />
       <div id="mapPlaceList"></div>
     </div>
   </div>
@@ -550,6 +564,6 @@
 <script src="../park-house-surroundings.js"></script>
 <script src="../park-veranda.js"></script>
 <script src="../park-planetarium.js"></script>
-<script type="module" src="./app.js?v=49"></script>
+<script type="module" src="./app.js?v=50"></script>
 </body>
 </html>

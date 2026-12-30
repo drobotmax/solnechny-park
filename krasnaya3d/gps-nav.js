@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=49';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=50';
 
 /** Crisp animated chevron texture for the 3D holographic GPS road ribbon */
 function makeGpsRibbonTex() {
@@ -482,6 +482,26 @@ export class GpsNavigator {
 
     rt.nextTurn = { icon: turnIcon, distM: Math.round(turnDist), street: turnStreet };
     return rt;
+  }
+
+  /** Return a smooth look-ahead road target along the active GPS route for GTA Cinematic Autopilot (O) */
+  getAutopilotTarget(wx, wz, lookAhead = 22) {
+    const rt = this.activeRoute;
+    if (!rt || !rt.pts || rt.pts.length < 2) return null;
+    const pts = rt.pts;
+    const seg = Math.min(rt.curSeg || 0, pts.length - 2);
+    const curDist = rt.cumDist[seg] || 0;
+    const targetDist = Math.min(rt.totalDist, curDist + lookAhead);
+    let i = seg;
+    while (i < pts.length - 2 && rt.cumDist[i + 1] < targetDist) i++;
+    const segLen = Math.max(0.01, rt.cumDist[i + 1] - rt.cumDist[i]);
+    const u = Math.max(0, Math.min(1, (targetDist - rt.cumDist[i]) / segLen));
+    const a = pts[i], b = pts[i + 1];
+    return {
+      wx: a.wx + (b.wx - a.wx) * u,
+      wz: a.wz + (b.wz - a.wz) * u,
+      remainingDist: rt.remainingDist,
+    };
   }
 
   /** Draw glowing cyan GPS route onto circular HUD minimap */

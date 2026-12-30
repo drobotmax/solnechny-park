@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
 
 /**
- * GTA 6 Visual Polish & Driving Juice Module (?v=49):
+ * GTA 6 Visual Polish & Driving Juice Module (?v=50):
  * 1. GtaAtmospherePass: Filmic Vice-City / Kuban split-tone color grading per time-of-day,
  *    subtle cinema vignette, turbo radial chromatic-edge speed sense, lens raindrops & storm flash.
  * 2. TireSkidmarkPool: Persistent asphalt rubber skidmarks laid beneath rear tires on drift/hard brake.
@@ -898,6 +898,44 @@ export class AchievementManager {
   }
 
   getCount() { return this.unlocked.size; }
+}
+
+/** Dynamic expanding raindrop splash rings on wet asphalt around the player car during Rain / Storm */
+export class RainRipplePool {
+  constructor(parent, count = 32) {
+    const geo = new THREE.RingGeometry(0.18, 0.25, 16);
+    geo.rotateX(-Math.PI * 0.5);
+    this.group = new THREE.Group();
+    this.group.visible = false;
+    parent.add(this.group);
+    this.items = [];
+    for (let i = 0; i < count; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0xb8dcff, transparent: true, opacity: 0.0,
+        depthWrite: false, side: THREE.DoubleSide,
+      });
+      const m = new THREE.Mesh(geo, mat);
+      this.group.add(m);
+      this.items.push({ m, mat, phase: Math.random(), dur: 0.45 + Math.random() * 0.35, ox: 0, oz: 0 });
+    }
+  }
+
+  update(dt, { wx, wy, wz, active }) {
+    this.group.visible = active;
+    if (!active) return;
+    for (const it of this.items) {
+      it.phase += dt / it.dur;
+      if (it.phase >= 1) {
+        it.phase = 0;
+        it.ox = (Math.random() - 0.5) * 26;
+        it.oz = (Math.random() - 0.5) * 26;
+        it.m.position.set(wx + it.ox, wy + 0.07, wz + it.oz);
+      }
+      const sc = 0.5 + it.phase * 2.2;
+      it.m.scale.set(sc, 1, sc);
+      it.mat.opacity = (1 - it.phase) * 0.38;
+    }
+  }
 }
 
 

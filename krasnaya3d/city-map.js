@@ -1,4 +1,4 @@
-import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=49';
+import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=50';
 
 /** Curated teleport locations across Solnechny Island and 54 km^2 of Krasnodar (park coords -> world coords) */
 export const CITY_TELEPORTS = [
@@ -71,7 +71,10 @@ export const CITY_TELEPORTS = [
   { id: 'city-rossiyskaya', group: 'ФМР, Север и ГМР', name: 'ул. Российская · Музыкальный / Метальникова', parkX: -2618.5, parkZ: -8598.2, yaw: -0.15, mode: 'car', hero: true },
   { id: 'city-samolet', group: 'ФМР, Север и ГМР', name: 'ЖК «Самолёт» · Западный обход', parkX: -12760.3, parkZ: -5588.3, yaw: 0.35, mode: 'car', hero: true },
   { id: 'city-plodorodny', group: 'ФМР, Север и ГМР', name: 'п. Плодородный · Восточный обход', parkX: 2146.6, parkZ: -7612.5, yaw: -1.20, mode: 'car' },
+  { id: 'city-rostov-hwy', group: 'ФМР, Север и ГМР', name: 'Ростовское шоссе · Северные ворота', parkX: -2145.2, parkZ: -12384.8, yaw: 0.08, mode: 'car', hero: true },
+  { id: 'city-elizavetinskaya', group: 'ФМР, Север и ГМР', name: 'ст. Елизаветинская · Западные ворота', parkX: -15702.9, parkZ: -3091.9, yaw: -1.45, mode: 'car', hero: true },
   { id: 'city-krasnodar-sea', group: 'Аэропорт KRR и Адыгея', name: 'Краснодарское водохранилище (Кубанское море)', parkX: 4694.4, parkZ: 1246.2, yaw: -1.42, mode: 'car', hero: true },
+  { id: 'city-kozet', group: 'Аэропорт KRR и Адыгея', name: 'аул Козет · Южный берег Кубани', parkX: -2401.6, parkZ: 1299.7, yaw: 1.50, mode: 'car' },
 ];
 
 export function parkToWorld(px, pz) {
@@ -106,8 +109,8 @@ export function createCityMapOverlay({ onTeleport, onRoute, getPlayerPose, drawR
   modeGpsBtn?.addEventListener('click', () => setClickMode('gps'));
   modeTpBtn?.addEventListener('click', () => setClickMode('tp'));
 
-  // World bounds in park coordinates (~415 km^2 Greater Krasnodar: -14848..+12032, -12544..+2816)
-  let bounds = { minX: -14848, maxX: 12032, minZ: -12544, maxZ: 2816 };
+  // World bounds in park coordinates (~530 km^2 Greater Krasnodar: -17920..+12032, -14848..+2816)
+  let bounds = { minX: -17920, maxX: 12032, minZ: -14848, maxZ: 2816 };
 
   function toCanvas(px, pz) {
     const pad = 28;
@@ -284,6 +287,9 @@ export function createCityMapOverlay({ onTeleport, onRoute, getPlayerPose, drawR
         [2816, 768, 7168, 2816, 'rgba(38, 148, 232, 0.24)'],
         [512, -10496, 4864, -4864, 'rgba(102, 212, 142, 0.18)'],
         [-14848, -8192, -11008, -1280, 'rgba(218, 146, 86, 0.20)'],
+        [-3840, -14848, 4864, -10496, 'rgba(154, 128, 255, 0.18)'],
+        [-17920, -5632, -14848, -1280, 'rgba(242, 174, 82, 0.20)'],
+        [-5120, 768, 2816, 2816, 'rgba(84, 186, 134, 0.18)'],
       ]) {
         const [mx0, my0] = toCanvas(ex0, ez0);
         const [mx1, my1] = toCanvas(ex1, ez1);
@@ -440,7 +446,7 @@ export function createCityMapOverlay({ onTeleport, onRoute, getPlayerPose, drawR
     ctx.fillText(
       clickMode === 'gps'
         ? 'С ↑  ·  Клик по карте – проложить GPS-маршрут по дорогам (Shift+клик – телепорт)'
-        : 'С ↑  ·  Клик по карте – мгновенный телепорт в любую точку (415 км²)',
+        : 'С ↑  ·  Клик по карте – мгновенный телепорт в любую точку (530 км²)',
       18,
       H - 12
     );
@@ -510,9 +516,9 @@ export function createCityMapOverlay({ onTeleport, onRoute, getPlayerPose, drawR
       const [ox, oz] = m.origin;
       const [l, t, r, b] = m.limits;
       bounds = {
-        minX: Math.min(-14848, ox + l * m.size),
+        minX: Math.min(-17920, ox + l * m.size),
         maxX: Math.max(12032, ox + r * m.size),
-        minZ: Math.min(-12544, oz + t * m.size),
+        minZ: Math.min(-14848, oz + t * m.size),
         maxZ: Math.max(2816, oz + b * m.size),
       };
     }

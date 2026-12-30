@@ -460,10 +460,14 @@ def main():
         # 130K+ Buildings Outer Ring: NE Ring (Plodorodny/Novoznamensky) + Western Bypass (ZhK Samolet / Slavyansky West)
         box(512, -10496, 4864, -4864),
         box(-14848, -8192, -11008, -1280),
+        # 530 km2 Greater Krasnodar Frontier: Rostov Hwy North + Elizavetinskaya West + South Kozet/Kuban
+        box(-3840, -14848, 4864, -10496),
+        box(-17920, -5632, -14848, -1280),
+        box(-5120, 768, 2816, 2816),
     ])
-    min_x = min(min_x, -14848)
+    min_x = min(min_x, -17920)
     max_x = max(max_x, 12032)
-    min_z = min(min_z, -12544)
+    min_z = min(min_z, -14848)
     max_z = max(max_z, 2816)
     ix_min = int(math.floor(min_x / TILE_SIZE))
     ix_max = int(math.ceil(max_x / TILE_SIZE)) - 1
