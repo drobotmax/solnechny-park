@@ -10,27 +10,27 @@ import {
   UnrealBloomPass,
   OutputPass,
 } from './vendor/three-bundle.js';
-import { buildDistrictBuildings } from './facades.js?v=110';
-import { buildKrasnayaStorefronts, buildStreetfrontRetailBays } from './storefronts.js?v=110';
-import { buildBoulevardAndArch } from './boulevard.js?v=110';
-import { spawnCityTraffic, spawnParkedCars, samplePolylineOffset } from './vehicles.js?v=110';
-import { buildBoulevardTreesAndBenches } from './living-street.js?v=110';
-import { buildNightSkyDome, makeSkyTexture, buildLampHalos, buildStreetMicroDetails } from './atmosphere.js?v=110';
-import { buildSolnechnyDistrict, spawnRealTrees } from './solnechny-district.js?v=110';
-import { buildKrasnodarLandmarks } from './landmarks.js?v=110';
-import { buildStavropolskayaCmrDistrict } from './districts/stavropolskaya-cmr.js?v=110';
-import { buildStavropolskayaKubsuVishnyakiDistrict } from './districts/stavropolskaya-kubsu-vishnyaki.js?v=110';
-import { buildCenterK1KrasnayaDistrict } from './districts/center-k1-krasnaya.js?v=110';
-import { buildKrasnayaCenterDistrict } from './districts/krasnaya-center.js?v=110';
-import { buildParkGalitskogoDistrict } from './districts/park-galitskogo.js?v=110';
-import { buildChistyakovskayaSevernayaDistrict } from './districts/chistyakovskaya-severnaya.js?v=110';
-import { buildKubanEmbankmentDistrict } from './districts/kuban-embankment.js?v=110';
-import { buildKubanskayaStartDistrict } from './districts/kubanskaya-start.js?v=110';
-import { buildYumrSbsExpansionDistricts } from './districts/yumr-sbs-expansion.js?v=110';
-import { CityLifeManager } from './city-life.js?v=110';
-import { ParkStreamLoader } from './park-stream-loader.js?v=110';
-import { CityStreamerV3 } from './city-streamer.js?v=110';
-import { createAudioSystem, bindTouchControls } from './audio-mobile.js?v=110';
+import { buildDistrictBuildings } from './facades.js?v=111';
+import { buildKrasnayaStorefronts, buildStreetfrontRetailBays } from './storefronts.js?v=111';
+import { buildBoulevardAndArch } from './boulevard.js?v=111';
+import { spawnCityTraffic, spawnParkedCars, samplePolylineOffset } from './vehicles.js?v=111';
+import { buildBoulevardTreesAndBenches } from './living-street.js?v=111';
+import { buildNightSkyDome, makeSkyTexture, buildLampHalos, buildStreetMicroDetails } from './atmosphere.js?v=111';
+import { buildSolnechnyDistrict, spawnRealTrees } from './solnechny-district.js?v=111';
+import { buildKrasnodarLandmarks } from './landmarks.js?v=111';
+import { buildStavropolskayaCmrDistrict } from './districts/stavropolskaya-cmr.js?v=111';
+import { buildStavropolskayaKubsuVishnyakiDistrict } from './districts/stavropolskaya-kubsu-vishnyaki.js?v=111';
+import { buildCenterK1KrasnayaDistrict } from './districts/center-k1-krasnaya.js?v=111';
+import { buildKrasnayaCenterDistrict } from './districts/krasnaya-center.js?v=111';
+import { buildParkGalitskogoDistrict } from './districts/park-galitskogo.js?v=111';
+import { buildChistyakovskayaSevernayaDistrict } from './districts/chistyakovskaya-severnaya.js?v=111';
+import { buildKubanEmbankmentDistrict } from './districts/kuban-embankment.js?v=111';
+import { buildKubanskayaStartDistrict } from './districts/kubanskaya-start.js?v=111';
+import { buildYumrSbsExpansionDistricts } from './districts/yumr-sbs-expansion.js?v=111';
+import { CityLifeManager } from './city-life.js?v=111';
+import { ParkStreamLoader } from './park-stream-loader.js?v=111';
+import { CityStreamerV3 } from './city-streamer.js?v=111';
+import { createAudioSystem, bindTouchControls } from './audio-mobile.js?v=111';
 import {
   PARK_TO_WORLD_Z,
   KRASNAYA_PARK_X,
@@ -38,26 +38,27 @@ import {
   KRASNAYA_WORLD_X,
   KRASNAYA_WORLD_Z,
   KRASNAYA_HERO_INNER,
-} from './elevation.js?v=110';
-import { CITY_TELEPORTS, createCityMapOverlay } from './city-map.js?v=110';
-import { GpsNavigator } from './gps-nav.js?v=110';
-import { MissionManager } from './missions.js?v=110';
-import { FastSSAOPass } from './ssao-pass.js?v=110';
-import { createCarHeadlightRig, updateLivingWorldFX, setLivingWaterTimeMode } from './living-fx.js?v=110';
-import { GarageAndQuestManager, loadPlayableGlbCar } from './garage.js?v=110';
-import { PhotoModeManager } from './photo-mode.js?v=110';
-import { StreetRaceManager } from './street-races.js?v=110';
+} from './elevation.js?v=111';
+import { CITY_TELEPORTS, createCityMapOverlay } from './city-map.js?v=111';
+import { GpsNavigator } from './gps-nav.js?v=111';
+import { MissionManager } from './missions.js?v=111';
+import { FastSSAOPass } from './ssao-pass.js?v=111';
+import { createCarHeadlightRig, updateLivingWorldFX, setLivingWaterTimeMode } from './living-fx.js?v=111';
+import { GarageAndQuestManager, loadPlayableGlbCar } from './garage.js?v=111';
+import { PhotoModeManager } from './photo-mode.js?v=111';
+import { StreetRaceManager } from './street-races.js?v=111';
 import {
   GtaAtmospherePass, TireSkidmarkPool, ExhaustNitroRig, WeatherController, WEATHER_LABELS,
   UnderglowNeonRig, NitroAndStatsManager, CrashSparkPool, DriftSmokePool, CelestialDisc,
   SkyCloudLayer, AchievementManager, ACHIEVEMENTS, RainRipplePool, FireworkShowPool,
-} from './gta-fx.js?v=110';
-import { WantedChaseManager } from './wanted-system.js?v=110';
-import { KrasnodarRadio } from './radio-system.js?v=110';
-import { OpenWorldActivitiesManager } from './open-world-activities.js?v=110';
-import { ImpromptuDuelManager } from './street-duels.js?v=110';
-import { StoryContractManager, STORY_CONTRACTS } from './story-contracts.js?v=110';
-import { SupercarConvoyManager } from './convoy.js?v=110';
+} from './gta-fx.js?v=111';
+import { WantedChaseManager } from './wanted-system.js?v=111';
+import { KrasnodarRadio } from './radio-system.js?v=111';
+import { OpenWorldActivitiesManager } from './open-world-activities.js?v=111';
+import { ImpromptuDuelManager } from './street-duels.js?v=111';
+import { StoryContractManager, STORY_CONTRACTS } from './story-contracts.js?v=111';
+import { SupercarConvoyManager } from './convoy.js?v=111';
+import { TimeTrialManager, TIME_TRIALS } from './time-trials.js?v=111';
 
 const params = new URLSearchParams(location.search);
 const INITIAL_DISTRICT = params.get('district') === 'krasnaya' ? 'krasnaya' : 'solnechny';
@@ -941,6 +942,16 @@ const storySys = new StoryContractManager({
 });
 document.getElementById('storyCancelBtn')?.addEventListener('click', () => storySys.cancel());
 
+const trialSys = new TimeTrialManager({
+  onTeleport: pose => { speed = 0; teleportTo(pose); },
+  onRoute: target => buildGpsRouteTo(target),
+  addMoney: delta => missions.addMoney(delta),
+  onToast: msg => showGpsToast(msg),
+  onChime: () => audioSys?.playArrivalChime?.(),
+  onFireworks: (fx, fz) => fireworkShow.triggerSalvo(fx, fz),
+  onStateChange: () => refreshPhoneUi(),
+});
+
 // GTA 6 Smartphone Career & Settings Overlay (I)
 const phoneModal = document.getElementById('phoneModal');
 function refreshPhoneUi() {
@@ -972,8 +983,30 @@ function refreshPhoneUi() {
   const storyBtn = document.getElementById('phStoryBtn');
   const storyList = document.getElementById('phoneStoryList');
   if (storyBtn) {
-    storyBtn.textContent = `📜 Сюжет 123 (${storySys.getCount()} / ${STORY_CONTRACTS.length})`;
+    storyBtn.textContent = `📜 Сюжет (${storySys.getCount()}/${STORY_CONTRACTS.length})`;
     storyBtn.classList.toggle('active', Boolean(storySys.active));
+  }
+  const trialBtn = document.getElementById('phTrialBtn');
+  const trialList = document.getElementById('phoneTrialList');
+  if (trialBtn) {
+    trialBtn.textContent = `⏱ Триал (${trialSys.getMedalCount()}/${TIME_TRIALS.length})`;
+    trialBtn.classList.toggle('active', Boolean(trialSys.active));
+  }
+  if (trialList) {
+    trialList.innerHTML = TIME_TRIALS.map(tr => {
+      const b = trialSys.best[tr.id];
+      const isAct = trialSys.active?.spec?.id === tr.id;
+      const medal = b ? (b.medal === 'gold' ? '🥇 ' : b.medal === 'silver' ? '🥈 ' : '🥉 ') : '';
+      const bestTxt = b ? ` · Рекорд ${b.time}с` : ` · Золото <${tr.gold}с`;
+      return `<div class="p-story-row${isAct ? ' active' : b ? ' done' : ''}"><div class="p-story-info"><b>${medal}${tr.name}${bestTxt}</b><span>${tr.sub}</span></div><button class="p-story-go" type="button" data-trial-id="${tr.id}">${isAct ? 'Стоп' : 'Старт'}</button></div>`;
+    }).join('');
+    trialList.querySelectorAll('[data-trial-id]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        togglePhone(false);
+        if (trialSys.active?.spec?.id === btn.dataset.trialId) trialSys.cancel();
+        else trialSys.start(btn.dataset.trialId);
+      });
+    });
   }
   if (storyList) {
     storyList.innerHTML = STORY_CONTRACTS.map(c => {
@@ -990,12 +1023,14 @@ function refreshPhoneUi() {
       });
     });
   }
-  // Compute overall GTA 100% World Completion % (Districts + Suns + Jumps + Traps + Photo-Safari + Achievements + Story)
+  // Compute overall GTA 100% World Completion % (Districts + Suns + Jumps + Traps + Photo-Safari + Achievements + Story + Time-Trials)
   const compDone = garage.state.visited.length + activitiesSys.state.suns.length +
     Object.keys(activitiesSys.state.jumps).length + Object.keys(activitiesSys.state.traps).length +
-    (photoMode.safari?.length || 0) + achSys.getCount() + storySys.getCount();
-  const compTotal = 32 + 25 + 14 + 12 + 8 + ACHIEVEMENTS.length + STORY_CONTRACTS.length;
+    (photoMode.safari?.length || 0) + achSys.getCount() + storySys.getCount() + trialSys.getMedalCount();
+  const compTotal = 32 + 25 + 14 + 12 + 8 + ACHIEVEMENTS.length + STORY_CONTRACTS.length + TIME_TRIALS.length;
   const compPct = Math.min(100, Math.round((compDone / compTotal) * 100));
+  const progFill = document.getElementById('phoneProgFill');
+  if (progFill) progFill.style.width = `${compPct}%`;
   const phHead = document.getElementById('phoneHeadTitle');
   if (phHead) {
     const baseMin = timeMode === 'day' ? 13 * 60 + 20 : timeMode === 'sunset' ? 19 * 60 + 35 : 23 * 60 + 10;
@@ -1070,7 +1105,14 @@ document.getElementById('phAutoBtn')?.addEventListener('click', () => {
   toggleAutopilot();
 });
 document.getElementById('phStoryBtn')?.addEventListener('click', () => {
+  document.getElementById('phoneTrialList')?.classList.remove('show');
   const list = document.getElementById('phoneStoryList');
+  if (list) list.classList.toggle('show');
+  refreshPhoneUi();
+});
+document.getElementById('phTrialBtn')?.addEventListener('click', () => {
+  document.getElementById('phoneStoryList')?.classList.remove('show');
+  const list = document.getElementById('phoneTrialList');
   if (list) list.classList.toggle('show');
   refreshPhoneUi();
 });
@@ -2608,16 +2650,25 @@ function animate() {
   streetRaces.update(dt, t, activeX, activeZ, activeYaw);
   wantedSys.update(dt, t, { x: activeX, z: activeZ, yaw: activeYaw, speed, onFoot, isRacing: Boolean(streetRaces.active) });
   const radioBeat = radioSys.update(rawDt, onFoot);
-  if (radioBeat > 0) underglowNeon.pulse(radioBeat, timeMode);
+  if (radioBeat > 0) {
+    underglowNeon.pulse(radioBeat, timeMode);
+    const eqBars = document.querySelectorAll('#radioMiniPill .eq-bars i');
+    eqBars.forEach((bar, idx) => {
+      const h = Math.round(3 + Math.min(1, radioBeat * (0.75 + 0.35 * Math.sin(t * 9 + idx * 1.7))) * 9);
+      bar.style.height = `${h}px`;
+      bar.style.animation = 'none';
+    });
+  }
   stuntState = activitiesSys.update(rawDt, t, {
     x: activeX, z: activeZ, yaw: activeYaw, speed, onFoot, isDrifting,
     wantedStars: wantedSys.stars, camMode, radioBeat,
   });
   const duelHudText = duelSys.update(dt, t, activeX, activeZ, speed);
+  const trialHudText = trialSys.update(dt, { x: activeX, z: activeZ, kmh: Math.abs(speed) * 3.6 });
   convoySys.update(dt, t, { heroX: hero.position.x, heroZ: hero.position.z, heroYaw: hero.rotation.y, heroSpeed: speed, timeMode });
-  if (duelHudText) {
+  if (trialHudText || duelHudText) {
     const dp = document.getElementById('driftPill');
-    if (dp) { dp.classList.add('show'); dp.textContent = duelHudText; }
+    if (dp) { dp.classList.add('show'); dp.textContent = trialHudText || duelHudText; }
   }
   if (stuntState.driftZoneText) {
     const dp = document.getElementById('driftPill');
