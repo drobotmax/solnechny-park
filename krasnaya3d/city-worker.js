@@ -542,11 +542,11 @@ function buildTileGeometry(tile) {
     const isKhrushPitched = style === 'khrushchev' && bld.h >= 10.5 && bld.h <= 17.8 && ring.length <= 10 && minSpan <= 18.5;
     const isPitched = isKhrushPitched || (bld.r === 1 && ring.length <= 12 && spanX < 28 && spanZ < 28);
 
-    // Deterministic per-building Krasnodar color tint + subtle vertical ground AO gradient
+    // Deterministic per-building Krasnodar color tint + rich grounded bottom ambient occlusion gradient
     const pal = STYLE_PALETTES[style] || STYLE_PALETTES.khrushchev;
     const bHash = Math.abs(((tile.ix || 0) * 73856093) ^ ((tile.iz || 0) * 19349663) ^ (bIdx * 83492791));
     const tint = pal[bHash % pal.length];
-    const cBot = [tint[0] * 0.86, tint[1] * 0.86, tint[2] * 0.86];
+    const cBot = [tint[0] * 0.78, tint[1] * 0.78, tint[2] * 0.79];
     const cTop = [tint[0], tint[1], tint[2]];
 
     for (let i = 0; i < ring.length; i++) {
@@ -642,12 +642,14 @@ function buildTileGeometry(tile) {
             stairwellBays.add(bayIdx);
             const ex = a[0] + tx * ((bayIdx + 0.5) * actualBayW);
             const ez = a[1] + tz * ((bayIdx + 0.5) * actualBayW);
-            // Recessed dark steel intercom door + twin concrete steps + concrete porch canopy + twin support struts
+            // Recessed dark steel intercom door + twin concrete steps + handrails + concrete porch canopy + lantern!
             pushBox(buckets.detailDark, ex + nx * 0.06, baseY + 1.12, ez + nz * 0.06, tx, tz, nx, nz, 1.44, 2.18, 0.18);
             pushBox(buckets.plinth, ex + nx * 0.52, baseY + 0.14, ez + nz * 0.52, tx, tz, nx, nz, 2.40, 0.28, 1.15);
             pushBox(buckets.trim, ex + nx * 0.68, baseY + 2.46, ez + nz * 0.68, tx, tz, nx, nz, 2.50, 0.15, 1.38);
+            pushBox(buckets.detailLight, ex + nx * 0.42, baseY + 2.34, ez + nz * 0.42, tx, tz, nx, nz, 0.42, 0.10, 0.24);
             for (const sgn of [-1, 1]) {
               pushBox(buckets.detailDark, ex + tx * (sgn * 1.02) + nx * 1.16, baseY + 1.30, ez + tz * (sgn * 1.02) + nz * 1.16, tx, tz, nx, nz, 0.07, 2.20, 0.07);
+              pushBox(buckets.detailDark, ex + tx * (sgn * 1.08) + nx * 0.68, baseY + 0.72, ez + tz * (sgn * 1.08) + nz * 0.68, tx, tz, nx, nz, 0.05, 0.05, 0.96);
             }
             // Vertical offset stairwell window shaft aligned to floor landings!
             if (style === 'khrushchev' || style === 'panel' || style === 'stalinist') {
@@ -729,16 +731,49 @@ function buildTileGeometry(tile) {
           }
         }
 
-        // Iconic Krasnodar split-system AC outdoor units neatly mounted under window sills
-        if ((style === 'khrushchev' || style === 'panel' || style === 'stalinist' || style === 'historic') && numFloors >= 2 && numBays >= 3) {
-          for (let k = 0; k < numBays; k += 2) {
-            if (((bIdx + i + k) % 3) !== 1) continue;
-            const flr = 1 + ((bIdx + k) % Math.max(1, numFloors - 1));
-            const ay = wallBotY + flr * actualFloorH + 0.52;
-            if (ay + 0.5 >= topY) continue;
-            const ax = a[0] + tx * ((k + 0.78) * actualBayW) + nx * 0.16;
-            const az = a[1] + tz * ((k + 0.78) * actualBayW) + nz * 0.16;
-            pushBox(buckets.detailLight, ax, ay, az, tx, tz, nx, nz, 0.72, 0.48, 0.28);
+        // Iconic Krasnodar 3D facade micro-details: window drip sills (отливы), split-system AC units with fan grilles & satellite dishes!
+        if ((style === 'khrushchev' || style === 'panel' || style === 'stalinist' || style === 'historic' || style === 'modern') && numFloors >= 2 && numBays >= 3) {
+          const maxDetailF = Math.min(7, numFloors);
+          for (let k = 0; k < numBays; k++) {
+            const hasBalcCol = (style !== 'historic') && (k >= 1 && k < numBays - 1 && (k % 2 === 1) && !stairwellBays.has(k));
+            if (stairwellBays.has(k) || hasBalcCol) continue;
+            const bx = a[0] + tx * ((k + 0.5) * actualBayW);
+            const bz = a[1] + tz * ((k + 0.5) * actualBayW);
+
+            // 1. Real 3D galvanized window drip sills (подоконные отливы) catching sun & SSAO under-shadow!
+            if (style !== 'modern' && len >= 9.0) {
+              const sillW = Math.min(1.85, actualBayW * 0.54);
+              for (let fl = 0; fl < maxDetailF; fl++) {
+                const sy = wallBotY + fl * actualFloorH + actualFloorH * 0.22;
+                if (sy + 0.4 >= topY) break;
+                pushBox(buckets.detailLight, bx + nx * 0.09, sy, bz + nz * 0.09, tx, tz, nx, nz, sillW, 0.07, 0.16);
+              }
+            }
+
+            // 2. Detailed split-system AC outdoor unit (white housing + dark fan grille + brackets)
+            if (((bIdx + i + k) % 3) === 1) {
+              const flr = 1 + ((bIdx + k) % Math.max(1, numFloors - 1));
+              const ay = wallBotY + flr * actualFloorH + 0.52;
+              if (ay + 0.5 < topY) {
+                const ax = a[0] + tx * ((k + 0.78) * actualBayW);
+                const az = a[1] + tz * ((k + 0.78) * actualBayW);
+                pushBox(buckets.detailLight, ax + nx * 0.18, ay, az + nz * 0.18, tx, tz, nx, nz, 0.74, 0.50, 0.30);
+                pushBox(buckets.detailDark,  ax + nx * 0.34, ay, az + nz * 0.34, tx, tz, nx, nz, 0.38, 0.38, 0.04);
+                pushBox(buckets.detailDark,  ax + nx * 0.14, ay - 0.28, az + nz * 0.14, tx, tz, nx, nz, 0.60, 0.04, 0.26);
+              }
+            }
+
+            // 3. Classic Russian satellite TV dish (Триколор / НТВ+ wall bracket + dish) on select upper walls!
+            if (style !== 'modern' && ((bIdx + k * 7 + i * 3) % 11) === 2 && numFloors >= 3) {
+              const flr = Math.min(numFloors - 1, 2 + (k % 3));
+              const dy = wallBotY + flr * actualFloorH + 1.25;
+              if (dy + 0.6 < topY) {
+                const sx2 = a[0] + tx * ((k + 0.18) * actualBayW);
+                const sz2 = a[1] + tz * ((k + 0.18) * actualBayW);
+                pushBox(buckets.detailDark,  sx2 + nx * 0.22, dy, sz2 + nz * 0.22, tx, tz, nx, nz, 0.06, 0.06, 0.42);
+                pushBox(buckets.detailLight, sx2 + nx * 0.46, dy + 0.12, sz2 + nz * 0.46, tx, tz, nx, nz, 0.58, 0.64, 0.10);
+              }
+            }
           }
         }
       }

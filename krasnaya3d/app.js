@@ -10,22 +10,22 @@ import {
   UnrealBloomPass,
   OutputPass,
 } from './vendor/three-bundle.js';
-import { buildDistrictBuildings } from './facades.js?v=23';
-import { buildKrasnayaStorefronts, buildStreetfrontRetailBays } from './storefronts.js?v=23';
-import { buildBoulevardAndArch } from './boulevard.js?v=23';
-import { spawnCityTraffic, spawnParkedCars, samplePolylineOffset } from './vehicles.js?v=23';
-import { buildBoulevardTreesAndBenches } from './living-street.js?v=23';
-import { buildNightSkyDome, makeSkyTexture, buildLampHalos, buildStreetMicroDetails } from './atmosphere.js?v=23';
-import { buildSolnechnyDistrict, spawnRealTrees } from './solnechny-district.js?v=23';
-import { buildKrasnodarLandmarks } from './landmarks.js?v=23';
-import { buildStavropolskayaCmrDistrict } from './districts/stavropolskaya-cmr.js?v=23';
-import { buildStavropolskayaKubsuVishnyakiDistrict } from './districts/stavropolskaya-kubsu-vishnyaki.js?v=23';
-import { buildCenterK1KrasnayaDistrict } from './districts/center-k1-krasnaya.js?v=23';
-import { buildKrasnayaCenterDistrict } from './districts/krasnaya-center.js?v=23';
-import { CityLifeManager } from './city-life.js?v=23';
-import { ParkStreamLoader } from './park-stream-loader.js?v=23';
-import { CityStreamerV3 } from './city-streamer.js?v=23';
-import { createAudioSystem, bindTouchControls } from './audio-mobile.js?v=23';
+import { buildDistrictBuildings } from './facades.js?v=25';
+import { buildKrasnayaStorefronts, buildStreetfrontRetailBays } from './storefronts.js?v=25';
+import { buildBoulevardAndArch } from './boulevard.js?v=25';
+import { spawnCityTraffic, spawnParkedCars, samplePolylineOffset } from './vehicles.js?v=25';
+import { buildBoulevardTreesAndBenches } from './living-street.js?v=25';
+import { buildNightSkyDome, makeSkyTexture, buildLampHalos, buildStreetMicroDetails } from './atmosphere.js?v=25';
+import { buildSolnechnyDistrict, spawnRealTrees } from './solnechny-district.js?v=25';
+import { buildKrasnodarLandmarks } from './landmarks.js?v=25';
+import { buildStavropolskayaCmrDistrict } from './districts/stavropolskaya-cmr.js?v=25';
+import { buildStavropolskayaKubsuVishnyakiDistrict } from './districts/stavropolskaya-kubsu-vishnyaki.js?v=25';
+import { buildCenterK1KrasnayaDistrict } from './districts/center-k1-krasnaya.js?v=25';
+import { buildKrasnayaCenterDistrict } from './districts/krasnaya-center.js?v=25';
+import { CityLifeManager } from './city-life.js?v=25';
+import { ParkStreamLoader } from './park-stream-loader.js?v=25';
+import { CityStreamerV3 } from './city-streamer.js?v=25';
+import { createAudioSystem, bindTouchControls } from './audio-mobile.js?v=25';
 import {
   PARK_TO_WORLD_Z,
   KRASNAYA_PARK_X,
@@ -33,10 +33,11 @@ import {
   KRASNAYA_WORLD_X,
   KRASNAYA_WORLD_Z,
   KRASNAYA_HERO_INNER,
-} from './elevation.js?v=23';
-import { CITY_TELEPORTS, createCityMapOverlay } from './city-map.js?v=23';
-import { GpsNavigator } from './gps-nav.js?v=23';
-import { MissionManager } from './missions.js?v=23';
+} from './elevation.js?v=25';
+import { CITY_TELEPORTS, createCityMapOverlay } from './city-map.js?v=25';
+import { GpsNavigator } from './gps-nav.js?v=25';
+import { MissionManager } from './missions.js?v=25';
+import { FastSSAOPass } from './ssao-pass.js?v=25';
 
 const params = new URLSearchParams(location.search);
 const INITIAL_DISTRICT = params.get('district') === 'krasnaya' ? 'krasnaya' : 'solnechny';
@@ -81,8 +82,27 @@ skyTextures[timeMode] = skyDome.material.map;
 
 const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.15, 2600);
 
-const composer = new EffectComposer(renderer);
+const pr = renderer.getPixelRatio();
+const rtW = Math.floor(window.innerWidth * pr);
+const rtH = Math.floor(window.innerHeight * pr);
+const makeDepthTex = () => {
+  const dt = new THREE.DepthTexture(rtW, rtH);
+  dt.format = THREE.DepthFormat;
+  dt.type = THREE.UnsignedIntType;
+  return dt;
+};
+const composerRT = new THREE.WebGLRenderTarget(rtW, rtH, {
+  type: THREE.HalfFloatType,
+  depthBuffer: true,
+  samples: 0,
+});
+const composer = new EffectComposer(renderer, composerRT);
+// Give each ping-pong renderTarget its OWN independent DepthTexture (zero WebGL2 feedback loop on every frame!)
+composer.renderTarget1.depthTexture = makeDepthTex();
+composer.renderTarget2.depthTexture = makeDepthTex();
 composer.addPass(new RenderPass(scene, camera));
+const ssaoPass = new FastSSAOPass(camera, rtW, rtH);
+composer.addPass(ssaoPass);
 const bloom = new UnrealBloomPass(
   new THREE.Vector2(window.innerWidth, window.innerHeight),
   START_AT_KRASNAYA ? 0.36 : 0.22,
@@ -902,6 +922,7 @@ function applyTimeOfDay(mode) {
   skyDome.material.needsUpdate = true;
 
   if (mode === 'day') {
+    ssaoPass.uniforms.uStrength.value = 0.46;
     scene.fog.color.setHex(0xb8d4ee);
     scene.fog.density = 0.00052;
     if (envMaps.day) scene.environment = envMaps.day;
@@ -913,6 +934,7 @@ function applyTimeOfDay(mode) {
     bloom.threshold = 0.96;
     rainLines.visible = false;
   } else if (mode === 'sunset') {
+    ssaoPass.uniforms.uStrength.value = 0.36;
     scene.fog.color.setHex(0x6e4a4e);
     scene.fog.density = 0.00084;
     if (envMaps.sunset) scene.environment = envMaps.sunset;
@@ -924,6 +946,7 @@ function applyTimeOfDay(mode) {
     bloom.threshold = 0.92;
     rainLines.visible = false;
   } else {
+    ssaoPass.uniforms.uStrength.value = 0.22;
     scene.fog.color.setHex(0x0b1529);
     scene.fog.density = 0.00145;
     if (envMaps.night) scene.environment = envMaps.night;

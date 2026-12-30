@@ -1,6 +1,7 @@
 import * as THREE from '../vendor/three-bundle.js';
 import { mergeGeometries } from '../vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from '../elevation.js?v=23';
+import { PARK_TO_WORLD_Z } from '../elevation.js?v=25';
+import { createRealisticBlueSpruce } from '../foliage-assets.js?v=25';
 
 /**
  * Handcrafted Photo-Referenced District #3:
@@ -208,15 +209,9 @@ export function buildCenterK1KrasnayaDistrict(parent, elevation) {
   };
 
   const addSpruce = (parentGrp, x, y, z, sc = 1.0) => {
-    const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.12 * sc, 0.22 * sc, 2.4 * sc, 6), barkMat);
-    tr.position.set(x, y + 1.1 * sc, z); parentGrp.add(tr);
-    for (let t = 0; t < 4; t++) {
-      const cone = new THREE.Mesh(new THREE.ConeGeometry((1.85 - t * 0.36) * sc, (1.9 - t * 0.18) * sc, 7), spruceMat);
-      cone.position.set(x, y + (1.8 + t * 1.05) * sc, z);
-      cone.rotation.y = t * 0.45;
-      cone.castShadow = true;
-      parentGrp.add(cone);
-    }
+    const sp = createRealisticBlueSpruce(sc * 1.12, (x * 0.37 + z * 0.19) % 6.28);
+    sp.position.set(x, y - 0.05, z);
+    parentGrp.add(sp);
   };
 
   const shadeTrees = []; // [px, pz, sc, ry]

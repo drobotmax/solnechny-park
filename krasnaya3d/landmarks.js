@@ -1,5 +1,6 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=23';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=25';
+import { createRealisticBlueSpruce } from './foliage-assets.js?v=25';
 
 function makeLandmarkSignTex(title, sub, bgHex = '#1b3556', fgHex = '#fff6e0', borderHex = '#e6c278') {
   const w = 512, h = 112;
@@ -707,16 +708,12 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
     fW.position.set(0, 0.84, 26.5); ku.add(fW);
     addFountainJets(ku, 0, 0.96, 26.5, 42, 2.1);
 
-    const spruceMat = new THREE.MeshStandardMaterial({ color: 0x264c42, roughness: 0.88 });
-    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x423124, roughness: 0.92 });
-    for (const [sx, sz] of [[-18, 28], [-13, 30], [13, 30], [18, 28]]) {
-      const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.24, 3.0, 6), trunkMat);
-      tr.position.set(sx, 0.3, sz); ku.add(tr);
-      for (let tier = 0; tier < 4; tier++) {
-        const cone = new THREE.Mesh(new THREE.ConeGeometry(2.0 - tier * 0.38, 2.1 - tier * 0.2, 7), spruceMat);
-        cone.position.set(sx, 2.0 + tier * 1.15, sz); cone.rotation.y = tier * 0.5; cone.castShadow = true; ku.add(cone);
-      }
-    }
+    // Iconic realistic multi-whorl Krasnodar Blue Spruces flanking the KubSU fountain plaza!
+    [[-18, 28, 1.15, 0.4], [-13, 30, 1.02, 1.9], [13, 30, 1.06, 3.1], [18, 28, 1.18, 4.7]].forEach(([sx, sz, sc, ry]) => {
+      const sp = createRealisticBlueSpruce(sc, ry);
+      sp.position.set(sx, -0.05, sz);
+      ku.add(sp);
+    });
   }
 
   // =========================================================================
