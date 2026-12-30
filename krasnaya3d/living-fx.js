@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
 
 /**
- * Shared Living World FX & Photorealism Module (?v=153):
+ * Shared Living World FX & Photorealism Module (?v=154):
  * 1. Animated shimmering water surfaces (dual-layer rippling normal + caustic shimmer texture)
  *    for ALL Krasnodar fountains, ponds & pools across Districts 1-6 + landmarks.
  * 2. Swimming Koi fish orbital animation (Japanese Garden Oike Pond + Mirror Labyrinth).

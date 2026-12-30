@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
 
 /**
- * GTA 6 Visual Polish & Driving Juice Module (?v=153):
+ * GTA 6 Visual Polish & Driving Juice Module (?v=154):
  * 1. GtaAtmospherePass: Filmic Vice-City / Kuban split-tone color grading per time-of-day,
  *    subtle cinema vignette, turbo radial chromatic-edge speed sense, lens raindrops & storm flash.
  * 2. TireSkidmarkPool: Persistent asphalt rubber skidmarks laid beneath rear tires on drift/hard brake.
@@ -551,7 +551,17 @@ export class NitroAndStatsManager {
     this.lastZ = z;
 
     const kmh = Math.round(Math.abs(speed) * 3.6);
-    if (!onFoot && kmh > this.stats.topKmh && kmh < 320) this.stats.topKmh = kmh;
+    if (!onFoot && kmh > this.stats.topKmh && kmh < 340) {
+      const prevTop = this.stats.topKmh;
+      this.stats.topKmh = kmh;
+      if (prevTop < 240 && kmh >= 240) {
+        this.addMoney(2000); this.onChime();
+        this.onToast('🚀 СВЕРХСКОРОСТЬ 240+ КМ/Ч! Рекорд шоссе · +2 000 ₽!');
+      } else if (prevTop < 280 && kmh >= 280) {
+        this.addMoney(5000); this.onChime();
+        this.onToast('⚡ ГИПЕРСКОРОСТЬ 280+ КМ/Ч! Абсолютный рекорд Кубани · +5 000 ₽!');
+      }
+    }
 
     // Live 0–100, 0–200 km/h & 402m (Quarter-Mile) Drag-Strip Telemetry Timer!
     if (!onFoot) {
@@ -883,6 +893,23 @@ export class CelestialDisc {
     });
     this.stars = new THREE.Points(sGeo, this.starMat);
     scene.add(this.stars);
+
+    // 3D Forked Electric Storm Lightning Bolt streaking down from Kuban storm clouds!
+    const boltPts = [];
+    let bx = 0, by = 290, bz = 0;
+    for (let k = 0; k < 11; k++) {
+      boltPts.push(new THREE.Vector3(bx, by, bz));
+      bx += (k % 2 === 0 ? 1 : -1) * (12 + (k % 3) * 8);
+      by -= 26;
+      bz += ((k % 3) - 1) * 7;
+    }
+    const boltGeo = new THREE.BufferGeometry().setFromPoints(boltPts);
+    this.boltMat = new THREE.LineBasicMaterial({ color: 0xd8f4ff, transparent: true, opacity: 0.0, fog: false });
+    this.bolt = new THREE.Line(boltGeo, this.boltMat);
+    this.bolt.visible = false;
+    this.boltAngle = 0.4;
+    this.wasLit = false;
+    scene.add(this.bolt);
   }
 
   setTimeMode(mode) {
@@ -917,13 +944,30 @@ export class CelestialDisc {
     }
   }
 
-  update(camPos) {
+  update(camPos, lightningVal = 0) {
     const sx = camPos.x + this.dir.x * 780;
     const sy = camPos.y + this.dir.y * 780;
     const sz = camPos.z + this.dir.z * 780;
     this.sprite.position.set(sx, sy, sz);
     this.flare.position.set(sx, sy, sz);
     this.stars.position.copy(camPos);
+    if (this.bolt) {
+      const lit = lightningVal > 0.22;
+      if (lit && !this.wasLit) {
+        this.boltAngle = Math.random() * Math.PI * 2;
+        this.bolt.rotation.y = this.boltAngle;
+      }
+      this.wasLit = lit;
+      this.bolt.visible = lit;
+      if (lit) {
+        this.boltMat.opacity = Math.min(1.0, lightningVal * 1.25);
+        this.bolt.position.set(
+          camPos.x + Math.cos(this.boltAngle) * 520,
+          camPos.y - 10,
+          camPos.z + Math.sin(this.boltAngle) * 520
+        );
+      }
+    }
   }
 }
 
