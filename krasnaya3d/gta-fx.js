@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
 
 /**
- * GTA 6 Visual Polish & Driving Juice Module (?v=90):
+ * GTA 6 Visual Polish & Driving Juice Module (?v=91):
  * 1. GtaAtmospherePass: Filmic Vice-City / Kuban split-tone color grading per time-of-day,
  *    subtle cinema vignette, turbo radial chromatic-edge speed sense, lens raindrops & storm flash.
  * 2. TireSkidmarkPool: Persistent asphalt rubber skidmarks laid beneath rear tires on drift/hard brake.
@@ -735,7 +735,7 @@ export class DriftSmokePool {
     p.mat.opacity = 0.56;
   }
 
-  update(dt, { wx, wy, wz, yaw, active, wetSpray = false, intensity = 1.0, isNight = false, hoodDamage = false }) {
+  update(dt, { wx, wy, wz, yaw, active, wetSpray = false, smokeColor = null, intensity = 1.0, isNight = false, hoodDamage = false }) {
     if (active || wetSpray) {
       const rate = active ? (24 + intensity * 14) : 18;
       this.emitAcc += dt * rate;
@@ -769,7 +769,8 @@ export class DriftSmokePool {
       );
     }
 
-    const tint = isNight ? 0x8ea4c4 : 0xeef3fa;
+    const tint = (active && smokeColor != null) ? smokeColor : (isNight ? 0x8ea4c4 : 0xeef3fa);
+    const customBoost = (active && smokeColor != null) ? 0.54 : (isNight ? 0.28 : 0.38);
     for (const p of this.puffs) {
       if (p.age >= p.maxAge) {
         if (p.sp.visible) p.sp.visible = false;
@@ -785,7 +786,7 @@ export class DriftSmokePool {
       const sc = p.baseScale * (1.0 + u * 2.15);
       p.sp.scale.set(sc, sc, 1);
       p.mat.color.setHex(tint);
-      p.mat.opacity = (1 - u) * (1 - u) * (isNight ? 0.28 : 0.38);
+      p.mat.opacity = (1 - u) * (1 - u) * customBoost;
     }
   }
 }
