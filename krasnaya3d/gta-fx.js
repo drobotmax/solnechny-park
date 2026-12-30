@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
 
 /**
- * GTA 6 Visual Polish & Driving Juice Module (?v=103):
+ * GTA 6 Visual Polish & Driving Juice Module (?v=104):
  * 1. GtaAtmospherePass: Filmic Vice-City / Kuban split-tone color grading per time-of-day,
  *    subtle cinema vignette, turbo radial chromatic-edge speed sense, lens raindrops & storm flash.
  * 2. TireSkidmarkPool: Persistent asphalt rubber skidmarks laid beneath rear tires on drift/hard brake.
@@ -82,7 +82,7 @@ export class GtaAtmospherePass {
             uv = clamp(uv + rainWarp(uv, uTime) * uRain, 0.001, 0.999);
           }
 
-          // Subtle GTA-style high-speed edge chromatic aberration & radial tension
+          // Subtle GTA-style high-speed edge chromatic aberration + 3-tap radial motion blur (>125 km/h)
           float ca = (uSpeedNorm * 0.0018 + uTurbo * 0.0028) * smoothstep(0.22, 0.78, dist);
           vec2 dir = center * ca;
           vec3 col;
@@ -90,6 +90,12 @@ export class GtaAtmospherePass {
             col.r = texture2D(tDiffuse, clamp(uv + dir, 0.001, 0.999)).r;
             col.g = texture2D(tDiffuse, uv).g;
             col.b = texture2D(tDiffuse, clamp(uv - dir, 0.001, 0.999)).b;
+            float mb = smoothstep(0.32, 0.95, uSpeedNorm + uTurbo * 0.35) * smoothstep(0.26, 0.76, dist) * 0.012;
+            if (mb > 0.0004) {
+              vec3 b1 = texture2D(tDiffuse, clamp(uv - center * mb, 0.001, 0.999)).rgb;
+              vec3 b2 = texture2D(tDiffuse, clamp(uv - center * mb * 2.0, 0.001, 0.999)).rgb;
+              col = col * 0.56 + b1 * 0.28 + b2 * 0.16;
+            }
           } else {
             col = texture2D(tDiffuse, uv).rgb;
           }
@@ -103,17 +109,19 @@ export class GtaAtmospherePass {
             col *= mix(shadowTint, hiTint, smoothstep(0.15, 0.85, luma));
             col = mix(vec3(luma), col, 1.08);
           } else if (uTimeMode < 1.5) {
-            // Sunset: Vice-City golden-hour amber highlights + rich twilight indigo shadows
-            vec3 shadowTint = vec3(0.92, 0.94, 1.07);
-            vec3 hiTint = vec3(1.09, 1.00, 0.90);
+            // Sunset: Vice-City golden-hour amber highlights + volumetric horizon scattering!
+            vec3 shadowTint = vec3(0.92, 0.94, 1.08);
+            vec3 hiTint = vec3(1.11, 1.00, 0.89);
             col *= mix(shadowTint, hiTint, smoothstep(0.10, 0.82, luma));
-            col = mix(vec3(luma), col, 1.11);
+            col = mix(vec3(luma), col, 1.13);
+            float horizonGlow = exp(-pow((uv.y - 0.56) * 4.4, 2.0)) * (1.0 - smoothstep(0.0, 0.85, abs(uv.x - 0.5)));
+            col += vec3(0.11, 0.055, 0.025) * horizonGlow * (0.45 + 0.55 * smoothstep(0.15, 0.8, luma));
           } else {
             // Night: deep cinema navy shadows + vivid neon warm/cyan punch
             vec3 shadowTint = vec3(0.90, 0.95, 1.08);
-            vec3 hiTint = vec3(1.06, 1.01, 0.96);
+            vec3 hiTint = vec3(1.08, 1.02, 0.98);
             col *= mix(shadowTint, hiTint, smoothstep(0.08, 0.75, luma));
-            col = mix(vec3(luma), col, 1.10);
+            col = mix(vec3(luma), col, 1.14);
           }
 
           // Rain cool moody atmospheric pull

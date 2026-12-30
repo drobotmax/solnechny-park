@@ -386,8 +386,25 @@
     text-shadow: 0 4px 18px rgba(0,0,0,.85); }
   .district-banner span { font-size: 11px; font-weight: 700; letter-spacing: .12em; color: #ffd47a; text-transform: uppercase;
     text-shadow: 0 2px 10px rgba(0,0,0,.85); }
-  body.hud-hidden .compass-bar, body.hud-hidden .district-banner, body.hud-hidden .radio-mini, body.hud-hidden .story-banner,
-  body.photo-mode .compass-bar, body.photo-mode .district-banner, body.photo-mode .radio-mini, body.photo-mode .story-banner { display: none !important; }
+  body.hud-hidden .compass-bar, body.hud-hidden .district-banner, body.hud-hidden .radio-mini, body.hud-hidden .story-banner, body.hud-hidden .telem-hud,
+  body.photo-mode .compass-bar, body.photo-mode .district-banner, body.photo-mode .radio-mini, body.photo-mode .story-banner, body.photo-mode .telem-hud { display: none !important; }
+  .telem-hud { position: fixed; left: 226px; bottom: 52px; z-index: 12; display: none; align-items: center; gap: 11px;
+    padding: 8px 12px; border-radius: 14px; background: rgba(7, 12, 22, .84); backdrop-filter: blur(10px);
+    border: 1px solid rgba(56, 224, 255, .36); box-shadow: 0 10px 28px rgba(0,0,0,.55); color: #eef7ff; pointer-events: none; }
+  .telem-hud.show { display: flex; }
+  .gforce-box { position: relative; width: 48px; height: 48px; border-radius: 50%; border: 1.5px solid rgba(56,224,255,.45);
+    background: radial-gradient(circle, rgba(56,224,255,.12), rgba(7,12,22,.9)); flex-shrink: 0; }
+  .gforce-box::before, .gforce-box::after { content: ''; position: absolute; background: rgba(255,255,255,.14); }
+  .gforce-box::before { left: 50%; top: 4px; bottom: 4px; width: 1px; }
+  .gforce-box::after { top: 50%; left: 4px; right: 4px; height: 1px; }
+  .gforce-dot { position: absolute; left: 50%; top: 50%; width: 9px; height: 9px; border-radius: 50%;
+    background: #38ecff; box-shadow: 0 0 10px #38ecff; transform: translate(-50%,-50%); }
+  .telem-meta { display: flex; flex-direction: column; gap: 2px; font-size: 10.5px; font-variant-numeric: tabular-nums; }
+  .telem-meta b { font-size: 11.5px; color: #7ae8ff; letter-spacing: .04em; }
+  .g-cam-bar { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+  .g-cam-bar button { border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.06); color: #d8e6f8;
+    border-radius: 999px; padding: 3px 9px; font-size: 10.5px; font-weight: 700; cursor: pointer; }
+  .g-cam-bar button.active { background: rgba(56,224,255,.22); border-color: rgba(56,224,255,.62); color: #ccf7ff; }
   .story-banner { position: fixed; left: 16px; top: 244px; z-index: 16; display: none; max-width: 318px;
     padding: 9px 12px; border-radius: 12px; background: linear-gradient(135deg, rgba(22,15,44,.90), rgba(10,20,38,.88));
     border: 1px solid rgba(255,212,110,.55); backdrop-filter: blur(10px); color: #fff6e0;
@@ -597,6 +614,14 @@
   <span id="radioMiniText">102.7 FM · Кубань Synthwave</span>
 </div>
 <div class="enter-car-pill" id="enterCarPill">E · Сесть в авто</div>
+<div class="telem-hud" id="telemHud">
+  <div class="gforce-box"><div class="gforce-dot" id="gforceDot"></div></div>
+  <div class="telem-meta">
+    <b id="telemGVal">0.00 G · 0% RPM</b>
+    <span id="telemPerfVal">0–100: – · Макс: 0 км/ч</span>
+    <span id="telemSlipVal">Зацеп шин: 100%</span>
+  </div>
+</div>
 <div class="speed-limit-sign" id="speedLimitSign" title="Ограничение скорости">60</div>
 <div class="speed">
   <svg class="rpm-svg" viewBox="0 0 124 22" aria-hidden="true">
@@ -653,6 +678,7 @@
     <button id="phAnapaBtn" type="button">🏖 Анапа (Пляж)</button>
     <button id="phFireworkBtn" type="button">🎆 Салют сейчас!</button>
     <button id="phEventBtn" type="button">⚡ Событие города</button>
+    <button id="phTelemBtn" type="button">📊 Телеметрия 123</button>
     <button id="phHudBtn" type="button">🎛 H · Кино-HUD</button>
     <button id="phTourBtn" type="button" style="grid-column:span 2">🎬 Авто-экскурсия (Кино + Автопилот)</button>
     <button id="phFocusBtn" type="button" style="grid-column:span 2">⚡ N · Фокус вождения (Slow-Mo)</button>
@@ -736,6 +762,13 @@
     <div class="garage-left">
       <div class="garage-head">
         <h2>Гараж и Тюнинг-ателье · 123</h2>
+        <div class="g-cam-bar" id="garageCamBar">
+          <button type="button" data-gcam="orbit" class="active">360°</button>
+          <button type="button" data-gcam="front">Спереди</button>
+          <button type="button" data-gcam="wheel">Диски</button>
+          <button type="button" data-gcam="cabin">Салон</button>
+          <button type="button" data-gcam="rear">Номер</button>
+        </div>
         <span class="garage-bal" id="garageBalance">0 ₽</span>
       </div>
       <div class="g-section-title"><span>Покраска, Покрытие, Диски, Неон, Дым, Тонировка, Выхлоп и Госномер</span><span>Меняется сразу</span></div>
@@ -783,6 +816,6 @@
 <script src="../park-house-surroundings.js"></script>
 <script src="../park-veranda.js"></script>
 <script src="../park-planetarium.js"></script>
-<script type="module" src="./app.js?v=103"></script>
+<script type="module" src="./app.js?v=104"></script>
 </body>
 </html>
