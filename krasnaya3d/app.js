@@ -10,24 +10,24 @@ import {
   UnrealBloomPass,
   OutputPass,
 } from './vendor/three-bundle.js';
-import { buildDistrictBuildings } from './facades.js?v=27';
-import { buildKrasnayaStorefronts, buildStreetfrontRetailBays } from './storefronts.js?v=27';
-import { buildBoulevardAndArch } from './boulevard.js?v=27';
-import { spawnCityTraffic, spawnParkedCars, samplePolylineOffset } from './vehicles.js?v=27';
-import { buildBoulevardTreesAndBenches } from './living-street.js?v=27';
-import { buildNightSkyDome, makeSkyTexture, buildLampHalos, buildStreetMicroDetails } from './atmosphere.js?v=27';
-import { buildSolnechnyDistrict, spawnRealTrees } from './solnechny-district.js?v=27';
-import { buildKrasnodarLandmarks } from './landmarks.js?v=27';
-import { buildStavropolskayaCmrDistrict } from './districts/stavropolskaya-cmr.js?v=27';
-import { buildStavropolskayaKubsuVishnyakiDistrict } from './districts/stavropolskaya-kubsu-vishnyaki.js?v=27';
-import { buildCenterK1KrasnayaDistrict } from './districts/center-k1-krasnaya.js?v=27';
-import { buildKrasnayaCenterDistrict } from './districts/krasnaya-center.js?v=27';
-import { buildParkGalitskogoDistrict } from './districts/park-galitskogo.js?v=27';
-import { buildChistyakovskayaSevernayaDistrict } from './districts/chistyakovskaya-severnaya.js?v=27';
-import { CityLifeManager } from './city-life.js?v=27';
-import { ParkStreamLoader } from './park-stream-loader.js?v=27';
-import { CityStreamerV3 } from './city-streamer.js?v=27';
-import { createAudioSystem, bindTouchControls } from './audio-mobile.js?v=27';
+import { buildDistrictBuildings } from './facades.js?v=28';
+import { buildKrasnayaStorefronts, buildStreetfrontRetailBays } from './storefronts.js?v=28';
+import { buildBoulevardAndArch } from './boulevard.js?v=28';
+import { spawnCityTraffic, spawnParkedCars, samplePolylineOffset } from './vehicles.js?v=28';
+import { buildBoulevardTreesAndBenches } from './living-street.js?v=28';
+import { buildNightSkyDome, makeSkyTexture, buildLampHalos, buildStreetMicroDetails } from './atmosphere.js?v=28';
+import { buildSolnechnyDistrict, spawnRealTrees } from './solnechny-district.js?v=28';
+import { buildKrasnodarLandmarks } from './landmarks.js?v=28';
+import { buildStavropolskayaCmrDistrict } from './districts/stavropolskaya-cmr.js?v=28';
+import { buildStavropolskayaKubsuVishnyakiDistrict } from './districts/stavropolskaya-kubsu-vishnyaki.js?v=28';
+import { buildCenterK1KrasnayaDistrict } from './districts/center-k1-krasnaya.js?v=28';
+import { buildKrasnayaCenterDistrict } from './districts/krasnaya-center.js?v=28';
+import { buildParkGalitskogoDistrict } from './districts/park-galitskogo.js?v=28';
+import { buildChistyakovskayaSevernayaDistrict } from './districts/chistyakovskaya-severnaya.js?v=28';
+import { CityLifeManager } from './city-life.js?v=28';
+import { ParkStreamLoader } from './park-stream-loader.js?v=28';
+import { CityStreamerV3 } from './city-streamer.js?v=28';
+import { createAudioSystem, bindTouchControls } from './audio-mobile.js?v=28';
 import {
   PARK_TO_WORLD_Z,
   KRASNAYA_PARK_X,
@@ -35,11 +35,12 @@ import {
   KRASNAYA_WORLD_X,
   KRASNAYA_WORLD_Z,
   KRASNAYA_HERO_INNER,
-} from './elevation.js?v=27';
-import { CITY_TELEPORTS, createCityMapOverlay } from './city-map.js?v=27';
-import { GpsNavigator } from './gps-nav.js?v=27';
-import { MissionManager } from './missions.js?v=27';
-import { FastSSAOPass } from './ssao-pass.js?v=27';
+} from './elevation.js?v=28';
+import { CITY_TELEPORTS, createCityMapOverlay } from './city-map.js?v=28';
+import { GpsNavigator } from './gps-nav.js?v=28';
+import { MissionManager } from './missions.js?v=28';
+import { FastSSAOPass } from './ssao-pass.js?v=28';
+import { createCarHeadlightRig, updateLivingWorldFX, setLivingWaterTimeMode } from './living-fx.js?v=28';
 
 const params = new URLSearchParams(location.search);
 const INITIAL_DISTRICT = params.get('district') === 'krasnaya' ? 'krasnaya' : 'solnechny';
@@ -365,6 +366,7 @@ worldRoot.add(hero);
 const heroBodyPivot = new THREE.Group();
 heroBodyPivot.rotation.order = 'YXZ';
 hero.add(heroBodyPivot);
+const heroHeadlights = createCarHeadlightRig(hero);
 
 let heroWheels = [], heroFrontWheels = [];
 let onFoot = !START_AT_KRASNAYA;
@@ -976,6 +978,8 @@ function applyTimeOfDay(mode) {
   if (parkGalitskogo) parkGalitskogo.setTimeMode(mode);
   if (chistyakovskayaSevernaya) chistyakovskayaSevernaya.setTimeMode(mode);
   if (cityLife) cityLife.setTimeMode(mode);
+  setLivingWaterTimeMode(mode);
+  heroHeadlights.setTimeMode(mode);
   const tBtn = document.getElementById('timeBtn');
   if (tBtn) tBtn.textContent = TIME_LABELS[mode];
 }
@@ -1276,6 +1280,8 @@ function animate() {
   }
   if (parkWater && parkWater.visible) parkWater.material.uniforms['time'].value += dt * 0.45;
   if (parkActors) parkActors.update(dt, t);
+  updateLivingWorldFX(dt, t);
+  heroHeadlights.update(Boolean(!onFoot && (keys['KeyS'] || keys['ArrowDown'] || keys['Space'])), onFoot);
 
   let fx = -Math.sin(hero.rotation.y), fz = -Math.cos(hero.rotation.y);
   let activeX = hero.position.x, activeZ = hero.position.z, activeYaw = hero.rotation.y;

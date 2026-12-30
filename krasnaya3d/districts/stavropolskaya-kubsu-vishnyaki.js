@@ -1,6 +1,7 @@
 import * as THREE from '../vendor/three-bundle.js';
 import { mergeGeometries } from '../vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from '../elevation.js?v=27';
+import { PARK_TO_WORLD_Z } from '../elevation.js?v=28';
+import { createRealisticBlueSpruce } from '../foliage-assets.js?v=28';
 
 /**
  * Handcrafted Photo-Referenced District #2:
@@ -579,6 +580,12 @@ export function buildStavropolskayaKubsuVishnyakiDistrict(parent, elevation) {
 
     const plaqueTex = makeBannerTex('ВИШНЯКОВСКИЙ СКВЕР', 'ПАМЯТНИК В. И. ЛЕНИНУ · КРАСНОДАР', '#3a342e', '#f8efe0', '#d6b468');
     addSignPlane(mon, plaqueTex, 2.4, 0.68, 0, 1.45, -4.62, Math.PI);
+    const monRing = new THREE.Mesh(new THREE.TorusGeometry(4.65, 0.08, 6, 32), lanternGlowMat);
+    monRing.rotation.x = Math.PI * 0.5; monRing.position.y = 0.78; mon.add(monRing);
+    for (const [sx, sz] of [[-10.5, -11.5], [10.5, -11.5], [-10.5, 12.5], [10.5, 12.5]]) {
+      const sp = createRealisticBlueSpruce(1.06, sx + sz);
+      sp.position.set(sx, 0.08, sz); sq.add(sp);
+    }
 
     // Formal rosebeds framed by low trimmed boxwood hedges around the monument (ref_vishnyaki_1.jpg)
     const roseMat1 = new THREE.MeshStandardMaterial({ color: 0xc82438, roughness: 0.72 });

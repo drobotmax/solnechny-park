@@ -1,7 +1,8 @@
 import * as THREE from '../vendor/three-bundle.js';
 import { mergeGeometries } from '../vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from '../elevation.js?v=27';
-import { createRealisticBlueSpruce } from '../foliage-assets.js?v=27';
+import { PARK_TO_WORLD_Z } from '../elevation.js?v=28';
+import { createRealisticBlueSpruce } from '../foliage-assets.js?v=28';
+import { createShimmerWaterMaterial, registerSwimmingKoi, createSakuraPetalSystem } from '../living-fx.js?v=28';
 
 /**
  * Handcrafted Photo-Referenced District #5:
@@ -379,10 +380,7 @@ export function buildParkGalitskogoDistrict(worldRoot, elevation) {
   const lavenderMat = new THREE.MeshStandardMaterial({
     color: 0x7a5ca8, roughness: 0.88, metalness: 0.0,
   });
-  const waterTurquoiseMat = new THREE.MeshStandardMaterial({
-    color: 0x1e6f84, roughness: 0.10, metalness: 0.28, envMapIntensity: 1.15,
-    transparent: true, opacity: 0.90,
-  });
+  const waterTurquoiseMat = createShimmerWaterMaterial(0x90def2, 5, 0.90);
   const waterCurtainMat = new THREE.MeshStandardMaterial({
     color: 0xc2effa, emissive: 0x52b8d8, emissiveIntensity: 0.22,
     roughness: 0.14, metalness: 0.10, transparent: true, opacity: 0.56, side: THREE.DoubleSide,
@@ -792,6 +790,7 @@ export function buildParkGalitskogoDistrict(worldRoot, elevation) {
       koi.rotation.y = a + Math.PI * 0.5;
       koi.position.set(Math.cos(a) * 4.4, 0.42, Math.sin(a) * 4.4);
       lab.add(koi);
+      registerSwimmingKoi(koi, 0, 0, 4.1 + (k % 2) * 0.7, 0.42, 0.28 + (k % 3) * 0.05, a);
     }
 
     // Non-clipped sign on sturdy posts facing West approach!
@@ -1023,13 +1022,15 @@ export function buildParkGalitskogoDistrict(worldRoot, elevation) {
     for (let i = 0; i < 12; i++) {
       const a = (i / 12) * Math.PI * 2 + 0.3;
       const r = 4.2 + (i % 3) * 2.4;
-      if (Math.abs(Math.sin(a) * r) < 2.2) continue;
       const koi = new THREE.Mesh(new THREE.CapsuleGeometry(0.12, 0.42, 4, 8), koiOrangeMat);
       koi.rotation.z = Math.PI * 0.5;
       koi.rotation.y = a + Math.PI * 0.5;
       koi.position.set(Math.cos(a) * r, 0.18, Math.sin(a) * r);
       pondG.add(koi);
+      registerSwimmingKoi(koi, 0, 0, r, 0.18, (i % 2 === 0 ? 1 : -1) * (0.18 + (i % 3) * 0.05), a);
     }
+    // Gently drifting pink Sakura cherry-blossom petals floating across the Japanese Garden!
+    createSakuraPetalSystem(pondG, 0, 0.4, 0, 44, 9.5, 140);
     for (let i = 0; i < 18; i++) {
       const a = i * 1.618;
       const r = 5.5 + (i % 4) * 1.65;

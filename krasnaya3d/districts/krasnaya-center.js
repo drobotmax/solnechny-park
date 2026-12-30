@@ -1,6 +1,8 @@
 import * as THREE from '../vendor/three-bundle.js';
 import { mergeGeometries } from '../vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from '../elevation.js?v=27';
+import { PARK_TO_WORLD_Z } from '../elevation.js?v=28';
+import { createRealisticBlueSpruce } from '../foliage-assets.js?v=28';
+import { createShimmerWaterMaterial, registerWavingFlag } from '../living-fx.js?v=28';
 
 /**
  * Handcrafted Photo-Referenced District #4:
@@ -319,8 +321,19 @@ export function buildKrasnayaCenterDistrict(parent, elevation) {
     pole.position.set(-22.0, 21.0, -22.0); pole.castShadow = true; sq.add(pole);
     const poleBase = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.8, 1.2, 12), graniteMat);
     poleBase.position.set(-22.0, 0.6, -22.0); sq.add(poleBase);
-    const flag = new THREE.Mesh(new THREE.PlaneGeometry(10.5, 6.4), kubanFlagMat);
+    const flag = new THREE.Mesh(new THREE.PlaneGeometry(10.5, 6.4, 12, 2), kubanFlagMat);
     flag.position.set(-16.6, 38.4, -22.0); sq.add(flag);
+    registerWavingFlag(flag, 10.5);
+
+    // Glistening wet-mirror shimmer disc over the Teatralnaya Square dry-fountain central nozzle basin!
+    const wetSheen = new THREE.Mesh(new THREE.CylinderGeometry(10.8, 10.8, 0.04, 32), createShimmerWaterMaterial(0x7ac6df, 4, 0.42));
+    wetSheen.position.set(0, 0.19, 0); sq.add(wetSheen);
+
+    // Feathery Blue Spruces framing Teatralnaya Square corners
+    for (const [sx, sz] of [[-28.5, -28.5], [28.5, -28.5], [-28.5, 28.5], [28.5, 28.5]]) {
+      const sp = createRealisticBlueSpruce(1.12, sx + sz);
+      sp.position.set(sx, 0.05, sz); sq.add(sp);
+    }
 
     // 4 tall multi-globe architectural square floodlight masts at corners
     for (const [lx, lz] of [[-26, -26], [26, -26], [-26, 26], [26, 26]]) {
@@ -390,8 +403,9 @@ export function buildKrasnayaCenterDistrict(parent, elevation) {
       const p = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.12, ps.h, 8), silverSteelMat);
       p.position.set(ps.x, ps.h * 0.5, ps.z); p.castShadow = true; cf.add(p);
       if (ps.mat) {
-        const fl = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 1.95), ps.mat);
+        const fl = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 1.95, 10, 2), ps.mat);
         fl.position.set(ps.x + 1.65, ps.h - 1.15, ps.z); cf.add(fl);
+        registerWavingFlag(fl, 3.2);
       }
     }
 
@@ -455,7 +469,9 @@ export function buildKrasnayaCenterDistrict(parent, elevation) {
     const avRim = new THREE.Mesh(new THREE.BoxGeometry(17.6, 0.24, 33.6), lightGraniteMat);
     avRim.position.y = -0.08; avRim.receiveShadow = true; avF.add(avRim);
 
-    // 3 cascading rows of vertical white singing water jets across the checkerboard deck (ref_avrora_2.jpg!)
+    // 3 cascading rows of vertical white singing water jets + wet glistening mirror film across Avrora deck!
+    const avWet = new THREE.Mesh(new THREE.PlaneGeometry(15.2, 31.2), createShimmerWaterMaterial(0x7ac6df, 6, 0.36));
+    avWet.rotation.x = -Math.PI * 0.5; avWet.position.y = 0.21; avF.add(avWet);
     addJets(avF, 0, 0.26, -9.5, 42, 5.8);
     addJets(avF, 0, 0.26,  0.0, 48, 5.8);
     addJets(avF, 0, 0.26,  9.5, 42, 5.8);

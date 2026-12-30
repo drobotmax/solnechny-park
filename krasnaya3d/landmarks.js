@@ -1,6 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=27';
-import { createRealisticBlueSpruce } from './foliage-assets.js?v=27';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=28';
+import { createRealisticBlueSpruce } from './foliage-assets.js?v=28';
+import { createShimmerWaterMaterial } from './living-fx.js?v=28';
 
 function makeLandmarkSignTex(title, sub, bgHex = '#1b3556', fgHex = '#fff6e0', borderHex = '#e6c278') {
   const w = 512, h = 112;
@@ -261,9 +262,7 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
     color: 0xeaf0f6, emissive: new THREE.Color(0xffdfa8), emissiveIntensity: 0.22,
     roughness: 0.36, metalness: 0.12, side: THREE.DoubleSide,
   });
-  const waterPoolMat = new THREE.MeshStandardMaterial({
-    color: 0x1d6c92, emissive: new THREE.Color(0x144e6c), emissiveIntensity: 0.35, roughness: 0.10, metalness: 0.25,
-  });
+  const waterPoolMat = createShimmerWaterMaterial(0x90dcf0, 5, 0.90);
   glowMats.push(foyerGlassMat, shojiMat, stadiumGlowMat, canopyMat);
 
   function addFountainJets(parentGroup, x, y, z, count = 44, spread = 2.6) {

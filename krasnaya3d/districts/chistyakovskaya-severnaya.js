@@ -1,7 +1,8 @@
 import * as THREE from '../vendor/three-bundle.js';
 import { mergeGeometries } from '../vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from '../elevation.js?v=27';
-import { createRealisticBlueSpruce } from '../foliage-assets.js?v=27';
+import { PARK_TO_WORLD_Z } from '../elevation.js?v=28';
+import { createRealisticBlueSpruce } from '../foliage-assets.js?v=28';
+import { createShimmerWaterMaterial, registerEternalFlame } from '../living-fx.js?v=28';
 
 /**
  * Handcrafted Photo-Referenced District #6:
@@ -305,9 +306,7 @@ export function buildChistyakovskayaSevernayaDistrict(worldRoot, elevation) {
   const stallGreenMat = new THREE.MeshStandardMaterial({ color: 0x26543a, roughness: 0.66, metalness: 0.10 });
   const stallNavyMat = new THREE.MeshStandardMaterial({ color: 0x263f62, roughness: 0.66, metalness: 0.10 });
   const roofSlateMat = new THREE.MeshStandardMaterial({ color: 0x3b444e, roughness: 0.62, metalness: 0.22 });
-  const waterMat = new THREE.MeshStandardMaterial({
-    color: 0x227892, roughness: 0.10, metalness: 0.26, envMapIntensity: 1.15, transparent: true, opacity: 0.88,
-  });
+  const waterMat = createShimmerWaterMaterial(0x90def2, 4, 0.90);
   const chistPlazaMat = new THREE.MeshStandardMaterial({
     map: makeChistPlazaTex(8, 8), roughness: 0.84, metalness: 0.03,
   });
@@ -605,12 +604,18 @@ export function buildChistyakovskayaSevernayaDistrict(worldRoot, elevation) {
     const starMesh = new THREE.Mesh(starGeo, bronzeMat);
     starMesh.position.set(0, 1.26, 1.2); mem.add(starMesh);
 
-    // Sculpted glowing eternal flame tongues
+    // Sculpted glowing eternal flame tongues + organic flickering animation & warm point light!
+    const flameMeshes = [];
     for (const [fx, fz, h, r] of [[0, 0, 1.35, 0.24], [-0.12, 0.08, 0.95, 0.16], [0.14, -0.06, 0.88, 0.15]]) {
       const flame = new THREE.Mesh(new THREE.ConeGeometry(r, h, 8), flameMat);
       flame.position.set(fx, 1.48 + h * 0.5, 1.2 + fz);
       mem.add(flame);
+      flameMeshes.push(flame);
     }
+    const flameLight = new THREE.PointLight(0xff8424, 10, 16, 1.5);
+    flameLight.position.set(0, 2.45, 1.2);
+    mem.add(flameLight);
+    registerEternalFlame(flameMeshes, flameLight);
 
     // Honor avenue of Krasnodar feathery Blue Spruces flanking the Memorial!
     for (const [sx, sz, sc] of [

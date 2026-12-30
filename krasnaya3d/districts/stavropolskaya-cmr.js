@@ -1,6 +1,7 @@
 import * as THREE from '../vendor/three-bundle.js';
 import { mergeGeometries } from '../vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from '../elevation.js?v=27';
+import { PARK_TO_WORLD_Z } from '../elevation.js?v=28';
+import { createRealisticBlueSpruce } from '../foliage-assets.js?v=28';
 
 /**
  * Handcrafted Photo-Referenced District #1:
@@ -588,12 +589,18 @@ export function buildStavropolskayaCmrDistrict(parent, elevation) {
     });
     addSignPlane(ob, txtTex, 4.2, 2.2, -3.7, 2.9, 0.10, 0);
 
-    // Red floral wreath at the foot of the obelisk
+    // Red floral wreath at the foot of the obelisk + feathery Blue Spruces & warm monument uplight!
     const wreath = new THREE.Mesh(
       new THREE.TorusGeometry(0.48, 0.18, 7, 14),
       new THREE.MeshStandardMaterial({ color: 0xb8222a, roughness: 0.75 })
     );
     wreath.position.set(0, 1.55, 0.75); wreath.rotation.x = 0.35; ob.add(wreath);
+    const obGlow = new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.07, 6, 24), bollardGlowMat);
+    obGlow.rotation.x = Math.PI * 0.5; obGlow.position.set(0, 1.18, 0); ob.add(obGlow);
+    for (const sx of [-8.2, 8.2]) {
+      const sp = createRealisticBlueSpruce(1.05, sx * 0.3);
+      sp.position.set(sx, 0.0, -1.8); ob.add(sp);
+    }
   }
 
   // =========================================================================
@@ -684,6 +691,11 @@ export function buildStavropolskayaCmrDistrict(parent, elevation) {
     head.position.set(-12.5, 5.22, 8.5); sq.add(head);
     const monTex = makeBannerTex('ГЕОРГИЙ ДИМИТРОВ', 'ПЛОЩАДЬ ИМ. ДИМИТРОВА', '#2c1e1c', '#f8e6be', '#d8ae56');
     addSignPlane(sq, monTex, 1.5, 0.48, -12.5, 2.4, 9.35, 0);
+    // Feathery Blue Spruces framing Georgi Dimitrov Square & Bulgaria Cinema forecourt!
+    for (const [sx, sz, sc] of [[-18.5, 12.5, 1.08], [18.5, 12.5, 1.05], [-18.5, -14.5, 1.12], [18.5, -14.5, 1.10]]) {
+      const sp = createRealisticBlueSpruce(sc, sx + sz);
+      sp.position.set(sx, 0.10, sz); sq.add(sp);
+    }
 
     // Terraced granite flowerbeds with bright blooms flanking the main entrance promenade
     for (const fx of [-15.5, 15.5]) {

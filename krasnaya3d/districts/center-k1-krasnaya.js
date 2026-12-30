@@ -1,7 +1,8 @@
 import * as THREE from '../vendor/three-bundle.js';
 import { mergeGeometries } from '../vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from '../elevation.js?v=27';
-import { createRealisticBlueSpruce } from '../foliage-assets.js?v=27';
+import { PARK_TO_WORLD_Z } from '../elevation.js?v=28';
+import { createRealisticBlueSpruce } from '../foliage-assets.js?v=28';
+import { createShimmerWaterMaterial } from '../living-fx.js?v=28';
 
 /**
  * Handcrafted Photo-Referenced District #3:
@@ -186,9 +187,7 @@ export function buildCenterK1KrasnayaDistrict(parent, elevation) {
   const globeGlowMat = new THREE.MeshStandardMaterial({
     color: 0xfff4dc, emissive: new THREE.Color(0xffd482), emissiveIntensity: 0.70, roughness: 0.20,
   });
-  const waterPoolMat = new THREE.MeshStandardMaterial({
-    color: 0x1d6c92, emissive: new THREE.Color(0x144e6c), emissiveIntensity: 0.32, roughness: 0.10, metalness: 0.25,
-  });
+  const waterPoolMat = createShimmerWaterMaterial(0x90def2, 5, 0.90);
   const spruceMat = new THREE.MeshStandardMaterial({ color: 0x264c42, roughness: 0.88 });
   const barkMat = new THREE.MeshStandardMaterial({ color: 0x3c2c20, roughness: 0.94 });
   const leafMat = new THREE.MeshStandardMaterial({
