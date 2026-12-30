@@ -1,0 +1,497 @@
+import * as THREE from './vendor/three-bundle.js';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=39';
+
+/**
+ * GTA 6 Open-World Activities, Living Sky & 3rd-Person Playable Walker (?v=39):
+ * 1. 10 Stunt Jumps (Безумные прыжки) across Krasnodar with glowing launch ramps,
+ *    physical airborne arcs, GTA slow-motion jump camera, air distance & cash payouts!
+ * 2. 8 Roadside Speed Traps (Радары скорости) with record tracking & speed-flash rewards!
+ * 3. Living Krasnodar Sky: circling Police/News Helicopter with spinning rotors & sweeping
+ *    night searchlight (tracks player during >=3-star police chases!) + soaring bird flocks!
+ * 4. Stylized 3rd-person animated player avatar when walking on foot (E).
+ */
+
+const STORAGE_KEY = 'krasnodar3d_activities_v1';
+
+// Curated Stunt Jump ramps (park coords -> world via +PARK_TO_WORLD_Z)
+export const STUNT_JUMPS = [
+  { id: 'jump-kubanskaya', name: 'Прыжок · Кубанская',           px: -302.0,   pz: -651.5, yaw: -1.33 },
+  { id: 'jump-stavrop',    name: 'Прыжок · Ставропольская',      px: -760.0,   pz: -932.0, yaw: 1.18 },
+  { id: 'jump-kubsu',      name: 'Прыжок · Площадь КубГУ',       px: -1832.0,  pz: -1298.0, yaw: 1.52 },
+  { id: 'jump-vishnyaki',  name: 'Прыжок · Вишняки',             px: -4310.0,  pz: -1482.0, yaw: 1.62 },
+  { id: 'jump-krasnaya',   name: 'Прыжок · ул. Красная',         px: -6190.0,  pz: -3180.0, yaw: -0.23 },
+  { id: 'jump-embankment', name: 'Прыжок · Набережная Кубани',   px: -7032.0,  pz: -1495.0, yaw: 0.05 },
+  { id: 'jump-galitsky',   name: 'Прыжок · Стадион Краснодар',   px: -1805.0,  pz: -3955.0, yaw: 0.85 },
+  { id: 'jump-severnaya',  name: 'Прыжок · Северные мосты',      px: -4405.0,  pz: -3238.0, yaw: 1.40 },
+  { id: 'jump-yumr',       name: 'Прыжок · Проспект Чекистов',   px: -10525.0, pz: -2958.0, yaw: 2.12 },
+  { id: 'jump-sbs',        name: 'Прыжок · СБС / Уральская',     px: 20.0,     pz: -2510.0, yaw: -1.42 },
+];
+
+// Roadside Speed Traps across the 76 km^2 city
+export const SPEED_TRAPS = [
+  { id: 'trap-kubanskaya', name: 'Радар · ул. Кубанская',        px: -390.0,   pz: -630.0,  targetKmh: 75 },
+  { id: 'trap-stavrop',    name: 'Радар · ул. Ставропольская',   px: -1120.0,  pz: -1045.0, targetKmh: 110 },
+  { id: 'trap-krasnodar1', name: 'Радар · Вокзал Краснодар-1',   px: -5180.0,  pz: -1296.0, targetKmh: 95 },
+  { id: 'trap-krasnaya',   name: 'Радар · ул. Красная',          px: -6005.0,  pz: -4180.0, targetKmh: 115 },
+  { id: 'trap-severnaya',  name: 'Радар · ул. Северная',         px: -4420.0,  pz: -3238.0, targetKmh: 120 },
+  { id: 'trap-galitsky',   name: 'Радар · Восточно-Кругликовская', px: -1820.0, pz: -3975.0, targetKmh: 105 },
+  { id: 'trap-yumr',       name: 'Радар · ЮМР / Чекистов',       px: -10560.0, pz: -2935.0, targetKmh: 100 },
+  { id: 'trap-uralskaya',  name: 'Радар · ул. Уральская / КМР',  px: 1960.0,   pz: -3285.0, targetKmh: 115 },
+];
+
+function makeHazardStripeTex() {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#202630';
+  ctx.fillRect(0, 0, 256, 256);
+  ctx.fillStyle = '#f5be28';
+  for (let i = -256; i < 512; i += 48) {
+    ctx.beginPath();
+    ctx.moveTo(i, 0); ctx.lineTo(i + 24, 0); ctx.lineTo(i - 104, 256); ctx.lineTo(i - 128, 256);
+    ctx.closePath(); ctx.fill();
+  }
+  // Glowing cyan launch chevron down the middle
+  ctx.fillStyle = '#4ef2ff';
+  for (let y = 32; y < 230; y += 64) {
+    ctx.beginPath();
+    ctx.moveTo(128, y); ctx.lineTo(176, y + 36); ctx.lineTo(154, y + 36);
+    ctx.lineTo(128, y + 16); ctx.lineTo(102, y + 36); ctx.lineTo(80, y + 36);
+    ctx.closePath(); ctx.fill();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+export class OpenWorldActivitiesManager {
+  constructor(worldRoot, elevation, callbacks = {}) {
+    this.root = worldRoot;
+    this.elevation = elevation;
+    this.addMoney = callbacks.addMoney || (() => {});
+    this.onToast = callbacks.onToast || (() => {});
+    this.onChime = callbacks.onChime || (() => {});
+
+    this.group = new THREE.Group();
+    this.root.add(this.group);
+
+    this.state = this._loadState();
+    this.ramps = [];
+    this.traps = [];
+    this.beaconMats = [];
+
+    // Airborne jump physics state
+    this.airborne = false;
+    this.velY = 0;
+    this.airHeight = 0;
+    this.jumpStartX = 0;
+    this.jumpStartZ = 0;
+    this.activeJump = null;
+    this.jumpCooldown = 0;
+
+    this._buildRampsAndTraps();
+    this.heli = this._buildHelicopter();
+    this.birds = this._buildBirdFlock();
+    this.avatar = this._buildPlayerAvatar();
+    this.timeMode = 'sunset';
+  }
+
+  _loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const p = JSON.parse(raw);
+        return {
+          jumps: p.jumps || {},
+          traps: p.traps || {},
+        };
+      }
+    } catch {}
+    return { jumps: {}, traps: {} };
+  }
+
+  _saveState() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(this.state));
+    } catch {}
+  }
+
+  setElevation(elev) {
+    this.elevation = elev;
+    this._repositionProps();
+  }
+
+  _groundY(wx, wz) {
+    return this.elevation ? this.elevation.heightWorld(wx, wz) : 0;
+  }
+
+  _repositionProps() {
+    for (const r of this.ramps) {
+      const gy = this._groundY(r.wx, r.wz);
+      r.group.position.set(r.wx, gy, r.wz);
+    }
+    for (const tr of this.traps) {
+      const gy = this._groundY(tr.wx, tr.wz);
+      tr.group.position.set(tr.wx, gy, tr.wz);
+    }
+  }
+
+  _buildRampsAndTraps() {
+    const rampTex = makeHazardStripeTex();
+    const rampMat = new THREE.MeshStandardMaterial({
+      map: rampTex, roughness: 0.42, metalness: 0.25,
+      emissive: 0x164252, emissiveIntensity: 0.35,
+    });
+    const railMat = new THREE.MeshStandardMaterial({ color: 0xf5be28, roughness: 0.38, metalness: 0.45 });
+    const beaconMat = new THREE.MeshBasicMaterial({
+      color: 0x3ef0ff, transparent: true, opacity: 0.72, side: THREE.DoubleSide,
+    });
+    this.beaconMats.push(beaconMat);
+
+    // Wedge ramp geometry (3.6m wide, 6.2m long, 1.55m launch height, ramp slopes UP toward -Z!)
+    const shape = new THREE.Shape();
+    shape.moveTo(0, 0);
+    shape.lineTo(6.2, 0);
+    shape.lineTo(6.2, 1.55);
+    shape.closePath();
+    const wedgeGeo = new THREE.ExtrudeGeometry(shape, { depth: 3.6, bevelEnabled: false });
+    wedgeGeo.rotateY(Math.PI * 0.5); // extrude along X, slope rises toward -Z
+    wedgeGeo.translate(-1.8, 0, 3.1);
+
+    for (const spec of STUNT_JUMPS) {
+      const wx = spec.px;
+      const wz = spec.pz + PARK_TO_WORLD_Z;
+      const g = new THREE.Group();
+      g.position.set(wx, this._groundY(wx, wz), wz);
+      g.rotation.y = spec.yaw;
+
+      const rampMesh = new THREE.Mesh(wedgeGeo, rampMat);
+      rampMesh.castShadow = true; rampMesh.receiveShadow = true;
+      g.add(rampMesh);
+
+      // Glowing side chevron rails + vertical launch marker ring
+      for (const sx of [-1.85, 1.85]) {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.22, 6.3), railMat);
+        rail.position.set(sx, 0.85, 0);
+        rail.rotation.x = 0.245;
+        g.add(rail);
+      }
+      const halo = new THREE.Mesh(new THREE.RingGeometry(1.4, 1.75, 24), beaconMat);
+      halo.position.set(0, 2.9, -3.1);
+      g.add(halo);
+
+      this.group.add(g);
+      this.ramps.push({ spec, wx, wz, group: g, halo });
+    }
+
+    // Speed trap masts + glowing roadside radar ring
+    const poleMat = new THREE.MeshStandardMaterial({ color: 0x262e3a, roughness: 0.4, metalness: 0.68 });
+    const camBoxMat = new THREE.MeshStandardMaterial({ color: 0xe6ecf4, roughness: 0.35, metalness: 0.22 });
+    const lensMat = new THREE.MeshBasicMaterial({ color: 0xff3b3b });
+    const radarRingMat = new THREE.MeshBasicMaterial({
+      color: 0xffbe42, transparent: true, opacity: 0.65, side: THREE.DoubleSide,
+    });
+    this.beaconMats.push(radarRingMat);
+
+    for (const spec of SPEED_TRAPS) {
+      const wx = spec.px;
+      const wz = spec.pz + PARK_TO_WORLD_Z;
+      const g = new THREE.Group();
+      g.position.set(wx, this._groundY(wx, wz), wz);
+
+      // Roadside camera mast offset 4.8m off centerline so cars never collide with it
+      const mast = new THREE.Group();
+      mast.position.set(4.8, 0, 0);
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 5.2, 8), poleMat);
+      pole.position.y = 2.6; mast.add(pole);
+      const box = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.72, 0.42), camBoxMat);
+      box.position.set(-0.22, 4.9, 0); mast.add(box);
+      const lens = new THREE.Mesh(new THREE.CircleGeometry(0.14, 10), lensMat);
+      lens.position.set(-0.49, 4.95, 0); lens.rotation.y = -Math.PI * 0.5; mast.add(lens);
+      g.add(mast);
+
+      // Subtle golden ground sensor ring across road
+      const sensor = new THREE.Mesh(new THREE.RingGeometry(4.0, 4.45, 28), radarRingMat);
+      sensor.rotation.x = -Math.PI * 0.5;
+      sensor.position.y = 0.08;
+      g.add(sensor);
+
+      this.group.add(g);
+      this.traps.push({ spec, wx, wz, group: g, sensor, cooldown: 0 });
+    }
+  }
+
+  _buildHelicopter() {
+    const g = new THREE.Group();
+    const bodyMat = new THREE.MeshStandardMaterial({ color: 0x1e2c44, roughness: 0.34, metalness: 0.55 });
+    const stripeMat = new THREE.MeshStandardMaterial({ color: 0xf4f7fc, roughness: 0.4, metalness: 0.25 });
+    const glassMat = new THREE.MeshStandardMaterial({ color: 0x7ac4f8, roughness: 0.15, metalness: 0.65 });
+    const rotorMat = new THREE.MeshStandardMaterial({ color: 0x181c22, roughness: 0.5, metalness: 0.7 });
+
+    const cabin = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.6, 4.6), bodyMat);
+    g.add(cabin);
+    const nose = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.2, 1.4), glassMat);
+    nose.position.set(0, -0.1, -2.7); g.add(nose);
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.16, 0.32, 4.65), stripeMat);
+    stripe.position.y = -0.15; g.add(stripe);
+    const boom = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.42, 5.4, 8), bodyMat);
+    boom.rotation.x = Math.PI * 0.5; boom.position.set(0, 0.22, 4.8); g.add(boom);
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.5, 0.9), stripeMat);
+    fin.position.set(0, 0.7, 7.2); g.add(fin);
+
+    // Main spinning rotor
+    const mainRotor = new THREE.Group();
+    mainRotor.position.set(0, 1.18, -0.1);
+    const b1 = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.06, 0.32), rotorMat);
+    const b2 = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.06, 9.6), rotorMat);
+    mainRotor.add(b1, b2);
+    g.add(mainRotor);
+
+    // Tail spinning rotor
+    const tailRotor = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.55, 0.18), rotorMat);
+    tailRotor.position.set(0.24, 0.72, 7.3);
+    g.add(tailRotor);
+
+    // Blinking aviation beacon + sweeping volumetric searchlight cone
+    const strobeMat = new THREE.MeshBasicMaterial({ color: 0xff2838 });
+    const strobe = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 8), strobeMat);
+    strobe.position.set(0, -0.92, 0.6); g.add(strobe);
+
+    const beamGeo = new THREE.ConeGeometry(9.5, 68, 16, 1, true);
+    beamGeo.translate(0, -34, 0);
+    const beamMat = new THREE.MeshBasicMaterial({
+      color: 0xdff2ff, transparent: true, opacity: 0.13,
+      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+    });
+    const beam = new THREE.Mesh(beamGeo, beamMat);
+    beam.position.set(0, -0.8, -1.8);
+    beam.rotation.x = 0.28;
+    g.add(beam);
+
+    this.group.add(g);
+    return { group: g, mainRotor, tailRotor, strobe, beam, beamMat, x: -350, z: -220, yaw: 0, orbitAngle: 0 };
+  }
+
+  _buildBirdFlock() {
+    const g = new THREE.Group();
+    const birdMat = new THREE.MeshBasicMaterial({ color: 0xf6f8fc, side: THREE.DoubleSide });
+    const birds = [];
+    for (let i = 0; i < 14; i++) {
+      const b = new THREE.Group();
+      const wingL = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.22), birdMat);
+      wingL.rotation.x = -Math.PI * 0.5; wingL.position.x = -0.26;
+      const wingR = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.22), birdMat);
+      wingR.rotation.x = -Math.PI * 0.5; wingR.position.x = 0.26;
+      b.add(wingL, wingR);
+      g.add(b);
+      birds.push({
+        group: b, wingL, wingR,
+        phase: i * 1.37,
+        radius: 24 + (i % 5) * 14,
+        alt: 22 + (i % 4) * 7,
+        speed: 0.26 + (i % 3) * 0.08,
+      });
+    }
+    this.group.add(g);
+    return { group: g, birds };
+  }
+
+  _buildPlayerAvatar() {
+    const g = new THREE.Group();
+    const skin = new THREE.MeshStandardMaterial({ color: 0xebb994, roughness: 0.72 });
+    const hair = new THREE.MeshStandardMaterial({ color: 0x241d18, roughness: 0.85 });
+    const jacket = new THREE.MeshStandardMaterial({ color: 0x1b3456, roughness: 0.65 });
+    const shirt = new THREE.MeshStandardMaterial({ color: 0xf4efe4, roughness: 0.75 });
+    const jeans = new THREE.MeshStandardMaterial({ color: 0x242c38, roughness: 0.78 });
+    const shoe = new THREE.MeshStandardMaterial({ color: 0xf2f4f8, roughness: 0.55 });
+
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.62, 0.26), jacket);
+    torso.position.y = 1.18; torso.castShadow = true; g.add(torso);
+    const tee = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.52, 0.275), shirt);
+    tee.position.y = 1.18; g.add(tee);
+
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.155, 10, 8), skin);
+    head.position.y = 1.66; head.castShadow = true; g.add(head);
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.162, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.55), hair);
+    cap.position.y = 1.69; g.add(cap);
+
+    const makeLimb = (w, h, d, mat, yOff) => {
+      const p = new THREE.Group();
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      m.position.y = -h * 0.5; m.castShadow = true;
+      p.add(m);
+      p.position.y = yOff;
+      return p;
+    };
+
+    const legL = makeLimb(0.16, 0.78, 0.18, jeans, 0.84); legL.position.x = -0.12;
+    const legR = makeLimb(0.16, 0.78, 0.18, jeans, 0.84); legR.position.x = 0.12;
+    const sL = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.10, 0.26), shoe); sL.position.set(0, -0.78, -0.04); legL.add(sL);
+    const sR = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.10, 0.26), shoe); sR.position.set(0, -0.78, -0.04); legR.add(sR);
+
+    const armL = makeLimb(0.13, 0.56, 0.14, jacket, 1.44); armL.position.x = -0.30;
+    const armR = makeLimb(0.13, 0.56, 0.14, jacket, 1.44); armR.position.x = 0.30;
+
+    g.add(legL, legR, armL, armR);
+    g.visible = false;
+    this.group.add(g);
+    return { group: g, legL, legR, armL, armR };
+  }
+
+  setTimeMode(mode) {
+    this.timeMode = mode;
+    this.heli.beam.visible = mode !== 'day';
+    this.heli.beamMat.opacity = mode === 'night' ? 0.16 : 0.08;
+    this.birds.group.visible = mode !== 'night';
+  }
+
+  /** Returns { airHeight, jumpPitch, timeScale } to blend into hero car physics & camera! */
+  update(dt, t, { x, z, yaw, speed, onFoot, wantedStars = 0, camMode = 'chase' }) {
+    if (this.jumpCooldown > 0) this.jumpCooldown = Math.max(0, this.jumpCooldown - dt);
+
+    // 1. Pulse stunt ramp & speed trap beacons
+    const pulse = 0.52 + 0.30 * Math.sin(t * 4.5);
+    for (const bm of this.beaconMats) bm.opacity = pulse;
+
+    // 2. Check Stunt Jump launch & airborne parabolic arc
+    if (!onFoot && !this.airborne && this.jumpCooldown <= 0 && speed > 12.5) {
+      for (const r of this.ramps) {
+        const dx = x - r.wx, dz = z - r.wz;
+        if (dx * dx + dz * dz < 14.5) {
+          this.airborne = true;
+          this.activeJump = r.spec;
+          this.velY = Math.min(13.8, 5.8 + speed * 0.24);
+          this.airHeight = 0.85;
+          this.jumpStartX = x;
+          this.jumpStartZ = z;
+          this.jumpCooldown = 3.2;
+          this.onToast(`🚀 ${r.spec.name}!`);
+          break;
+        }
+      }
+    }
+
+    let jumpPitch = 0;
+    let timeScale = 1.0;
+    if (this.airborne) {
+      if (onFoot) {
+        this.airborne = false;
+        this.airHeight = 0;
+      } else {
+        this.velY -= 16.5 * dt;
+        this.airHeight += this.velY * dt;
+        jumpPitch = Math.max(-0.28, Math.min(0.32, this.velY * 0.035));
+        timeScale = 0.52; // GTA slow-motion stunt camera feel!
+        if (this.airHeight <= 0) {
+          this.airHeight = 0;
+          this.airborne = false;
+          const flyDist = Math.round(Math.hypot(x - this.jumpStartX, z - this.jumpStartZ));
+          if (flyDist >= 12 && this.activeJump) {
+            const prevBest = this.state.jumps[this.activeJump.id] || 0;
+            const isNew = prevBest === 0;
+            const reward = isNew ? 1500 : (flyDist > prevBest ? 600 : 250);
+            if (flyDist > prevBest) {
+              this.state.jumps[this.activeJump.id] = flyDist;
+              this._saveState();
+            }
+            const doneCount = Object.keys(this.state.jumps).length;
+            this.addMoney(reward);
+            this.onChime();
+            this.onToast(`★ ПРЫЖОК ЗАСЧИТАН: ${flyDist} м! +${reward.toLocaleString('ru-RU')} ₽ (${doneCount}/${STUNT_JUMPS.length})`);
+          }
+          this.activeJump = null;
+        }
+      }
+    }
+
+    // 3. Check Roadside Speed Traps
+    const kmh = Math.round(Math.abs(speed) * 3.6);
+    for (const tr of this.traps) {
+      if (tr.cooldown > 0) tr.cooldown = Math.max(0, tr.cooldown - dt);
+      if (onFoot || tr.cooldown > 0 || kmh < 50) continue;
+      const dx = x - tr.wx, dz = z - tr.wz;
+      if (dx * dx + dz * dz < 49.0) {
+        tr.cooldown = 12.0;
+        const prev = this.state.traps[tr.spec.id] || 0;
+        if (kmh > prev) {
+          this.state.traps[tr.spec.id] = kmh;
+          this._saveState();
+          const bonus = kmh >= tr.spec.targetKmh ? 850 : 350;
+          this.addMoney(bonus);
+          this.onChime();
+          this.onToast(`📸 ${tr.spec.name}: РЕКОРД ${kmh} км/ч! +${bonus} ₽`);
+        } else {
+          this.onToast(`📸 ${tr.spec.name}: ${kmh} км/ч (рекорд ${prev} км/ч)`);
+        }
+      }
+    }
+
+    // 4. Living Krasnodar Helicopter (circles nearby, or tracks player closely when Wanted >= 3★!)
+    const h = this.heli;
+    h.orbitAngle += dt * (wantedStars >= 3 ? 0.42 : 0.16);
+    const orbitR = wantedStars >= 3 ? 34 : 115;
+    const targetHx = x + Math.cos(h.orbitAngle) * orbitR;
+    const targetHz = z + Math.sin(h.orbitAngle) * orbitR;
+    h.x += (targetHx - h.x) * Math.min(1, dt * 1.4);
+    h.z += (targetHz - h.z) * Math.min(1, dt * 1.4);
+    const hy = this._groundY(x, z) + (wantedStars >= 3 ? 44 : 68) + Math.sin(t * 0.9) * 2.2;
+    h.yaw = Math.atan2(-(targetHx - h.x), -(targetHz - h.z));
+    h.group.position.set(h.x, hy, h.z);
+    h.group.rotation.set(0.08, h.yaw, 0.06);
+    h.mainRotor.rotation.y += dt * 22;
+    h.tailRotor.rotation.x += dt * 28;
+    h.strobe.visible = Math.sin(t * 8) > 0.35;
+
+    // 5. Soaring Bird Flock circling gently above the player
+    if (this.birds.group.visible) {
+      const baseAlt = this._groundY(x, z);
+      for (const b of this.birds.birds) {
+        const ang = t * b.speed + b.phase;
+        const bx = x + Math.cos(ang) * b.radius;
+        const bz = z + Math.sin(ang) * b.radius;
+        const by = baseAlt + b.alt + Math.sin(t * 1.5 + b.phase) * 2.0;
+        b.group.position.set(bx, by, bz);
+        b.group.rotation.y = -ang;
+        const flap = Math.sin(t * 8.5 + b.phase) * 0.45;
+        b.wingL.rotation.z = flap;
+        b.wingR.rotation.z = -flap;
+      }
+    }
+
+    // 6. 3rd-Person Playable Avatar when on foot (visible in Chase & Drone camera modes!)
+    const showAvatar = onFoot && camMode !== 'hood';
+    this.avatar.group.visible = showAvatar;
+    if (showAvatar) {
+      const gy = this._groundY(x, z);
+      this.avatar.group.position.set(x, gy, z);
+      this.avatar.group.rotation.y = yaw;
+      const moveAmt = Math.min(1, Math.abs(speed) / 3.2);
+      const stride = moveAmt > 0.05 ? Math.sin(t * (Math.abs(speed) > 4 ? 12 : 8)) * 0.65 * moveAmt : 0;
+      this.avatar.legL.rotation.x = stride;
+      this.avatar.legR.rotation.x = -stride;
+      this.avatar.armL.rotation.x = -stride * 0.75;
+      this.avatar.armR.rotation.x = stride * 0.75;
+    }
+
+    return { airHeight: this.airHeight, jumpPitch, timeScale, airborne: this.airborne };
+  }
+
+  /** Draw nearby stunt jumps (cyan ▲) & speed traps (amber ◉) on minimap */
+  drawOnMinimap(ctx, activeX, activeZ, sc) {
+    for (const r of this.ramps) {
+      const mx = (r.wx - activeX) * sc;
+      const my = (r.wz - activeZ) * sc;
+      if (mx * mx + my * my > 75 * 75) continue;
+      ctx.fillStyle = this.state.jumps[r.spec.id] ? '#58f4a2' : '#40e8ff';
+      ctx.beginPath();
+      ctx.moveTo(mx, my - 4); ctx.lineTo(mx + 3.5, my + 3); ctx.lineTo(mx - 3.5, my + 3);
+      ctx.closePath(); ctx.fill();
+    }
+    for (const tr of this.traps) {
+      const mx = (tr.wx - activeX) * sc;
+      const my = (tr.wz - activeZ) * sc;
+      if (mx * mx + my * my > 75 * 75) continue;
+      ctx.fillStyle = '#ffbe42';
+      ctx.beginPath(); ctx.arc(mx, my, 2.8, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+}
