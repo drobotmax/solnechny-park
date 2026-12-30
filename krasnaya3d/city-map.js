@@ -1,6 +1,6 @@
-import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=151';
-import { STUNT_JUMPS, SPEED_TRAPS, DRIFT_ZONES, PIT_STOPS } from './open-world-activities.js?v=151';
-import { PHOTO_SAFARI_SPOTS } from './photo-mode.js?v=151';
+import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=152';
+import { STUNT_JUMPS, SPEED_TRAPS, DRIFT_ZONES, PIT_STOPS } from './open-world-activities.js?v=152';
+import { PHOTO_SAFARI_SPOTS } from './photo-mode.js?v=152';
 
 /** Curated teleport locations across Solnechny Island and 54 km^2 of Krasnodar (park coords -> world coords) */
 export const CITY_TELEPORTS = [
@@ -121,7 +121,7 @@ export function parkToWorld(px, pz) {
   return { x: px, z: pz + PARK_TO_WORLD_Z };
 }
 
-export function createCityMapOverlay({ onTeleport, onRoute, getPlayerPose, drawRouteOverlay = null, searchStreets = null }) {
+export function createCityMapOverlay({ onTeleport, onRoute, getPlayerPose, drawRouteOverlay = null, searchStreets = null, getStatsSummary = null }) {
   const modal = document.getElementById('mapModal');
   const canvas = document.getElementById('cityMapCanvas');
   const listEl = document.getElementById('mapPlaceList');
@@ -745,6 +745,22 @@ export function createCityMapOverlay({ onTeleport, onRoute, getPlayerPose, drawR
       ctx.fill();
       ctx.stroke();
       ctx.restore();
+    }
+
+    // Live GTA World Completion Progress Strip (top-left of map canvas)
+    if (getStatsSummary) {
+      const sTxt = getStatsSummary();
+      if (sTxt) {
+        ctx.font = '600 10.5px -apple-system, sans-serif';
+        const sw = ctx.measureText(sTxt).width + 18;
+        ctx.fillStyle = 'rgba(6, 12, 22, 0.86)';
+        ctx.fillRect(10, 10, sw, 22);
+        ctx.strokeStyle = 'rgba(255, 206, 112, 0.36)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(10, 10, sw, 22);
+        ctx.fillStyle = '#ffe8b4';
+        ctx.fillText(sTxt, 19, 24.5);
+      }
     }
 
     // Scale bar & compass

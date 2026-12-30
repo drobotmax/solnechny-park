@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three-bundle.js';
-import { buildVehicle } from './vehicles.js?v=151';
+import { buildVehicle } from './vehicles.js?v=152';
 
 /**
- * GTA 6 Wanted Level & Krasnodar DPS 123 Police Pursuit System (?v=151):
+ * GTA 6 Wanted Level & Krasnodar DPS 123 Police Pursuit System (?v=152):
  * - 1..5 Wanted Stars triggered by traffic collisions, hitting police, or reckless speeding (>130 km/h)
  * - Live DPS 123 Interceptor sedans with flashing red/blue lightbars & road-cast strobe pools
  * - Distance-attenuated procedural Russian DPS wail/yelp siren
@@ -18,6 +18,7 @@ export class WantedChaseManager {
     this.onToast = callbacks.onToast || (() => {});
     this.addMoney = callbacks.addMoney || (() => {});
     this.onChime = callbacks.onChime || (() => {});
+    this.onStarUp = callbacks.onStarUp || (() => {});
     this.onEscaped = callbacks.onEscaped || (() => {});
     this.getAudioContext = callbacks.getAudioContext || (() => null);
     this.getMasterNode = callbacks.getMasterNode || (() => null);
@@ -109,6 +110,7 @@ export class WantedChaseManager {
     this.evadeDuration = 10 + this.stars * 2.5;
     this.evadeTimer = this.evadeDuration;
     this.bustedTimer = 0;
+    if (raised) this.onStarUp(this.stars);
     if (raised && reason) {
       const dispatch = this.stars >= 4
         ? `📻 ДПС-123 (${this.stars}★): ${reason} · Вызван спецназ ОМОН и вертолёт!`
