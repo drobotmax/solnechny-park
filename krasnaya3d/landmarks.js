@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=18';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=19';
 
 function makeLandmarkSignTex(title, sub, bgHex = '#1b3556', fgHex = '#fff6e0', borderHex = '#e6c278') {
   const w = 512, h = 112;
@@ -827,13 +827,34 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
       arch.position.set(ax, 6.2, -14.1); k1.add(arch);
     }
 
-    // Central clock tower + golden spire (33m tall!)
-    const tower = new THREE.Mesh(new THREE.BoxGeometry(10.8, 10.2, 10.8), creamPlaster);
-    tower.position.y = 19.6 + 5.1; tower.castShadow = true; k1.add(tower);
-    const towerCap = new THREE.Mesh(new THREE.BoxGeometry(11.8, 0.8, 11.8), limestone);
-    towerCap.position.y = 29.8; k1.add(towerCap);
-    const spire = new THREE.Mesh(new THREE.ConeGeometry(2.6, 9.5, 8), goldMat);
-    spire.position.y = 30.2 + 4.75; k1.add(spire);
+    // Central white Stalinist clock tower + pillared upper lantern + silver spire & golden star (ref_k1_1.jpg!)
+    const tower = new THREE.Mesh(new THREE.BoxGeometry(11.0, 9.6, 11.0), creamPlaster);
+    tower.position.y = 19.6 + 4.8; tower.castShadow = true; k1.add(tower);
+    const towerCap = new THREE.Mesh(new THREE.BoxGeometry(12.2, 0.85, 12.2), limestone);
+    towerCap.position.y = 29.4; k1.add(towerCap);
+    // Pillared white lantern pavilion crowning the clock block (ref_k1_1.jpg!)
+    const lanternCore = new THREE.Mesh(new THREE.BoxGeometry(6.8, 6.2, 6.8), creamPlaster);
+    lanternCore.position.y = 32.9; lanternCore.castShadow = true; k1.add(lanternCore);
+    for (const [lx, lz] of [[-3.5, -3.5], [3.5, -3.5], [-3.5, 3.5], [3.5, 3.5], [0, -3.6], [0, 3.6], [-3.6, 0], [3.6, 0]]) {
+      const lc = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.30, 6.2, 8), limestone);
+      lc.position.set(lx, 32.9, lz); k1.add(lc);
+    }
+    const lanternCap = new THREE.Mesh(new THREE.BoxGeometry(8.0, 0.8, 8.0), limestone);
+    lanternCap.position.y = 36.2; k1.add(lanternCap);
+    const spire = new THREE.Mesh(new THREE.ConeGeometry(1.5, 9.2, 8), new THREE.MeshStandardMaterial({ color: 0xc8d0d8, roughness: 0.28, metalness: 0.82 }));
+    spire.position.y = 36.6 + 4.6; k1.add(spire);
+    const starWreath = new THREE.Mesh(new THREE.TorusGeometry(0.82, 0.16, 8, 16), goldMat);
+    starWreath.position.y = 46.2; k1.add(starWreath);
+    // Triangular classical pediment over the main arched entrance (ref_k1_1.jpg!)
+    const ped = new THREE.Mesh(new THREE.ConeGeometry(9.8, 3.2, 4), creamPlaster);
+    ped.rotation.y = Math.PI * 0.25;
+    ped.scale.set(1.35, 1.0, 0.35);
+    ped.position.set(0, 19.6, -14.2); k1.add(ped);
+    // 8 classical Corinthian portico columns flanking the central portal
+    for (const cx2 of [-28, -23.5, -19, -14.5, 14.5, 19, 23.5, 28]) {
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.48, 13.8, 10), limestone);
+      col.position.set(cx2, 8.6, -12.6); col.castShadow = true; k1.add(col);
+    }
 
     const clockTex = makeClockFaceTex();
     const clockMat = new THREE.MeshStandardMaterial({
@@ -846,7 +867,7 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
     k1.add(clockFace);
 
     const sign = makeSignMesh('КРАСНОДАР-1', 'ЖЕЛЕЗНОДОРОЖНЫЙ ВОКЗАЛ', 22.5, 3.6, '#1f3452', '#fff8e2', '#e2bc62', signMats);
-    sign.position.set(0, 17.6, -14.4);
+    sign.position.set(0, 17.6, -15.05);
     sign.rotation.y = Math.PI;
     k1.add(sign);
   }

@@ -1068,9 +1068,10 @@ function buildTileGeometry(tile) {
   }
 
   // Unified clearance helpers so ZERO trees, lamps, benches, bus stops or traffic lights EVER stand on roads or tramways!
-  const hitsAnyRoadOrTram = (tx, tz, extraPad) => {
+  const hitsAnyRoadOrTram = (tx, tz, extraPad, maxCls = 4) => {
     for (let r = 0; r < allCarRoads.length; r++) {
       const rd = allCarRoads[r];
+      if (rd.cls > maxCls) continue;
       const minClear = rd.w * 0.5 + extraPad;
       const clearSq = minClear * minClear;
       const pts = rd.pts;
@@ -1203,7 +1204,7 @@ function buildTileGeometry(tile) {
   if (minorStreetSegs.length) {
     let mSeq = 0;
     for (const ms of minorStreetSegs) {
-      let acc = 12;
+      let acc = 10;
       for (let i = 0; i < ms.pts.length - 1; i++) {
         const a = ms.pts[i], b = ms.pts[i + 1];
         const dx = b[0] - a[0], dz = b[1] - a[1];
@@ -1216,36 +1217,39 @@ function buildTileGeometry(tile) {
           const px = a[0] + ux * d;
           const pz = a[1] + uz * d;
           for (const side of [-1, 1]) {
-            if (rawTrees.length < 56) {
-              const tx = px + nx * (ms.w * 0.5 + 2.45) * side;
-              const tz = pz + nz * (ms.w * 0.5 + 2.45) * side;
+            if (rawTrees.length < 62) {
+              const tx = px + nx * (ms.w * 0.5 + 2.35) * side;
+              const tz = pz + nz * (ms.w * 0.5 + 2.35) * side;
               if (Math.abs(tx) < 118 && Math.abs(tz) < 118 && !insideHero(cx + tx, cz + tz) &&
-                  !hitsAnyRoadOrTram(tx, tz, 1.85) && !hitsBuildingBox(tx, tz, 1.25) && !nearAnyJunction(tx, tz, 14) &&
-                  !rawTrees.some(ot => Math.hypot(ot[0] - tx, ot[2] - tz) < 9.0)) {
+                  !hitsAnyRoadOrTram(tx, tz, 1.55, 3) && !hitsAnyRoadOrTram(tx, tz, 0.45, 4) &&
+                  !hitsBuildingBox(tx, tz, 1.15) && !nearAnyJunction(tx, tz, 11) &&
+                  !rawTrees.some(ot => Math.hypot(ot[0] - tx, ot[2] - tz) < 8.5)) {
                 rawTrees.push([tx, heightPark(cx + tx, cz + tz), tz, 0.84 + (mSeq % 4) * 0.10]);
               }
             }
-            if (benches.length < 12 && (mSeq % 3 === 1)) {
-              const bx = px + nx * (ms.w * 0.5 + 1.95) * side;
-              const bz = pz + nz * (ms.w * 0.5 + 1.95) * side;
+            if (benches.length < 14 && (mSeq % 3 === 1)) {
+              const bx = px + nx * (ms.w * 0.5 + 1.85) * side;
+              const bz = pz + nz * (ms.w * 0.5 + 1.85) * side;
               if (Math.abs(bx) < 118 && Math.abs(bz) < 118 && !insideHero(cx + bx, cz + bz) &&
-                  !hitsAnyRoadOrTram(bx, bz, 1.55) && !hitsBuildingBox(bx, bz, 0.95) && !nearAnyJunction(bx, bz, 14)) {
+                  !hitsAnyRoadOrTram(bx, bz, 1.35, 3) && !hitsAnyRoadOrTram(bx, bz, 0.35, 4) &&
+                  !hitsBuildingBox(bx, bz, 0.85) && !nearAnyJunction(bx, bz, 11)) {
                 benches.push([bx, heightPark(cx + bx, cz + bz), bz, Math.atan2(-nx * side, -nz * side)]);
               }
             }
-            if (planters.length < 12 && (mSeq % 3 === 2)) {
-              const fx = px + nx * (ms.w * 0.5 + 1.85) * side;
-              const fz = pz + nz * (ms.w * 0.5 + 1.85) * side;
+            if (planters.length < 14 && (mSeq % 3 === 2)) {
+              const fx = px + nx * (ms.w * 0.5 + 1.80) * side;
+              const fz = pz + nz * (ms.w * 0.5 + 1.80) * side;
               if (Math.abs(fx) < 118 && Math.abs(fz) < 118 && !insideHero(cx + fx, cz + fz) &&
-                  !hitsAnyRoadOrTram(fx, fz, 1.50) && !hitsBuildingBox(fx, fz, 0.95) && !nearAnyJunction(fx, fz, 12)) {
+                  !hitsAnyRoadOrTram(fx, fz, 1.30, 3) && !hitsAnyRoadOrTram(fx, fz, 0.35, 4) &&
+                  !hitsBuildingBox(fx, fz, 0.85) && !nearAnyJunction(fx, fz, 10)) {
                 planters.push([fx, heightPark(cx + fx, cz + fz), fz, Math.atan2(-nx * side, -nz * side)]);
               }
             }
             mSeq++;
           }
-          d += 22;
+          d += 20;
         }
-        acc = Math.max(6, d - len);
+        acc = Math.max(5, d - len);
       }
     }
   }
@@ -1280,10 +1284,10 @@ function buildTileGeometry(tile) {
   const rawLamps = (tile.lm || []).filter(([x, , z]) =>
     !insideHero(cx + x, cz + z) && !hitsAnyRoadOrTram(x, z, 0.95) && !hitsBuildingBox(x, z, 0.6)
   );
-  if (minorStreetSegs.length && rawLamps.length < 36) {
+  if (minorStreetSegs.length && rawLamps.length < 40) {
     let lSide = 1;
     for (const ms of minorStreetSegs) {
-      let acc = 14;
+      let acc = 10;
       for (let i = 0; i < ms.pts.length - 1; i++) {
         const a = ms.pts[i], b = ms.pts[i + 1];
         const dx = b[0] - a[0], dz = b[1] - a[1];
@@ -1292,20 +1296,20 @@ function buildTileGeometry(tile) {
         const ux = dx / len, uz = dz / len;
         const nx = -uz, nz = ux;
         let d = acc;
-        while (d < len && rawLamps.length < 36) {
+        while (d < len && rawLamps.length < 40) {
           const px = a[0] + ux * d;
           const pz = a[1] + uz * d;
           lSide = -lSide;
-          const lx = px + nx * (ms.w * 0.5 + 1.35) * lSide;
-          const lz = pz + nz * (ms.w * 0.5 + 1.35) * lSide;
+          const lx = px + nx * (ms.w * 0.5 + 1.25) * lSide;
+          const lz = pz + nz * (ms.w * 0.5 + 1.25) * lSide;
           if (Math.abs(lx) < 118 && Math.abs(lz) < 118 && !insideHero(cx + lx, cz + lz) &&
-              !hitsAnyRoadOrTram(lx, lz, 1.0) && !hitsBuildingBox(lx, lz, 0.65) &&
-              !rawLamps.some(ol => Math.hypot(ol[0] - lx, ol[2] - lz) < 22.0)) {
+              !hitsAnyRoadOrTram(lx, lz, 0.85, 3) && !hitsAnyRoadOrTram(lx, lz, 0.3, 4) && !hitsBuildingBox(lx, lz, 0.55) &&
+              !rawLamps.some(ol => Math.hypot(ol[0] - lx, ol[2] - lz) < 20.0)) {
             rawLamps.push([lx, heightPark(cx + lx, cz + lz), lz]);
           }
-          d += 30;
+          d += 25;
         }
-        acc = Math.max(8, d - len);
+        acc = Math.max(6, d - len);
       }
     }
   }
@@ -1412,28 +1416,30 @@ function buildTileGeometry(tile) {
   const collidersArr = new Float32Array(polyColliders);
   transfer.push(collidersArr.buffer);
 
-  const storefronts = (tile.sf || []).filter(sf => !insideHero(cx + sf.x, cz + sf.z));
+  const storefronts = (tile.sf || []).filter(sf =>
+    !insideHero(cx + sf.x, cz + sf.z) && !hitsAnyRoadOrTram(sf.x, sf.z, 0.35, 3)
+  );
 
-  // E) Synthesize realistic Krasnodar ground-floor retail storefronts along avenues & tall residential ЖК (cls<=3)!
-  const shopRoadSegs = [...majorSegs, ...minorStreetSegs];
-  if (shopRoadSegs.length && facadeWalls.length && storefronts.length < 22) {
+  // E) Synthesize realistic Krasnodar ground-floor retail storefronts along avenues & tall residential ЖК (incl. Kubanskaya frontage!)
+  if (allCarRoads.length && facadeWalls.length && storefronts.length < 28) {
     let shopHash = Math.abs(((tile.ix || 0) * 73856093) ^ ((tile.iz || 0) * 19349663));
     for (const fw of facadeWalls) {
-      if (storefronts.length >= 22) break;
+      if (storefronts.length >= 28) break;
       if (fw.len < 7.8 || fw.h < 6.4 || fw.style === 'private') continue;
-      const bays = Math.min(3, Math.floor((fw.len - 2.0) / 8.2));
-      for (let bi = 0; bi < bays && storefronts.length < 22; bi++) {
+      const bays = Math.min(4, Math.floor((fw.len - 2.0) / 8.0));
+      for (let bi = 0; bi < bays && storefronts.length < 28; bi++) {
         const along = ((bi + 0.5) / bays) * fw.len;
         const sx = fw.ax + fw.tx * along;
         const sz = fw.az + fw.tz * along;
         if (Math.abs(sx) > 122 || Math.abs(sz) > 122 || insideHero(cx + sx, cz + sz)) continue;
-        // Must face a major avenue (within 28m) or residential street (for tall multi-story ЖК >= 9m within 22m)
+        // Must face a major avenue (within 28m), cls=3 street (for ЖК >= 9m within 34m), or cls=4 frontage (for tall ЖК >= 14m within 22m)
         let facesRoad = false;
-        for (let m = 0; m < shopRoadSegs.length && !facesRoad; m++) {
-          const isMinor = m >= majorSegs.length;
-          if (isMinor && fw.h < 9.0) continue;
-          const maxDist = isMinor ? 22.0 : 28.0;
-          const pts = shopRoadSegs[m].pts;
+        for (let m = 0; m < allCarRoads.length && !facesRoad; m++) {
+          const rd = allCarRoads[m];
+          if (rd.cls === 3 && fw.h < 9.0) continue;
+          if (rd.cls === 4 && fw.h < 14.0) continue;
+          const maxDist = rd.cls <= 2 ? 28.0 : rd.cls === 3 ? 34.0 : 22.0;
+          const pts = rd.pts;
           for (let k = 0; k < pts.length - 1; k++) {
             const ax = pts[k][0], az = pts[k][1], bx = pts[k + 1][0], bz = pts[k + 1][1];
             const dx = bx - ax, dz = bz - az;
@@ -1442,7 +1448,7 @@ function buildTileGeometry(tile) {
             if (t < 0) t = 0; else if (t > 1) t = 1;
             const rx = ax + t * dx - sx, rz = az + t * dz - sz;
             const dist = Math.hypot(rx, rz);
-            if (dist >= 4.2 && dist <= maxDist && (rx * fw.nx + rz * fw.nz) / dist > 0.38) {
+            if (dist >= 3.8 && dist <= maxDist && (rx * fw.nx + rz * fw.nz) / dist > 0.35) {
               facesRoad = true;
               break;
             }
@@ -1450,8 +1456,8 @@ function buildTileGeometry(tile) {
         }
         if (!facesRoad) continue;
         // Skip if another storefront is already nearby or if patio/awning would touch asphalt
-        if (storefronts.some(o => Math.hypot(o.x - sx, o.z - sz) < 7.5)) continue;
-        if (hitsAnyRoadOrTram(sx + fw.nx * 1.5, sz + fw.nz * 1.5, 1.35)) continue;
+        if (storefronts.some(o => Math.hypot(o.x - sx, o.z - sz) < 7.2)) continue;
+        if (hitsAnyRoadOrTram(sx + fw.nx * 1.4, sz + fw.nz * 1.4, 0.95, 3)) continue;
 
         const tpl = AVENUE_SHOPS[shopHash % AVENUE_SHOPS.length];
         shopHash = (shopHash * 1664525 + 1013904223) >>> 0;

@@ -10,20 +10,21 @@ import {
   UnrealBloomPass,
   OutputPass,
 } from './vendor/three-bundle.js';
-import { buildDistrictBuildings } from './facades.js?v=18';
-import { buildKrasnayaStorefronts, buildStreetfrontRetailBays } from './storefronts.js?v=18';
-import { buildBoulevardAndArch } from './boulevard.js?v=18';
-import { spawnCityTraffic, spawnParkedCars, samplePolylineOffset } from './vehicles.js?v=18';
-import { buildBoulevardTreesAndBenches } from './living-street.js?v=18';
-import { buildNightSkyDome, makeSkyTexture, buildLampHalos, buildStreetMicroDetails } from './atmosphere.js?v=18';
-import { buildSolnechnyDistrict, spawnRealTrees } from './solnechny-district.js?v=18';
-import { buildKrasnodarLandmarks } from './landmarks.js?v=18';
-import { buildStavropolskayaCmrDistrict } from './districts/stavropolskaya-cmr.js?v=18';
-import { buildStavropolskayaKubsuVishnyakiDistrict } from './districts/stavropolskaya-kubsu-vishnyaki.js?v=18';
-import { CityLifeManager } from './city-life.js?v=18';
-import { ParkStreamLoader } from './park-stream-loader.js?v=18';
-import { CityStreamerV3 } from './city-streamer.js?v=18';
-import { createAudioSystem, bindTouchControls } from './audio-mobile.js?v=18';
+import { buildDistrictBuildings } from './facades.js?v=19';
+import { buildKrasnayaStorefronts, buildStreetfrontRetailBays } from './storefronts.js?v=19';
+import { buildBoulevardAndArch } from './boulevard.js?v=19';
+import { spawnCityTraffic, spawnParkedCars, samplePolylineOffset } from './vehicles.js?v=19';
+import { buildBoulevardTreesAndBenches } from './living-street.js?v=19';
+import { buildNightSkyDome, makeSkyTexture, buildLampHalos, buildStreetMicroDetails } from './atmosphere.js?v=19';
+import { buildSolnechnyDistrict, spawnRealTrees } from './solnechny-district.js?v=19';
+import { buildKrasnodarLandmarks } from './landmarks.js?v=19';
+import { buildStavropolskayaCmrDistrict } from './districts/stavropolskaya-cmr.js?v=19';
+import { buildStavropolskayaKubsuVishnyakiDistrict } from './districts/stavropolskaya-kubsu-vishnyaki.js?v=19';
+import { buildCenterK1KrasnayaDistrict } from './districts/center-k1-krasnaya.js?v=19';
+import { CityLifeManager } from './city-life.js?v=19';
+import { ParkStreamLoader } from './park-stream-loader.js?v=19';
+import { CityStreamerV3 } from './city-streamer.js?v=19';
+import { createAudioSystem, bindTouchControls } from './audio-mobile.js?v=19';
 import {
   PARK_TO_WORLD_Z,
   KRASNAYA_PARK_X,
@@ -31,10 +32,10 @@ import {
   KRASNAYA_WORLD_X,
   KRASNAYA_WORLD_Z,
   KRASNAYA_HERO_INNER,
-} from './elevation.js?v=18';
-import { CITY_TELEPORTS, createCityMapOverlay } from './city-map.js?v=18';
-import { GpsNavigator } from './gps-nav.js?v=18';
-import { MissionManager } from './missions.js?v=18';
+} from './elevation.js?v=19';
+import { CITY_TELEPORTS, createCityMapOverlay } from './city-map.js?v=19';
+import { GpsNavigator } from './gps-nav.js?v=19';
+import { MissionManager } from './missions.js?v=19';
 
 const params = new URLSearchParams(location.search);
 const INITIAL_DISTRICT = params.get('district') === 'krasnaya' ? 'krasnaya' : 'solnechny';
@@ -259,6 +260,7 @@ let parkActors = null;
 let cityLandmarks = null;
 let stavropolskayaCmr = null;
 let stavropolskayaKubsu = null;
+let centerK1Krasnaya = null;
 let cityLife = null;
 let elevation = null;
 
@@ -900,6 +902,7 @@ function applyTimeOfDay(mode) {
   if (cityLandmarks) cityLandmarks.setTimeMode(mode);
   if (stavropolskayaCmr) stavropolskayaCmr.setTimeMode(mode);
   if (stavropolskayaKubsu) stavropolskayaKubsu.setTimeMode(mode);
+  if (centerK1Krasnaya) centerK1Krasnaya.setTimeMode(mode);
   if (cityLife) cityLife.setTimeMode(mode);
   const tBtn = document.getElementById('timeBtn');
   if (tBtn) tBtn.textContent = TIME_LABELS[mode];
@@ -941,6 +944,8 @@ Promise.all([
   fountainJets.push(...cityLandmarks.fountainJets);
   stavropolskayaCmr = buildStavropolskayaCmrDistrict(worldRoot, elevation);
   stavropolskayaKubsu = buildStavropolskayaKubsuVishnyakiDistrict(worldRoot, elevation);
+  centerK1Krasnaya = buildCenterK1KrasnayaDistrict(worldRoot, elevation);
+  fountainJets.push(...centerK1Krasnaya.fountainJets);
 
   cityLife = new CityLifeManager(worldRoot, elevation);
   if (streamMeta.cityManifest?.tramRoutes) cityLife.initTrams(streamMeta.cityManifest.tramRoutes);
