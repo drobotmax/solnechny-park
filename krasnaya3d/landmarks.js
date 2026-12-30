@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=141';
-import { createRealisticBlueSpruce } from './foliage-assets.js?v=141';
-import { createShimmerWaterMaterial } from './living-fx.js?v=141';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=142';
+import { createRealisticBlueSpruce } from './foliage-assets.js?v=142';
+import { createShimmerWaterMaterial } from './living-fx.js?v=142';
 
 function makeLandmarkSignTex(title, sub, bgHex = '#1b3556', fgHex = '#fff6e0', borderHex = '#e6c278') {
   const w = 512, h = 112;
@@ -1790,6 +1790,39 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
     }
   }
 
+  // Black Sea Leaping Bottlenose Dolphin Pod (Gelendzhik Bay & Novorossiysk Waterfront)!
+  const seaDolphins = [];
+  {
+    const dolMat = new THREE.MeshStandardMaterial({ color: 0x3a526c, roughness: 0.18, metalness: 0.35 });
+    const bellyMat = new THREE.MeshStandardMaterial({ color: 0xc2d4e4, roughness: 0.25 });
+    const pods = [
+      { px: -77080,  pz: 49510, rad: 42, count: 4 }, // Gelendzhik Bay
+      { px: -100160, pz: 32180, rad: 48, count: 4 }, // Novorossiysk Bay
+      { px: -137340, pz: 12580, rad: 44, count: 3 }, // Anapa Golden Beach
+    ];
+    for (const pod of pods) {
+      const [cx, cy, cz] = toWorld(pod.px, pod.pz);
+      for (let i = 0; i < pod.count; i++) {
+        const d = new THREE.Group();
+        const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 1.85, 6, 8), dolMat);
+        body.rotation.x = Math.PI * 0.5;
+        const fin = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.55, 5), dolMat);
+        fin.position.set(0, 0.36, 0.1);
+        fin.rotation.x = -0.35;
+        const tail = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.08, 0.38), bellyMat);
+        tail.position.set(0, 0, 1.25);
+        d.add(body, fin, tail);
+        root.add(d);
+        seaDolphins.push({
+          mesh: d, cx, cz, y: cy - 0.1,
+          rad: pod.rad + (i % 2) * 8,
+          phase: i * 1.45,
+          speed: 0.18 + (i % 3) * 0.03,
+        });
+      }
+    }
+  }
+
   // =========================================================================
   // 22. NIGHTTIME RAINBOW LED HALO BEACON AT SOLNECHNY OSTROV FERRIS WHEEL!
   // =========================================================================
@@ -1955,6 +1988,13 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
     for (const bk of skyBeacons) {
       const pulse = 0.5 + 0.5 * Math.sin(t * 3.4 + bk.phase);
       bk.mat.opacity = currentMode === 'day' ? 0.15 : (0.18 + pulse * 0.82);
+    }
+    for (const dp of seaDolphins) {
+      const a = t * dp.speed + dp.phase;
+      const leapPhase = (t * 2.4 + dp.phase * 2.1) % (Math.PI * 2);
+      const leapY = Math.sin(leapPhase) > 0 ? Math.sin(leapPhase) * 2.35 : -0.75;
+      dp.mesh.position.set(dp.cx + Math.cos(a) * dp.rad, dp.y + leapY, dp.cz + Math.sin(a) * dp.rad);
+      dp.mesh.rotation.set(Math.cos(leapPhase) * 0.52, -a, 0);
     }
     if (krrRabbitStrobes.length) {
       const activeIdx = Math.floor(t * 14) % krrRabbitStrobes.length;

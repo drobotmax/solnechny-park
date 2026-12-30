@@ -325,8 +325,8 @@
     align-items: center; gap: 16px; padding: 9px 16px; border-radius: 14px;
     background: rgba(10, 16, 28, .90); border: 1px solid rgba(38,240,255,.45); backdrop-filter: blur(10px);
     box-shadow: 0 12px 32px rgba(0,0,0,.55); color: #eef8ff; }
-  .race-hud.open ~ .gps-toast, body .gps-toast { top: 112px; }
   .race-hud.open { display: flex; }
+  body.racing-active .gps-toast { top: 134px; }
   .race-delta { font: 800 11px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     padding: 4px 9px; border-radius: 999px; border: 1px solid rgba(56,224,255,.35);
     background: rgba(7,12,22,.72); color: #7ae8ff; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -367,10 +367,13 @@
   .radio-freq { font-size: 11px; font-weight: 800; letter-spacing: .12em; color: #ffbe55; }
   .radio-name { font-size: 16px; font-weight: 800; color: #fff; margin-top: 2px; }
   .radio-track { font-size: 11px; color: rgba(220, 234, 248, .78); margin-top: 2px; }
-  .radio-mini { position: fixed; right: 20px; bottom: 146px; display: none; align-items: center; gap: 8px;
-    background: rgba(8, 13, 24, .84); backdrop-filter: blur(10px); border: 1px solid rgba(255, 196, 86, .42);
-    border-radius: 999px; padding: 5px 12px; font-size: 11px; font-weight: 700; color: #ffe2a4; z-index: 9; pointer-events: none; }
+  .radio-mini { position: fixed; right: 20px; bottom: 146px; display: none; align-items: center; gap: 7px;
+    background: rgba(8, 13, 24, .86); backdrop-filter: blur(10px); border: 1px solid rgba(255, 196, 86, .48);
+    border-radius: 999px; padding: 5px 10px; font-size: 11px; font-weight: 700; color: #ffe2a4; z-index: 12; pointer-events: auto; }
   .radio-mini.show { display: flex; }
+  .radio-mini button { appearance: none; border: 0; background: rgba(255,196,86,.16); color: #ffe2a4;
+    width: 20px; height: 20px; border-radius: 50%; cursor: pointer; font-size: 10px; font-weight: 800; line-height: 1; }
+  .radio-mini button:hover { background: rgba(255,196,86,.38); color: #fff; }
   .eq-bars { display: flex; align-items: flex-end; gap: 2px; height: 11px; }
   .eq-bars i { display: block; width: 2.5px; background: #ffbe55; border-radius: 2px; animation: eqBounce .65s infinite alternate; }
   .eq-bars i:nth-child(2) { animation-delay: .15s; }
@@ -650,9 +653,11 @@
 </div>
 <div class="drift-pill" id="driftPill">ДРИФТ x1 · 0 очк.</div>
 <div class="combo-pill" id="comboPill">⚡ РАЗЪЕЗД x1 · +150 ₽</div>
-<div class="radio-mini" id="radioMiniPill">
+<div class="radio-mini" id="radioMiniPill" title="Переключить FM-волну (Q)">
+  <button id="radioPrevBtn" type="button" aria-label="Предыдущая станция">◀</button>
   <span class="eq-bars"><i></i><i></i><i></i><i></i></span>
-  <span id="radioMiniText">102.7 FM · Кубань Synthwave</span>
+  <span id="radioMiniText" style="cursor:pointer">102.7 FM · Кубань Synthwave</span>
+  <button id="radioNextBtn" type="button" aria-label="Следующая станция">▶</button>
 </div>
 <div class="enter-car-pill" id="enterCarPill">E · Сесть в авто</div>
 <div class="telem-hud" id="telemHud">
@@ -921,6 +926,6 @@
 <script src="../park-house-surroundings.js"></script>
 <script src="../park-veranda.js"></script>
 <script src="../park-planetarium.js"></script>
-<script type="module" src="./app.js?v=141"></script>
+<script type="module" src="./app.js?v=142"></script>
 </body>
 </html>

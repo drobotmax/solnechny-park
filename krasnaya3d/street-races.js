@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=141';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=142';
 
 /**
- * Krasnodar Street Racing & Time-Trial Checkpoints (?v=141):
+ * Krasnodar Street Racing & Time-Trial Checkpoints (?v=142):
  * - 4 real road-snapped Krasnodar street circuits routed along the real A* OSM road graph!
  * - Giant glowing 3D holographic checkpoint arch gates + vertical sky-beam beacons
  * - 3-2-1-GO start countdown, live stopwatch, Gold/Silver/Bronze medals & Garage ruble payouts!
@@ -800,6 +800,7 @@ export class StreetRaceManager {
     this._positionGates();
     this._updateRaceHud();
     if (this.hud) this.hud.classList.add('open');
+    document.body.classList.add('racing-active');
     this.onToast(`🏁 ГОНКА 3 АВТО «${race.name}»: ${built.checkpoints.length} КП vs Porsche 911 & Skyline GT-R!`);
   }
 
@@ -810,6 +811,7 @@ export class StreetRaceManager {
     this.ghostMesh.visible = false;
     this._clearAiPack();
     if (this.hud) this.hud.classList.remove('open');
+    document.body.classList.remove('racing-active');
     if (this.countdownEl) this.countdownEl.classList.remove('show');
     this.gpsNav?.clearRoute();
     this.onToast('Гонка отменена');
@@ -972,6 +974,7 @@ export class StreetRaceManager {
         this.ghostMesh.visible = false;
         this._clearAiPack();
         if (this.hud) this.hud.classList.remove('open');
+        document.body.classList.remove('racing-active');
         this.gpsNav?.clearRoute();
         this.onToast(`🏆 ФИНИШ ${finalRank}-Й «${r.name}»! ${formatRaceTime(sec)} (${medal}${isRecord ? ' · РЕКОРД!' : ''}) · +${payout.toLocaleString('ru-RU')} ₽!`);
         return;
