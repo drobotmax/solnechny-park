@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=131';
-import { createRealisticBlueSpruce } from './foliage-assets.js?v=131';
-import { createShimmerWaterMaterial } from './living-fx.js?v=131';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=132';
+import { createRealisticBlueSpruce } from './foliage-assets.js?v=132';
+import { createShimmerWaterMaterial } from './living-fx.js?v=132';
 
 function makeLandmarkSignTex(title, sub, bgHex = '#1b3556', fgHex = '#fff6e0', borderHex = '#e6c278') {
   const w = 512, h = 112;
@@ -1663,6 +1663,34 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
     halo.rotation.y = 0.65;
     root.add(halo);
     parkWheelHalo = { mesh: halo, mat: haloMat };
+  }
+
+  // =========================================================================
+  // 23. PARK GALITSKY OUTDOOR AMPHITHEATER SCREEN & KUBAN RIVER STEAMBOAT!
+  // =========================================================================
+  {
+    const [ax, ay, az] = toWorld(-1745, -3995);
+    const amph = new THREE.Group();
+    amph.position.set(ax, ay, az);
+    amph.rotation.y = -0.45;
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(15.2, 8.6, 0.9), darkSteel);
+    frame.position.y = 6.2; amph.add(frame);
+    const scr = makeSignMesh('ПАРК ГАЛИЦКОГО · КИНО', 'ВЕЧЕРНИЙ ПОКАЗ · КРАСНОДАР VI', 14.2, 7.6, '#0d1a34', '#ffe49c', '#58f4ff', signMats);
+    scr.position.set(0, 6.2, 0.50);
+    amph.add(scr);
+    root.add(amph);
+
+    // Animated Kuban River Pleasure Steamboat ("Кубань") cruising past Kissing Bridge!
+    const [rx, ry, rz] = toWorld(-7140, -1530);
+    const boat = new THREE.Group();
+    const bHull = new THREE.Mesh(new THREE.BoxGeometry(5.6, 2.0, 20.0), new THREE.MeshStandardMaterial({ color: 0xf4f6fa, roughness: 0.3 }));
+    bHull.position.y = 1.0; boat.add(bHull);
+    const bDeck = new THREE.Mesh(new THREE.BoxGeometry(4.8, 2.1, 13.5), new THREE.MeshStandardMaterial({ color: 0x1a283c, emissive: 0xffc864, emissiveIntensity: 0.72, roughness: 0.15 }));
+    bDeck.position.set(0, 3.0, -0.5); boat.add(bDeck);
+    const bRoof = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.35, 13.2), new THREE.MeshStandardMaterial({ color: 0x1c4a82, roughness: 0.4 }));
+    bRoof.position.set(0, 4.2, -0.5); boat.add(bRoof);
+    root.add(boat);
+    seaShips.push({ mesh: boat, cx: rx, cz: rz, y: ry - 0.1, rad: 145, speed: 0.08, phase: 0.9 });
   }
 
   function setTimeMode(mode) {

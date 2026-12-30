@@ -1,4 +1,4 @@
-import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=131';
+import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=132';
 
 /** Curated teleport locations across Solnechny Island and 54 km^2 of Krasnodar (park coords -> world coords) */
 export const CITY_TELEPORTS = [
@@ -329,6 +329,21 @@ export function createCityMapOverlay({ onTeleport, onRoute, getPlayerPose, drawR
       document.querySelectorAll('#mapFilterBar button').forEach(b => b.classList.toggle('active', b === btn));
       listEl.dataset.filter = btn.dataset.mf || 'all';
       buildSidebar(searchInput?.value || '');
+    });
+  });
+  document.querySelectorAll('#mapGrandTours button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const gt = btn.dataset.gt;
+      const targets = {
+        novoros:    { x: -100006.7, z: 32014.3 + PARK_TO_WORLD_Z, name: '🌊 Новороссийск · Чёрное море' },
+        gelendzhik: { x: -76930.9,  z: 49455.0 + PARK_TO_WORLD_Z, name: '🌴 Геленджик · Бухта Ривьера' },
+        anapa:      { x: -137194.9, z: 12497.3 + PARK_TO_WORLD_Z, name: '🏖 Анапа · Золотой пляж' },
+      };
+      if (targets[gt] && onRoute) {
+        setZoom(1.0);
+        onRoute(targets[gt]);
+        draw();
+      }
     });
   });
 
