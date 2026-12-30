@@ -1,10 +1,10 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=92';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=93';
 
 /**
  * Krasnodar Garage, Studio PBR GLB Fleet Loader (5 High-Detail 3D Cars),
  * Performance Tuning Shop, Live Clearcoat Paint & Underglow Neon,
- * Drift-Combo Scoring & 16-District Discovery Quest (?v=92).
+ * Drift-Combo Scoring & 16-District Discovery Quest (?v=93).
  */
 
 const GARAGE_KEY = 'krasnodar3d_garage_v2';
@@ -187,6 +187,9 @@ export const QUEST_DISTRICTS = [
   { id: 'd25', name: '25. г. Кореновск · М-4 «Дон» Север',  sub: 'Красная ул. · 69 км Север', px: 31032, pz: -50591, rad: 1950 },
   { id: 'd26', name: '26. г. Абинск · Трасса А-146',        sub: 'Путь к Чёрному морю · 99 км Запад', px: -70435, pz: 15624, rad: 2100 },
   { id: 'd27', name: '27. г. Тимашёвск · Север Кубани',     sub: 'ул. Дружбы · 74 км Север', px: -8530, pz: -67362, rad: 2100 },
+  { id: 'd28', name: '28. г. Крымск · Трасса А-146',        sub: 'Адагумская ул. · 118 км Запад', px: -83707, pz: 8652, rad: 2200 },
+  { id: 'd29', name: '29. г. Славянск-на-Кубани · А-289',   sub: 'Путь к Крыму · 88 км СЗ', px: -73118, pz: -27372, rad: 2300 },
+  { id: 'd30', name: '30. 🌊 г. Новороссийск · Чёрное море', sub: 'Цемесская бухта · 155 км ЮЗ', px: -100217, pz: 31953, rad: 2800 },
 ];
 
 function loadGarageState() {

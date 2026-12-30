@@ -519,8 +519,13 @@ def main():
         # 15,570 km2 (131x119 km!) Mega-Krai: Abinsk & Kholmskaya (A-146 West) + Timashevsk (Far North)!
         box(-75776, 8192, -44544, 24064),
         box(-18432, -73728, 4096, -54784),
+        # 19,340 km2 (163x119 km! 500,000+ Real OSM Buildings!) BLACK SEA EDITION: Krymsk, Slavyansk-na-Kubani, A-289 & Hero-City Novorossiysk!
+        box(-91648, 0, -73728, 18432),
+        box(-107520, 12288, -86016, 39424),
+        box(-81920, -35840, -51200, -10240),
+        box(-53248, -30720, -24576, -9216),
     ])
-    min_x = min(min_x, -75776)
+    min_x = min(min_x, -107520)
     max_x = max(max_x, 55296)
     min_z = min(min_z, -73728)
     max_z = max(max_z, 45056)
