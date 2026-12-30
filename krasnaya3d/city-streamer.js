@@ -1,10 +1,10 @@
 import * as THREE from './vendor/three-bundle.js';
 import { mergeGeometries } from './vendor/three-bundle.js';
-import { ARCH_STYLES, createCityMaterials } from './city-materials.js?v=42';
-import { DynamicSignAtlas } from './sign-atlas.js?v=42';
-import { createStorefrontMaterials, buildTileStorefronts } from './city-storefronts.js?v=42';
-import { createStreetDetailAssets, buildTileStreetDetails } from './street-details.js?v=42';
-import { PARK_TO_WORLD_Z, KRASNAYA_HERO_INNER } from './elevation.js?v=42';
+import { ARCH_STYLES, createCityMaterials } from './city-materials.js?v=43';
+import { DynamicSignAtlas } from './sign-atlas.js?v=43';
+import { createStorefrontMaterials, buildTileStorefronts } from './city-storefronts.js?v=43';
+import { createStreetDetailAssets, buildTileStreetDetails } from './street-details.js?v=43';
+import { PARK_TO_WORLD_Z, KRASNAYA_HERO_INNER } from './elevation.js?v=43';
 
 function makeGeoFromArrays(pos, norm, uv, col = null) {
   const g = new THREE.BufferGeometry();
@@ -191,6 +191,8 @@ export class CityStreamerV3 {
     this.lod2Mesh = null;
     this.lod2Transforms = [];
     this.lod2ByTile = new Map();
+    this.aviationBeacons = null;
+    this.aviationMat = null;
 
     this.workers = [];
     this.workerNext = 0;
@@ -211,6 +213,7 @@ export class CityStreamerV3 {
     this.mats.setTimeMode(mode);
     this.sfMats.setTimeMode(mode);
     this.streetAssets.setTimeMode(mode);
+    if (this.aviationBeacons) this.aviationBeacons.visible = mode !== 'day';
   }
 
   setWeather(weather) {
@@ -219,6 +222,9 @@ export class CityStreamerV3 {
 
   updateSignals(t) {
     this.streetAssets.updateSignals(t);
+    if (this.aviationMat && this.aviationBeacons?.visible) {
+      this.aviationMat.opacity = 0.25 + 0.72 * (0.5 + 0.5 * Math.sin(t * 3.2));
+    }
   }
 
   async init(elevation, tramRoutes = []) {
@@ -257,7 +263,7 @@ export class CityStreamerV3 {
 
     for (let i = 0; i < this.workerCount; i++) {
       // Classic Worker (no ES imports in city-worker.js): 100% Safari/iPadOS compatible & always sends same-origin cookies
-      const w = new Worker('./city-worker.js?v=42');
+      const w = new Worker('./city-worker.js?v=43');
       w.onmessage = ev => this._onWorkerMessage(ev.data);
       w.onerror = err => console.error('CityWorker error:', err);
       w.postMessage({ type: 'init', elevation: elevPayload, heroInner: KRASNAYA_HERO_INNER, tramRoutes });
@@ -303,6 +309,7 @@ export class CityStreamerV3 {
       l: 0x627890,
     };
 
+    const beaconPts = [];
     for (let i = 0; i < blocks.length; i++) {
       const [bx, by, bz, sx, sy, sz, stChar] = blocks[i];
       const inHero =
@@ -314,6 +321,10 @@ export class CityStreamerV3 {
       dummy.updateMatrix();
       const mat4 = dummy.matrix.clone();
       this.lod2Transforms.push(mat4);
+
+      if (sy >= 38.0) {
+        beaconPts.push(bx + this.offsetX, by + sy + 1.2, bz + this.offsetZ);
+      }
 
       const tix = Math.floor(bx / this.tileSize);
       const tiz = Math.floor(bz / this.tileSize);
@@ -331,6 +342,23 @@ export class CityStreamerV3 {
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     this.parent.add(mesh);
     this.lod2Mesh = mesh;
+
+    // 1-draw-call blinking red aviation warning beacons atop all >=38m Krasnodar skyscrapers!
+    if (beaconPts.length >= 3) {
+      const bGeo = new THREE.BufferGeometry();
+      bGeo.setAttribute('position', new THREE.Float32BufferAttribute(beaconPts, 3));
+      this.aviationMat = new THREE.PointsMaterial({
+        color: 0xff2838,
+        size: 3.4,
+        transparent: true,
+        opacity: 0.88,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      this.aviationBeacons = new THREE.Points(bGeo, this.aviationMat);
+      this.aviationBeacons.frustumCulled = false;
+      this.parent.add(this.aviationBeacons);
+    }
   }
 
   _setLod2TileVisible(tileKey, visible) {

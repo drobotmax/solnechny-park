@@ -1,10 +1,10 @@
 import * as THREE from '../vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from '../elevation.js?v=42';
-import { createRealisticBlueSpruce } from '../foliage-assets.js?v=42';
-import { createShimmerWaterMaterial } from '../living-fx.js?v=42';
+import { PARK_TO_WORLD_Z } from '../elevation.js?v=43';
+import { createRealisticBlueSpruce } from '../foliage-assets.js?v=43';
+import { createShimmerWaterMaterial } from '../living-fx.js?v=43';
 
 /**
- * Handcrafted Expansion Districts #8 & #9 (?v=42):
+ * Handcrafted Expansion Districts #8 & #9 (?v=43):
  * - District 8 (West): ЮМР (Юбилейный микрорайон) – Храм Рождества Христова (5 golden onion domes),
  *   Рождественская набережная promenade & Проспект Чекистов boulevard pylon.
  * - District 9 (East): СБС Мегамолл glowing LED pylon & portal + ТРК «Галактика» / Океанариум
@@ -532,6 +532,142 @@ export function buildYumrSbsExpansionDistricts(root, elevation) {
     f1.position.set(0, 5.6, 0.47); bg.add(f1);
     const f2 = new THREE.Mesh(new THREE.PlaneGeometry(10.8, 2.0), bgMat);
     f2.position.set(0, 5.6, -0.47); f2.rotation.y = Math.PI; bg.add(f2);
+  }
+
+  // =========================================================================
+  // 11. OZ МОЛЛ FUTURISTIC SPACESHIP PYLON & WING PORTAL (М-4 «Дон» / Крылатая)
+  // =========================================================================
+  {
+    const [wx, wy, wz] = toWorld(5168.0, -702.0, 0);
+    const oz = new THREE.Group();
+    oz.position.set(wx, wy, wz);
+    oz.rotation.y = -0.47;
+    group.add(oz);
+
+    const ozSilver = new THREE.MeshStandardMaterial({ color: 0xd2dae4, roughness: 0.24, metalness: 0.78 });
+    const ozOrange = new THREE.MeshStandardMaterial({ color: 0xff6b1a, emissive: 0xff5208, emissiveIntensity: 0.55, roughness: 0.32 });
+    emissiveMats.push(ozOrange);
+
+    // Swept futuristic wing arch (signature Foster+Partners OZ Mall spaceship silhouette!)
+    const wing = new THREE.Mesh(new THREE.BoxGeometry(22.0, 1.35, 6.2), ozSilver);
+    wing.position.set(0, 7.6, 0); wing.rotation.z = 0.06; wing.castShadow = true; oz.add(wing);
+    const trim = new THREE.Mesh(new THREE.BoxGeometry(22.4, 0.38, 6.4), ozOrange);
+    trim.position.set(0, 7.0, 0); trim.rotation.z = 0.06; oz.add(trim);
+    for (const px of [-8.8, 8.8]) {
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.72, 7.6, 10), ozSilver);
+      col.position.set(px, 3.8, 0); col.castShadow = true; oz.add(col);
+    }
+
+    const ozTex = makeSignTex(512, 160, (ctx, w, h) => {
+      ctx.fillStyle = '#141822'; ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#ff6618'; ctx.fillRect(0, 0, 140, h);
+      ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = '900 72px -apple-system, sans-serif';
+      ctx.fillText('OZ', 70, h * 0.52);
+      ctx.textAlign = 'left';
+      ctx.font = '900 44px -apple-system, sans-serif';
+      ctx.fillText('МОЛЛ · КРАСНОДАР', 162, 58, w - 180);
+      ctx.fillStyle = '#ffb870'; ctx.font = '700 22px -apple-system, sans-serif';
+      ctx.fillText('М-4 «ДОН» · КАТОК · КИНО · АЭРОПОРТ', 162, 114, w - 180);
+    });
+    const ozMat = new THREE.MeshStandardMaterial({ map: ozTex, emissive: 0xffffff, emissiveMap: ozTex, emissiveIntensity: 0.68, roughness: 0.48 });
+    emissiveMats.push(ozMat);
+    const signF = new THREE.Mesh(new THREE.PlaneGeometry(16.0, 3.6), ozMat);
+    signF.position.set(0, 9.8, 0.35); oz.add(signF);
+    const signB = new THREE.Mesh(new THREE.PlaneGeometry(16.0, 3.6), ozMat);
+    signB.position.set(0, 9.8, -0.35); signB.rotation.y = Math.PI; oz.add(signB);
+  }
+
+  // =========================================================================
+  // 12. БАСКЕТ-ХОЛЛ · ГОРОД СПОРТА (ул. Пригородная / Дзержинского)
+  // =========================================================================
+  {
+    const [wx, wy, wz] = toWorld(-5596.0, -11292.0, 0);
+    const bh = new THREE.Group();
+    bh.position.set(wx, wy, wz);
+    bh.rotation.y = 0.15;
+    group.add(bh);
+
+    const ballMat = new THREE.MeshStandardMaterial({ color: 0xe86420, roughness: 0.45, metalness: 0.12 });
+    const ped = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 3.1, 1.4, 16), creamTrim);
+    ped.position.y = 0.7; bh.add(ped);
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(2.2, 18, 14), ballMat);
+    ball.position.y = 3.6; ball.castShadow = true; bh.add(ball);
+
+    const bhTex = makeSignTex(512, 160, (ctx, w, h) => {
+      const g = ctx.createLinearGradient(0, 0, w, 0);
+      g.addColorStop(0, '#8c1428'); g.addColorStop(0.5, '#163c78'); g.addColorStop(1, '#125c36');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#ff9c38'; ctx.lineWidth = 6; ctx.strokeRect(5, 5, w - 10, h - 10);
+      ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = '900 44px -apple-system, sans-serif';
+      ctx.fillText('БАСКЕТ-ХОЛЛ · АРЕНА', w * 0.5, 58);
+      ctx.fillStyle = '#ffe298'; ctx.font = '700 22px -apple-system, sans-serif';
+      ctx.fillText('ЛОКОМОТИВ-КУБАНЬ · ГОРОД СПОРТА', w * 0.5, 114);
+    });
+    const bhMat = new THREE.MeshStandardMaterial({ map: bhTex, emissive: 0xffffff, emissiveMap: bhTex, emissiveIntensity: 0.65, roughness: 0.5 });
+    emissiveMats.push(bhMat);
+    const board = new THREE.Mesh(new THREE.BoxGeometry(12.6, 3.8, 0.55), darkSteel);
+    board.position.set(0, 8.2, 0); bh.add(board);
+    const bf = new THREE.Mesh(new THREE.PlaneGeometry(12.0, 3.4), bhMat);
+    bf.position.set(0, 8.2, 0.30); bh.add(bf);
+    const bb = new THREE.Mesh(new THREE.PlaneGeometry(12.0, 3.4), bhMat);
+    bb.position.set(0, 8.2, -0.30); bb.rotation.y = Math.PI; bh.add(bb);
+  }
+
+  // =========================================================================
+  // 13. ЖК «НЕМЕЦКАЯ ДЕРЕВНЯ» (Bavarian Rathaus Clock Tower & Europa Square)
+  // =========================================================================
+  {
+    const [wx, wy, wz] = toWorld(-11284.0, -7622.0, 0);
+    const nd = new THREE.Group();
+    nd.position.set(wx, wy, wz);
+    nd.rotation.y = -0.38;
+    group.add(nd);
+
+    const timber = new THREE.MeshStandardMaterial({ color: 0x4b2c1e, roughness: 0.78 });
+    const slateRoof = new THREE.MeshStandardMaterial({ color: 0x2c3442, roughness: 0.55, metalness: 0.25 });
+    const clockFace = new THREE.MeshStandardMaterial({
+      color: 0xfff4d8, emissive: 0xffd278, emissiveIntensity: 0.75, roughness: 0.3,
+    });
+    emissiveMats.push(clockFace);
+
+    // Classic Bavarian half-timbered clock tower
+    const base = new THREE.Mesh(new THREE.BoxGeometry(6.8, 12.0, 6.8), whiteStone);
+    base.position.y = 6.0; base.castShadow = true; nd.add(base);
+    // Decorative dark timber beams
+    for (const yBeam of [3.5, 7.2, 10.8]) {
+      const bm = new THREE.Mesh(new THREE.BoxGeometry(7.05, 0.36, 7.05), timber);
+      bm.position.y = yBeam; nd.add(bm);
+    }
+    const belfry = new THREE.Mesh(new THREE.BoxGeometry(5.6, 5.2, 5.6), whiteStone);
+    belfry.position.y = 14.6; belfry.castShadow = true; nd.add(belfry);
+    const spire = new THREE.Mesh(new THREE.ConeGeometry(4.4, 9.6, 4), slateRoof);
+    spire.rotation.y = Math.PI * 0.25;
+    spire.position.y = 22.0; spire.castShadow = true; nd.add(spire);
+    // Glowing clock faces on 4 sides
+    for (let s = 0; s < 4; s++) {
+      const cg = new THREE.Group();
+      cg.rotation.y = (s * Math.PI) / 2;
+      const cf = new THREE.Mesh(new THREE.CircleGeometry(1.15, 16), clockFace);
+      cf.position.set(0, 14.6, 2.86);
+      cg.add(cf);
+      nd.add(cg);
+    }
+
+    const ndTex = makeSignTex(512, 144, (ctx, w, h) => {
+      ctx.fillStyle = '#2d1c16'; ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#e8c068'; ctx.lineWidth = 6; ctx.strokeRect(5, 5, w - 10, h - 10);
+      ctx.fillStyle = '#fff5e2'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = '900 38px -apple-system, sans-serif';
+      ctx.fillText('НЕМЕЦКАЯ ДЕРЕВНЯ', w * 0.5, 54);
+      ctx.fillStyle = '#f2cc78'; ctx.font = '700 20px -apple-system, sans-serif';
+      ctx.fillText('ЕВРОПЕЯ · РАТУША · ЛЕБЕДИНОЕ ОЗЕРО', w * 0.5, 102);
+    });
+    const ndMat = new THREE.MeshStandardMaterial({ map: ndTex, emissive: 0xffffff, emissiveMap: ndTex, emissiveIntensity: 0.58, roughness: 0.52 });
+    emissiveMats.push(ndMat);
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(6.2, 1.75), ndMat);
+    sign.position.set(0, 5.2, 3.46); nd.add(sign);
   }
 
   return {

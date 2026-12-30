@@ -1076,13 +1076,13 @@ function buildTileGeometry(tile) {
   // 3. Context polygons (parks, grass, parking, water) + track parking/water boxes to keep furniture & trees out
   // Expanded tiles & eastern SBS edge outside legacy CTY3 coverage get a continuous 256x256m ground base!
   if (cx < -7168 || cx > -512 || cz < -4864 || cz > 768) {
-    const step = 64;
+    const step = 32;
     for (let gx = -128; gx < 128; gx += step) {
       for (let gz = -128; gz < 128; gz += step) {
         buildPolygonFlat(
           buckets.grass,
           [[gx, gz], [gx + step, gz], [gx + step, gz + step], [gx, gz + step]],
-          cx, cz, -0.09, 0.05
+          cx, cz, -0.18, 0.05
         );
       }
     }
@@ -1101,10 +1101,10 @@ function buildTileGeometry(tile) {
       }
       blockedGroundBoxes.push(gx0 - 1.0, gx1 + 1.0, gz0 - 1.0, gz1 + 1.0);
     }
-    // Keep grass/water strictly BELOW asphalt roads (+0.024..0.055) so OSM landuse=grass never covers streets!
-    if (kind === 'water') buildPolygonFlat(buckets.water, pts, cx, cz, -0.015, 0.05);
-    else if (kind === 'parking') buildPolygonFlat(buckets.parking, pts, cx, cz, 0.008, 0.12);
-    else buildPolygonFlat(buckets.grass, pts, cx, cz, -0.025, 0.08);
+    // Keep grass/water well BELOW asphalt roads (+0.078..0.098) even across concave terrain valleys!
+    if (kind === 'water') buildPolygonFlat(buckets.water, pts, cx, cz, -0.04, 0.05);
+    else if (kind === 'parking') buildPolygonFlat(buckets.parking, pts, cx, cz, 0.015, 0.12);
+    else buildPolygonFlat(buckets.grass, pts, cx, cz, -0.12, 0.08);
   }
 
   // 4. Pack non-empty geometry buckets into Transferable Float32Arrays

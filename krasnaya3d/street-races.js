@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=42';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=43';
 
 /**
- * Krasnodar Street Racing & Time-Trial Checkpoints (?v=42):
+ * Krasnodar Street Racing & Time-Trial Checkpoints (?v=43):
  * - 4 real road-snapped Krasnodar street circuits routed along the real A* OSM road graph!
  * - Giant glowing 3D holographic checkpoint arch gates + vertical sky-beam beacons
  * - 3-2-1-GO start countdown, live stopwatch, Gold/Silver/Bronze medals & Garage ruble payouts!
@@ -107,6 +107,23 @@ export const STREET_RACES = [
       { px: -6476, pz: -3704 },
       { px: -8046, pz: -2148 },
       { px: -10525, pz: -2958 },
+    ],
+  },
+  {
+    id: 'krasnodar_cannonball',
+    name: 'Кэннонбол 123 (OZ Молл → Немецкая деревня)',
+    sub: '22+ км через весь Большой Краснодар: М-4 Дон → Ставропольская → Центр → ФМР → Европея!',
+    timeOfDay: 'sunset',
+    goldSec: 520,
+    silverSec: 640,
+    bronzeSec: 780,
+    reward: 25000,
+    waypoints: [
+      { px:  5145, pz:  -720 },
+      { px:  1071, pz:  -565 },
+      { px: -4420, pz: -3238 },
+      { px: -7176, pz: -5727 },
+      { px: -11305, pz: -7646 },
     ],
   },
 ];

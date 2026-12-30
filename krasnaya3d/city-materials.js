@@ -818,6 +818,7 @@ export function createCityMaterials(wallPBR, asphPBR, pavePBR) {
 
   const grass = new THREE.MeshStandardMaterial({
     map: grassPack.map, bumpMap: grassPack.bumpMap, bumpScale: 0.16, roughness: 0.94, envMapIntensity: 0.14,
+    polygonOffset: true, polygonOffsetFactor: 4, polygonOffsetUnits: 4,
   });
   const parking = new THREE.MeshStandardMaterial({ map: parkingTex, roughness: 0.80 });
   const water = new THREE.MeshStandardMaterial({ color: 0x184260, roughness: 0.30, metalness: 0.16, envMapIntensity: 0.30 });

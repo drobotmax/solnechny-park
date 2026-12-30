@@ -1,9 +1,9 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=42';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=43';
 
 /**
  * Krasnodar Garage, Studio PBR GLB Fleet Loader (5 High-Detail 3D Cars),
- * Live Clearcoat Paint Shop, Drift-Combo Scoring & 6-District Discovery Quest (?v=42).
+ * Live Clearcoat Paint Shop, Drift-Combo Scoring & 6-District Discovery Quest (?v=43).
  */
 
 const GARAGE_KEY = 'krasnodar3d_garage_v2';
@@ -112,6 +112,9 @@ export const QUEST_DISTRICTS = [
   { id: 'd11', name: '11. Гидрострой (ГМР) и Пашковский', sub: 'ул. Благоева · Автолюбителей · Мачуги', px: 1680, pz: 180, rad: 880 },
   { id: 'd12', name: '12. ТРК «Красная Площадь» и Энка',  sub: 'ул. Дзержинского Север · Мегацентр', px: -5758, pz: -10280, rad: 950 },
   { id: 'd13', name: '13. ЖК Панорама и Губернский',      sub: '40-летия Победы · Восточно-Кругликовская', px: -1450, pz: -5850, rad: 950 },
+  { id: 'd14', name: '14. OZ Молл и трасса М-4 «Дон»',    sub: 'Восточный выезд · Аэропорт', px: 5150, pz: -700, rad: 1050 },
+  { id: 'd15', name: '15. Баскет-Холл · Город Спорта',    sub: 'Арена Локомотив-Кубань · Север', px: -5590, pz: -11295, rad: 950 },
+  { id: 'd16', name: '16. ЖК Немецкая деревня',           sub: 'Европея · Баварская ратуша · Западный обход', px: -11290, pz: -7620, rad: 1050 },
 ];
 
 function loadGarageState() {

@@ -52,9 +52,9 @@ def main():
                 seen_way_ids.add(e.get("id"))
                 ways.append(e)
 
-    # World bounds in park coords (matching expanded ~140 km2 city manifest: YuMR .. Krasnaya Ploshchad .. Panorama .. GMR)
-    MIN_X, MAX_X = -11040.0, 2850.0
-    MIN_Z, MAX_Z = -10540.0, 1320.0
+    # World bounds in park coords (matching ~225 km2 Greater Krasnodar: Nemetskaya Derevnya .. Basket Hall .. OZ Mall)
+    MIN_X, MAX_X = -12080.0, 6180.0
+    MIN_Z, MAX_Z = -12580.0, 1320.0
 
     # Snap nodes onto 1.2m grid so shared intersections merge cleanly
     node_map = {}

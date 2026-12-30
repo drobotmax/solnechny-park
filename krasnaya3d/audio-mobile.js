@@ -115,7 +115,7 @@ export function createAudioSystem() {
   }
 
   let lastHornAt = 0;
-  function playHorn() {
+  function playHorn(replyNearby = false) {
     ensureStarted();
     if (!ctx || muted || ctx.state !== 'running') return;
     const now = ctx.currentTime;
@@ -135,6 +135,24 @@ export function createAudioSystem() {
       osc.connect(filt); filt.connect(g); g.connect(master);
       osc.start(now); osc.stop(now + 0.32);
     });
+    if (replyNearby) {
+      // Friendly/annoyed double-beep reply from nearby Krasnodar AI driver!
+      [0.42, 0.62].forEach(delay => {
+        [342, 430].forEach(freq => {
+          const osc = ctx.createOscillator();
+          const filt = ctx.createBiquadFilter();
+          const g = ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(freq, now + delay);
+          filt.type = 'lowpass'; filt.frequency.value = 1100;
+          g.gain.setValueAtTime(0.001, now + delay);
+          g.gain.linearRampToValueAtTime(0.065, now + delay + 0.015);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + delay + 0.14);
+          osc.connect(filt); filt.connect(g); g.connect(master);
+          osc.start(now + delay); osc.stop(now + delay + 0.16);
+        });
+      });
+    }
   }
 
   function playThunder(strength = 0.85) {

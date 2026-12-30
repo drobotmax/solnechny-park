@@ -1,4 +1,4 @@
-import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=42';
+import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=43';
 
 /** Curated teleport locations across Solnechny Island and 54 km^2 of Krasnodar (park coords -> world coords) */
 export const CITY_TELEPORTS = [
@@ -55,10 +55,13 @@ export const CITY_TELEPORTS = [
   { id: 'city-zip-moskovskaya', group: 'ФМР, Север и ГМР', name: 'ЗИП · ул. Московская / ККБ', parkX: -4083.7, parkZ: -5324.6, yaw: -3.07, mode: 'car', hero: true },
   { id: 'city-fmr-dzerzh', group: 'ФМР, Север и ГМР', name: 'ул. Дзержинского · Авиагородок', parkX: -6439.1, parkZ: -6813.8, yaw: 2.82, mode: 'car', hero: true },
   { id: 'city-krasnaya-ploshchad', group: 'ФМР, Север и ГМР', name: 'ТРК «Красная Площадь» · Дзержинского', parkX: -5758.1, parkZ: -10343.5, yaw: -0.36, mode: 'car', hero: true },
+  { id: 'city-basket-hall', group: 'ФМР, Север и ГМР', name: 'Баскет-Холл · Город Спорта', parkX: -5576.9, parkZ: -11298.0, yaw: 3.03, mode: 'car', hero: true },
+  { id: 'city-nemetskaya', group: 'ФМР, Север и ГМР', name: 'ЖК Немецкая деревня · Европея', parkX: -11304.7, parkZ: -7646.2, yaw: 2.73, mode: 'car', hero: true },
   { id: 'city-panorama', group: 'ФМР, Север и ГМР', name: 'ЖК Панорама · 40-летия Победы', parkX: -1657.2, parkZ: -5360.6, yaw: -1.58, mode: 'car', hero: true },
   { id: 'city-gubernsky', group: 'ФМР, Север и ГМР', name: 'ЖК Губернский · Черкасская', parkX: -1208.2, parkZ: -6492.0, yaw: -1.55, mode: 'car' },
   { id: 'city-gmr-blagoeva', group: 'ФМР, Север и ГМР', name: 'ГМР (Гидрострой) · ул. Благоева', parkX: 2175.9, parkZ: 693.1, yaw: -0.28, mode: 'car', hero: true },
   { id: 'city-gmr-machugi', group: 'ФМР, Север и ГМР', name: 'Пашковский · ул. Мачуги / Автолюбителей', parkX: 1071.2, parkZ: -565.0, yaw: -1.50, mode: 'car', hero: true },
+  { id: 'city-oz-mall', group: 'СБС, Уральская и КМР', name: 'OZ Молл · М-4 «Дон» (Аэропорт)', parkX: 5145.4, parkZ: -719.5, yaw: -0.47, mode: 'car', hero: true },
 ];
 
 export function parkToWorld(px, pz) {
@@ -92,8 +95,8 @@ export function createCityMapOverlay({ onTeleport, onRoute, getPlayerPose, drawR
   modeGpsBtn?.addEventListener('click', () => setClickMode('gps'));
   modeTpBtn?.addEventListener('click', () => setClickMode('tp'));
 
-  // World bounds in park coordinates (expanded 140 km^2: YuMR -11008 .. GMR +2816, Krasnaya Ploshchad -10496 .. GMR +1280)
-  let bounds = { minX: -11008, maxX: 2816, minZ: -10496, maxZ: 1280 };
+  // World bounds in park coordinates (~250 km^2 Greater Krasnodar: -12032..+6144, -12544..+1280)
+  let bounds = { minX: -12032, maxX: 6144, minZ: -12544, maxZ: 1280 };
 
   function toCanvas(px, pz) {
     const pad = 28;
@@ -227,6 +230,9 @@ export function createCityMapOverlay({ onTeleport, onRoute, getPlayerPose, drawR
         [512, -1280, 2816, 1280, 'rgba(255, 174, 68, 0.20)'],
         [-2816, -7424, 512, -4864, 'rgba(68, 212, 168, 0.20)'],
         [-6912, -10496, -4352, -7424, 'rgba(244, 92, 116, 0.22)'],
+        [2816, -2560, 6144, 768, 'rgba(255, 112, 42, 0.22)'],
+        [-6912, -12544, -3840, -10496, 'rgba(66, 178, 255, 0.22)'],
+        [-12032, -8192, -8192, -4864, 'rgba(232, 184, 78, 0.22)'],
       ]) {
         const [mx0, my0] = toCanvas(ex0, ez0);
         const [mx1, my1] = toCanvas(ex1, ez1);
@@ -298,7 +304,7 @@ export function createCityMapOverlay({ onTeleport, onRoute, getPlayerPose, drawR
       'city-kubanskaya-street', 'park-entrance', 'city-galitsky', 'city-kubsu', 'city-krasnodar-one',
       'city-chistyakovskaya', 'city-alexandrovsky', 'city-teatralnaya', 'city-avrora', 'city-kissing-bridge',
       'city-chekistov', 'city-christmas-cathedral', 'city-botanical', 'city-park-pobedy', 'city-sbs', 'city-kmr-uralskaya',
-      'city-fmr-atarbekova', 'city-zip-moskovskaya', 'city-krasnaya-ploshchad', 'city-panorama', 'city-gmr-blagoeva',
+      'city-fmr-atarbekova', 'city-zip-moskovskaya', 'city-krasnaya-ploshchad', 'city-basket-hall', 'city-nemetskaya', 'city-oz-mall', 'city-panorama', 'city-gmr-blagoeva',
     ]);
     for (const tp of CITY_TELEPORTS) {
       const [cx, cy] = toCanvas(tp.parkX, tp.parkZ);
@@ -371,7 +377,7 @@ export function createCityMapOverlay({ onTeleport, onRoute, getPlayerPose, drawR
     ctx.fillText(
       clickMode === 'gps'
         ? 'С ↑  ·  Клик по карте – проложить GPS-маршрут по дорогам (Shift+клик – телепорт)'
-        : 'С ↑  ·  Клик по карте – мгновенный телепорт в любую точку (165 км²)',
+        : 'С ↑  ·  Клик по карте – мгновенный телепорт в любую точку (250 км²)',
       18,
       H - 12
     );
@@ -441,9 +447,9 @@ export function createCityMapOverlay({ onTeleport, onRoute, getPlayerPose, drawR
       const [ox, oz] = m.origin;
       const [l, t, r, b] = m.limits;
       bounds = {
-        minX: Math.min(-11008, ox + l * m.size),
-        maxX: Math.max(2816, ox + r * m.size),
-        minZ: Math.min(-10496, oz + t * m.size),
+        minX: Math.min(-12032, ox + l * m.size),
+        maxX: Math.max(6144, ox + r * m.size),
+        minZ: Math.min(-12544, oz + t * m.size),
         maxZ: Math.max(1280, oz + b * m.size),
       };
     }

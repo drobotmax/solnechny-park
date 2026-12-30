@@ -445,10 +445,14 @@ def main():
         box(-4864, -7424, -2816, -4864),
         box(-11008, -4864, -7168, -3584),
         box(-8960, -1280, -7168, 256),
+        # Legendary Outer Landmarks: OZ Mall East + Basket Hall North + Nemetskaya Derevnya NW
+        box(2816, -2560, 6144, 768),
+        box(-6912, -12544, -3840, -10496),
+        box(-12032, -8192, -8192, -4864),
     ])
-    min_x = min(min_x, -11008)
-    max_x = max(max_x, 2816)
-    min_z = min(min_z, -10496)
+    min_x = min(min_x, -12032)
+    max_x = max(max_x, 6144)
+    min_z = min(min_z, -12544)
     max_z = max(max_z, 1280)
     ix_min = int(math.floor(min_x / TILE_SIZE))
     ix_max = int(math.ceil(max_x / TILE_SIZE)) - 1
