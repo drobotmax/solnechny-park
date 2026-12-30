@@ -44,6 +44,10 @@
   .speed .n2o-lbl { font-size: 9px; font-weight: 800; letter-spacing: .08em; color: #6eeeff; }
   .speed .n2o-bar { flex: 1; height: 4px; background: rgba(56,216,255,.16); border-radius: 2px; overflow: hidden; }
   .speed .n2o-bar i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #24d8ff, #62ffcb); transition: width .08s; }
+  .speed .foc-row { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+  .speed .foc-lbl { font-size: 9px; font-weight: 800; letter-spacing: .06em; color: #ffd978; }
+  .speed .foc-bar { flex: 1; height: 3px; background: rgba(255,210,88,.15); border-radius: 2px; overflow: hidden; }
+  .speed .foc-bar i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #ffb838, #48f4ff); transition: width .08s; }
   .speed .hp-row { display: none; align-items: center; gap: 6px; margin-top: 4px; }
   .speed .hp-row.show { display: flex; }
   .speed .hp-lbl { font-size: 9px; font-weight: 800; letter-spacing: .08em; color: #ff9a68; }
@@ -522,6 +526,7 @@
   <div class="alt" id="altVal">0.0 м н.у.о.</div>
   <div class="bar"><i id="spBar"></i></div>
   <div class="n2o-row"><span class="n2o-lbl">N2O</span><div class="n2o-bar"><i id="nitroBar"></i></div></div>
+  <div class="foc-row"><span class="foc-lbl">FOC</span><div class="foc-bar"><i id="focusBar"></i></div></div>
   <div class="hp-row" id="hpRow"><span class="hp-lbl">АВТО</span><div class="hp-bar"><i id="hpBar"></i></div></div>
 </div>
 <div class="phone-modal" id="phoneModal" role="dialog" aria-label="Смартфон Краснодар 123">
@@ -630,6 +635,6 @@
 <script src="../park-house-surroundings.js"></script>
 <script src="../park-veranda.js"></script>
 <script src="../park-planetarium.js"></script>
-<script type="module" src="./app.js?v=60"></script>
+<script type="module" src="./app.js?v=61"></script>
 </body>
 </html>

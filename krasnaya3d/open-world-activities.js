@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=60';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=61';
 
 /**
- * GTA 6 Open-World Activities, Living Sky, Collectibles & 3rd-Person Playable Walker (?v=60):
+ * GTA 6 Open-World Activities, Living Sky, Collectibles & 3rd-Person Playable Walker (?v=61):
  * 1. 14 Stunt Jumps (Безумные прыжки) across Krasnodar with glowing launch ramps,
  *    physical airborne arcs, GTA slow-motion jump camera, air distance & cash payouts!
  * 2. 12 Roadside Speed Traps (Радары скорости) with record tracking & speed-flash rewards!
@@ -160,6 +160,7 @@ export class OpenWorldActivitiesManager {
     this.eventBeacon = this._buildEventBeacon();
     this.boats = this._buildRiverBoats();
     this.balloons = this._buildHotAirBalloons();
+    this.carMeets = this._buildCarMeets();
     this.heli = this._buildHelicopter();
     this.birds = this._buildBirdFlock();
     this.avatar = this._buildPlayerAvatar();
@@ -217,6 +218,20 @@ export class OpenWorldActivitiesManager {
     for (const dz of this.driftZones) {
       const gy = this._groundY(dz.wx, dz.wz);
       dz.group.position.set(dz.wx, gy, dz.wz);
+    }
+    if (this.carMeets) {
+      for (const cm of this.carMeets) {
+        const gy = this._groundY(cm.wx, cm.wz);
+        cm.group.position.set(cm.wx, gy, cm.wz);
+        const cy = Math.cos(cm.spec.yaw), sy = Math.sin(cm.spec.yaw);
+        for (const item of [...cm.cars, ...cm.spectators]) {
+          const lx = item.position.x, lz = item.position.z;
+          const cwx = cm.wx + lx * cy + lz * sy;
+          const cwz = cm.wz - lx * sy + lz * cy;
+          item.position.y = this._groundY(cwx, cwz) - gy;
+          if (item.userData) item.userData.baseY = item.position.y;
+        }
+      }
     }
   }
 
@@ -554,6 +569,107 @@ export class OpenWorldActivitiesManager {
       balloons.push({ group: g, envMat, flame, px: sp.px, pz: sp.pz, alt: sp.alt, phase: i * 1.4 });
     }
     return balloons;
+  }
+
+  /** 4 Interactive Krasnodar Street Car Meets («Сходка 123»): parked neon supercars + VIP photo spot! */
+  _buildCarMeets() {
+    const spots = [
+      { id: 'meet-galitsky',    name: 'Сходка 123 · Парк Галицкого',   px: -1838.0,  pz: -3952.0, yaw: 0.87 },
+      { id: 'meet-teatralnaya', name: 'Сходка 123 · Театральная пл.',  px: -6172.0,  pz: -3118.0, yaw: -1.81 },
+      { id: 'meet-ozmall',      name: 'Сходка 123 · OZ Молл',          px:  5140.0,  pz:  -712.0, yaw: -0.47 },
+      { id: 'meet-yumr',        name: 'Сходка 123 · Набережная ЮМР',   px: -10540.0, pz: -2942.0, yaw: 2.12 },
+    ];
+    const palette = [
+      { body: 0xd91c34, neon: 0xff2858 },
+      { body: 0x1688ff, neon: 0x24e8ff },
+      { body: 0xffb818, neon: 0xffd242 },
+      { body: 0x9b30ff, neon: 0xc848ff },
+    ];
+    const glassMat = new THREE.MeshStandardMaterial({ color: 0x111926, roughness: 0.14, metalness: 0.82 });
+    const tireMat = new THREE.MeshStandardMaterial({ color: 0x14171c, roughness: 0.82 });
+    const rimMat = new THREE.MeshStandardMaterial({ color: 0xe6eef8, roughness: 0.25, metalness: 0.85 });
+    const headMat = new THREE.MeshBasicMaterial({ color: 0xe8f6ff });
+    const tailMat = new THREE.MeshBasicMaterial({ color: 0xff2438 });
+    const meets = [];
+
+    for (const sp of spots) {
+      const wx = sp.px;
+      const wz = sp.pz + PARK_TO_WORLD_Z;
+      const g = new THREE.Group();
+      g.position.set(wx, this._groundY(wx, wz), wz);
+      g.rotation.y = sp.yaw;
+
+      // Glowing purple-gold VIP Car Meet parking ring in center
+      const ringMat = new THREE.MeshBasicMaterial({
+        color: 0xb848ff, transparent: true, opacity: 0.42, side: THREE.DoubleSide,
+      });
+      this.beaconMats.push(ringMat);
+      const ring = new THREE.Mesh(new THREE.RingGeometry(3.4, 4.1, 32), ringMat);
+      ring.rotation.x = -Math.PI * 0.5;
+      ring.position.y = 0.14;
+      g.add(ring);
+
+      // 4 custom supercars arranged in a sleek semi-circle fan facing the VIP spot!
+      const fanAngles = [-1.15, -0.45, 0.45, 1.15];
+      const neonMats = [];
+      const cars = [];
+      for (let i = 0; i < 4; i++) {
+        const ang = fanAngles[i];
+        const col = palette[i];
+        const car = new THREE.Group();
+        const r = 7.4;
+        car.position.set(Math.sin(ang) * r, 0, -Math.cos(ang) * r + 2.2);
+        car.rotation.y = -ang + Math.PI;
+
+        const bMat = new THREE.MeshStandardMaterial({ color: col.body, roughness: 0.22, metalness: 0.72 });
+        const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.54, 4.35), bMat);
+        chassis.position.y = 0.52; car.add(chassis);
+        const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.42, 1.95), glassMat);
+        cabin.position.set(0, 0.96, 0.18); car.add(cabin);
+        const wing = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.08, 0.34), bMat);
+        wing.position.set(0, 1.02, 1.98); car.add(wing);
+        const hl = new THREE.Mesh(new THREE.BoxGeometry(1.64, 0.12, 0.08), headMat);
+        hl.position.set(0, 0.56, -2.18); car.add(hl);
+        const tl = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.11, 0.08), tailMat);
+        tl.position.set(0, 0.60, 2.18); car.add(tl);
+        for (const [wxp, wzp] of [[-0.94, -1.32], [0.94, -1.32], [-0.94, 1.32], [0.94, 1.32]]) {
+          const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.24, 12), tireMat);
+          wh.rotation.z = Math.PI * 0.5; wh.position.set(wxp, 0.34, wzp); car.add(wh);
+          const rm = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.26, 8), rimMat);
+          rm.rotation.z = Math.PI * 0.5; rm.position.set(wxp, 0.34, wzp); car.add(rm);
+        }
+        // Active neon underglow slab under every meet supercar!
+        const nMat = new THREE.MeshBasicMaterial({
+          color: col.neon, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+        });
+        const neon = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 5.0), nMat);
+        neon.rotation.x = -Math.PI * 0.5; neon.position.y = 0.09; car.add(neon);
+        neonMats.push(nMat);
+        cars.push(car);
+        g.add(car);
+      }
+
+      // 3 spectators standing & admiring the cars
+      const specColors = [0x24344c, 0x8a2c38, 0x1c5c40];
+      const spectators = [];
+      for (let s = 0; s < 3; s++) {
+        const spG = new THREE.Group();
+        const sa = -0.7 + s * 0.7;
+        spG.position.set(Math.sin(sa) * 4.9, 0, -Math.cos(sa) * 4.9 + 2.2);
+        const torso = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.72, 0.26), new THREE.MeshStandardMaterial({ color: specColors[s], roughness: 0.75 }));
+        torso.position.y = 1.05; spG.add(torso);
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), new THREE.MeshStandardMaterial({ color: 0xebb89a, roughness: 0.65 }));
+        head.position.y = 1.56; spG.add(head);
+        const legs = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.72, 0.24), new THREE.MeshStandardMaterial({ color: 0x1c222c, roughness: 0.85 }));
+        legs.position.y = 0.36; spG.add(legs);
+        g.add(spG);
+        spectators.push(spG);
+      }
+
+      this.group.add(g);
+      meets.push({ spec: sp, wx, wz, group: g, cars, neonMats, spectators, visited: false });
+    }
+    return meets;
   }
 
   _buildHelicopter() {
@@ -981,6 +1097,28 @@ export class OpenWorldActivitiesManager {
       }
     }
 
+    // 4.25. Interactive Street Car Meets («Сходка 123»): neon pulse + visit bonus!
+    if (this.carMeets) {
+      for (const cm of this.carMeets) {
+        const dx = x - cm.wx, dz = z - cm.wz;
+        const d2 = dx * dx + dz * dz;
+        if (d2 < 240 * 240) {
+          const glow = this.timeMode === 'day' ? 0.22 : 0.62 + 0.16 * Math.sin(t * 3.8);
+          for (const nm of cm.neonMats) nm.opacity = glow;
+          for (let i = 0; i < cm.spectators.length; i++) {
+            const by = cm.spectators[i].userData?.baseY || 0;
+            cm.spectators[i].position.y = by + Math.max(0, Math.sin(t * 5.2 + i * 2.1)) * 0.14;
+          }
+        }
+        if (!cm.visited && d2 < 225) {
+          cm.visited = true;
+          this.addMoney(1500);
+          this.onChime();
+          this.onToast(`🏎 ${cm.spec.name}! +1 500 ₽ · Отличное место для Фото (P)!`);
+        }
+      }
+    }
+
     // 4.5. Living Krasnodar Helicopter (circles nearby, or tracks player closely when Wanted >= 3★!)
     const h = this.heli;
     h.orbitAngle += dt * (wantedStars >= 3 ? 0.42 : 0.16);
@@ -1058,6 +1196,19 @@ export class OpenWorldActivitiesManager {
       if (mx * mx + my * my > 85 * 85) continue;
       ctx.fillStyle = '#ff38b8';
       ctx.beginPath(); ctx.arc(mx, my, 3.2, 0, Math.PI * 2); ctx.fill();
+    }
+    if (this.carMeets) {
+      for (const cm of this.carMeets) {
+        const mx = (cm.wx - activeX) * sc;
+        const my = (cm.wz - activeZ) * sc;
+        if (mx * mx + my * my > 95 * 95) continue;
+        ctx.fillStyle = '#c858ff';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.moveTo(mx, my - 4.2); ctx.lineTo(mx + 4.2, my); ctx.lineTo(mx, my + 4.2); ctx.lineTo(mx - 4.2, my);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+      }
     }
     for (const r of this.ramps) {
       const mx = (r.wx - activeX) * sc;
