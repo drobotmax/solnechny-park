@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three-bundle.js';
 import { mergeGeometries } from './vendor/three-bundle.js';
-import { buildVehicle, setVehicleTimeMode, updateVehicleFX, samplePolylineOffset } from './vehicles.js?v=75';
-import { getSignalState } from './street-details.js?v=75';
-import { PARK_TO_WORLD_Z, KRASNAYA_WORLD_X, KRASNAYA_WORLD_Z } from './elevation.js?v=75';
+import { buildVehicle, setVehicleTimeMode, updateVehicleFX, samplePolylineOffset } from './vehicles.js?v=76';
+import { getSignalState } from './street-details.js?v=76';
+import { PARK_TO_WORLD_Z, KRASNAYA_WORLD_X, KRASNAYA_WORLD_Z } from './elevation.js?v=76';
 
 const BRAKE_GLOW_MAT = new THREE.MeshBasicMaterial({ color: 0xff1e12 });
 const BRAKE_BAR_GEO = new THREE.BoxGeometry(1.55, 0.14, 0.08);
@@ -504,6 +504,13 @@ export class CityLifeManager {
     this.parkedDirty = true;
     this.lastParkedAnchor = { x: 1e9, z: 1e9 };
     this.reseedAcc = 0;
+    this.trafficMode = 'normal'; // 'light' | 'normal' | 'rush'
+  }
+
+  cycleTrafficMode() {
+    const order = ['normal', 'light', 'rush'];
+    this.trafficMode = order[(order.indexOf(this.trafficMode) + 1) % order.length];
+    return this.trafficMode;
   }
 
   initTrams(tramRoutes) {
@@ -973,8 +980,18 @@ export class CityLifeManager {
       const nearRoads = this.activeRoads.filter(r => Math.hypot(r.cx - playerX, r.cz - playerZ) < 460);
       const pool = nearRoads.length ? nearRoads : this.activeRoads;
 
+      const activeLimit = this.trafficMode === 'light'
+        ? Math.max(4, Math.floor(this.cars.length * 0.35))
+        : this.trafficMode === 'rush'
+          ? this.cars.length
+          : Math.max(8, Math.floor(this.cars.length * 0.72));
+
       for (let i = 0; i < this.cars.length; i++) {
         const c = this.cars[i];
+        if (i >= activeLimit) {
+          c.mesh.visible = false;
+          continue;
+        }
         const needsAssign = !c.road || Math.hypot(c.road.cx - playerX, c.road.cz - playerZ) > 520;
         if (needsAssign) {
           this._assignCarToRoad(c, pool[(i * 7 + Math.floor(t * 3)) % pool.length], i, false);
