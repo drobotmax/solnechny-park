@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=79';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=80';
 
 /**
- * Krasnodar Street Racing & Time-Trial Checkpoints (?v=79):
+ * Krasnodar Street Racing & Time-Trial Checkpoints (?v=80):
  * - 4 real road-snapped Krasnodar street circuits routed along the real A* OSM road graph!
  * - Giant glowing 3D holographic checkpoint arch gates + vertical sky-beam beacons
  * - 3-2-1-GO start countdown, live stopwatch, Gold/Silver/Bronze medals & Garage ruble payouts!
@@ -312,6 +312,23 @@ export const STREET_RACES = [
       { px: -2531, pz:   306 },
       { px:  4085, pz:  5935 },
       { px: 10597, pz: 13904 },
+    ],
+  },
+  {
+    id: 'trans_kuban_126km',
+    name: 'Транс-Кубань 126 км (Ильский → Краснодар → Усть-Лабинск)',
+    sub: 'Абсолютный марафон через 4 930 км² края (100 км от края до края!): Ильский → А-146 → Центр → Р-251 → Усть-Лабинск!',
+    timeOfDay: 'sunset',
+    goldSec: 2700,
+    silverSec: 3300,
+    bronzeSec: 4000,
+    reward: 250000,
+    waypoints: [
+      { px: -38732, pz:  17830 },
+      { px:  -7439, pz:    350 },
+      { px:  -6185, pz:  -3102 },
+      { px:   6627, pz:  -2966 },
+      { px:  49919, pz: -22603 },
     ],
   },
 ];

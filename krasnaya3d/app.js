@@ -10,27 +10,27 @@ import {
   UnrealBloomPass,
   OutputPass,
 } from './vendor/three-bundle.js';
-import { buildDistrictBuildings } from './facades.js?v=79';
-import { buildKrasnayaStorefronts, buildStreetfrontRetailBays } from './storefronts.js?v=79';
-import { buildBoulevardAndArch } from './boulevard.js?v=79';
-import { spawnCityTraffic, spawnParkedCars, samplePolylineOffset } from './vehicles.js?v=79';
-import { buildBoulevardTreesAndBenches } from './living-street.js?v=79';
-import { buildNightSkyDome, makeSkyTexture, buildLampHalos, buildStreetMicroDetails } from './atmosphere.js?v=79';
-import { buildSolnechnyDistrict, spawnRealTrees } from './solnechny-district.js?v=79';
-import { buildKrasnodarLandmarks } from './landmarks.js?v=79';
-import { buildStavropolskayaCmrDistrict } from './districts/stavropolskaya-cmr.js?v=79';
-import { buildStavropolskayaKubsuVishnyakiDistrict } from './districts/stavropolskaya-kubsu-vishnyaki.js?v=79';
-import { buildCenterK1KrasnayaDistrict } from './districts/center-k1-krasnaya.js?v=79';
-import { buildKrasnayaCenterDistrict } from './districts/krasnaya-center.js?v=79';
-import { buildParkGalitskogoDistrict } from './districts/park-galitskogo.js?v=79';
-import { buildChistyakovskayaSevernayaDistrict } from './districts/chistyakovskaya-severnaya.js?v=79';
-import { buildKubanEmbankmentDistrict } from './districts/kuban-embankment.js?v=79';
-import { buildKubanskayaStartDistrict } from './districts/kubanskaya-start.js?v=79';
-import { buildYumrSbsExpansionDistricts } from './districts/yumr-sbs-expansion.js?v=79';
-import { CityLifeManager } from './city-life.js?v=79';
-import { ParkStreamLoader } from './park-stream-loader.js?v=79';
-import { CityStreamerV3 } from './city-streamer.js?v=79';
-import { createAudioSystem, bindTouchControls } from './audio-mobile.js?v=79';
+import { buildDistrictBuildings } from './facades.js?v=80';
+import { buildKrasnayaStorefronts, buildStreetfrontRetailBays } from './storefronts.js?v=80';
+import { buildBoulevardAndArch } from './boulevard.js?v=80';
+import { spawnCityTraffic, spawnParkedCars, samplePolylineOffset } from './vehicles.js?v=80';
+import { buildBoulevardTreesAndBenches } from './living-street.js?v=80';
+import { buildNightSkyDome, makeSkyTexture, buildLampHalos, buildStreetMicroDetails } from './atmosphere.js?v=80';
+import { buildSolnechnyDistrict, spawnRealTrees } from './solnechny-district.js?v=80';
+import { buildKrasnodarLandmarks } from './landmarks.js?v=80';
+import { buildStavropolskayaCmrDistrict } from './districts/stavropolskaya-cmr.js?v=80';
+import { buildStavropolskayaKubsuVishnyakiDistrict } from './districts/stavropolskaya-kubsu-vishnyaki.js?v=80';
+import { buildCenterK1KrasnayaDistrict } from './districts/center-k1-krasnaya.js?v=80';
+import { buildKrasnayaCenterDistrict } from './districts/krasnaya-center.js?v=80';
+import { buildParkGalitskogoDistrict } from './districts/park-galitskogo.js?v=80';
+import { buildChistyakovskayaSevernayaDistrict } from './districts/chistyakovskaya-severnaya.js?v=80';
+import { buildKubanEmbankmentDistrict } from './districts/kuban-embankment.js?v=80';
+import { buildKubanskayaStartDistrict } from './districts/kubanskaya-start.js?v=80';
+import { buildYumrSbsExpansionDistricts } from './districts/yumr-sbs-expansion.js?v=80';
+import { CityLifeManager } from './city-life.js?v=80';
+import { ParkStreamLoader } from './park-stream-loader.js?v=80';
+import { CityStreamerV3 } from './city-streamer.js?v=80';
+import { createAudioSystem, bindTouchControls } from './audio-mobile.js?v=80';
 import {
   PARK_TO_WORLD_Z,
   KRASNAYA_PARK_X,
@@ -38,24 +38,24 @@ import {
   KRASNAYA_WORLD_X,
   KRASNAYA_WORLD_Z,
   KRASNAYA_HERO_INNER,
-} from './elevation.js?v=79';
-import { CITY_TELEPORTS, createCityMapOverlay } from './city-map.js?v=79';
-import { GpsNavigator } from './gps-nav.js?v=79';
-import { MissionManager } from './missions.js?v=79';
-import { FastSSAOPass } from './ssao-pass.js?v=79';
-import { createCarHeadlightRig, updateLivingWorldFX, setLivingWaterTimeMode } from './living-fx.js?v=79';
-import { GarageAndQuestManager, loadPlayableGlbCar } from './garage.js?v=79';
-import { PhotoModeManager } from './photo-mode.js?v=79';
-import { StreetRaceManager } from './street-races.js?v=79';
+} from './elevation.js?v=80';
+import { CITY_TELEPORTS, createCityMapOverlay } from './city-map.js?v=80';
+import { GpsNavigator } from './gps-nav.js?v=80';
+import { MissionManager } from './missions.js?v=80';
+import { FastSSAOPass } from './ssao-pass.js?v=80';
+import { createCarHeadlightRig, updateLivingWorldFX, setLivingWaterTimeMode } from './living-fx.js?v=80';
+import { GarageAndQuestManager, loadPlayableGlbCar } from './garage.js?v=80';
+import { PhotoModeManager } from './photo-mode.js?v=80';
+import { StreetRaceManager } from './street-races.js?v=80';
 import {
   GtaAtmospherePass, TireSkidmarkPool, ExhaustNitroRig, WeatherController, WEATHER_LABELS,
   UnderglowNeonRig, NitroAndStatsManager, CrashSparkPool, DriftSmokePool, CelestialDisc,
   SkyCloudLayer, AchievementManager, ACHIEVEMENTS, RainRipplePool, FireworkShowPool,
-} from './gta-fx.js?v=79';
-import { WantedChaseManager } from './wanted-system.js?v=79';
-import { KrasnodarRadio } from './radio-system.js?v=79';
-import { OpenWorldActivitiesManager } from './open-world-activities.js?v=79';
-import { ImpromptuDuelManager } from './street-duels.js?v=79';
+} from './gta-fx.js?v=80';
+import { WantedChaseManager } from './wanted-system.js?v=80';
+import { KrasnodarRadio } from './radio-system.js?v=80';
+import { OpenWorldActivitiesManager } from './open-world-activities.js?v=80';
+import { ImpromptuDuelManager } from './street-duels.js?v=80';
 
 const params = new URLSearchParams(location.search);
 const INITIAL_DISTRICT = params.get('district') === 'krasnaya' ? 'krasnaya' : 'solnechny';
@@ -1091,8 +1091,8 @@ function groundYAt(wx, wz) {
 }
 
 function isBlockedWorld(wx, wz) {
-  // Overall expanded ~3,665 km^2 Greater Krasnodar Krai & Adygea (Severskaya -32768 .. Ust-Labinsk +45056, Staromyshastovskaya -28672 .. Adygeysk +18432)
-  if (wx < -32740 || wx > 45030 || wz < -28250 || wz > 18820) return true;
+  // Overall expanded ~4,930 km^2 Greater Krasnodar Krai & Adygea (Ilsky -45056 .. Ust-Labinsk +55296, Staromyshastovskaya -28672 .. Ilsky/Adygeysk +20480)
+  if (wx < -45030 || wx > 55270 || wz < -28250 || wz > 20880) return true;
   if (isOnSolnechnyBridge(wx, wz)) return false;
 
   if (isNearPark(wx, wz)) {
