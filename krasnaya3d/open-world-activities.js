@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=88';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=89';
 
 /**
- * GTA 6 Open-World Activities, Living Sky, Collectibles & 3rd-Person Playable Walker (?v=88):
+ * GTA 6 Open-World Activities, Living Sky, Collectibles & 3rd-Person Playable Walker (?v=89):
  * 1. 14 Stunt Jumps (Безумные прыжки) across Krasnodar with glowing launch ramps,
  *    physical airborne arcs, GTA slow-motion jump camera, air distance & cash payouts!
  * 2. 12 Roadside Speed Traps (Радары скорости) with record tracking & speed-flash rewards!
@@ -1282,5 +1282,15 @@ export class OpenWorldActivitiesManager {
       ctx.lineWidth = 1.1;
       ctx.beginPath(); ctx.arc(mx, my, 3.3, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     }
+  }
+
+  getNearestUncollectedSun(x, z) {
+    let best = null, bestD = Infinity;
+    for (const s of this.suns) {
+      if (s.collected) continue;
+      const d = Math.hypot(s.wx - x, s.wz - z);
+      if (d < bestD) { bestD = d; best = { wx: s.wx, wz: s.wz, dist: d, name: s.spec.name }; }
+    }
+    return best;
   }
 }
