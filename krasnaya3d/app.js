@@ -10,27 +10,27 @@ import {
   UnrealBloomPass,
   OutputPass,
 } from './vendor/three-bundle.js';
-import { buildDistrictBuildings } from './facades.js?v=86';
-import { buildKrasnayaStorefronts, buildStreetfrontRetailBays } from './storefronts.js?v=86';
-import { buildBoulevardAndArch } from './boulevard.js?v=86';
-import { spawnCityTraffic, spawnParkedCars, samplePolylineOffset } from './vehicles.js?v=86';
-import { buildBoulevardTreesAndBenches } from './living-street.js?v=86';
-import { buildNightSkyDome, makeSkyTexture, buildLampHalos, buildStreetMicroDetails } from './atmosphere.js?v=86';
-import { buildSolnechnyDistrict, spawnRealTrees } from './solnechny-district.js?v=86';
-import { buildKrasnodarLandmarks } from './landmarks.js?v=86';
-import { buildStavropolskayaCmrDistrict } from './districts/stavropolskaya-cmr.js?v=86';
-import { buildStavropolskayaKubsuVishnyakiDistrict } from './districts/stavropolskaya-kubsu-vishnyaki.js?v=86';
-import { buildCenterK1KrasnayaDistrict } from './districts/center-k1-krasnaya.js?v=86';
-import { buildKrasnayaCenterDistrict } from './districts/krasnaya-center.js?v=86';
-import { buildParkGalitskogoDistrict } from './districts/park-galitskogo.js?v=86';
-import { buildChistyakovskayaSevernayaDistrict } from './districts/chistyakovskaya-severnaya.js?v=86';
-import { buildKubanEmbankmentDistrict } from './districts/kuban-embankment.js?v=86';
-import { buildKubanskayaStartDistrict } from './districts/kubanskaya-start.js?v=86';
-import { buildYumrSbsExpansionDistricts } from './districts/yumr-sbs-expansion.js?v=86';
-import { CityLifeManager } from './city-life.js?v=86';
-import { ParkStreamLoader } from './park-stream-loader.js?v=86';
-import { CityStreamerV3 } from './city-streamer.js?v=86';
-import { createAudioSystem, bindTouchControls } from './audio-mobile.js?v=86';
+import { buildDistrictBuildings } from './facades.js?v=87';
+import { buildKrasnayaStorefronts, buildStreetfrontRetailBays } from './storefronts.js?v=87';
+import { buildBoulevardAndArch } from './boulevard.js?v=87';
+import { spawnCityTraffic, spawnParkedCars, samplePolylineOffset } from './vehicles.js?v=87';
+import { buildBoulevardTreesAndBenches } from './living-street.js?v=87';
+import { buildNightSkyDome, makeSkyTexture, buildLampHalos, buildStreetMicroDetails } from './atmosphere.js?v=87';
+import { buildSolnechnyDistrict, spawnRealTrees } from './solnechny-district.js?v=87';
+import { buildKrasnodarLandmarks } from './landmarks.js?v=87';
+import { buildStavropolskayaCmrDistrict } from './districts/stavropolskaya-cmr.js?v=87';
+import { buildStavropolskayaKubsuVishnyakiDistrict } from './districts/stavropolskaya-kubsu-vishnyaki.js?v=87';
+import { buildCenterK1KrasnayaDistrict } from './districts/center-k1-krasnaya.js?v=87';
+import { buildKrasnayaCenterDistrict } from './districts/krasnaya-center.js?v=87';
+import { buildParkGalitskogoDistrict } from './districts/park-galitskogo.js?v=87';
+import { buildChistyakovskayaSevernayaDistrict } from './districts/chistyakovskaya-severnaya.js?v=87';
+import { buildKubanEmbankmentDistrict } from './districts/kuban-embankment.js?v=87';
+import { buildKubanskayaStartDistrict } from './districts/kubanskaya-start.js?v=87';
+import { buildYumrSbsExpansionDistricts } from './districts/yumr-sbs-expansion.js?v=87';
+import { CityLifeManager } from './city-life.js?v=87';
+import { ParkStreamLoader } from './park-stream-loader.js?v=87';
+import { CityStreamerV3 } from './city-streamer.js?v=87';
+import { createAudioSystem, bindTouchControls } from './audio-mobile.js?v=87';
 import {
   PARK_TO_WORLD_Z,
   KRASNAYA_PARK_X,
@@ -38,24 +38,24 @@ import {
   KRASNAYA_WORLD_X,
   KRASNAYA_WORLD_Z,
   KRASNAYA_HERO_INNER,
-} from './elevation.js?v=86';
-import { CITY_TELEPORTS, createCityMapOverlay } from './city-map.js?v=86';
-import { GpsNavigator } from './gps-nav.js?v=86';
-import { MissionManager } from './missions.js?v=86';
-import { FastSSAOPass } from './ssao-pass.js?v=86';
-import { createCarHeadlightRig, updateLivingWorldFX, setLivingWaterTimeMode } from './living-fx.js?v=86';
-import { GarageAndQuestManager, loadPlayableGlbCar } from './garage.js?v=86';
-import { PhotoModeManager } from './photo-mode.js?v=86';
-import { StreetRaceManager } from './street-races.js?v=86';
+} from './elevation.js?v=87';
+import { CITY_TELEPORTS, createCityMapOverlay } from './city-map.js?v=87';
+import { GpsNavigator } from './gps-nav.js?v=87';
+import { MissionManager } from './missions.js?v=87';
+import { FastSSAOPass } from './ssao-pass.js?v=87';
+import { createCarHeadlightRig, updateLivingWorldFX, setLivingWaterTimeMode } from './living-fx.js?v=87';
+import { GarageAndQuestManager, loadPlayableGlbCar } from './garage.js?v=87';
+import { PhotoModeManager } from './photo-mode.js?v=87';
+import { StreetRaceManager } from './street-races.js?v=87';
 import {
   GtaAtmospherePass, TireSkidmarkPool, ExhaustNitroRig, WeatherController, WEATHER_LABELS,
   UnderglowNeonRig, NitroAndStatsManager, CrashSparkPool, DriftSmokePool, CelestialDisc,
   SkyCloudLayer, AchievementManager, ACHIEVEMENTS, RainRipplePool, FireworkShowPool,
-} from './gta-fx.js?v=86';
-import { WantedChaseManager } from './wanted-system.js?v=86';
-import { KrasnodarRadio } from './radio-system.js?v=86';
-import { OpenWorldActivitiesManager } from './open-world-activities.js?v=86';
-import { ImpromptuDuelManager } from './street-duels.js?v=86';
+} from './gta-fx.js?v=87';
+import { WantedChaseManager } from './wanted-system.js?v=87';
+import { KrasnodarRadio } from './radio-system.js?v=87';
+import { OpenWorldActivitiesManager } from './open-world-activities.js?v=87';
+import { ImpromptuDuelManager } from './street-duels.js?v=87';
 
 const params = new URLSearchParams(location.search);
 const INITIAL_DISTRICT = params.get('district') === 'krasnaya' ? 'krasnaya' : 'solnechny';
@@ -509,8 +509,8 @@ let onFoot = !START_AT_KRASNAYA;
 const walker = { x: 8.2, z: -2.0, yaw: 3.14 };
 let camOrbit = 0, speed = 0, steer = 0, autoCruise = START_AT_KRASNAYA;
 let driftAngle = 0, bodyRoll = 0, bodyPitch = 0, camShake = 0, smoothCamYaw = 3.347;
-const CAM_MODES = ['chase', 'bumper', 'hood', 'drone', 'cinematic'];
-const CAM_LABELS = { chase: 'C · Сзади', bumper: 'C · Бампер', hood: 'C · Капот', drone: 'C · Дрон', cinematic: 'C · Кино' };
+const CAM_MODES = ['chase', 'cockpit', 'bumper', 'hood', 'drone', 'cinematic'];
+const CAM_LABELS = { chase: 'C · Сзади', cockpit: 'C · Салон', bumper: 'C · Бампер', hood: 'C · Капот', drone: 'C · Дрон', cinematic: 'C · Кино' };
 let camMode = 'chase';
 let lastKnownPlace = 'Парк «Солнечный остров» · Веранда';
 let lastDistrictBanner = '';
@@ -2448,6 +2448,7 @@ function animate() {
   driftSmoke.update(dt, {
     wx: hero.position.x, wy: hero.position.y, wz: hero.position.z, yaw: hero.rotation.y,
     active: !onFoot && (isDrifting || hardBrake || burnout),
+    wetSpray: !onFoot && weatherCtrl.isWet() && Math.abs(speed) > 12,
     intensity: isDrifting ? 1.2 : 0.75,
     isNight: timeMode === 'night',
     hoodDamage: !onFoot && carHealth < 48,
@@ -2592,6 +2593,21 @@ function animate() {
     const byaw = activeYaw + Math.PI;
     camera.position.set(relX + Math.sin(byaw) * dist, hero.position.y + 2.05, relZ + Math.cos(byaw) * dist);
     camera.lookAt(relX - Math.sin(byaw) * 18, hero.position.y + 1.15, relZ - Math.cos(byaw) * 18);
+  } else if (camMode === 'cockpit') {
+    // Realistic Driver-Seat First-Person Cockpit Cam w/ subtle steering look-into-apex!
+    const cyaw = activeYaw + camOrbit * 0.55 + steer * 0.14;
+    const hFx = -Math.sin(activeYaw), hFz = -Math.cos(activeYaw);
+    const hRx = Math.cos(activeYaw), hRz = -Math.sin(activeYaw);
+    camera.position.set(
+      relX - hRx * 0.36 - hFx * 0.05,
+      hero.position.y + 1.03 + heroBodyPivot.position.y,
+      relZ - hRz * 0.36 - hFz * 0.05
+    );
+    camera.lookAt(
+      relX - hRx * 0.28 - Math.sin(cyaw) * 26,
+      hero.position.y + 1.00 + heroBodyPivot.position.y,
+      relZ - hRz * 0.28 - Math.cos(cyaw) * 26
+    );
   } else if (camMode === 'bumper') {
     // Low road-hugging high-speed Bumper Cam (0.72m above asphalt!)
     const cyaw = activeYaw + camOrbit * 0.35;

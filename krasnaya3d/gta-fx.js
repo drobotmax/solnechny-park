@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
 
 /**
- * GTA 6 Visual Polish & Driving Juice Module (?v=86):
+ * GTA 6 Visual Polish & Driving Juice Module (?v=87):
  * 1. GtaAtmospherePass: Filmic Vice-City / Kuban split-tone color grading per time-of-day,
  *    subtle cinema vignette, turbo radial chromatic-edge speed sense, lens raindrops & storm flash.
  * 2. TireSkidmarkPool: Persistent asphalt rubber skidmarks laid beneath rear tires on drift/hard brake.
@@ -538,30 +538,43 @@ export class NitroAndStatsManager {
     const kmh = Math.round(Math.abs(speed) * 3.6);
     if (!onFoot && kmh > this.stats.topKmh && kmh < 320) this.stats.topKmh = kmh;
 
-    // Live 0–100 & 0–200 km/h Drag-Strip Telemetry Timer (arms at standstill, runs on hard launch!)
+    // Live 0–100, 0–200 km/h & 402m (Quarter-Mile) Drag-Strip Telemetry Timer!
     if (!onFoot) {
       if (kmh <= 2) {
         this.dragActive = false;
         this.dragTime = 0;
+        this.dragDist = 0;
         this.dragHit100 = false;
+        this.dragHit402 = false;
       } else if (!this.dragActive && kmh > 3 && kmh < 22 && speed > 0) {
         this.dragActive = true;
         this.dragTime = 0;
+        this.dragDist = 0;
         this.dragHit100 = false;
+        this.dragHit402 = false;
       } else if (this.dragActive) {
         this.dragTime += dt;
-        if (this.dragTime > 18 || speed < 1) {
+        this.dragDist += Math.max(0, speed) * dt;
+        if (this.dragTime > 24 || speed < 1) {
           this.dragActive = false;
-        } else if (!this.dragHit100 && kmh >= 100) {
-          this.dragHit100 = true;
-          const t100 = Number(this.dragTime.toFixed(2));
-          const isRec = this.stats.bestZero100 <= 0 || t100 < this.stats.bestZero100;
-          if (isRec) { this.stats.bestZero100 = t100; this._save(); }
-          this.onToast(`⏱ Разгон 0–100 км/ч: ${t100.toFixed(2)}с${isRec ? ' · НОВЫЙ РЕКОРД!' : ''}`);
-        } else if (this.dragHit100 && kmh >= 200) {
-          this.dragActive = false;
-          this.onChime();
-          this.onToast(`🚀 ГИПЕРРАЗГОН 0–200 км/ч: ${this.dragTime.toFixed(2)}с!`);
+        } else {
+          if (!this.dragHit100 && kmh >= 100) {
+            this.dragHit100 = true;
+            const t100 = Number(this.dragTime.toFixed(2));
+            const isRec = this.stats.bestZero100 <= 0 || t100 < this.stats.bestZero100;
+            if (isRec) { this.stats.bestZero100 = t100; this._save(); }
+            this.onToast(`⏱ Разгон 0–100 км/ч: ${t100.toFixed(2)}с${isRec ? ' · НОВЫЙ РЕКОРД!' : ''}`);
+          }
+          if (!this.dragHit402 && this.dragDist >= 402) {
+            this.dragHit402 = true;
+            this.onChime();
+            this.onToast(`🏁 Квотер 402 м: ${this.dragTime.toFixed(2)}с · Финиш ${kmh} км/ч!`);
+          }
+          if (this.dragHit100 && kmh >= 200) {
+            this.dragActive = false;
+            this.onChime();
+            this.onToast(`🚀 ГИПЕРРАЗГОН 0–200 км/ч: ${this.dragTime.toFixed(2)}с!`);
+          }
         }
       }
     }
@@ -722,22 +735,23 @@ export class DriftSmokePool {
     p.mat.opacity = 0.56;
   }
 
-  update(dt, { wx, wy, wz, yaw, active, intensity = 1.0, isNight = false, hoodDamage = false }) {
-    if (active) {
-      this.emitAcc += dt * (24 + intensity * 14);
+  update(dt, { wx, wy, wz, yaw, active, wetSpray = false, intensity = 1.0, isNight = false, hoodDamage = false }) {
+    if (active || wetSpray) {
+      const rate = active ? (24 + intensity * 14) : 18;
+      this.emitAcc += dt * rate;
       const rx = Math.cos(yaw), rz = -Math.sin(yaw);
       const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
       while (this.emitAcc >= 1) {
         this.emitAcc -= 1;
         for (const side of [-0.82, 0.82]) {
-          const px = wx - fx * 1.52 + rx * (side + (Math.random() - 0.5) * 0.16);
-          const pz = wz - fz * 1.52 + rz * (side + (Math.random() - 0.5) * 0.16);
+          const px = wx - fx * 1.62 + rx * (side + (Math.random() - 0.5) * 0.16);
+          const pz = wz - fz * 1.62 + rz * (side + (Math.random() - 0.5) * 0.16);
           this._spawn(
             px, wy + 0.24, pz,
-            (Math.random() - 0.5) * 1.4 - fx * 0.8,
-            0.95 + Math.random() * 0.75,
-            (Math.random() - 0.5) * 1.4 - fz * 0.8,
-            0.65 + Math.random() * 0.35
+            (Math.random() - 0.5) * (wetSpray && !active ? 0.9 : 1.4) - fx * (wetSpray && !active ? 2.4 : 0.8),
+            (wetSpray && !active ? 1.25 : 0.95) + Math.random() * 0.75,
+            (Math.random() - 0.5) * (wetSpray && !active ? 0.9 : 1.4) - fz * (wetSpray && !active ? 2.4 : 0.8),
+            (wetSpray && !active ? 0.52 : 0.65) + Math.random() * 0.35
           );
         }
       }
