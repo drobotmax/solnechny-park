@@ -1,10 +1,10 @@
 import * as THREE from '../vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from '../elevation.js?v=57';
-import { createRealisticBlueSpruce } from '../foliage-assets.js?v=57';
-import { createShimmerWaterMaterial } from '../living-fx.js?v=57';
+import { PARK_TO_WORLD_Z } from '../elevation.js?v=58';
+import { createRealisticBlueSpruce } from '../foliage-assets.js?v=58';
+import { createShimmerWaterMaterial } from '../living-fx.js?v=58';
 
 /**
- * Handcrafted Expansion Districts #8 & #9 (?v=57):
+ * Handcrafted Expansion Districts #8 & #9 (?v=58):
  * - District 8 (West): ЮМР (Юбилейный микрорайон) – Храм Рождества Христова (5 golden onion domes),
  *   Рождественская набережная promenade & Проспект Чекистов boulevard pylon.
  * - District 9 (East): СБС Мегамолл glowing LED pylon & portal + ТРК «Галактика» / Океанариум
@@ -1110,11 +1110,59 @@ export function buildYumrSbsExpansionDistricts(root, elevation) {
     }
   }
 
+  // =========================================================================
+  // 22. КРАСНОДАРСКАЯ ТЕЛЕВЫШКА (180m Iconic Red-White Illuminated TV Tower!)
+  // =========================================================================
+  let tvBeacon = null;
+  {
+    const [tx, ty, tz] = toWorld(-4795.0, -3592.0, 0);
+    const tv = new THREE.Group();
+    tv.position.set(tx, ty, tz);
+    group.add(tv);
+
+    const redSteel = new THREE.MeshStandardMaterial({ color: 0xd42228, emissive: 0xb81a20, emissiveIntensity: 0.45, roughness: 0.42, metalness: 0.55 });
+    const whiteSteel = new THREE.MeshStandardMaterial({ color: 0xf4f7fc, emissive: 0xffe4b0, emissiveIntensity: 0.38, roughness: 0.38, metalness: 0.45 });
+    const ledStripMat = new THREE.MeshBasicMaterial({ color: 0x4ef2ff });
+    emissiveMats.push(redSteel, whiteSteel);
+
+    // 7 tapering alternating red/white lattice tower tiers (total height 180m — visible across half of Krasnodar!)
+    const tiers = [
+      { y0: 0,   h: 28, rB: 10.5, rT: 7.4,  mat: redSteel },
+      { y0: 28,  h: 26, rB: 7.4,  rT: 5.2,  mat: whiteSteel },
+      { y0: 54,  h: 26, rB: 5.2,  rT: 3.6,  mat: redSteel },
+      { y0: 80,  h: 24, rB: 3.6,  rT: 2.5,  mat: whiteSteel },
+      { y0: 104, h: 24, rB: 2.5,  rT: 1.7,  mat: redSteel },
+      { y0: 128, h: 22, rB: 1.7,  rT: 1.1,  mat: whiteSteel },
+      { y0: 150, h: 30, rB: 0.85, rT: 0.22, mat: redSteel },
+    ];
+    for (const tr of tiers) {
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(tr.rT, tr.rB, tr.h, 4, 1, true), tr.mat);
+      m.position.y = tr.y0 + tr.h * 0.5;
+      m.rotation.y = Math.PI * 0.25;
+      tv.add(m);
+      // Glowing horizontal architectural LED collar ring at each tier!
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(tr.rT * 1.04, 0.24, 6, 16), ledStripMat);
+      ring.rotation.x = Math.PI * 0.5;
+      ring.position.y = tr.y0 + tr.h;
+      tv.add(ring);
+    }
+    // 2 technical radio-relay galleries
+    for (const gy of [104, 146]) {
+      const deck = new THREE.Mesh(new THREE.CylinderGeometry(4.4, 4.4, 2.2, 8), whiteSteel);
+      deck.position.y = gy; tv.add(deck);
+    }
+    // Bright pulsing aviation warning beacon at 181m apex
+    tvBeacon = new THREE.Mesh(new THREE.SphereGeometry(1.45, 10, 8), new THREE.MeshBasicMaterial({ color: 0xff2430 }));
+    tvBeacon.position.y = 181.5;
+    tv.add(tvBeacon);
+  }
+
   return {
     group,
     fountainJets,
     update(dt, t) {
       if (radarDish) radarDish.rotation.y += dt * 1.4;
+      if (tvBeacon) tvBeacon.visible = Math.sin(t * 4.5) > -0.15;
       for (const sl of searchlights) {
         if (!sl.cone.visible) continue;
         sl.cone.rotation.x = Math.sin(t * 0.42 + sl.phase) * 0.24;

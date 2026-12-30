@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=57';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=58';
 
 /**
- * Krasnodar Street Racing & Time-Trial Checkpoints (?v=57):
+ * Krasnodar Street Racing & Time-Trial Checkpoints (?v=58):
  * - 4 real road-snapped Krasnodar street circuits routed along the real A* OSM road graph!
  * - Giant glowing 3D holographic checkpoint arch gates + vertical sky-beam beacons
  * - 3-2-1-GO start countdown, live stopwatch, Gold/Silver/Bronze medals & Garage ruble payouts!
@@ -158,6 +158,40 @@ export const STREET_RACES = [
       { px: -6360, pz:  -962 },
       { px: -4420, pz: -3238 },
       { px: -1820, pz: -3975 },
+    ],
+  },
+  {
+    id: 'coast_to_coast_37km',
+    name: 'Транс-Агломерация 123 (Елизаветинская → Хутор Ленина)',
+    sub: '37 км через ВСЮ агломерацию 720 км²: Запад → Центр → Ставропольская → OZ Молл → Восток!',
+    timeOfDay: 'sunset',
+    goldSec: 840,
+    silverSec: 1020,
+    bronzeSec: 1250,
+    reward: 40000,
+    waypoints: [
+      { px: -15703, pz: -3092 },
+      { px:  -6185, pz: -3102 },
+      { px:  -1835, pz: -1295 },
+      { px:   5145, pz:  -720 },
+      { px:  14181, pz: -1729 },
+    ],
+  },
+  {
+    id: 'north_south_meridian',
+    name: 'Меридиан Краснодара (п. Берёзовый → Центр → п. Энем)',
+    sub: '26 км с крайнего Севера на крайний Юг через Красную и Яблоновский мост!',
+    timeOfDay: 'day',
+    goldSec: 600,
+    silverSec: 740,
+    bronzeSec: 920,
+    reward: 30000,
+    waypoints: [
+      { px: -5983, pz: -13146 },
+      { px: -5758, pz: -10343 },
+      { px: -6185, pz:  -3102 },
+      { px: -7439, pz:    350 },
+      { px: -8557, pz:   5165 },
     ],
   },
 ];

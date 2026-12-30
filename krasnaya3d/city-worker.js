@@ -1063,9 +1063,10 @@ function buildTileGeometry(tile) {
         rawJns.push([jx, heightPark(cx + jx, cz + jz), jz]);
       }
     }
-    // Ensure every major avenue tile (e.g. Stavropolskaya at Bulgaria/KubSU) gets at least 1 regulated crosswalk + signal!
-    if (rawJns.length === 0 && majorSegs.length) {
-      const longest = majorSegs.reduce((best, cur) => (cur.pts.length > best.pts.length ? cur : best), majorSegs[0]);
+    // Ensure every major avenue tile (e.g. Stavropolskaya at Bulgaria/KubSU) gets at least 1 regulated crosswalk + signal (never on airport runways!)
+    const nonAirMaj = majorSegs.filter(m => m.w < 24);
+    if (rawJns.length === 0 && nonAirMaj.length) {
+      const longest = nonAirMaj.reduce((best, cur) => (cur.pts.length > best.pts.length ? cur : best), nonAirMaj[0]);
       const mid = longest.pts[Math.floor(longest.pts.length / 2)];
       if (mid && Math.abs(mid[0]) < 105 && Math.abs(mid[1]) < 105 && !insideHero(cx + mid[0], cz + mid[1])) {
         rawJns.push([mid[0], heightPark(cx + mid[0], cz + mid[1]), mid[1]]);
@@ -1077,6 +1078,7 @@ function buildTileGeometry(tile) {
     const [jx, , jz] = rawJns[j];
     let bestD = 1e9, bestTx = 1, bestTz = 0, bestW = 9.0;
     for (const ms of majorSegs) {
+      if (ms.w >= 24) continue;
       for (let i = 0; i < ms.pts.length - 1; i++) {
         const a = ms.pts[i], b = ms.pts[i + 1];
         const mx = (a[0] + b[0]) * 0.5, mz = (a[1] + b[1]) * 0.5;

@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three-bundle.js';
 import { mergeGeometries } from './vendor/three-bundle.js';
-import { buildVehicle, setVehicleTimeMode, updateVehicleFX, samplePolylineOffset } from './vehicles.js?v=57';
-import { getSignalState } from './street-details.js?v=57';
-import { PARK_TO_WORLD_Z, KRASNAYA_WORLD_X, KRASNAYA_WORLD_Z } from './elevation.js?v=57';
+import { buildVehicle, setVehicleTimeMode, updateVehicleFX, samplePolylineOffset } from './vehicles.js?v=58';
+import { getSignalState } from './street-details.js?v=58';
+import { PARK_TO_WORLD_Z, KRASNAYA_WORLD_X, KRASNAYA_WORLD_Z } from './elevation.js?v=58';
 
 const BRAKE_GLOW_MAT = new THREE.MeshBasicMaterial({ color: 0xff1e12 });
 const BRAKE_BAR_GEO = new THREE.BoxGeometry(1.55, 0.14, 0.08);
@@ -723,11 +723,13 @@ export class CityLifeManager {
         if (len >= 18) {
           const mid = pts[Math.floor(pts.length / 2)];
           if (Math.abs(mid[0] - KRASNAYA_WORLD_X) < 420 && Math.abs(mid[1] - KRASNAYA_WORLD_Z) < 810) continue;
+          if (mid[0] > 6740 && mid[0] < 11850 && mid[1] > -3550 && mid[1] < -1550) continue;
           walks.push({ pts, len, cx: mid[0], cz: mid[1] });
         }
       }
       for (const jn of (rec.junctions || [])) {
         if (Math.abs(jn.wx - KRASNAYA_WORLD_X) < 420 && Math.abs(jn.wz - KRASNAYA_WORLD_Z) < 810) continue;
+        if (jn.wx > 6740 && jn.wx < 11850 && jn.wz > -3550 && jn.wz < -1550) continue;
         junctions.push(jn);
       }
     }

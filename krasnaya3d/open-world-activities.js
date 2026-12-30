@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=57';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=58';
 
 /**
- * GTA 6 Open-World Activities, Living Sky, Collectibles & 3rd-Person Playable Walker (?v=57):
+ * GTA 6 Open-World Activities, Living Sky, Collectibles & 3rd-Person Playable Walker (?v=58):
  * 1. 14 Stunt Jumps (Безумные прыжки) across Krasnodar with glowing launch ramps,
  *    physical airborne arcs, GTA slow-motion jump camera, air distance & cash payouts!
  * 2. 12 Roadside Speed Traps (Радары скорости) with record tracking & speed-flash rewards!
@@ -694,7 +694,34 @@ export class OpenWorldActivitiesManager {
     g.add(legL, legR, armL, armR);
     g.visible = false;
     this.group.add(g);
-    return { group: g, legL, legR, armL, armR };
+    this.outfitIdx = 0;
+    try { this.outfitIdx = Number(localStorage.getItem('krasnodar3d_outfit_v1')) || 0; } catch {}
+    const res = { group: g, legL, legR, armL, armR, jacket, accent, jeans, packMat };
+    this._applyOutfit(res);
+    return res;
+  }
+
+  _applyOutfit(av = this.avatar) {
+    const OUTFITS = [
+      { name: 'Бомбер 123',    jacket: 0x1a3052, accent: 0xe85838, jeans: 0x242d3b, pack: 0x1b2028 },
+      { name: 'Ночной Стрит',  jacket: 0x181b22, accent: 0x26e8ff, jeans: 0x151820, pack: 0x2a1c38 },
+      { name: 'ФК Краснодар',  jacket: 0x146c3e, accent: 0xffd248, jeans: 0x1c2026, pack: 0x0f4c2c },
+      { name: 'VIP Белый',     jacket: 0xeef1f6, accent: 0xd4a438, jeans: 0x2a3444, pack: 0x242a34 },
+    ];
+    const o = OUTFITS[this.outfitIdx % OUTFITS.length];
+    if (av) {
+      av.jacket.color.setHex(o.jacket);
+      av.accent.color.setHex(o.accent);
+      av.jeans.color.setHex(o.jeans);
+      av.packMat.color.setHex(o.pack);
+    }
+    return o;
+  }
+
+  cycleOutfit() {
+    this.outfitIdx = (this.outfitIdx + 1) % 4;
+    try { localStorage.setItem('krasnodar3d_outfit_v1', String(this.outfitIdx)); } catch {}
+    return this._applyOutfit();
   }
 
   setTimeMode(mode) {
