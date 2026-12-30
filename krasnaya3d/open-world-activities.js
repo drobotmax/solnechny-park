@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=106';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=107';
 
 /**
- * GTA 6 Open-World Activities, Living Sky, Collectibles & 3rd-Person Playable Walker (?v=106):
+ * GTA 6 Open-World Activities, Living Sky, Collectibles & 3rd-Person Playable Walker (?v=107):
  * 1. 14 Stunt Jumps (Безумные прыжки) across Krasnodar with glowing launch ramps,
  *    physical airborne arcs, GTA slow-motion jump camera, air distance & cash payouts!
  * 2. 12 Roadside Speed Traps (Радары скорости) with record tracking & speed-flash rewards!
@@ -662,11 +662,19 @@ export class OpenWorldActivitiesManager {
           const rm = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.26, 8), rimMat);
           rm.rotation.z = Math.PI * 0.5; rm.position.set(wxp, 0.34, wzp); car.add(rm);
         }
-        // Active neon underglow slab under every meet supercar!
+        // Soft radial feathered neon underglow halo under every meet supercar!
+        const nc = document.createElement('canvas'); nc.width = 128; nc.height = 128;
+        const nctx = nc.getContext('2d');
+        const hexStr = '#' + col.neon.toString(16).padStart(6, '0');
+        const ng = nctx.createRadialGradient(64, 64, 10, 64, 64, 62);
+        ng.addColorStop(0.0, hexStr);
+        ng.addColorStop(0.55, hexStr + '88');
+        ng.addColorStop(1.0, hexStr + '00');
+        nctx.fillStyle = ng; nctx.fillRect(0, 0, 128, 128);
         const nMat = new THREE.MeshBasicMaterial({
-          color: col.neon, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+          map: new THREE.CanvasTexture(nc), transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
         });
-        const neon = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 5.0), nMat);
+        const neon = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 5.8), nMat);
         neon.rotation.x = -Math.PI * 0.5; neon.position.y = 0.09; car.add(neon);
         neonMats.push(nMat);
         cars.push(car);

@@ -1,10 +1,10 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=106';
-import { buildVehicle } from './vehicles.js?v=106';
-import { MISSION_HUBS } from './missions.js?v=106';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=107';
+import { buildVehicle } from './vehicles.js?v=107';
+import { MISSION_HUBS } from './missions.js?v=107';
 
 /**
- * GTA 6 / Midnight Club Impromptu 1v1 Street Duels (K · Дуэль 1 на 1) (?v=106):
+ * GTA 6 / Midnight Club Impromptu 1v1 Street Duels (K · Дуэль 1 на 1) (?v=107):
  * - Press K anywhere in Greater Krasnodar to challenge a live AI Rival Supercar!
  * - Picks a real Krasnodar landmark 1.4–3.4 km away along the real A* OSM road graph.
  * - Spawns a glowing magenta-underglow Rival AI racer that actually drives node-by-node
@@ -94,11 +94,16 @@ export class ImpromptuDuelManager {
     const rivalGrp = new THREE.Group();
     const veh = buildVehicle('sport', 0x6a18cc);
     rivalGrp.add(veh.car);
+    const dnc = document.createElement('canvas'); dnc.width = 128; dnc.height = 128;
+    const dnctx = dnc.getContext('2d');
+    const dng = dnctx.createRadialGradient(64, 64, 10, 64, 64, 62);
+    dng.addColorStop(0.0, '#26f4ff'); dng.addColorStop(0.55, '#26f4ff88'); dng.addColorStop(1.0, '#26f4ff00');
+    dnctx.fillStyle = dng; dnctx.fillRect(0, 0, 128, 128);
     const glowMat = new THREE.MeshBasicMaterial({
-      color: 0x26f4ff, transparent: true, opacity: 0.78,
+      map: new THREE.CanvasTexture(dnc), transparent: true, opacity: 0.82,
       blending: THREE.AdditiveBlending, depthWrite: false,
     });
-    const under = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 5.2), glowMat);
+    const under = new THREE.Mesh(new THREE.PlaneGeometry(3.5, 5.8), glowMat);
     under.rotation.x = -Math.PI * 0.5;
     under.position.y = 0.08;
     rivalGrp.add(under);
@@ -240,11 +245,16 @@ export class ImpromptuDuelManager {
     const veh = buildVehicle('sport', 0xff2878);
     rivalGrp.add(veh.car);
 
+    const snc = document.createElement('canvas'); snc.width = 128; snc.height = 128;
+    const snctx = snc.getContext('2d');
+    const sng = snctx.createRadialGradient(64, 64, 10, 64, 64, 62);
+    sng.addColorStop(0.0, '#ff28a8'); sng.addColorStop(0.55, '#ff28a888'); sng.addColorStop(1.0, '#ff28a800');
+    snctx.fillStyle = sng; snctx.fillRect(0, 0, 128, 128);
     const glowMat = new THREE.MeshBasicMaterial({
-      color: 0xff28a8, transparent: true, opacity: 0.72,
+      map: new THREE.CanvasTexture(snc), transparent: true, opacity: 0.78,
       blending: THREE.AdditiveBlending, depthWrite: false,
     });
-    const under = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 5.2), glowMat);
+    const under = new THREE.Mesh(new THREE.PlaneGeometry(3.5, 5.8), glowMat);
     under.rotation.x = -Math.PI * 0.5;
     under.position.y = 0.08;
     rivalGrp.add(under);

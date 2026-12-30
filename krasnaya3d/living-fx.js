@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
 
 /**
- * Shared Living World FX & Photorealism Module (?v=106):
+ * Shared Living World FX & Photorealism Module (?v=107):
  * 1. Animated shimmering water surfaces (dual-layer rippling normal + caustic shimmer texture)
  *    for ALL Krasnodar fountains, ponds & pools across Districts 1-6 + landmarks.
  * 2. Swimming Koi fish orbital animation (Japanese Garden Oike Pond + Mirror Labyrinth).
@@ -295,12 +295,25 @@ export function createCarHeadlightRig(heroGroup) {
     rv.position.set(rx, 0.58, 2.16); rig.add(rv);
   }
 
+  // Authentic Krasnodar 123 FSO Front-Grille Alternating Xenon/Crimson/Blue Strobes!
+  const fsoMatL = new THREE.MeshBasicMaterial({ color: 0x38b6ff, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false });
+  const fsoMatR = new THREE.MeshBasicMaterial({ color: 0xff2842, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false });
+  const fsoGeo = new THREE.PlaneGeometry(0.62, 0.36);
+  const fsoL = new THREE.Mesh(fsoGeo, fsoMatL); fsoL.position.set(-0.42, 0.54, -2.26); fsoL.rotation.y = Math.PI; rig.add(fsoL);
+  const fsoR = new THREE.Mesh(fsoGeo, fsoMatR); fsoR.position.set( 0.42, 0.54, -2.26); fsoR.rotation.y = Math.PI; rig.add(fsoR);
+  const fsoGlowGeo = new THREE.PlaneGeometry(2.8, 4.4);
+  fsoGlowGeo.rotateX(-Math.PI * 0.5);
+  const fsoPoolMat = new THREE.MeshBasicMaterial({ color: 0x38b6ff, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false });
+  const fsoPool = new THREE.Mesh(fsoGlowGeo, fsoPoolMat);
+  fsoPool.position.set(0, 0.08, -4.4);
+  rig.add(fsoPool);
+
   let modeFactor = 0.0;
-  let beamOverride = 'auto'; // 'auto' | 'high' | 'off'
+  let beamOverride = 'auto'; // 'auto' | 'high' | 'fso' | 'off'
   let hazardTimer = 0;
 
   function applyBeam() {
-    const isHigh = beamOverride === 'high';
+    const isHigh = beamOverride === 'high' || beamOverride === 'fso';
     const eff = beamOverride === 'off' ? 0.0 : isHigh ? 1.65 : modeFactor;
     beamMat.opacity = Math.min(0.28, eff * 0.15);
     coneMat.opacity = Math.min(0.24, eff * 0.11);
@@ -311,7 +324,7 @@ export function createCarHeadlightRig(heroGroup) {
     frontLight.color.setHex(isHigh ? 0xdceeff : 0xfff0cc);
     frontLight.intensity = eff * (isHigh ? 2.15 : 1.65);
     frontLight.distance = isHigh ? 38 : 20;
-    rig.visible = eff > 0.01 || hazardTimer > 0;
+    rig.visible = eff > 0.01 || hazardTimer > 0 || beamOverride === 'fso';
   }
 
   return {
@@ -319,8 +332,14 @@ export function createCarHeadlightRig(heroGroup) {
       modeFactor = mode === 'night' ? 1.0 : (mode === 'sunset' ? 0.34 : 0.0);
       applyBeam();
     },
+    getBeamMode() { return beamOverride; },
+    setBeamMode(mode) {
+      beamOverride = mode;
+      applyBeam();
+      return beamOverride;
+    },
     cycleBeamMode() {
-      beamOverride = beamOverride === 'auto' ? 'high' : beamOverride === 'high' ? 'off' : 'auto';
+      beamOverride = beamOverride === 'auto' ? 'high' : beamOverride === 'high' ? 'fso' : beamOverride === 'fso' ? 'off' : 'auto';
       applyBeam();
       return beamOverride;
     },
@@ -339,8 +358,24 @@ export function createCarHeadlightRig(heroGroup) {
         hazMatR.opacity = (!isParked && steer < -0.55 && blink) ? 0.85 : 0.0;
       }
       revMat.opacity = (!isParked && isReversing) ? 0.88 : 0.0;
-      const eff = beamOverride === 'off' ? 0.0 : beamOverride === 'high' ? 1.55 : modeFactor;
-      const anySignal = hazMatL.opacity > 0 || hazMatR.opacity > 0 || revMat.opacity > 0 || isBraking;
+      const fsoOn = beamOverride === 'fso' && !isParked;
+      if (fsoOn) {
+        // Authentic double-tap alternating blue/white & red/white FSO grille strobes!
+        const cyc = (t * 6.5) % 2.0;
+        const leftHit = (cyc < 0.22) || (cyc > 0.36 && cyc < 0.58);
+        const rightHit = (cyc > 1.0 && cyc < 1.22) || (cyc > 1.36 && cyc < 1.58);
+        fsoMatL.opacity = leftHit ? 0.98 : 0.0;
+        fsoMatR.opacity = rightHit ? 0.98 : 0.0;
+        fsoPoolMat.color.setHex(leftHit ? 0x38b6ff : 0xff2842);
+        fsoPoolMat.opacity = (leftHit || rightHit) ? 0.26 : 0.0;
+        frontLight.color.setHex(leftHit ? 0x8ad8ff : rightHit ? 0xff7888 : 0xdceeff);
+      } else {
+        fsoMatL.opacity = 0.0;
+        fsoMatR.opacity = 0.0;
+        fsoPoolMat.opacity = 0.0;
+      }
+      const eff = beamOverride === 'off' ? 0.0 : (beamOverride === 'high' || beamOverride === 'fso') ? 1.55 : modeFactor;
+      const anySignal = hazMatL.opacity > 0 || hazMatR.opacity > 0 || revMat.opacity > 0 || isBraking || fsoOn;
       rig.visible = ((eff > 0.01 || anySignal) && !isParked) || hazardTimer > 0;
       if (!rig.visible) return;
       const targetBrake = isBraking ? 0.88 : Math.max(0.14, eff) * 0.28;
