@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three-bundle.js';
 import { mergeGeometries } from './vendor/three-bundle.js';
-import { buildVehicle, setVehicleTimeMode, updateVehicleFX, samplePolylineOffset } from './vehicles.js?v=159';
-import { getSignalState } from './street-details.js?v=159';
-import { PARK_TO_WORLD_Z, KRASNAYA_WORLD_X, KRASNAYA_WORLD_Z } from './elevation.js?v=159';
+import { buildVehicle, setVehicleTimeMode, updateVehicleFX, samplePolylineOffset } from './vehicles.js?v=160';
+import { getSignalState } from './street-details.js?v=160';
+import { PARK_TO_WORLD_Z, KRASNAYA_WORLD_X, KRASNAYA_WORLD_Z } from './elevation.js?v=160';
 
 const BRAKE_GLOW_MAT = new THREE.MeshBasicMaterial({ color: 0xff1e12 });
 const BRAKE_BAR_GEO = new THREE.BoxGeometry(1.55, 0.14, 0.08);
@@ -689,13 +689,17 @@ export class CityLifeManager {
   }
 
   setTimeMode(mode) {
-    const winEm = mode === 'day' ? 0.04 : mode === 'sunset' ? 0.44 : 0.88;
+    this._timeMode = mode;
+    const effMode = (this._isWet && mode === 'day') ? 'sunset' : mode;
+    const winEm = effMode === 'day' ? 0.04 : (effMode === 'sunset' || effMode === 'dawn') ? 0.44 : 0.88;
     for (const m of this.tramWinMats) m.emissiveIntensity = winEm;
-    setVehicleTimeMode(mode);
+    setVehicleTimeMode(effMode);
   }
 
   setWeather(weather) {
     const wet = weather === 'rain' || weather === 'storm';
+    this._isWet = wet;
+    if (this._timeMode) this.setTimeMode(this._timeMode);
     if (this.umbrellas) {
       for (let i = 0; i < this.umbrellas.length; i++) {
         this.umbrellas[i].visible = wet;

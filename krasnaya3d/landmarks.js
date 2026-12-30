@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=159';
-import { createRealisticBlueSpruce } from './foliage-assets.js?v=159';
-import { createShimmerWaterMaterial } from './living-fx.js?v=159';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=160';
+import { createRealisticBlueSpruce } from './foliage-assets.js?v=160';
+import { createShimmerWaterMaterial } from './living-fx.js?v=160';
 
 function makeLandmarkSignTex(title, sub, bgHex = '#1b3556', fgHex = '#fff6e0', borderHex = '#e6c278') {
   const w = 512, h = 112;
@@ -1884,6 +1884,19 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
     scr.position.set(0, 6.2, 0.50);
     amph.add(scr);
     root.add(amph);
+
+    // Iconic Illuminated «КубГУ · 1920» Campus Stele along Stavropolskaya Boulevard!
+    const [kx, ky, kz] = toWorld(-1842, -1282);
+    const kubsu = new THREE.Group();
+    kubsu.position.set(kx, ky, kz);
+    kubsu.rotation.y = 1.52;
+    const kBase = new THREE.Mesh(new THREE.BoxGeometry(5.6, 1.2, 1.4), granite);
+    kBase.position.y = 0.6; kubsu.add(kBase);
+    const kPylon = new THREE.Mesh(new THREE.BoxGeometry(4.8, 5.2, 0.7), creamPlaster);
+    kPylon.position.y = 3.8; kubsu.add(kPylon);
+    const kSign = makeSignMesh('КубГУ · 1920', 'КУБАНСКИЙ ГОСУНИВЕРСИТЕТ · СТАВРОПОЛЬСКАЯ, 149', 4.6, 1.8, '#0e3672', '#ffffff', '#ffd468', signMats);
+    kSign.position.set(0, 4.4, 0.39); kubsu.add(kSign);
+    root.add(kubsu);
 
     // Animated Kuban River Pleasure Steamboat ("Кубань") cruising past Kissing Bridge!
     const [rx, ry, rz] = toWorld(-7140, -1530);
