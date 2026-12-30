@@ -607,34 +607,139 @@ export function createCityMaterials(wallPBR, asphPBR, pavePBR) {
     color: 0xd8d5ce, roughness: 0.54, metalness: 0.14, envMapIntensity: 0.24,
   });
 
+  // Photorealistic 512px Krasnodar weathered asphalt with wheel-rut wear tracks, fine granite aggregate & subtle bitumen cracks!
+  const asphaltPack = (() => {
+    const s = 512;
+    const c = document.createElement('canvas'); c.width = s; c.height = s;
+    const ctx = c.getContext('2d');
+    const r = document.createElement('canvas'); r.width = s; r.height = s;
+    const rctx = r.getContext('2d');
+    const b = document.createElement('canvas'); b.width = s; b.height = s;
+    const bctx = b.getContext('2d');
+
+    ctx.fillStyle = '#4e545d'; ctx.fillRect(0, 0, s, s);
+    rctx.fillStyle = 'rgb(208,208,208)'; rctx.fillRect(0, 0, s, s);
+    bctx.fillStyle = 'rgb(128,128,128)'; bctx.fillRect(0, 0, s, s);
+
+    // Subtle longitudinal wheel-rut tire wear bands (darker & slightly smoother where car tires polish the asphalt)
+    for (const wx of [s * 0.24, s * 0.76]) {
+      const wg = ctx.createLinearGradient(wx - 75, 0, wx + 75, 0);
+      wg.addColorStop(0, 'rgba(26,30,36,0.0)');
+      wg.addColorStop(0.5, 'rgba(26,30,36,0.22)');
+      wg.addColorStop(1, 'rgba(26,30,36,0.0)');
+      ctx.fillStyle = wg; ctx.fillRect(wx - 75, 0, 150, s);
+
+      const rg = rctx.createLinearGradient(wx - 65, 0, wx + 65, 0);
+      rg.addColorStop(0, 'rgba(150,150,150,0.0)');
+      rg.addColorStop(0.5, 'rgba(148,148,148,0.55)');
+      rg.addColorStop(1, 'rgba(150,150,150,0.0)');
+      rctx.fillStyle = rg; rctx.fillRect(wx - 65, 0, 130, s);
+    }
+
+    const rand = seededRand(90210);
+    // Fine granite aggregate speckle (gives tactile road grain up close!)
+    for (let i = 0; i < 18000; i++) {
+      const x = rand() * s, y = rand() * s;
+      const v = Math.round(58 + rand() * 54);
+      ctx.fillStyle = `rgb(${v},${v + 2},${v + 5})`;
+      ctx.fillRect(x, y, 1.2 + rand() * 1.8, 1.2 + rand() * 1.8);
+      const bv = Math.round(92 + rand() * 76);
+      bctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+      bctx.fillRect(x, y, 1.4, 1.4);
+    }
+    // Subtle sealed tar cracks
+    ctx.strokeStyle = 'rgba(22,25,30,0.42)';
+    ctx.lineWidth = 1.6;
+    for (let k = 0; k < 5; k++) {
+      let cx = rand() * s, cy = rand() * s;
+      ctx.beginPath(); ctx.moveTo(cx, cy);
+      for (let st = 0; st < 8; st++) {
+        cx += (rand() - 0.5) * 44; cy += 18 + rand() * 24;
+        ctx.lineTo(cx, cy);
+      }
+      ctx.stroke();
+    }
+
+    const mkT = (cv, srgb) => {
+      const t = new THREE.CanvasTexture(cv);
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.anisotropy = 16;
+      if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+      return t;
+    };
+    return { map: mkT(c, true), roughnessMap: mkT(r, false), bumpMap: mkT(b, false) };
+  })();
+
+  // Photorealistic 512px Russian interlocking concrete sidewalk pavers (тротуарная плитка!)
+  const paverPack = (() => {
+    const s = 512;
+    const c = document.createElement('canvas'); c.width = s; c.height = s;
+    const ctx = c.getContext('2d');
+    const b = document.createElement('canvas'); b.width = s; b.height = s;
+    const bctx = b.getContext('2d');
+
+    ctx.fillStyle = '#5c5852'; ctx.fillRect(0, 0, s, s);
+    bctx.fillStyle = 'rgb(70,70,70)'; bctx.fillRect(0, 0, s, s);
+    const rand = seededRand(41209);
+    const pw = 64, ph = 32;
+    for (let row = 0; row < s / ph; row++) {
+      const off = (row % 2) * (pw * 0.5);
+      for (let col = -1; col <= s / pw; col++) {
+        const x = col * pw + off, y = row * ph;
+        const base = 148 + Math.round((rand() - 0.5) * 26);
+        const warm = Math.round((rand() - 0.4) * 10);
+        ctx.fillStyle = `rgb(${base + warm},${base},${base - 6})`;
+        ctx.fillRect(x + 2, y + 2, pw - 4, ph - 4);
+        bctx.fillStyle = `rgb(${176 + Math.round((rand() - 0.5) * 16)},176,176)`;
+        bctx.fillRect(x + 2, y + 2, pw - 4, ph - 4);
+      }
+    }
+    for (let i = 0; i < 6500; i++) {
+      const v = rand() > 0.5 ? 'rgba(255,250,242,0.06)' : 'rgba(28,24,20,0.08)';
+      ctx.fillStyle = v;
+      ctx.fillRect(rand() * s, rand() * s, 2, 2);
+    }
+    const mkT = (cv, srgb) => {
+      const t = new THREE.CanvasTexture(cv);
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.anisotropy = 16;
+      if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+      return t;
+    };
+    return { map: mkT(c, true), bumpMap: mkT(b, false) };
+  })();
+
   const roadMajor = new THREE.MeshStandardMaterial({
-    map: asphPBR?.map || null,
-    normalMap: asphPBR?.normalMap || null,
-    normalScale: new THREE.Vector2(1.35, 1.35),
-    roughnessMap: asphPBR?.roughnessMap || null,
+    map: asphaltPack.map,
+    bumpMap: asphaltPack.bumpMap,
+    bumpScale: 0.08,
+    roughnessMap: asphaltPack.roughnessMap,
     roughness: 0.78,
-    metalness: 0.04,
-    envMapIntensity: 0.24,
-    color: 0x3b424d,
+    metalness: 0.05,
+    envMapIntensity: 0.36,
+    color: 0xffffff,
   });
   const roadMinor = new THREE.MeshStandardMaterial({
-    map: asphPBR?.map || null,
-    normalMap: asphPBR?.normalMap || null,
-    normalScale: new THREE.Vector2(0.95, 0.95),
-    roughness: 0.80,
+    map: asphaltPack.map,
+    bumpMap: asphaltPack.bumpMap,
+    bumpScale: 0.09,
+    roughnessMap: asphaltPack.roughnessMap,
+    roughness: 0.82,
     metalness: 0.04,
-    color: 0x525963,
+    envMapIntensity: 0.28,
+    color: 0xd4d6da,
   });
   const walk = new THREE.MeshStandardMaterial({
-    map: pavePBR?.map || null,
-    normalMap: pavePBR?.normalMap || null,
-    normalScale: new THREE.Vector2(1.0, 1.0),
-    roughness: 0.72,
+    map: paverPack.map,
+    bumpMap: paverPack.bumpMap,
+    bumpScale: 0.12,
+    roughness: 0.74,
     metalness: 0.04,
-    color: 0x948e84,
+    envMapIntensity: 0.24,
+    color: 0xe6e0d6,
   });
   const curb = new THREE.MeshStandardMaterial({
-    color: 0x8c8880, normalMap: wallPBR?.normalMap || null, normalScale: new THREE.Vector2(0.4, 0.4),
+    color: 0x9c9890, normalMap: wallPBR?.normalMap || null, normalScale: new THREE.Vector2(0.4, 0.4),
     roughness: 0.74, metalness: 0.05,
   });
   const marking = new THREE.MeshStandardMaterial({
@@ -650,21 +755,45 @@ export function createCityMaterials(wallPBR, asphPBR, pavePBR) {
     polygonOffset: true, polygonOffsetFactor: -2,
   });
 
-  const grassTex = (() => {
-    const s = 256, c = document.createElement('canvas'); c.width = s; c.height = s;
+  // High-res 512px photorealistic Southern Kuban meadow/park turf + bump relief (eliminates blocky 20cm pixels!)
+  const grassPack = (() => {
+    const s = 512;
+    const c = document.createElement('canvas'); c.width = s; c.height = s;
     const ctx = c.getContext('2d');
-    ctx.fillStyle = '#3b5a30'; ctx.fillRect(0, 0, s, s);
+    const b = document.createElement('canvas'); b.width = s; b.height = s;
+    const bctx = b.getContext('2d');
+    ctx.fillStyle = '#3f5f30'; ctx.fillRect(0, 0, s, s);
+    bctx.fillStyle = 'rgb(118,118,118)'; bctx.fillRect(0, 0, s, s);
     const rand = seededRand(6123);
-    const pal = ['#2d4824', '#38582d', '#466836', '#50723c', '#2f4c28', '#5b7642'];
-    for (let i = 0; i < 2400; i++) {
-      ctx.fillStyle = pal[Math.floor(rand() * pal.length)];
-      ctx.fillRect(rand() * s, rand() * s, 2 + rand() * 5, 2 + rand() * 5);
+    // Soft organic sun-dappled turf patches (clover, warm olive grass, shaded emerald)
+    for (let i = 0; i < 420; i++) {
+      const gx = rand() * s, gy = rand() * s, rad = 10 + rand() * 32;
+      const g = ctx.createRadialGradient(gx, gy, 1, gx, gy, rad);
+      const warm = rand() > 0.45;
+      g.addColorStop(0, warm ? 'rgba(92,122,56,0.22)' : 'rgba(38,68,30,0.24)');
+      g.addColorStop(1, 'rgba(60,92,46,0.0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(gx, gy, rad, 0, Math.PI * 2); ctx.fill();
     }
-    const t = new THREE.CanvasTexture(c);
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.colorSpace = THREE.SRGBColorSpace;
-    t.anisotropy = 8;
-    return t;
+    // Fine 1-2px grass blades & natural clover speckles
+    const pal = ['#2f5025', '#3d612e', '#4d7337', '#5a803f', '#345529', '#678646', '#4a6432'];
+    for (let i = 0; i < 24000; i++) {
+      const x = rand() * s, y = rand() * s;
+      ctx.fillStyle = pal[Math.floor(rand() * pal.length)];
+      ctx.fillRect(x, y, 1.1 + rand() * 0.9, 3 + rand() * 5);
+      const bv = Math.round(92 + rand() * 98);
+      bctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+      bctx.fillRect(x, y, 1.3, 4);
+    }
+    const mkT = (cv, srgb) => {
+      const t = new THREE.CanvasTexture(cv);
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(3.5, 3.5);
+      t.anisotropy = 16;
+      if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+      return t;
+    };
+    return { map: mkT(c, true), bumpMap: mkT(b, false) };
   })();
 
   const parkingTex = (() => {
@@ -687,7 +816,9 @@ export function createCityMaterials(wallPBR, asphPBR, pavePBR) {
     return t;
   })();
 
-  const grass = new THREE.MeshStandardMaterial({ map: grassTex, roughness: 0.94, envMapIntensity: 0.14 });
+  const grass = new THREE.MeshStandardMaterial({
+    map: grassPack.map, bumpMap: grassPack.bumpMap, bumpScale: 0.16, roughness: 0.94, envMapIntensity: 0.14,
+  });
   const parking = new THREE.MeshStandardMaterial({ map: parkingTex, roughness: 0.80 });
   const water = new THREE.MeshStandardMaterial({ color: 0x184260, roughness: 0.30, metalness: 0.16, envMapIntensity: 0.30 });
 

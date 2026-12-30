@@ -10,22 +10,22 @@ import {
   UnrealBloomPass,
   OutputPass,
 } from './vendor/three-bundle.js';
-import { buildDistrictBuildings } from './facades.js?v=22';
-import { buildKrasnayaStorefronts, buildStreetfrontRetailBays } from './storefronts.js?v=22';
-import { buildBoulevardAndArch } from './boulevard.js?v=22';
-import { spawnCityTraffic, spawnParkedCars, samplePolylineOffset } from './vehicles.js?v=22';
-import { buildBoulevardTreesAndBenches } from './living-street.js?v=22';
-import { buildNightSkyDome, makeSkyTexture, buildLampHalos, buildStreetMicroDetails } from './atmosphere.js?v=22';
-import { buildSolnechnyDistrict, spawnRealTrees } from './solnechny-district.js?v=22';
-import { buildKrasnodarLandmarks } from './landmarks.js?v=22';
-import { buildStavropolskayaCmrDistrict } from './districts/stavropolskaya-cmr.js?v=22';
-import { buildStavropolskayaKubsuVishnyakiDistrict } from './districts/stavropolskaya-kubsu-vishnyaki.js?v=22';
-import { buildCenterK1KrasnayaDistrict } from './districts/center-k1-krasnaya.js?v=22';
-import { buildKrasnayaCenterDistrict } from './districts/krasnaya-center.js?v=22';
-import { CityLifeManager } from './city-life.js?v=22';
-import { ParkStreamLoader } from './park-stream-loader.js?v=22';
-import { CityStreamerV3 } from './city-streamer.js?v=22';
-import { createAudioSystem, bindTouchControls } from './audio-mobile.js?v=22';
+import { buildDistrictBuildings } from './facades.js?v=23';
+import { buildKrasnayaStorefronts, buildStreetfrontRetailBays } from './storefronts.js?v=23';
+import { buildBoulevardAndArch } from './boulevard.js?v=23';
+import { spawnCityTraffic, spawnParkedCars, samplePolylineOffset } from './vehicles.js?v=23';
+import { buildBoulevardTreesAndBenches } from './living-street.js?v=23';
+import { buildNightSkyDome, makeSkyTexture, buildLampHalos, buildStreetMicroDetails } from './atmosphere.js?v=23';
+import { buildSolnechnyDistrict, spawnRealTrees } from './solnechny-district.js?v=23';
+import { buildKrasnodarLandmarks } from './landmarks.js?v=23';
+import { buildStavropolskayaCmrDistrict } from './districts/stavropolskaya-cmr.js?v=23';
+import { buildStavropolskayaKubsuVishnyakiDistrict } from './districts/stavropolskaya-kubsu-vishnyaki.js?v=23';
+import { buildCenterK1KrasnayaDistrict } from './districts/center-k1-krasnaya.js?v=23';
+import { buildKrasnayaCenterDistrict } from './districts/krasnaya-center.js?v=23';
+import { CityLifeManager } from './city-life.js?v=23';
+import { ParkStreamLoader } from './park-stream-loader.js?v=23';
+import { CityStreamerV3 } from './city-streamer.js?v=23';
+import { createAudioSystem, bindTouchControls } from './audio-mobile.js?v=23';
 import {
   PARK_TO_WORLD_Z,
   KRASNAYA_PARK_X,
@@ -33,10 +33,10 @@ import {
   KRASNAYA_WORLD_X,
   KRASNAYA_WORLD_Z,
   KRASNAYA_HERO_INNER,
-} from './elevation.js?v=22';
-import { CITY_TELEPORTS, createCityMapOverlay } from './city-map.js?v=22';
-import { GpsNavigator } from './gps-nav.js?v=22';
-import { MissionManager } from './missions.js?v=22';
+} from './elevation.js?v=23';
+import { CITY_TELEPORTS, createCityMapOverlay } from './city-map.js?v=23';
+import { GpsNavigator } from './gps-nav.js?v=23';
+import { MissionManager } from './missions.js?v=23';
 
 const params = new URLSearchParams(location.search);
 const INITIAL_DISTRICT = params.get('district') === 'krasnaya' ? 'krasnaya' : 'solnechny';
@@ -145,11 +145,11 @@ moon.position.set(45, 72, 55);
 moon.castShadow = true;
 moon.shadow.mapSize.set(2048, 2048);
 moon.shadow.camera.near = 10;
-moon.shadow.camera.far = 280;
-moon.shadow.camera.left = -85; moon.shadow.camera.right = 85;
-moon.shadow.camera.top = 85; moon.shadow.camera.bottom = -85;
-moon.shadow.bias = -0.0004;
-moon.shadow.normalBias = 0.04;
+moon.shadow.camera.far = 260;
+moon.shadow.camera.left = -70; moon.shadow.camera.right = 70;
+moon.shadow.camera.top = 70; moon.shadow.camera.bottom = -70;
+moon.shadow.bias = -0.0003;
+moon.shadow.normalBias = 0.03;
 scene.add(moon);
 scene.add(moon.target);
 
@@ -1470,7 +1470,7 @@ function animate() {
     followLamps[i].position.set(relX + fx * ahead, activeY + 7.6, relZ + fz * ahead);
     followLamps[i].intensity = timeMode === 'night' ? (distKras < 900 ? 24 : 12) : 0;
   }
-  moon.position.set(relX + 45, activeY + 72, relZ + 55);
+  moon.position.set(relX + 62, activeY + 58, relZ + 44);
   moon.target.position.set(relX, activeY, relZ);
 
   // Animate Krasnaya local traffic when nearby

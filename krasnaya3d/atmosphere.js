@@ -42,37 +42,80 @@ export function makeSkyTexture(mode = 'night') {
   let s = 13379;
   const rand = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
 
-  for (let i = 0; i < 65; i++) {
-    const cx = rand() * w;
-    const cy = h * (0.16 + rand() * 0.30);
-    const rx = 55 + rand() * 145;
-    const ry = 10 + rand() * 26;
-    const cg = ctx.createRadialGradient(cx, cy, 4, cx, cy, rx);
-    if (mode === 'day') {
-      cg.addColorStop(0, 'rgba(255, 255, 255, 0.55)');
-      cg.addColorStop(0.55, 'rgba(235, 245, 255, 0.24)');
-      cg.addColorStop(1, 'rgba(200, 225, 255, 0.0)');
-    } else if (mode === 'sunset') {
-      cg.addColorStop(0, 'rgba(255, 186, 126, 0.42)');
-      cg.addColorStop(0.55, 'rgba(182, 92, 96, 0.20)');
-      cg.addColorStop(1, 'rgba(60, 42, 72, 0.0)');
-    } else if ((cy / h) > 0.36) {
-      cg.addColorStop(0, 'rgba(116, 86, 78, 0.22)');
-      cg.addColorStop(0.55, 'rgba(54, 58, 84, 0.12)');
-      cg.addColorStop(1, 'rgba(20, 26, 48, 0.0)');
-    } else {
-      cg.addColorStop(0, 'rgba(42, 62, 98, 0.20)');
-      cg.addColorStop(0.6, 'rgba(22, 36, 66, 0.08)');
-      cg.addColorStop(1, 'rgba(10, 18, 36, 0.0)');
+  if (mode === 'day') {
+    // Realistic sunlit Krasnodar sky: deep azure zenith, warm horizon haze & sculpted sunlit cumulus clouds!
+    // Soft glowing sun halo in SW sky
+    const sunG = ctx.createRadialGradient(w * 0.24, h * 0.26, 4, w * 0.24, h * 0.26, 170);
+    sunG.addColorStop(0.0, 'rgba(255, 252, 236, 0.92)');
+    sunG.addColorStop(0.16, 'rgba(255, 244, 212, 0.42)');
+    sunG.addColorStop(0.55, 'rgba(220, 238, 255, 0.10)');
+    sunG.addColorStop(1.0, 'rgba(200, 225, 255, 0.0)');
+    ctx.fillStyle = sunG;
+    ctx.fillRect(0, 0, w, h * 0.55);
+
+    // Sculpted layered cumulus cloud banks (bright white sunlit crowns + soft cool-blue bases!)
+    for (let i = 0; i < 42; i++) {
+      const cx = rand() * w;
+      const cy = h * (0.14 + rand() * 0.30);
+      const scale = 0.65 + rand() * 1.35;
+      const puffs = 4 + Math.floor(rand() * 5);
+      for (let p = 0; p < puffs; p++) {
+        const ox = (p - puffs * 0.5) * 26 * scale + (rand() - 0.5) * 14;
+        const oy = (rand() - 0.5) * 12 * scale;
+        const rx = (28 + rand() * 34) * scale;
+        const ry = (11 + rand() * 14) * scale;
+        // Soft cool-grey shadow underbelly
+        ctx.save();
+        ctx.translate(cx + ox, cy + oy + ry * 0.28);
+        ctx.scale(1, ry / rx);
+        const sg = ctx.createRadialGradient(0, 0, 2, 0, 0, rx);
+        sg.addColorStop(0, 'rgba(155, 178, 206, 0.32)');
+        sg.addColorStop(1, 'rgba(155, 178, 206, 0.0)');
+        ctx.fillStyle = sg;
+        ctx.beginPath(); ctx.arc(0, 0, rx, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+        // Bright sunlit cumulus puff top
+        ctx.save();
+        ctx.translate(cx + ox, cy + oy - ry * 0.12);
+        ctx.scale(1, ry / rx);
+        const cg = ctx.createRadialGradient(-rx * 0.12, -rx * 0.15, 2, 0, 0, rx);
+        cg.addColorStop(0, 'rgba(255, 255, 255, 0.78)');
+        cg.addColorStop(0.55, 'rgba(244, 250, 255, 0.36)');
+        cg.addColorStop(1, 'rgba(220, 236, 252, 0.0)');
+        ctx.fillStyle = cg;
+        ctx.beginPath(); ctx.arc(0, 0, rx, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
     }
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.scale(1, ry / rx);
-    ctx.fillStyle = cg;
-    ctx.beginPath();
-    ctx.arc(0, 0, rx, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
+  } else {
+    for (let i = 0; i < 65; i++) {
+      const cx = rand() * w;
+      const cy = h * (0.16 + rand() * 0.30);
+      const rx = 55 + rand() * 145;
+      const ry = 10 + rand() * 26;
+      const cg = ctx.createRadialGradient(cx, cy, 4, cx, cy, rx);
+      if (mode === 'sunset') {
+        cg.addColorStop(0, 'rgba(255, 186, 126, 0.48)');
+        cg.addColorStop(0.55, 'rgba(182, 92, 96, 0.22)');
+        cg.addColorStop(1, 'rgba(60, 42, 72, 0.0)');
+      } else if ((cy / h) > 0.36) {
+        cg.addColorStop(0, 'rgba(116, 86, 78, 0.22)');
+        cg.addColorStop(0.55, 'rgba(54, 58, 84, 0.12)');
+        cg.addColorStop(1, 'rgba(20, 26, 48, 0.0)');
+      } else {
+        cg.addColorStop(0, 'rgba(42, 62, 98, 0.20)');
+        cg.addColorStop(0.6, 'rgba(22, 36, 66, 0.08)');
+        cg.addColorStop(1, 'rgba(10, 18, 36, 0.0)');
+      }
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(1, ry / rx);
+      ctx.fillStyle = cg;
+      ctx.beginPath();
+      ctx.arc(0, 0, rx, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
   }
 
   if (mode === 'night') {

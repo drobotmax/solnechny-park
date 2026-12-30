@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three-bundle.js';
-import { makeGlowTexture } from './atmosphere.js?v=22';
+import { makeGlowTexture } from './atmosphere.js?v=23';
 
 const HEAD_POOL_MAT = new THREE.MeshBasicMaterial({
   map: makeGlowTexture('rgba(255, 242, 206, 0.55)', 'rgba(255, 224, 165, 0.16)'),
@@ -24,8 +24,41 @@ const SHARED_HEAD = new THREE.MeshBasicMaterial({ color: 0xfff5dc });
 const SHARED_TAIL = new THREE.MeshBasicMaterial({ color: 0xff1e12 });
 const SHARED_TAIL_DIM = new THREE.MeshBasicMaterial({ color: 0x4a0907 });
 const SHARED_TAXI_SIGN = new THREE.MeshBasicMaterial({ color: 0xffc824 });
+// Soft ambient occlusion ground contact shadow texture (glues vehicles onto asphalt so they NEVER look floating!)
+const CONTACT_SHADOW_MAT = (() => {
+  const s = 128, c = document.createElement('canvas'); c.width = s; c.height = s;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(s * 0.5, s * 0.5, s * 0.12, s * 0.5, s * 0.5, s * 0.5);
+  g.addColorStop(0.0, 'rgba(6, 9, 14, 0.72)');
+  g.addColorStop(0.62, 'rgba(6, 9, 14, 0.42)');
+  g.addColorStop(1.0, 'rgba(6, 9, 14, 0.0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, s, s);
+  const t = new THREE.CanvasTexture(c);
+  return new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false });
+})();
+
+// Authentic Krasnodar Russian license plate texture (123 RUS!)
+const PLATE_MAT = (() => {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 32;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#f2f4f8'; ctx.fillRect(0, 0, 128, 32);
+  ctx.strokeStyle = '#181c22'; ctx.lineWidth = 3; ctx.strokeRect(2, 2, 124, 28);
+  ctx.fillStyle = '#14181e'; ctx.fillRect(92, 2, 2, 28);
+  ctx.font = '800 18px sans-serif'; ctx.textBaseline = 'middle';
+  ctx.fillText('К 777 КК', 8, 17);
+  ctx.font = '800 13px sans-serif';
+  ctx.fillText('123', 98, 12);
+  ctx.fillStyle = '#1a4ca8'; ctx.fillRect(100, 21, 18, 3);
+  ctx.fillStyle = '#cc2824'; ctx.fillRect(100, 24, 18, 3);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.MeshBasicMaterial({ map: t });
+})();
+const PLATE_GEO = new THREE.PlaneGeometry(0.52, 0.13);
+
 const SHARED_BUS_WIN = new THREE.MeshStandardMaterial({
-  color: 0xffe4b0, emissive: new THREE.Color(0xffb858), emissiveIntensity: 1.05, roughness: 0.14, metalness: 0.22,
+  color: 0x1a2836, emissive: new THREE.Color(0xffb858), emissiveIntensity: 0.08, roughness: 0.12, metalness: 0.32, envMapIntensity: 0.85,
 });
 const SHARED_BUS_LED = new THREE.MeshBasicMaterial({ color: 0xff9220 });
 
@@ -140,6 +173,14 @@ function addWheels(group, xs, zs, y, isBus = false) {
   return wheels;
 }
 
+export function setVehicleTimeMode(mode) {
+  const isNight = mode === 'night';
+  const isSunset = mode === 'sunset';
+  HEAD_POOL_MAT.opacity = isNight ? 1.0 : isSunset ? 0.35 : 0.0;
+  TAIL_POOL_MAT.opacity = isNight ? 1.0 : isSunset ? 0.35 : 0.0;
+  SHARED_BUS_WIN.emissiveIntensity = isNight ? 0.85 : isSunset ? 0.42 : 0.04;
+}
+
 export function buildVehicle(kind, bodyHex, lightsOn = true) {
   const g = new THREE.Group();
   const paint = getPaintMat(bodyHex);
@@ -213,6 +254,23 @@ export function buildVehicle(kind, bodyHex, lightsOn = true) {
     }
     wheels = addWheels(g, [-0.87, 0.87], [-1.38, 1.40], 0.34);
   }
+
+  // Cast shadows on vehicle hull + soft AO ground contact shadow + Krasnodar 123 RUS plates!
+  g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  const shW = kind === 'bus' ? 3.2 : 2.45;
+  const shL = kind === 'bus' ? 11.2 : 5.15;
+  const shPlane = new THREE.Mesh(new THREE.PlaneGeometry(shW, shL), CONTACT_SHADOW_MAT);
+  shPlane.rotation.x = -Math.PI * 0.5;
+  shPlane.position.y = 0.032;
+  g.add(shPlane);
+
+  const pzF = kind === 'bus' ? -5.14 : kind === 'van' ? -2.47 : kind === 'suv' ? -2.33 : -2.27;
+  const pzR = kind === 'bus' ?  5.12 : kind === 'van' ?  2.47 : kind === 'suv' ?  2.29 :  2.27;
+  const pyP = kind === 'bus' ? 0.62 : 0.56;
+  const pF = new THREE.Mesh(PLATE_GEO, PLATE_MAT);
+  pF.position.set(0, pyP, pzF); pF.rotation.y = Math.PI; g.add(pF);
+  const pR = new THREE.Mesh(PLATE_GEO, PLATE_MAT);
+  pR.position.set(0, pyP, pzR); g.add(pR);
 
   if (lightsOn) {
     const zF = kind === 'bus' ? -8.8 : -6.0;

@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three-bundle.js';
-import { CityElevation, PARK_TO_WORLD_Z } from './elevation.js?v=22';
+import { CityElevation, PARK_TO_WORLD_Z } from './elevation.js?v=23';
 
 const MAGIC_1 = 0x3148534d; // 'MSH1' (20-byte stride)
 const MAGIC_2 = 0x3248534d; // 'MSH2' (28-byte stride)
@@ -382,7 +382,37 @@ function buildCityTileGround(cells, appearance, pixels, tileX0, tileZ0, tileSize
 
   if (visiblePixels === 0) return { mesh: null, miniCells, texSize };
 
-  const tex = new THREE.DataTexture(rgba, texSize, texSize, THREE.RGBAFormat);
+  // Smooth 3x3 Gaussian blur on organic ground pixels (lawn/wood/outside) ONLY so 2m CTY3 cells NEVER show blocky Minecraft squares!
+  const blurred = new Uint8Array(rgba);
+  for (let row = 1; row < texSize - 1; row++) {
+    for (let col = 1; col < texSize - 1; col++) {
+      const idx = row * texSize + col;
+      const cell = miniCells[idx];
+      if (cell !== 1 && cell !== 8 && cell !== 10) continue;
+      if (rgba[idx * 4 + 3] < 128) continue;
+      let sr = 0, sg = 0, sb = 0, wSum = 0;
+      for (let dr = -1; dr <= 1; dr++) {
+        for (let dc = -1; dc <= 1; dc++) {
+          const nIdx = (row + dr) * texSize + (col + dc);
+          const nCell = miniCells[nIdx];
+          if (rgba[nIdx * 4 + 3] < 128) continue;
+          if (nCell !== 1 && nCell !== 8 && nCell !== 10) continue;
+          const wt = (dr === 0 && dc === 0) ? 4 : (dr === 0 || dc === 0) ? 2 : 1;
+          sr += rgba[nIdx * 4] * wt;
+          sg += rgba[nIdx * 4 + 1] * wt;
+          sb += rgba[nIdx * 4 + 2] * wt;
+          wSum += wt;
+        }
+      }
+      if (wSum > 0) {
+        blurred[idx * 4]     = Math.round(sr / wSum);
+        blurred[idx * 4 + 1] = Math.round(sg / wSum);
+        blurred[idx * 4 + 2] = Math.round(sb / wSum);
+      }
+    }
+  }
+
+  const tex = new THREE.DataTexture(blurred, texSize, texSize, THREE.RGBAFormat);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.flipY = false;
   tex.minFilter = THREE.LinearMipmapLinearFilter;

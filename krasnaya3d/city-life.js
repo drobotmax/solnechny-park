@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three-bundle.js';
 import { mergeGeometries } from './vendor/three-bundle.js';
-import { buildVehicle, samplePolylineOffset } from './vehicles.js?v=22';
-import { getSignalState } from './street-details.js?v=22';
-import { PARK_TO_WORLD_Z, KRASNAYA_WORLD_X, KRASNAYA_WORLD_Z } from './elevation.js?v=22';
+import { buildVehicle, setVehicleTimeMode, samplePolylineOffset } from './vehicles.js?v=23';
+import { getSignalState } from './street-details.js?v=23';
+import { PARK_TO_WORLD_Z, KRASNAYA_WORLD_X, KRASNAYA_WORLD_Z } from './elevation.js?v=23';
 
 const BRAKE_GLOW_MAT = new THREE.MeshBasicMaterial({ color: 0xff1e12 });
 const BRAKE_BAR_GEO = new THREE.BoxGeometry(1.55, 0.14, 0.08);
@@ -391,40 +391,79 @@ function buildKrasnodarTram(routeNum, modern = false) {
     tl.position.set(sx, 1.05, 7.22); g.add(tl);
   }
 
+  // Soft AO ground contact shadow beneath tram chassis (glues tram cleanly onto the rails!)
+  const shTex = (() => {
+    const c = document.createElement('canvas'); c.width = 64; c.height = 64;
+    const ctx = c.getContext('2d');
+    const rg = ctx.createRadialGradient(32, 32, 8, 32, 32, 32);
+    rg.addColorStop(0, 'rgba(6,9,14,0.72)'); rg.addColorStop(0.65, 'rgba(6,9,14,0.38)'); rg.addColorStop(1, 'rgba(6,9,14,0)');
+    ctx.fillStyle = rg; ctx.fillRect(0, 0, 64, 64);
+    return new THREE.CanvasTexture(c);
+  })();
+  const tramShadow = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.2, 15.2),
+    new THREE.MeshBasicMaterial({ map: shTex, transparent: true, depthWrite: false })
+  );
+  tramShadow.rotation.x = -Math.PI * 0.5;
+  tramShadow.position.y = 0.05;
+  g.add(tramShadow);
+
   return { group: g, winMat: sideMat };
 }
 
-/** Articulated procedural walking pedestrian (natural leg/arm stride) */
+const PED_SHADOW_MAT = (() => {
+  const c = document.createElement('canvas'); c.width = 64; c.height = 64;
+  const ctx = c.getContext('2d');
+  const rg = ctx.createRadialGradient(32, 32, 4, 32, 32, 30);
+  rg.addColorStop(0, 'rgba(8,10,14,0.58)'); rg.addColorStop(1, 'rgba(8,10,14,0)');
+  ctx.fillStyle = rg; ctx.fillRect(0, 0, 64, 64);
+  return new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false });
+})();
+const PED_SHADOW_GEO = new THREE.PlaneGeometry(0.92, 0.92);
+PED_SHADOW_GEO.rotateX(-Math.PI * 0.5);
+
+/** Articulated procedural walking pedestrian (smooth cylindrical limbs, shoes & ground contact shadow) */
 function buildWalkingPedestrian(seed) {
   const g = new THREE.Group();
   const jacketMat = new THREE.MeshStandardMaterial({ color: JACKET_COLORS[seed % JACKET_COLORS.length], roughness: 0.78 });
   const pantsMat = new THREE.MeshStandardMaterial({ color: PANTS_COLORS[seed % PANTS_COLORS.length], roughness: 0.85 });
+  const shoeMat = new THREE.MeshStandardMaterial({ color: 0x1a1e24, roughness: 0.65 });
   const skinMat = new THREE.MeshStandardMaterial({ color: 0xe2b896, roughness: 0.68 });
   const hairMat = new THREE.MeshStandardMaterial({ color: seed % 3 === 0 ? 0x221b16 : seed % 3 === 1 ? 0x5c3e26 : 0x8e6b44, roughness: 0.82 });
 
-  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.58, 0.24), jacketMat);
-  torso.position.y = 1.16; torso.castShadow = true; g.add(torso);
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.16, 0.56, 8), jacketMat);
+  torso.scale.set(1.18, 1.0, 0.72);
+  torso.position.y = 1.15; torso.castShadow = true; g.add(torso);
 
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 7), skinMat);
-  head.position.y = 1.60; g.add(head);
-  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.135, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.55), hairMat);
-  hair.position.y = 1.62; g.add(hair);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.125, 10, 8), skinMat);
+  head.position.y = 1.59; head.castShadow = true; g.add(head);
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.132, 10, 7, 0, Math.PI * 2, 0, Math.PI * 0.58), hairMat);
+  hair.position.y = 1.61; g.add(hair);
 
-  const mkLimb = (w, h, d, mat, ox, oy) => {
+  const mkLimb = (rTop, rBot, h, mat, ox, oy, withShoe = false) => {
     const pivot = new THREE.Group();
     pivot.position.set(ox, oy, 0);
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, 7), mat);
     m.position.y = -h * 0.5;
     m.castShadow = true;
     pivot.add(m);
+    if (withShoe) {
+      const sh = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 0.22), shoeMat);
+      sh.position.set(0, -h + 0.04, -0.04);
+      pivot.add(sh);
+    }
     g.add(pivot);
     return pivot;
   };
 
-  const legL = mkLimb(0.15, 0.84, 0.16, pantsMat, -0.11, 0.86);
-  const legR = mkLimb(0.15, 0.84, 0.16, pantsMat, 0.11, 0.86);
-  const armL = mkLimb(0.11, 0.56, 0.12, jacketMat, -0.27, 1.40);
-  const armR = mkLimb(0.11, 0.56, 0.12, jacketMat, 0.27, 1.40);
+  const legL = mkLimb(0.072, 0.056, 0.84, pantsMat, -0.10, 0.86, true);
+  const legR = mkLimb(0.072, 0.056, 0.84, pantsMat,  0.10, 0.86, true);
+  const armL = mkLimb(0.055, 0.044, 0.56, jacketMat, -0.25, 1.38);
+  const armR = mkLimb(0.055, 0.044, 0.56, jacketMat,  0.25, 1.38);
+
+  const shadow = new THREE.Mesh(PED_SHADOW_GEO, PED_SHADOW_MAT);
+  shadow.position.y = 0.03;
+  g.add(shadow);
 
   return { group: g, legL, legR, armL, armR };
 }
@@ -598,6 +637,7 @@ export class CityLifeManager {
   setTimeMode(mode) {
     const winEm = mode === 'day' ? 0.04 : mode === 'sunset' ? 0.44 : 0.88;
     for (const m of this.tramWinMats) m.emissiveIntensity = winEm;
+    setVehicleTimeMode(mode);
   }
 
   rebuildPathPoolsFromStreamer(cityV3) {
