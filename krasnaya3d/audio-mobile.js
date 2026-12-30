@@ -1,13 +1,16 @@
 /**
- * Procedural Web Audio (park wind/water/birds + dynamic Ferrari engine + night rain)
- * and responsive Mobile Touch Controls for Krasnodar 3D.
+ * Procedural Web Audio (park wind/water/birds + 6-speed V8/V10 sports engine + turbo BOV
+ * + tire screech + car horn + storm thunder + rain) and responsive Mobile Touch Controls.
  */
 export function createAudioSystem() {
   let ctx = null;
   let master = null;
   let muted = false;
-  let engOsc = null, engGain = null, ambGain = null, driftGain = null;
+  let engOsc = null, engOsc2 = null, engSub = null, engFilt = null, engGain = null;
+  let ambGain = null, ambFilt = null, driftGain = null, noiseBuf = null;
   let birdTimer = 0;
+  let prevGear = 1;
+  let wasTurbo = false;
 
   function ensureStarted() {
     if (ctx) {
@@ -18,13 +21,13 @@ export function createAudioSystem() {
     if (!AC) return;
     ctx = new AC();
     master = ctx.createGain();
-    master.gain.value = muted ? 0 : 0.32;
+    master.gain.value = muted ? 0 : 0.34;
     master.connect(ctx.destination);
 
-    // Filtered pink-ish noise for park wind / water lapping / night rain
+    // Filtered pink-ish noise for park wind / water lapping / rain / thunder
     const len = ctx.sampleRate * 2;
-    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-    const ch = buf.getChannelData(0);
+    noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const ch = noiseBuf.getChannelData(0);
     let b0 = 0, b1 = 0, b2 = 0;
     for (let i = 0; i < len; i++) {
       const w = Math.random() * 2 - 1;
@@ -34,26 +37,42 @@ export function createAudioSystem() {
       ch[i] = (b0 + b1 + b2 + w * 0.04) * 0.45;
     }
     const noise = ctx.createBufferSource();
-    noise.buffer = buf; noise.loop = true;
-    const filt = ctx.createBiquadFilter();
-    filt.type = 'lowpass'; filt.frequency.value = 620;
+    noise.buffer = noiseBuf; noise.loop = true;
+    ambFilt = ctx.createBiquadFilter();
+    ambFilt.type = 'lowpass'; ambFilt.frequency.value = 620;
     ambGain = ctx.createGain(); ambGain.gain.value = 0.22;
-    noise.connect(filt); filt.connect(ambGain); ambGain.connect(master);
+    noise.connect(ambFilt); ambFilt.connect(ambGain); ambGain.connect(master);
     noise.start();
 
-    // Smooth sawtooth+lowpass engine purr when driving
+    // Multi-harmonic V8/V10 sports engine (dual detuned sawtooth + deep sub triangle)
     engOsc = ctx.createOscillator();
     engOsc.type = 'sawtooth';
     engOsc.frequency.value = 54;
-    const engFilt = ctx.createBiquadFilter();
-    engFilt.type = 'lowpass'; engFilt.frequency.value = 220;
-    engGain = ctx.createGain(); engGain.gain.value = 0.0;
-    engOsc.connect(engFilt); engFilt.connect(engGain); engGain.connect(master);
-    engOsc.start();
 
-    // Subtle filtered bandpass tire-screech synth for Space handbrake drift
+    engOsc2 = ctx.createOscillator();
+    engOsc2.type = 'sawtooth';
+    engOsc2.frequency.value = 81;
+
+    engSub = ctx.createOscillator();
+    engSub.type = 'triangle';
+    engSub.frequency.value = 27;
+
+    engFilt = ctx.createBiquadFilter();
+    engFilt.type = 'lowpass'; engFilt.frequency.value = 240; engFilt.Q.value = 2.2;
+    engGain = ctx.createGain(); engGain.gain.value = 0.0;
+
+    const g1 = ctx.createGain(); g1.gain.value = 0.55;
+    const g2 = ctx.createGain(); g2.gain.value = 0.26;
+    const g3 = ctx.createGain(); g3.gain.value = 0.48;
+    engOsc.connect(g1); g1.connect(engFilt);
+    engOsc2.connect(g2); g2.connect(engFilt);
+    engSub.connect(g3); g3.connect(engFilt);
+    engFilt.connect(engGain); engGain.connect(master);
+    engOsc.start(); engOsc2.start(); engSub.start();
+
+    // Filtered bandpass tire-screech synth for Space handbrake drift
     const screech = ctx.createBufferSource();
-    screech.buffer = buf; screech.loop = true;
+    screech.buffer = noiseBuf; screech.loop = true;
     const scFilt = ctx.createBiquadFilter();
     scFilt.type = 'bandpass'; scFilt.frequency.value = 1480; scFilt.Q.value = 5.5;
     driftGain = ctx.createGain(); driftGain.gain.value = 0.0;
@@ -75,6 +94,64 @@ export function createAudioSystem() {
       osc.connect(g); g.connect(master);
       osc.start(now + i * 0.11); osc.stop(now + i * 0.11 + 0.36);
     });
+  }
+
+  function playTurboFlutter() {
+    if (!ctx || muted || ctx.state !== 'running' || !noiseBuf) return;
+    const now = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = noiseBuf;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(2800, now);
+    bp.frequency.exponentialRampToValueAtTime(920, now + 0.24);
+    bp.Q.value = 3.2;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.14, now + 0.025);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.26);
+    src.connect(bp); bp.connect(g); g.connect(master);
+    src.start(now); src.stop(now + 0.28);
+  }
+
+  let lastHornAt = 0;
+  function playHorn() {
+    ensureStarted();
+    if (!ctx || muted || ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+    if (now - lastHornAt < 0.32) return;
+    lastHornAt = now;
+    [418, 524].forEach(freq => {
+      const osc = ctx.createOscillator();
+      const filt = ctx.createBiquadFilter();
+      const g = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(freq, now);
+      filt.type = 'lowpass'; filt.frequency.value = 1450;
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.11, now + 0.02);
+      g.gain.setValueAtTime(0.11, now + 0.22);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.30);
+      osc.connect(filt); filt.connect(g); g.connect(master);
+      osc.start(now); osc.stop(now + 0.32);
+    });
+  }
+
+  function playThunder(strength = 0.85) {
+    if (!ctx || muted || ctx.state !== 'running' || !noiseBuf) return;
+    const now = ctx.currentTime + 0.25;
+    const src = ctx.createBufferSource();
+    src.buffer = noiseBuf; src.loop = true;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(220, now);
+    lp.frequency.exponentialRampToValueAtTime(62, now + 2.4);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.38 * strength, now + 0.14);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 2.6);
+    src.connect(lp); lp.connect(g); g.connect(master);
+    src.start(now); src.stop(now + 2.7);
   }
 
   function chirp() {
@@ -115,32 +192,67 @@ export function createAudioSystem() {
   ['pointerdown', 'keydown'].forEach(ev => window.addEventListener(ev, ensureStarted, { once: true }));
 
   return {
+    getAudioContext: () => { ensureStarted(); return ctx; },
+    getMasterNode: () => { ensureStarted(); return master; },
+    isMuted: () => muted,
     toggleMute() {
       muted = !muted;
       ensureStarted();
-      if (master) master.gain.setTargetAtTime(muted ? 0 : 0.32, ctx.currentTime, 0.05);
+      if (master) master.gain.setTargetAtTime(muted ? 0 : 0.34, ctx.currentTime, 0.05);
       return muted;
     },
     playArrivalChime,
     playBump,
-    update(dt, { onFoot, speed, isPark, timeMode, drifting = false }) {
+    playHorn,
+    playThunder,
+    playTurboFlutter,
+    update(dt, { onFoot, speed, isPark, timeMode, drifting = false, turbo = false, weather = 'clear' }) {
       if (!ctx || ctx.state !== 'running') return;
       const now = ctx.currentTime;
       const absSp = Math.abs(speed);
-      if (engGain && engOsc) {
-        const targetGain = onFoot ? 0.0 : Math.min(0.28, 0.05 + absSp * 0.0065);
-        engGain.gain.setTargetAtTime(targetGain, now, 0.07);
-        engOsc.frequency.setTargetAtTime(52 + absSp * 4.4, now, 0.07);
+      const kmh = absSp * 3.6;
+
+      // Realistic 6-speed gearbox RPM curve
+      let gear = 1;
+      let gearMin = 0, gearMax = 44;
+      if (speed < -0.5) { gear = 0; gearMin = 0; gearMax = 40; }
+      else if (kmh < 44) { gear = 1; gearMin = 0; gearMax = 44; }
+      else if (kmh < 82) { gear = 2; gearMin = 30; gearMax = 82; }
+      else if (kmh < 120) { gear = 3; gearMin = 66; gearMax = 120; }
+      else if (kmh < 158) { gear = 4; gearMin = 104; gearMax = 158; }
+      else if (kmh < 196) { gear = 5; gearMin = 140; gearMax = 196; }
+      else { gear = 6; gearMin = 178; gearMax = 250; }
+
+      if (!onFoot && gear > prevGear && kmh > 38) {
+        playTurboFlutter();
+      }
+      if (!onFoot && wasTurbo && !turbo && kmh > 55) {
+        playTurboFlutter();
+      }
+      prevGear = gear;
+      wasTurbo = turbo;
+
+      const rpmNorm = Math.max(0, Math.min(1, (kmh - gearMin) / Math.max(12, gearMax - gearMin)));
+      if (engGain && engOsc && engOsc2 && engSub && engFilt) {
+        const targetGain = onFoot ? 0.0 : Math.min(0.26, 0.045 + rpmNorm * 0.14 + (turbo ? 0.06 : 0));
+        const baseFreq = 46 + rpmNorm * 112 + (turbo ? 16 : 0);
+        engGain.gain.setTargetAtTime(targetGain, now, 0.06);
+        engOsc.frequency.setTargetAtTime(baseFreq, now, 0.05);
+        engOsc2.frequency.setTargetAtTime(baseFreq * 1.498, now, 0.05);
+        engSub.frequency.setTargetAtTime(baseFreq * 0.5, now, 0.05);
+        engFilt.frequency.setTargetAtTime(200 + rpmNorm * 950 + (turbo ? 420 : 0), now, 0.06);
       }
       if (driftGain) {
-        const dTarget = (!onFoot && drifting && absSp > 6) ? Math.min(0.16, absSp * 0.006) : 0.0;
-        driftGain.gain.setTargetAtTime(dTarget, now, 0.06);
+        const dTarget = (!onFoot && drifting && absSp > 6) ? Math.min(0.18, absSp * 0.0065) : 0.0;
+        driftGain.gain.setTargetAtTime(dTarget, now, 0.05);
       }
-      if (ambGain) {
-        const rainBoost = timeMode === 'night' ? 0.34 : 0.16;
-        ambGain.gain.setTargetAtTime(rainBoost, now, 0.2);
+      if (ambGain && ambFilt) {
+        const wet = weather === 'rain' || weather === 'storm';
+        const rainBoost = weather === 'storm' ? 0.52 : wet ? 0.38 : (timeMode === 'night' ? 0.24 : 0.14);
+        ambGain.gain.setTargetAtTime(rainBoost, now, 0.25);
+        ambFilt.frequency.setTargetAtTime(wet ? 1650 : 620, now, 0.25);
       }
-      if (isPark && timeMode !== 'night') {
+      if (isPark && timeMode !== 'night' && weather === 'clear') {
         birdTimer -= dt;
         if (birdTimer <= 0) {
           birdTimer = 3.5 + Math.random() * 6.0;

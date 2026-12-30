@@ -1,0 +1,369 @@
+import * as THREE from './vendor/three-bundle.js';
+
+/**
+ * GTA 6 Visual Polish & Driving Juice Module (?v=35):
+ * 1. GtaAtmospherePass: Filmic Vice-City / Kuban split-tone color grading per time-of-day,
+ *    subtle cinema vignette, turbo radial chromatic-edge speed sense, lens raindrops & storm flash.
+ * 2. TireSkidmarkPool: Persistent asphalt rubber skidmarks laid beneath rear tires on drift/hard brake.
+ * 3. ExhaustNitroRig: Animated twin blue-orange exhaust flames + gear-shift backfire pop on hero car.
+ * 4. WeatherController: Clear / Rain / Kuban Thunderstorm with wet road sheen & lightning flashes.
+ */
+
+export class GtaAtmospherePass {
+  constructor() {
+    this.enabled = true;
+    this.needsSwap = true;
+    this.clear = false;
+    this.renderToScreen = false;
+
+    this.uniforms = {
+      tDiffuse: { value: null },
+      uTime: { value: 0 },
+      uSpeedNorm: { value: 0 },      // 0..1 above 85 km/h
+      uTurbo: { value: 0 },          // 0..1 smooth turbo intensity
+      uRain: { value: 0 },           // 0..1 lens droplets
+      uLightning: { value: 0 },      // 0..1 brief sky flash
+      uTimeMode: { value: 1 },       // 0=day, 1=sunset, 2=night
+      uVignette: { value: 0.24 },
+    };
+
+    this.material = new THREE.ShaderMaterial({
+      uniforms: this.uniforms,
+      depthTest: false,
+      depthWrite: false,
+      vertexShader: /* glsl */ `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = vec4(position.xy, 0.0, 1.0);
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform sampler2D tDiffuse;
+        uniform float uTime;
+        uniform float uSpeedNorm;
+        uniform float uTurbo;
+        uniform float uRain;
+        uniform float uLightning;
+        uniform float uTimeMode;
+        uniform float uVignette;
+        varying vec2 vUv;
+
+        float hash21(vec2 p) {
+          p = fract(p * vec2(123.34, 456.21));
+          p += dot(p, p + 45.32);
+          return fract(p.x * p.y);
+        }
+
+        // Subtle screen-space camera raindrop streaks when raining
+        vec2 rainWarp(vec2 uv, float t) {
+          vec2 g = uv * vec2(18.0, 9.0);
+          g.y += t * 0.55;
+          vec2 id = floor(g);
+          vec2 f = fract(g) - 0.5;
+          float n = hash21(id);
+          if (n < 0.72) return vec2(0.0);
+          float dropY = fract(t * (0.28 + n * 0.35) + n * 6.28) - 0.5;
+          vec2 d = f - vec2((n - 0.86) * 1.4, -dropY * 0.65);
+          d.y *= 0.45;
+          float r = length(d);
+          float mask = smoothstep(0.16, 0.04, r);
+          return d * mask * 0.018;
+        }
+
+        void main() {
+          vec2 uv = vUv;
+          vec2 center = uv - 0.5;
+          float dist = length(center);
+
+          if (uRain > 0.05) {
+            uv = clamp(uv + rainWarp(uv, uTime) * uRain, 0.001, 0.999);
+          }
+
+          // Subtle GTA-style high-speed edge chromatic aberration & radial tension
+          float ca = (uSpeedNorm * 0.0018 + uTurbo * 0.0028) * smoothstep(0.22, 0.78, dist);
+          vec2 dir = center * ca;
+          vec3 col;
+          if (ca > 0.0001) {
+            col.r = texture2D(tDiffuse, clamp(uv + dir, 0.001, 0.999)).r;
+            col.g = texture2D(tDiffuse, uv).g;
+            col.b = texture2D(tDiffuse, clamp(uv - dir, 0.001, 0.999)).b;
+          } else {
+            col = texture2D(tDiffuse, uv).rgb;
+          }
+
+          // GTA 6 Filmic Split-Tone Grade (subtle, preserves realistic daylight & night contrast)
+          float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
+          if (uTimeMode < 0.5) {
+            // Day: crisp Mediterranean Kuban sunshine (warm highlights, gentle cool shadow depth)
+            vec3 shadowTint = vec3(0.95, 0.98, 1.04);
+            vec3 hiTint = vec3(1.04, 1.01, 0.95);
+            col *= mix(shadowTint, hiTint, smoothstep(0.15, 0.85, luma));
+            col = mix(vec3(luma), col, 1.08);
+          } else if (uTimeMode < 1.5) {
+            // Sunset: Vice-City golden-hour amber highlights + rich twilight indigo shadows
+            vec3 shadowTint = vec3(0.92, 0.94, 1.07);
+            vec3 hiTint = vec3(1.09, 1.00, 0.90);
+            col *= mix(shadowTint, hiTint, smoothstep(0.10, 0.82, luma));
+            col = mix(vec3(luma), col, 1.11);
+          } else {
+            // Night: deep cinema navy shadows + vivid neon warm/cyan punch
+            vec3 shadowTint = vec3(0.90, 0.95, 1.08);
+            vec3 hiTint = vec3(1.06, 1.01, 0.96);
+            col *= mix(shadowTint, hiTint, smoothstep(0.08, 0.75, luma));
+            col = mix(vec3(luma), col, 1.10);
+          }
+
+          // Rain cool moody atmospheric pull
+          if (uRain > 0.01) {
+            col = mix(col, col * vec3(0.90, 0.95, 1.05), uRain * 0.42);
+          }
+
+          // Distant storm lightning sky flash
+          if (uLightning > 0.005) {
+            col += vec3(0.24, 0.30, 0.42) * uLightning * (0.45 + 0.55 * smoothstep(0.35, 1.0, uv.y));
+          }
+
+          // Gentle cinema vignette (slightly stronger at turbo speeds)
+          float vigAmt = uVignette + uTurbo * 0.14 + uSpeedNorm * 0.08;
+          float vig = 1.0 - smoothstep(0.46, 0.96, dist) * vigAmt;
+          col *= vig;
+
+          gl_FragColor = vec4(max(col, 0.0), 1.0);
+        }
+      `,
+    });
+
+    this.fsScene = new THREE.Scene();
+    this.fsCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    const tri = new THREE.BufferGeometry();
+    tri.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
+    tri.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 2, 0, 0, 2], 2));
+    this.fsScene.add(new THREE.Mesh(tri, this.material));
+  }
+
+  setSize() {}
+
+  render(renderer, writeBuffer, readBuffer) {
+    this.uniforms.tDiffuse.value = readBuffer.texture;
+    renderer.setRenderTarget(this.renderToScreen ? null : writeBuffer);
+    renderer.render(this.fsScene, this.fsCam);
+  }
+}
+
+/** Persistent dark-rubber tire skidmark pool laid directly onto asphalt during drift / hard braking */
+export class TireSkidmarkPool {
+  constructor(parent, maxMarks = 320) {
+    this.max = maxMarks;
+    this.cursor = 0;
+    this.lastX = 0;
+    this.lastZ = 0;
+    this.hasLast = false;
+
+    const geo = new THREE.PlaneGeometry(0.34, 1.15);
+    geo.rotateX(-Math.PI / 2);
+    const mat = new THREE.MeshBasicMaterial({
+      color: 0x0d0e11,
+      transparent: true,
+      opacity: 0.52,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+    });
+    this.mesh = new THREE.InstancedMesh(geo, mat, maxMarks);
+    this.mesh.frustumCulled = false;
+    this.dummy = new THREE.Object3D();
+    // Hide all slots initially far below terrain
+    this.dummy.position.set(0, -500, 0);
+    this.dummy.scale.set(0.001, 0.001, 0.001);
+    this.dummy.updateMatrix();
+    for (let i = 0; i < maxMarks; i++) this.mesh.setMatrixAt(i, this.dummy.matrix);
+    this.mesh.instanceMatrix.needsUpdate = true;
+    parent.add(this.mesh);
+  }
+
+  clear() {
+    this.hasLast = false;
+    this.dummy.position.set(0, -500, 0);
+    this.dummy.scale.set(0.001, 0.001, 0.001);
+    this.dummy.updateMatrix();
+    for (let i = 0; i < this.max; i++) this.mesh.setMatrixAt(i, this.dummy.matrix);
+    this.mesh.instanceMatrix.needsUpdate = true;
+  }
+
+  stamp(wx, wy, wz, yaw, active) {
+    if (!active) {
+      this.hasLast = false;
+      return;
+    }
+    const dist = this.hasLast ? Math.hypot(wx - this.lastX, wz - this.lastZ) : 99;
+    if (dist < 0.72) return;
+    this.lastX = wx;
+    this.lastZ = wz;
+    this.hasLast = true;
+
+    const rx = Math.cos(yaw);
+    const rz = -Math.sin(yaw);
+    const fx = -Math.sin(yaw);
+    const fz = -Math.cos(yaw);
+    // Rear axle ~1.48m behind center, track half-width ~0.82m
+    for (const side of [-0.82, 0.82]) {
+      const px = wx - fx * 1.48 + rx * side;
+      const pz = wz - fz * 1.48 + rz * side;
+      this.dummy.position.set(px, wy + 0.045, pz);
+      this.dummy.rotation.set(0, yaw, 0);
+      this.dummy.scale.set(1, 1, Math.min(1.6, Math.max(0.85, dist * 0.95)));
+      this.dummy.updateMatrix();
+      this.mesh.setMatrixAt(this.cursor, this.dummy.matrix);
+      this.cursor = (this.cursor + 1) % this.max;
+    }
+    this.mesh.instanceMatrix.needsUpdate = true;
+  }
+}
+
+/** Twin exhaust turbo flames + gear-shift backfire pop mounted to heroBodyPivot */
+export class ExhaustNitroRig {
+  constructor(heroBodyPivot) {
+    this.group = new THREE.Group();
+    this.group.position.set(0, 0.30, 2.12);
+    heroBodyPivot.add(this.group);
+
+    this.flames = [];
+    const outerGeo = new THREE.ConeGeometry(0.068, 0.62, 8, 1, true);
+    outerGeo.rotateX(Math.PI / 2);
+    outerGeo.translate(0, 0, 0.31);
+    const innerGeo = new THREE.ConeGeometry(0.036, 0.38, 7, 1, true);
+    innerGeo.rotateX(Math.PI / 2);
+    innerGeo.translate(0, 0, 0.19);
+
+    this.outerMat = new THREE.MeshBasicMaterial({
+      color: 0xff7824,
+      transparent: true,
+      opacity: 0.0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    this.innerMat = new THREE.MeshBasicMaterial({
+      color: 0x62d8ff,
+      transparent: true,
+      opacity: 0.0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+
+    for (const xOff of [-0.15, 0.0, 0.15]) {
+      const pair = new THREE.Group();
+      pair.position.set(xOff, 0, 0);
+      const outer = new THREE.Mesh(outerGeo, this.outerMat);
+      const inner = new THREE.Mesh(innerGeo, this.innerMat);
+      pair.add(outer);
+      pair.add(inner);
+      this.group.add(pair);
+      this.flames.push(pair);
+    }
+
+    this.light = new THREE.PointLight(0xff8438, 0, 9.0, 2.0);
+    this.light.position.set(0, 0.12, 0.45);
+    this.group.add(this.light);
+
+    this.popTimer = 0;
+    this.wasTurbo = false;
+  }
+
+  triggerBackfire() {
+    this.popTimer = 0.20;
+  }
+
+  update(dt, t, { active, onFoot, speed }) {
+    if (this.wasTurbo && !active && speed > 14 && !onFoot) {
+      this.popTimer = 0.22;
+    }
+    this.wasTurbo = active;
+    if (this.popTimer > 0) this.popTimer = Math.max(0, this.popTimer - dt);
+
+    const flameOn = !onFoot && ((active && speed > 3.5) || this.popTimer > 0);
+    if (!flameOn) {
+      this.group.visible = false;
+      this.light.intensity = 0;
+      return;
+    }
+    this.group.visible = true;
+    const flicker = 0.72 + Math.sin(t * 58) * 0.20 + Math.cos(t * 97) * 0.14;
+    const power = active ? Math.min(1.25, 0.55 + speed * 0.022) : (this.popTimer / 0.22) * 1.15;
+    this.outerMat.opacity = Math.min(0.88, power * 0.78 * flicker);
+    this.innerMat.opacity = Math.min(0.95, power * 0.90 * flicker);
+    const lenScale = Math.max(0.35, power * (0.85 + Math.sin(t * 72) * 0.25));
+    for (let i = 0; i < this.flames.length; i++) {
+      const f = this.flames[i];
+      f.scale.set(0.85 + 0.2 * flicker, 0.85 + 0.2 * flicker, lenScale * (i === 0 ? 1.0 : 0.94));
+      f.rotation.z = t * 14 * (i === 0 ? 1 : -1);
+    }
+    this.light.intensity = 4.2 * power * flicker;
+  }
+}
+
+export const WEATHER_MODES = ['clear', 'rain', 'storm'];
+export const WEATHER_LABELS = {
+  clear: 'Y · Ясно',
+  rain: 'Y · Дождь',
+  storm: 'Y · Гроза',
+};
+
+/** Dynamic Krasnodar Weather Controller (Clear / Rain / Tropical Storm w/ Lightning & Thunder) */
+export class WeatherController {
+  constructor({ onThunder = null }) {
+    this.mode = 'clear';
+    this.onThunder = onThunder;
+    this.lightningVal = 0;
+    this.nextFlashIn = 6.5;
+    this.doubleFlashAt = -1;
+  }
+
+  setMode(mode) {
+    if (!WEATHER_MODES.includes(mode)) return;
+    this.mode = mode;
+    if (mode === 'storm') {
+      this.nextFlashIn = 2.2;
+      this.doubleFlashAt = -1;
+    } else {
+      this.lightningVal = 0;
+      this.doubleFlashAt = -1;
+    }
+  }
+
+  cycle() {
+    const idx = (WEATHER_MODES.indexOf(this.mode) + 1) % WEATHER_MODES.length;
+    this.setMode(WEATHER_MODES[idx]);
+    return this.mode;
+  }
+
+  isWet() {
+    return this.mode === 'rain' || this.mode === 'storm';
+  }
+
+  update(dt) {
+    if (this.lightningVal > 0) {
+      this.lightningVal = Math.max(0, this.lightningVal - dt * 4.2);
+    }
+    if (this.mode !== 'storm') return 0;
+
+    if (this.doubleFlashAt > 0) {
+      this.doubleFlashAt -= dt;
+      if (this.doubleFlashAt <= 0) {
+        this.lightningVal = 0.85;
+        this.doubleFlashAt = -1;
+      }
+    }
+
+    this.nextFlashIn -= dt;
+    if (this.nextFlashIn <= 0) {
+      this.lightningVal = 1.0;
+      this.doubleFlashAt = 0.16;
+      this.nextFlashIn = 6.0 + Math.random() * 7.5;
+      if (this.onThunder) this.onThunder(0.7 + Math.random() * 0.3);
+    }
+    return this.lightningVal;
+  }
+}

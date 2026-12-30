@@ -863,7 +863,36 @@ export function createCityMaterials(wallPBR, asphPBR, pavePBR) {
     map: lod2Tex, color: 0xc2c8d0, roughness: 0.84, metalness: 0.08, envMapIntensity: 0.22,
   });
 
+  let lastTimeMode = 'sunset';
+  let lastWeather = 'clear';
+
+  function applySurfaceConditions() {
+    const mode = lastTimeMode;
+    const wet = lastWeather === 'rain' || lastWeather === 'storm';
+    const storm = lastWeather === 'storm';
+    if (wet) {
+      roadMajor.roughness = mode === 'night' ? 0.36 : 0.34;
+      roadMajor.color.setHex(mode === 'night' ? 0x262d38 : (storm ? 0x626c7a : 0x727c8a));
+      roadMajor.envMapIntensity = mode === 'night' ? 0.24 : 0.36;
+      roadMinor.roughness = mode === 'night' ? 0.38 : 0.36;
+      roadMinor.color.setHex(mode === 'night' ? 0x242b36 : 0x6c7480);
+      roadMinor.envMapIntensity = mode === 'night' ? 0.22 : 0.34;
+      walk.roughness = 0.42;
+      walk.color.setHex(mode === 'night' ? 0x3e4652 : 0x9aa4b0);
+    } else {
+      roadMajor.roughness = mode === 'night' ? 0.44 : 0.74;
+      roadMajor.color.setHex(mode === 'night' ? 0x464c56 : 0xffffff);
+      roadMajor.envMapIntensity = mode === 'night' ? 0.32 : 0.22;
+      roadMinor.roughness = 0.82;
+      roadMinor.color.setHex(mode === 'night' ? 0x424852 : 0xffffff);
+      roadMinor.envMapIntensity = 0.20;
+      walk.roughness = 0.74;
+      walk.color.setHex(mode === 'night' ? 0x5a606a : 0xffffff);
+    }
+  }
+
   function setTimeMode(mode) {
+    lastTimeMode = mode;
     const emVal = mode === 'day' ? 0.04 : mode === 'sunset' ? 0.42 : 0.86;
     for (const style of ARCH_STYLES) {
       walls[style].emissiveIntensity = style === 'utility' ? emVal * 0.2 : emVal;
@@ -876,14 +905,15 @@ export function createCityMaterials(wallPBR, asphPBR, pavePBR) {
     plinth.color.setHex(mode === 'night' ? 0x363a42 : 0x5c5b58);
     detailLight.color.setHex(mode === 'night' ? 0x5c626e : 0xd8d5ce);
     roofPitched.color.setHex(mode === 'night' ? 0x586070 : 0xffffff);
-    roadMajor.roughness = mode === 'night' ? 0.44 : 0.74;
-    roadMajor.color.setHex(mode === 'night' ? 0x464c56 : 0xffffff);
-    roadMajor.envMapIntensity = mode === 'night' ? 0.32 : 0.22;
-    roadMinor.color.setHex(mode === 'night' ? 0x424852 : 0xffffff);
-    walk.color.setHex(mode === 'night' ? 0x5a606a : 0xffffff);
+    applySurfaceConditions();
     curb.color.setHex(mode === 'night' ? 0x5e646e : 0xd2d0ca);
     lampBulb.color.setHex(mode === 'day' ? 0xc8ccd0 : 0xffe098);
     lod2Skyline.color.setHex(mode === 'day' ? 0xb4bcc8 : mode === 'sunset' ? 0x8a7678 : 0x1e2838);
+  }
+
+  function setWeather(weather) {
+    lastWeather = weather || 'clear';
+    applySurfaceConditions();
   }
 
   return {
@@ -912,5 +942,6 @@ export function createCityMaterials(wallPBR, asphPBR, pavePBR) {
     lampBulb,
     lod2Skyline,
     setTimeMode,
+    setWeather,
   };
 }

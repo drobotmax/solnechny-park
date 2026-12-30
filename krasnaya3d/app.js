@@ -10,25 +10,25 @@ import {
   UnrealBloomPass,
   OutputPass,
 } from './vendor/three-bundle.js';
-import { buildDistrictBuildings } from './facades.js?v=34';
-import { buildKrasnayaStorefronts, buildStreetfrontRetailBays } from './storefronts.js?v=34';
-import { buildBoulevardAndArch } from './boulevard.js?v=34';
-import { spawnCityTraffic, spawnParkedCars, samplePolylineOffset } from './vehicles.js?v=34';
-import { buildBoulevardTreesAndBenches } from './living-street.js?v=34';
-import { buildNightSkyDome, makeSkyTexture, buildLampHalos, buildStreetMicroDetails } from './atmosphere.js?v=34';
-import { buildSolnechnyDistrict, spawnRealTrees } from './solnechny-district.js?v=34';
-import { buildKrasnodarLandmarks } from './landmarks.js?v=34';
-import { buildStavropolskayaCmrDistrict } from './districts/stavropolskaya-cmr.js?v=34';
-import { buildStavropolskayaKubsuVishnyakiDistrict } from './districts/stavropolskaya-kubsu-vishnyaki.js?v=34';
-import { buildCenterK1KrasnayaDistrict } from './districts/center-k1-krasnaya.js?v=34';
-import { buildKrasnayaCenterDistrict } from './districts/krasnaya-center.js?v=34';
-import { buildParkGalitskogoDistrict } from './districts/park-galitskogo.js?v=34';
-import { buildChistyakovskayaSevernayaDistrict } from './districts/chistyakovskaya-severnaya.js?v=34';
-import { buildKubanEmbankmentDistrict } from './districts/kuban-embankment.js?v=34';
-import { CityLifeManager } from './city-life.js?v=34';
-import { ParkStreamLoader } from './park-stream-loader.js?v=34';
-import { CityStreamerV3 } from './city-streamer.js?v=34';
-import { createAudioSystem, bindTouchControls } from './audio-mobile.js?v=34';
+import { buildDistrictBuildings } from './facades.js?v=35';
+import { buildKrasnayaStorefronts, buildStreetfrontRetailBays } from './storefronts.js?v=35';
+import { buildBoulevardAndArch } from './boulevard.js?v=35';
+import { spawnCityTraffic, spawnParkedCars, samplePolylineOffset } from './vehicles.js?v=35';
+import { buildBoulevardTreesAndBenches } from './living-street.js?v=35';
+import { buildNightSkyDome, makeSkyTexture, buildLampHalos, buildStreetMicroDetails } from './atmosphere.js?v=35';
+import { buildSolnechnyDistrict, spawnRealTrees } from './solnechny-district.js?v=35';
+import { buildKrasnodarLandmarks } from './landmarks.js?v=35';
+import { buildStavropolskayaCmrDistrict } from './districts/stavropolskaya-cmr.js?v=35';
+import { buildStavropolskayaKubsuVishnyakiDistrict } from './districts/stavropolskaya-kubsu-vishnyaki.js?v=35';
+import { buildCenterK1KrasnayaDistrict } from './districts/center-k1-krasnaya.js?v=35';
+import { buildKrasnayaCenterDistrict } from './districts/krasnaya-center.js?v=35';
+import { buildParkGalitskogoDistrict } from './districts/park-galitskogo.js?v=35';
+import { buildChistyakovskayaSevernayaDistrict } from './districts/chistyakovskaya-severnaya.js?v=35';
+import { buildKubanEmbankmentDistrict } from './districts/kuban-embankment.js?v=35';
+import { CityLifeManager } from './city-life.js?v=35';
+import { ParkStreamLoader } from './park-stream-loader.js?v=35';
+import { CityStreamerV3 } from './city-streamer.js?v=35';
+import { createAudioSystem, bindTouchControls } from './audio-mobile.js?v=35';
 import {
   PARK_TO_WORLD_Z,
   KRASNAYA_PARK_X,
@@ -36,15 +36,16 @@ import {
   KRASNAYA_WORLD_X,
   KRASNAYA_WORLD_Z,
   KRASNAYA_HERO_INNER,
-} from './elevation.js?v=34';
-import { CITY_TELEPORTS, createCityMapOverlay } from './city-map.js?v=34';
-import { GpsNavigator } from './gps-nav.js?v=34';
-import { MissionManager } from './missions.js?v=34';
-import { FastSSAOPass } from './ssao-pass.js?v=34';
-import { createCarHeadlightRig, updateLivingWorldFX, setLivingWaterTimeMode } from './living-fx.js?v=34';
-import { GarageAndQuestManager, loadPlayableGlbCar } from './garage.js?v=34';
-import { PhotoModeManager } from './photo-mode.js?v=34';
-import { StreetRaceManager } from './street-races.js?v=34';
+} from './elevation.js?v=35';
+import { CITY_TELEPORTS, createCityMapOverlay } from './city-map.js?v=35';
+import { GpsNavigator } from './gps-nav.js?v=35';
+import { MissionManager } from './missions.js?v=35';
+import { FastSSAOPass } from './ssao-pass.js?v=35';
+import { createCarHeadlightRig, updateLivingWorldFX, setLivingWaterTimeMode } from './living-fx.js?v=35';
+import { GarageAndQuestManager, loadPlayableGlbCar } from './garage.js?v=35';
+import { PhotoModeManager } from './photo-mode.js?v=35';
+import { StreetRaceManager } from './street-races.js?v=35';
+import { GtaAtmospherePass, TireSkidmarkPool, ExhaustNitroRig, WeatherController, WEATHER_LABELS } from './gta-fx.js?v=35';
 
 const params = new URLSearchParams(location.search);
 const INITIAL_DISTRICT = params.get('district') === 'krasnaya' ? 'krasnaya' : 'solnechny';
@@ -117,6 +118,8 @@ const bloom = new UnrealBloomPass(
   0.88
 );
 composer.addPass(bloom);
+const gtaPass = new GtaAtmospherePass();
+composer.addPass(gtaPass);
 composer.addPass(new OutputPass());
 
 // Dynamic PMREM sky environments per time-of-day (eliminates fake night-city purple glare in daytime!)
@@ -372,6 +375,12 @@ const heroBodyPivot = new THREE.Group();
 heroBodyPivot.rotation.order = 'YXZ';
 hero.add(heroBodyPivot);
 const heroHeadlights = createCarHeadlightRig(hero);
+const exhaustNitro = new ExhaustNitroRig(heroBodyPivot);
+const tireSkids = new TireSkidmarkPool(worldRoot, 320);
+const weatherCtrl = new WeatherController({
+  onThunder: s => audioSys?.playThunder?.(s),
+});
+let smoothTurboFx = 0;
 
 let heroWheels = [], heroFrontWheels = [];
 let ferrariTemplate = null;
@@ -991,32 +1000,30 @@ function applyTimeOfDay(mode) {
 
   if (mode === 'day') {
     ssaoPass.uniforms.uStrength.value = 0.46;
-    scene.fog.color.setHex(0xb8d4ee);
-    scene.fog.density = 0.00052;
+    scene.fog.color.setHex(weatherCtrl.isWet() ? 0x8ea6be : 0xb8d4ee);
+    scene.fog.density = weatherCtrl.mode === 'storm' ? 0.00125 : weatherCtrl.isWet() ? 0.00086 : 0.00052;
     if (envMaps.day) scene.environment = envMaps.day;
-    scene.environmentIntensity = 0.62;
-    hemiLight.color.setHex(0x8ec4f8); hemiLight.groundColor.setHex(0x4c483e); hemiLight.intensity = 0.82;
-    moon.color.setHex(0xfff3d8); moon.intensity = 2.25;
-    renderer.toneMappingExposure = 0.96;
+    scene.environmentIntensity = weatherCtrl.isWet() ? 0.50 : 0.62;
+    hemiLight.color.setHex(weatherCtrl.isWet() ? 0x7ba0c4 : 0x8ec4f8); hemiLight.groundColor.setHex(0x4c483e); hemiLight.intensity = weatherCtrl.isWet() ? 0.72 : 0.82;
+    moon.color.setHex(weatherCtrl.isWet() ? 0xdce6f2 : 0xfff3d8); moon.intensity = weatherCtrl.mode === 'storm' ? 1.05 : weatherCtrl.isWet() ? 1.45 : 2.25;
+    renderer.toneMappingExposure = weatherCtrl.mode === 'storm' ? 0.88 : 0.96;
     bloom.strength = 0.03;
     bloom.threshold = 0.96;
-    rainLines.visible = false;
   } else if (mode === 'sunset') {
     ssaoPass.uniforms.uStrength.value = 0.36;
-    scene.fog.color.setHex(0x6e4a4e);
-    scene.fog.density = 0.00084;
+    scene.fog.color.setHex(weatherCtrl.isWet() ? 0x4b4354 : 0x6e4a4e);
+    scene.fog.density = weatherCtrl.mode === 'storm' ? 0.00145 : weatherCtrl.isWet() ? 0.00105 : 0.00084;
     if (envMaps.sunset) scene.environment = envMaps.sunset;
     scene.environmentIntensity = 0.54;
-    hemiLight.color.setHex(0xffb484); hemiLight.groundColor.setHex(0x2e2422); hemiLight.intensity = 0.72;
-    moon.color.setHex(0xffa452); moon.intensity = 1.75;
+    hemiLight.color.setHex(weatherCtrl.isWet() ? 0xc49492 : 0xffb484); hemiLight.groundColor.setHex(0x2e2422); hemiLight.intensity = 0.72;
+    moon.color.setHex(0xffa452); moon.intensity = weatherCtrl.mode === 'storm' ? 0.95 : 1.75;
     renderer.toneMappingExposure = 0.98;
     bloom.strength = 0.14;
     bloom.threshold = 0.92;
-    rainLines.visible = false;
   } else {
     ssaoPass.uniforms.uStrength.value = 0.22;
     scene.fog.color.setHex(0x0b1529);
-    scene.fog.density = 0.00145;
+    scene.fog.density = weatherCtrl.mode === 'storm' ? 0.0019 : 0.00145;
     if (envMaps.night) scene.environment = envMaps.night;
     scene.environmentIntensity = 0.85;
     hemiLight.color.setHex(0x2e4c88); hemiLight.groundColor.setHex(0x16100a); hemiLight.intensity = 0.48;
@@ -1024,14 +1031,18 @@ function applyTimeOfDay(mode) {
     renderer.toneMappingExposure = 0.86;
     bloom.strength = 0.14;
     bloom.threshold = 0.94;
-    rainLines.visible = true;
   }
+  rainLines.visible = weatherCtrl.isWet() || mode === 'night';
+  rainLines.material.opacity = weatherCtrl.mode === 'storm' ? 0.52 : weatherCtrl.isWet() ? 0.40 : 0.24;
+  gtaPass.uniforms.uTimeMode.value = mode === 'day' ? 0 : mode === 'sunset' ? 1 : 2;
+  gtaPass.uniforms.uRain.value = weatherCtrl.mode === 'storm' ? 0.95 : weatherCtrl.isWet() ? 0.65 : 0.0;
   if (parkWater) {
     parkWater.material.uniforms['waterColor'].value.setHex(mode === 'day' ? 0x164a6c : mode === 'sunset' ? 0x162a3e : 0x0b2236);
     parkWater.material.uniforms['sunColor'].value.setHex(mode === 'day' ? 0xffffff : mode === 'sunset' ? 0xffb86c : 0x88a8d8);
   }
   parkStream.setTimeMode(mode);
   cityV3.setTimeMode(mode);
+  cityV3.setWeather(weatherCtrl.mode);
   if (cityLandmarks) cityLandmarks.setTimeMode(mode);
   if (stavropolskayaCmr) stavropolskayaCmr.setTimeMode(mode);
   if (stavropolskayaKubsu) stavropolskayaKubsu.setTimeMode(mode);
@@ -1048,6 +1059,16 @@ function applyTimeOfDay(mode) {
 }
 document.getElementById('timeBtn')?.addEventListener('click', () => {
   applyTimeOfDay(TIME_MODES[(TIME_MODES.indexOf(timeMode) + 1) % TIME_MODES.length]);
+});
+function applyWeather(mode) {
+  weatherCtrl.setMode(mode);
+  const wBtn = document.getElementById('weatherBtn');
+  if (wBtn) wBtn.textContent = WEATHER_LABELS[weatherCtrl.mode];
+  applyTimeOfDay(timeMode);
+}
+document.getElementById('weatherBtn')?.addEventListener('click', () => {
+  applyWeather(weatherCtrl.cycle());
+  showGpsToast(`Погода: ${WEATHER_LABELS[weatherCtrl.mode].replace('Y · ', '')}`);
 });
 applyTimeOfDay(timeMode);
 
@@ -1129,6 +1150,8 @@ window.__togglePhotoMode = force => photoMode.toggle(force);
 window.__snapPostcard = () => photoMode.capturePostcard();
 window.__toggleRaces = force => streetRaces.toggleModal(force);
 window.__startRace = id => streetRaces.startRace(id);
+window.__setWeather = mode => applyWeather(mode);
+window.__setTime = mode => applyTimeOfDay(mode);
 window.__setCameraMode = mode => setCameraMode(mode);
 window.__setRouteToId = id => {
   const tp = CITY_TELEPORTS.find(t => t.id === id);
@@ -1202,6 +1225,11 @@ window.addEventListener('keydown', e => {
     keys[e.code] = true;
     if (e.code === 'Space') { e.preventDefault(); photoMode.capturePostcard(); }
     if (e.code === 'KeyT') applyTimeOfDay(TIME_MODES[(TIME_MODES.indexOf(timeMode) + 1) % TIME_MODES.length]);
+  if (e.code === 'KeyY') {
+    applyWeather(weatherCtrl.cycle());
+    showGpsToast(`Погода: ${WEATHER_LABELS[weatherCtrl.mode].replace('Y · ', '')}`);
+  }
+  if (e.code === 'KeyX' && !onFoot) audioSys.playHorn();
     return;
   }
   if (e.code === 'KeyF') {
@@ -1232,6 +1260,11 @@ window.addEventListener('keydown', e => {
   if (e.code === 'KeyC') setCameraMode(CAM_MODES[(CAM_MODES.indexOf(camMode) + 1) % CAM_MODES.length]);
   if (e.code === 'KeyV') toggleMuteUi();
   if (e.code === 'KeyT') applyTimeOfDay(TIME_MODES[(TIME_MODES.indexOf(timeMode) + 1) % TIME_MODES.length]);
+  if (e.code === 'KeyY') {
+    applyWeather(weatherCtrl.cycle());
+    showGpsToast(`Погода: ${WEATHER_LABELS[weatherCtrl.mode].replace('Y · ', '')}`);
+  }
+  if (e.code === 'KeyX' && !onFoot) audioSys.playHorn();
   if (e.code.startsWith('Digit')) {
     const n = Number(e.code.slice(5)) - 1;
     if (n >= 0 && n < tpButtons.length) teleportById(tpButtons[n].dataset.tp);
@@ -1623,7 +1656,24 @@ function animate() {
   const relX = activeX - originX;
   const relZ = activeZ - originZ;
 
-  audioSys.update(dt, { onFoot, speed, isPark: distPark < 550, timeMode, drifting: isDrifting });
+  audioSys.update(dt, {
+    onFoot, speed, isPark: distPark < 550, timeMode,
+    drifting: isDrifting, turbo: isTurbo && Math.abs(speed) > 4, weather: weatherCtrl.mode,
+  });
+
+  // GTA 6 Post-Process, Weather Lightning, Exhaust Nitro Flames & Persistent Drift Tire Skidmarks
+  const lightning = weatherCtrl.update(dt);
+  const kmhLive = Math.abs(speed) * 3.6;
+  const speedNorm = Math.max(0, Math.min(1, (kmhLive - 85) / 110));
+  smoothTurboFx += ((isTurbo && !onFoot && kmhLive > 25 ? 1 : 0) - smoothTurboFx) * Math.min(1, dt * 6);
+  gtaPass.uniforms.uTime.value = t;
+  gtaPass.uniforms.uSpeedNorm.value = speedNorm;
+  gtaPass.uniforms.uTurbo.value = smoothTurboFx;
+  gtaPass.uniforms.uLightning.value = lightning;
+
+  exhaustNitro.update(dt, t, { active: isTurbo && !onFoot && (keys.KeyW || keys.ArrowUp), onFoot, speed });
+  const hardBrake = !onFoot && speed > 11 && Boolean(keys.KeyS || keys.ArrowDown || keys.Space);
+  tireSkids.stamp(hero.position.x, hero.position.y, hero.position.z, hero.rotation.y, !onFoot && (isDrifting || hardBrake));
 
   for (let i = 0; i < followLamps.length; i++) {
     const ahead = (i - 1) * 18;
@@ -1675,13 +1725,17 @@ function animate() {
     if (altEl) altEl.textContent = `${activeY >= 0 ? '+' : ''}${activeY.toFixed(1)} м рельеф`;
   }
 
-  // Rain around camera (render-relative)
+  // Rain around camera (render-relative; angled faster during Kuban thunderstorm!)
   if (rainLines.visible) {
     const rp = rainGeo.attributes.position.array;
+    const rainFall = weatherCtrl.mode === 'storm' ? 28 : weatherCtrl.isWet() ? 22 : 18;
+    const rainWind = weatherCtrl.mode === 'storm' ? 0.24 : weatherCtrl.isWet() ? 0.14 : 0.07;
     for (let i = 0; i < rainN; i++) {
-      let y = rp[i * 6 + 1] - dt * 18;
+      let y = rp[i * 6 + 1] - dt * rainFall;
       if (y < 0) y = 20;
-      rp[i * 6 + 1] = y; rp[i * 6 + 4] = y - 0.62;
+      rp[i * 6 + 1] = y;
+      rp[i * 6 + 3] = rp[i * 6] - rainWind;
+      rp[i * 6 + 4] = y - (weatherCtrl.mode === 'storm' ? 0.88 : 0.62);
     }
     rainGeo.attributes.position.needsUpdate = true;
     rainLines.position.set(relX, activeY, relZ);
@@ -1756,6 +1810,10 @@ function animate() {
   const kmh = Math.round(Math.abs(speed) * 3.6);
   document.getElementById('spVal').textContent = kmh;
   document.getElementById('spBar').style.width = Math.min(100, Math.round(kmh / 165 * 100)) + '%';
+  const gearEl = document.getElementById('gearVal');
+  if (gearEl) {
+    gearEl.textContent = onFoot ? '' : (speed < -0.5 ? 'R' : kmh < 2 ? 'N' : kmh < 44 ? '1' : kmh < 82 ? '2' : kmh < 120 ? '3' : kmh < 158 ? '4' : kmh < 196 ? '5' : '6');
+  }
   const tagEl = document.getElementById('driveTag');
   if (tagEl) {
     if (!onFoot && isDrifting) { tagEl.textContent = 'DRIFT'; tagEl.className = 'tag drift'; }
