@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=152';
-import { createRealisticBlueSpruce } from './foliage-assets.js?v=152';
-import { createShimmerWaterMaterial } from './living-fx.js?v=152';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=153';
+import { createRealisticBlueSpruce } from './foliage-assets.js?v=153';
+import { createShimmerWaterMaterial } from './living-fx.js?v=153';
 
 function makeLandmarkSignTex(title, sub, bgHex = '#1b3556', fgHex = '#fff6e0', borderHex = '#e6c278') {
   const w = 512, h = 112;
@@ -1823,6 +1823,31 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
     }
   }
 
+  // 6 Blinking Red/Green Maritime Navigation Channel Buoys bobbing in Black Sea Bays!
+  const seaBuoys = [];
+  {
+    const buoyPts = [
+      [-77025, 49488, 0xff2c42], [-77065, 49535, 0x2cff7a], // Gelendzhik Bay entrance
+      [-100095, 32095, 0xff2c42], [-100140, 32145, 0x2cff7a], // Novorossiysk Tsemess Bay
+      [-137290, 12525, 0xff2c42], [-137335, 12568, 0x2cff7a], // Anapa Harbor channel
+    ];
+    for (const [idx, [px, pz, col]] of buoyPts.entries()) {
+      const [bx, by, bz] = toWorld(px, pz);
+      const bg = new THREE.Group();
+      bg.position.set(bx, by - 0.1, bz);
+      const hull = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 1.05, 1.4, 8), new THREE.MeshStandardMaterial({ color: col, roughness: 0.4 }));
+      hull.position.y = 0.5;
+      const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.24, 2.2, 6), darkSteel);
+      mast.position.y = 2.0;
+      const lm = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.9 });
+      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 6), lm);
+      lamp.position.y = 3.2;
+      bg.add(hull, mast, lamp);
+      root.add(bg);
+      seaBuoys.push({ group: bg, lm, baseY: by - 0.1, phase: idx * 1.1 });
+    }
+  }
+
   // =========================================================================
   // 22. NIGHTTIME RAINBOW LED HALO BEACON AT SOLNECHNY OSTROV FERRIS WHEEL!
   // =========================================================================
@@ -1998,6 +2023,11 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
       const leapY = Math.sin(leapPhase) > 0 ? Math.sin(leapPhase) * 2.35 : -0.75;
       dp.mesh.position.set(dp.cx + Math.cos(a) * dp.rad, dp.y + leapY, dp.cz + Math.sin(a) * dp.rad);
       dp.mesh.rotation.set(Math.cos(leapPhase) * 0.52, -a, 0);
+    }
+    for (const sb of seaBuoys) {
+      sb.group.position.y = sb.baseY + Math.sin(t * 2.1 + sb.phase) * 0.22;
+      sb.group.rotation.z = Math.sin(t * 1.7 + sb.phase) * 0.12;
+      sb.lm.opacity = Math.sin(t * 4.5 + sb.phase) > 0 ? 0.98 : 0.15;
     }
     if (krrRabbitStrobes.length) {
       const activeIdx = Math.floor(t * 14) % krrRabbitStrobes.length;

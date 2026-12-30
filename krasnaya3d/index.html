@@ -65,6 +65,14 @@
     padding: 7px 20px; border-radius: 12px; background: rgba(4, 20, 32, .24);
     border: 1px solid rgba(56, 236, 255, .28); text-shadow: 0 0 12px rgba(56, 236, 255, .85); }
   .cockpit-hud.show { display: flex; }
+  .launch-pill { position: fixed; left: 50%; bottom: 86px; transform: translateX(-50%); z-index: 19;
+    display: none; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 999px;
+    background: rgba(14, 10, 6, .90); border: 1px solid rgba(255, 168, 42, .72);
+    color: #ffe29a; font-size: 11.5px; font-weight: 900; letter-spacing: .06em; pointer-events: none;
+    box-shadow: 0 8px 24px rgba(255,120,20,.38); }
+  .launch-pill.show { display: flex; }
+  .launch-bar { width: 92px; height: 6px; border-radius: 99px; background: rgba(255,255,255,.14); overflow: hidden; }
+  .launch-bar i { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, #ffbe38, #ff4824, #38ecff); }
   .cockpit-hud-top { display: flex; align-items: baseline; gap: 12px; color: #7ef6ff; font-variant-numeric: tabular-nums; }
   .cockpit-hud-top b { font-size: 28px; font-weight: 900; letter-spacing: .04em; line-height: 1; }
   .cockpit-hud-top span { font-size: 13px; font-weight: 800; color: #ffe078; }
@@ -157,7 +165,10 @@
   .mission-actions button.cancel:hover { background: rgba(255, 76, 62, .32); color: #fff; }
   .minimap { position: fixed; left: 20px; bottom: 20px; width: 196px; height: 136px; border-radius: 16px;
     border: 2px solid rgba(255,214,140,.52); background: rgba(8,14,26,.90); overflow: hidden;
-    box-shadow: 0 10px 30px rgba(0,0,0,.68); cursor: pointer; z-index: 9; transition: border-color .2s, box-shadow .2s; }
+    box-shadow: 0 10px 30px rgba(0,0,0,.68); cursor: pointer; z-index: 9; transition: width .22s, height .22s, border-color .2s, box-shadow .2s; }
+  .minimap.expanded { width: 312px; height: 214px; border-color: rgba(56,224,255,.78); }
+  body.mm-expanded .badge { bottom: 242px; }
+  body.mm-expanded .osm-attr { left: 342px; }
   .minimap canvas { width: 100%; height: 100%; }
   .badge { position: fixed; left: 20px; bottom: 164px; background: rgba(7,11,20,.80); border: 1px solid rgba(255,190,85,.42);
     color: #ffe2a8; border-radius: 999px; padding: 4px 11px; font-size: 11px; font-weight: 700; pointer-events: auto; cursor: pointer; z-index: 10; }
@@ -657,7 +668,7 @@
   <a class="classic" href="../park.html">Классика</a>
 </nav>
 <div class="badge" id="fpsBadge" style="cursor:pointer;pointer-events:auto" title="Клик – переключить графику Ультра ↔ 60 FPS">60 FPS</div>
-<div class="minimap" id="minimapBox" title="Открыть карту города (M)"><canvas id="mm" width="220" height="152"></canvas></div>
+<div class="minimap" id="minimapBox" title="ЛКМ – Карта города (M) · ПКМ – Увеличить радар"><canvas id="mm" width="220" height="152"></canvas></div>
 <div class="osm-attr">карта © OpenStreetMap · рельеф GEDTM30</div>
 <div class="tp-bar" id="tpBar">
   <button data-tp="park-entrance">1 · Веранда</button>
@@ -681,6 +692,7 @@
   <div class="cockpit-hud-top"><b id="ckSpd">0</b><span id="ckGear">N</span></div>
   <div class="cockpit-hud-bar"><i id="ckRpm"></i></div>
 </div>
+<div class="launch-pill" id="launchPill"><span>🚀 LAUNCH</span><div class="launch-bar"><i id="launchBarFill"></i></div><span id="launchPct">0%</span></div>
 <div class="telem-hud" id="telemHud">
   <div class="gforce-box"><div class="gforce-dot" id="gforceDot"></div></div>
   <div class="telem-meta">
@@ -953,6 +965,6 @@
 <script src="../park-house-surroundings.js"></script>
 <script src="../park-veranda.js"></script>
 <script src="../park-planetarium.js"></script>
-<script type="module" src="./app.js?v=152"></script>
+<script type="module" src="./app.js?v=153"></script>
 </body>
 </html>
