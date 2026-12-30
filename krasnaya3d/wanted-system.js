@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three-bundle.js';
-import { buildVehicle } from './vehicles.js?v=129';
+import { buildVehicle } from './vehicles.js?v=130';
 
 /**
- * GTA 6 Wanted Level & Krasnodar DPS 123 Police Pursuit System (?v=129):
+ * GTA 6 Wanted Level & Krasnodar DPS 123 Police Pursuit System (?v=130):
  * - 1..5 Wanted Stars triggered by traffic collisions, hitting police, or reckless speeding (>130 km/h)
  * - Live DPS 123 Interceptor sedans with flashing red/blue lightbars & road-cast strobe pools
  * - Distance-attenuated procedural Russian DPS wail/yelp siren
@@ -181,6 +181,20 @@ export class WantedChaseManager {
     blueGlow.position.set(0.45, 1.95, 0.05);
     carMesh.add(redGlow);
     carMesh.add(blueGlow);
+    // Wide radial additive siren ground reflection pool splashing red/blue across wet asphalt!
+    const pc = document.createElement('canvas'); pc.width = 64; pc.height = 64;
+    const pctx = pc.getContext('2d');
+    const pg = pctx.createRadialGradient(32, 32, 4, 32, 32, 31);
+    pg.addColorStop(0.0, 'rgba(255,255,255,0.9)'); pg.addColorStop(0.5, 'rgba(255,255,255,0.35)'); pg.addColorStop(1.0, 'rgba(255,255,255,0)');
+    pctx.fillStyle = pg; pctx.fillRect(0, 0, 64, 64);
+    const sirenPoolMat = new THREE.MeshBasicMaterial({
+      map: new THREE.CanvasTexture(pc), color: 0xff2030, transparent: true, opacity: 0.42,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    });
+    const sirenPool = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 8.6), sirenPoolMat);
+    sirenPool.rotation.x = -Math.PI * 0.5;
+    sirenPool.position.y = 0.09;
+    carMesh.add(sirenPool);
 
     // Pick a clear spawn point 78..105m behind or ahead-side of the player
     let sx = px, sz = pz;
@@ -206,6 +220,7 @@ export class WantedChaseManager {
       wheels: v.wheels || [],
       redGlow,
       blueGlow,
+      sirenPoolMat,
       x: sx,
       z: sz,
       yaw: yawToPlayer,
@@ -463,6 +478,9 @@ export class WantedChaseManager {
       const strobe = Math.sin(t * 15 + u.phase) > 0;
       u.redGlow.intensity = strobe ? 6.2 : 0.4;
       u.blueGlow.intensity = strobe ? 0.4 : 6.2;
+      if (u.sirenPoolMat) {
+        u.sirenPoolMat.color.setHex(strobe ? 0xff2438 : 0x2484ff);
+      }
 
       if (realDist < 7.8) closeBlocking = true;
     }

@@ -80,6 +80,33 @@ export function createAudioSystem() {
     screech.start();
   }
 
+  function playEngineStart() {
+    ensureStarted();
+    if (!ctx || muted || ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+    // Supercar starter crank -> throaty V8/V12 ignition bark & settle!
+    const osc = ctx.createOscillator();
+    const sub = ctx.createOscillator();
+    const filt = ctx.createBiquadFilter();
+    const g = ctx.createGain();
+    osc.type = 'sawtooth';
+    sub.type = 'triangle';
+    osc.frequency.setValueAtTime(42, now);
+    osc.frequency.linearRampToValueAtTime(165, now + 0.24);
+    osc.frequency.exponentialRampToValueAtTime(58, now + 0.72);
+    sub.frequency.setValueAtTime(24, now);
+    sub.frequency.linearRampToValueAtTime(84, now + 0.24);
+    sub.frequency.exponentialRampToValueAtTime(30, now + 0.72);
+    filt.type = 'lowpass'; filt.frequency.setValueAtTime(980, now);
+    filt.frequency.exponentialRampToValueAtTime(280, now + 0.74);
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.22, now + 0.16);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.76);
+    osc.connect(filt); sub.connect(filt); filt.connect(g); g.connect(master);
+    osc.start(now); sub.start(now);
+    osc.stop(now + 0.78); sub.stop(now + 0.78);
+  }
+
   function playArrivalChime() {
     if (!ctx || muted || ctx.state !== 'running') return;
     const now = ctx.currentTime;
@@ -337,6 +364,7 @@ export function createAudioSystem() {
       return muted;
     },
     playArrivalChime,
+    playEngineStart,
     playBump,
     playHorn,
     playSguChirp,

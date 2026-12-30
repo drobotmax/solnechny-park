@@ -1,5 +1,5 @@
 /**
- * Cinematic Photo Mode & Krasnodar Postcard Studio (?v=129):
+ * Cinematic Photo Mode & Krasnodar Postcard Studio (?v=130):
  * - Free 360° orbit, height, zoom & lens FOV (28°..75°) around your car or walker
  * - Live Time-of-Day toggle (День / Закат / Ночь) right inside Photo Mode
  * - 4 color-grading presets (Оригинал / 35мм Плёнка / Тёплый Юг / Неон Ночь)
@@ -140,6 +140,16 @@ export class PhotoModeManager {
     document.getElementById('photoWeatherBtn')?.addEventListener('click', () => {
       this.cycleWeatherMode();
       this._syncControls();
+    });
+    document.querySelectorAll('#photoPresets button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const pr = btn.dataset.ppr;
+        if (pr === 'hero') { this.orbitYaw = 2.52; this.orbitPitch = 0.14; this.dist = 5.4; this.fov = 38; this.heightOff = 0.95; }
+        else if (pr === 'low') { this.orbitYaw = 0.62; this.orbitPitch = 0.06; this.dist = 4.6; this.fov = 48; this.heightOff = 0.55; }
+        else if (pr === 'drone') { this.orbitYaw = 0.85; this.orbitPitch = 0.78; this.dist = 16.5; this.fov = 46; this.heightOff = 4.2; }
+        else if (pr === 'wheel') { this.orbitYaw = 1.62; this.orbitPitch = 0.08; this.dist = 3.2; this.fov = 34; this.heightOff = 0.55; }
+        this._syncControls();
+      });
     });
     document.getElementById('photoHideCarBtn')?.addEventListener('click', () => {
       this.carHidden = !this.carHidden;
