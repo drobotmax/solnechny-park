@@ -1,10 +1,10 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=125';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=126';
 
 /**
  * Krasnodar Garage, Studio PBR GLB Fleet Loader (5 High-Detail 3D Cars),
  * Performance Tuning Shop, Live Clearcoat Paint & Underglow Neon,
- * Drift-Combo Scoring & 16-District Discovery Quest (?v=125).
+ * Drift-Combo Scoring & 16-District Discovery Quest (?v=126).
  */
 
 const GARAGE_KEY = 'krasnodar3d_garage_v2';
@@ -114,6 +114,29 @@ export const PAINT_COLORS = [
   { id: 'graphite', name: 'Графит титан',    hex: 0x454d59, css: '#454d59' },
   { id: 'solar',    name: 'Солнечный жёлтый',hex: 0xe8a818, css: '#e8a818' },
   { id: 'violet',   name: 'Неон-фиолет',     hex: 0x6426a8, css: '#6426a8' },
+];
+
+export const GARAGE_PRESETS = [
+  {
+    id: 'stock_clean', name: 'Сток',
+    paintId: 'stock', finishId: 'gloss', rimId: 'stock', caliperId: 'brembo_red',
+    tintId: 'stock', bulbId: 'stock', liveryId: 'none', spoilerOn: false, smokeId: 'stock', exhaustId: 'stock', neonId: 'off',
+  },
+  {
+    id: 'bpan_123', name: '🔥 Ночной БПАН',
+    paintId: 'black', finishId: 'matte', rimId: 'gold_bbs', caliperId: 'ferrari_yel',
+    tintId: 'bunker', bulbId: 'ice_blue', liveryId: 'none', spoilerOn: false, smokeId: 'cyan', exhaustId: 'straight', neonId: 'cyan',
+  },
+  {
+    id: 'track_gt3', name: '🏁 Трековый GT3',
+    paintId: 'ferrari', finishId: 'chrome', rimId: 'matte_black', caliperId: 'brembo_red',
+    tintId: 'mid50', bulbId: 'jdm_yel', liveryId: 'gold_gt', spoilerOn: true, smokeId: 'gold', exhaustId: 'v12', neonId: 'ruby',
+  },
+  {
+    id: 'vice_neon', name: '🌴 Vice Неон VI',
+    paintId: 'violet', finishId: 'metallic', rimId: 'white_jdm', caliperId: 'cyan_neon',
+    tintId: 'mid50', bulbId: 'vice_pnk', liveryId: 'vice_neon', spoilerOn: true, smokeId: 'vice', exhaustId: 'v12', neonId: 'violet',
+  },
 ];
 
 export const GARAGE_CARS = [
@@ -809,6 +832,34 @@ export class GarageAndQuestManager {
     this.render();
   }
 
+  applyPreset(presetId) {
+    const pr = GARAGE_PRESETS.find(p => p.id === presetId);
+    if (!pr) return;
+    this.state.paintId = pr.paintId;
+    this.state.finishId = pr.finishId;
+    this.state.rimId = pr.rimId;
+    this.state.caliperId = pr.caliperId;
+    this.state.tintId = pr.tintId;
+    this.state.bulbId = pr.bulbId;
+    this.state.liveryId = pr.liveryId;
+    this.state.spoilerOn = pr.spoilerOn;
+    this.state.smokeId = pr.smokeId;
+    this.state.exhaustId = pr.exhaustId;
+    saveGarageState(this.state);
+    this.onSelectPaint(this.getActivePaintSpec());
+    this.onSelectFinish(this.getActiveFinishSpec());
+    this.onSelectRim(this.getActiveRimSpec());
+    this.onSelectCaliper(this.getActiveCaliperSpec());
+    this.onSelectTint(this.getActiveTintSpec());
+    this.onSelectBulb(this.getActiveBulbSpec());
+    this.onSelectLivery(this.getActiveLiverySpec());
+    this.onToggleSpoiler(this.state.spoilerOn);
+    this.onSelectNeon(pr.neonId);
+    this.onChime();
+    this.onToast(`✨ Пресет Гаража 123 применён: ${pr.name}!`);
+    this.render();
+  }
+
   onCrash() {
     if (this.driftScore > 80) {
       this.onToast(`Дрифт-комбо ${Math.round(this.driftScore)} сорвалось из-за ДТП!`);
@@ -956,6 +1007,20 @@ export class GarageAndQuestManager {
         acts.append(buy, test);
       }
       carsEl.appendChild(card);
+    }
+
+    const presEl = document.getElementById('garagePresets');
+    if (presEl) {
+      presEl.innerHTML = '';
+      for (const pr of GARAGE_PRESETS) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'g-btn';
+        b.style.borderColor = 'rgba(255,214,110,.45)';
+        b.textContent = pr.name;
+        b.onclick = () => this.applyPreset(pr.id);
+        presEl.appendChild(b);
+      }
     }
 
     paintsEl.innerHTML = '';

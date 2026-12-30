@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=125';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=126';
 
 const STORAGE_KEY = 'krasnodar3d_career_v1';
 
@@ -53,11 +53,13 @@ const ORDER_FLAVORS = [
 ];
 
 const RANKS = [
-  { min: 0,     title: 'Новичок' },
-  { min: 2500,  title: 'Знаток ЧМР' },
-  { min: 7000,  title: 'Профи Ставропольской' },
-  { min: 15000, title: 'Ас Краснодара' },
-  { min: 30000, title: 'Легенда 1:1' },
+  { min: 0,      title: 'Новичок' },
+  { min: 2500,   title: 'Знаток ЧМР' },
+  { min: 7000,   title: 'Профи Ставропольской' },
+  { min: 15000,  title: 'Ас Краснодара' },
+  { min: 30000,  title: 'Легенда 1:1' },
+  { min: 60000,  title: 'Король Кубани 123' },
+  { min: 120000, title: 'Легенда Краснодара VI' },
 ];
 
 function loadCareer() {
@@ -329,8 +331,14 @@ export class MissionManager {
   }
 
   addMoney(delta) {
+    const prevRank = getRankTitle(this.career.money);
     this.career.money = Math.max(0, Math.round(this.career.money + delta));
     saveCareer(this.career);
+    const nextRank = getRankTitle(this.career.money);
+    if (delta > 0 && nextRank !== prevRank) {
+      this.onChime();
+      this.onToast(`⭐ НОВЫЙ РАНГ КАРЬЕРЫ: «${nextRank}»!`);
+    }
     this.onStateChange(this.getSnapshot());
   }
 

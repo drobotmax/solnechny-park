@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=125';
-import { createRealisticBlueSpruce } from './foliage-assets.js?v=125';
-import { createShimmerWaterMaterial } from './living-fx.js?v=125';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=126';
+import { createRealisticBlueSpruce } from './foliage-assets.js?v=126';
+import { createShimmerWaterMaterial } from './living-fx.js?v=126';
 
 function makeLandmarkSignTex(title, sub, bgHex = '#1b3556', fgHex = '#fff6e0', borderHex = '#e6c278') {
   const w = 512, h = 112;
@@ -1648,6 +1648,23 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
     krrJet = { mesh: jet, cx: jx, cy: jy, cz: jz, navL, navR };
   }
 
+  // =========================================================================
+  // 22. NIGHTTIME RAINBOW LED HALO BEACON AT SOLNECHNY OSTROV FERRIS WHEEL!
+  // =========================================================================
+  let parkWheelHalo = null;
+  {
+    const [wx, wy, wz] = toWorld(105, -245);
+    const haloMat = new THREE.MeshBasicMaterial({
+      color: 0xff48b8, transparent: true, opacity: 0.55,
+      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+    });
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(19.5, 0.45, 8, 36), haloMat);
+    halo.position.set(wx, wy + 22.5, wz);
+    halo.rotation.y = 0.65;
+    root.add(halo);
+    parkWheelHalo = { mesh: halo, mat: haloMat };
+  }
+
   function setTimeMode(mode) {
     currentMode = mode;
     const sEm = mode === 'day' ? 0.14 : mode === 'sunset' ? 0.55 : 0.92;
@@ -1734,6 +1751,14 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
       const strobeOn = Math.sin(t * 9) > 0.2;
       krrJet.navL.visible = strobeOn;
       krrJet.navR.visible = strobeOn;
+    }
+    if (parkWheelHalo) {
+      parkWheelHalo.mesh.visible = currentMode !== 'day';
+      if (parkWheelHalo.mesh.visible) {
+        parkWheelHalo.mesh.rotation.z = t * 0.24;
+        parkWheelHalo.mat.color.setHSL((t * 0.06) % 1, 0.92, 0.62);
+        parkWheelHalo.mat.opacity = currentMode === 'night' ? 0.58 : 0.28;
+      }
     }
   }
 
