@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=68';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=69';
 
 /**
- * GTA 6 Open-World Activities, Living Sky, Collectibles & 3rd-Person Playable Walker (?v=68):
+ * GTA 6 Open-World Activities, Living Sky, Collectibles & 3rd-Person Playable Walker (?v=69):
  * 1. 14 Stunt Jumps (Безумные прыжки) across Krasnodar with glowing launch ramps,
  *    physical airborne arcs, GTA slow-motion jump camera, air distance & cash payouts!
  * 2. 12 Roadside Speed Traps (Радары скорости) with record tracking & speed-flash rewards!
@@ -130,6 +130,7 @@ export class OpenWorldActivitiesManager {
     this.onToast = callbacks.onToast || (() => {});
     this.onChime = callbacks.onChime || (() => {});
     this.onPitStop = callbacks.onPitStop || (() => {});
+    this.loadGlbCar = callbacks.loadGlbCar || null;
 
     this.group = new THREE.Group();
     this.root.add(this.group);
@@ -667,7 +668,7 @@ export class OpenWorldActivitiesManager {
       }
 
       this.group.add(g);
-      meets.push({ spec: sp, wx, wz, group: g, cars, neonMats, spectators, visited: false });
+      meets.push({ spec: sp, wx, wz, group: g, cars, neonMats, spectators, visited: false, glbUpgraded: false });
     }
     return meets;
   }
@@ -1103,6 +1104,22 @@ export class OpenWorldActivitiesManager {
         const dx = x - cm.wx, dz = z - cm.wz;
         const d2 = dx * dx + dz * dz;
         if (d2 < 240 * 240) {
+          // Lazily upgrade all 4 parked meet cars to photorealistic Studio High-Poly GLB Supercars!
+          if (!cm.glbUpgraded && this.loadGlbCar) {
+            cm.glbUpgraded = true;
+            const meetIds = ['skyline', 'silvia', 'porsche', 'lambo'];
+            const meetPaints = [0x16448a, 0xb81820, 0xe8a818, 0x6426a8];
+            cm.cars.forEach((slotGrp, idx) => {
+              this.loadGlbCar(meetIds[idx % meetIds.length], meetPaints[idx]).then(inst => {
+                if (!inst?.car) return;
+                // Keep only the neon underglow slab (last child) & swap in high-poly Studio GLB!
+                const neonMesh = slotGrp.children[slotGrp.children.length - 1];
+                while (slotGrp.children.length) slotGrp.remove(slotGrp.children[0]);
+                slotGrp.add(inst.car);
+                if (neonMesh) slotGrp.add(neonMesh);
+              }).catch(() => {});
+            });
+          }
           const glow = this.timeMode === 'day' ? 0.22 : 0.62 + 0.16 * Math.sin(t * 3.8);
           for (const nm of cm.neonMats) nm.opacity = glow;
           for (let i = 0; i < cm.spectators.length; i++) {
