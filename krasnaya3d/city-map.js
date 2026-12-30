@@ -1,4 +1,4 @@
-import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=44';
+import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=45';
 
 /** Curated teleport locations across Solnechny Island and 54 km^2 of Krasnodar (park coords -> world coords) */
 export const CITY_TELEPORTS = [
@@ -62,6 +62,12 @@ export const CITY_TELEPORTS = [
   { id: 'city-gmr-blagoeva', group: 'ФМР, Север и ГМР', name: 'ГМР (Гидрострой) · ул. Благоева', parkX: 2175.9, parkZ: 693.1, yaw: -0.28, mode: 'car', hero: true },
   { id: 'city-gmr-machugi', group: 'ФМР, Север и ГМР', name: 'Пашковский · ул. Мачуги / Автолюбителей', parkX: 1071.2, parkZ: -565.0, yaw: -1.50, mode: 'car', hero: true },
   { id: 'city-oz-mall', group: 'СБС, Уральская и КМР', name: 'OZ Молл · М-4 «Дон» (Аэропорт)', parkX: 5145.4, parkZ: -719.5, yaw: -0.47, mode: 'car', hero: true },
+
+  // Аэропорт KRR и Новая Адыгея (МЕГА-РАСШИРЕНИЕ 370 КМ²)
+  { id: 'city-airport-krr', group: 'Аэропорт KRR и Адыгея', name: 'Аэропорт Краснодар (KRR) · Терминал', parkX: 6627.3, parkZ: -2965.7, yaw: -1.57, mode: 'car', hero: true },
+  { id: 'city-airport-runway', group: 'Аэропорт KRR и Адыгея', name: 'ВПП Аэропорта KRR · 2.2 км (Разгон!)', parkX: 6850.0, parkZ: -2432.0, yaw: -0.920, mode: 'car', hero: true },
+  { id: 'city-mega-adygeya', group: 'Аэропорт KRR и Адыгея', name: 'МЕГА Адыгея-Кубань · Новая Адыгея', parkX: -9564.3, parkZ: -541.2, yaw: 1.15, mode: 'car', hero: true },
+  { id: 'city-yablonovsky-bridge', group: 'Аэропорт KRR и Адыгея', name: 'Яблоновский мост · За Кубанью', parkX: -7438.9, parkZ: 350.1, yaw: 2.90, mode: 'car', hero: true },
 ];
 
 export function parkToWorld(px, pz) {
@@ -95,8 +101,8 @@ export function createCityMapOverlay({ onTeleport, onRoute, getPlayerPose, drawR
   modeGpsBtn?.addEventListener('click', () => setClickMode('gps'));
   modeTpBtn?.addEventListener('click', () => setClickMode('tp'));
 
-  // World bounds in park coordinates (~250 km^2 Greater Krasnodar: -12032..+6144, -12544..+1280)
-  let bounds = { minX: -12032, maxX: 6144, minZ: -12544, maxZ: 1280 };
+  // World bounds in park coordinates (~370 km^2 Greater Krasnodar: -12032..+12032, -12544..+2816)
+  let bounds = { minX: -12032, maxX: 12032, minZ: -12544, maxZ: 2816 };
 
   function toCanvas(px, pz) {
     const pad = 28;
@@ -233,6 +239,9 @@ export function createCityMapOverlay({ onTeleport, onRoute, getPlayerPose, drawR
         [2816, -2560, 6144, 768, 'rgba(255, 112, 42, 0.22)'],
         [-6912, -12544, -3840, -10496, 'rgba(66, 178, 255, 0.22)'],
         [-12032, -8192, -8192, -4864, 'rgba(232, 184, 78, 0.22)'],
+        [6144, -4608, 12032, -512, 'rgba(56, 224, 255, 0.22)'],
+        [2816, -3584, 6144, -2560, 'rgba(56, 224, 255, 0.16)'],
+        [-11008, -1280, -5120, 2816, 'rgba(246, 196, 24, 0.20)'],
       ]) {
         const [mx0, my0] = toCanvas(ex0, ez0);
         const [mx1, my1] = toCanvas(ex1, ez1);
@@ -240,6 +249,18 @@ export function createCityMapOverlay({ onTeleport, onRoute, getPlayerPose, drawR
         ctx.fillRect(mx0, my0, mx1 - mx0, my1 - my0);
         ctx.strokeStyle = 'rgba(140, 220, 255, 0.35)';
         ctx.strokeRect(mx0, my0, mx1 - mx0, my1 - my0);
+      }
+
+      // Draw real Krasnodar Airport (KRR) parallel 2.2 km & 3.0 km runways on the map!
+      ctx.strokeStyle = 'rgba(124, 244, 255, 0.85)';
+      ctx.lineWidth = 3.0;
+      for (const [rx0, rz0, rx1, rz1] of [
+        [6822.7, -2411.7, 8554.6, -3731.8],
+        [9337.2, -2073.1, 11713.0, -3881.6],
+      ]) {
+        const [a, b] = toCanvas(rx0, rz0);
+        const [c, d] = toCanvas(rx1, rz1);
+        ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(c, d); ctx.stroke();
       }
 
       // District roads preview
@@ -377,7 +398,7 @@ export function createCityMapOverlay({ onTeleport, onRoute, getPlayerPose, drawR
     ctx.fillText(
       clickMode === 'gps'
         ? 'С ↑  ·  Клик по карте – проложить GPS-маршрут по дорогам (Shift+клик – телепорт)'
-        : 'С ↑  ·  Клик по карте – мгновенный телепорт в любую точку (250 км²)',
+        : 'С ↑  ·  Клик по карте – мгновенный телепорт в любую точку (370 км²)',
       18,
       H - 12
     );
@@ -448,9 +469,9 @@ export function createCityMapOverlay({ onTeleport, onRoute, getPlayerPose, drawR
       const [l, t, r, b] = m.limits;
       bounds = {
         minX: Math.min(-12032, ox + l * m.size),
-        maxX: Math.max(6144, ox + r * m.size),
+        maxX: Math.max(12032, ox + r * m.size),
         minZ: Math.min(-12544, oz + t * m.size),
-        maxZ: Math.max(1280, oz + b * m.size),
+        maxZ: Math.max(2816, oz + b * m.size),
       };
     }
     if (open) draw();

@@ -52,9 +52,9 @@ def main():
                 seen_way_ids.add(e.get("id"))
                 ways.append(e)
 
-    # World bounds in park coords (matching ~225 km2 Greater Krasnodar: Nemetskaya Derevnya .. Basket Hall .. OZ Mall)
-    MIN_X, MAX_X = -12080.0, 6180.0
-    MIN_Z, MAX_Z = -12580.0, 1320.0
+    # World bounds in park coords (matching ~370 km2 Greater Krasnodar: Nemetskaya .. Basket Hall .. Airport KRR .. Adygeya)
+    MIN_X, MAX_X = -12080.0, 12080.0
+    MIN_Z, MAX_Z = -12580.0, 2860.0
 
     # Snap nodes onto 1.2m grid so shared intersections merge cleanly
     node_map = {}
@@ -88,8 +88,11 @@ def main():
     for w in ways:
         tags = w.get("tags", {})
         hw = tags.get("highway", "")
-        if hw not in WEIGHT_BY_HW:
+        aw = tags.get("aeroway", "")
+        if hw not in WEIGHT_BY_HW and aw not in ("runway", "taxiway"):
             continue
+        if aw in ("runway", "taxiway") and hw not in WEIGHT_BY_HW:
+            hw = "motorway" if aw == "runway" else "secondary"
         geom = w.get("geometry") or []
         if len(geom) < 2:
             continue

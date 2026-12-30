@@ -449,11 +449,15 @@ def main():
         box(2816, -2560, 6144, 768),
         box(-6912, -12544, -3840, -10496),
         box(-12032, -8192, -8192, -4864),
+        # Mega Expansion: Krasnodar International Airport (Pashkovsky KRR, 3 km Runway!) + MEGA Adygeya & Yablonovsky
+        box(6144, -4608, 12032, -512),
+        box(2816, -3584, 6144, -2560),
+        box(-11008, -1280, -5120, 2816),
     ])
     min_x = min(min_x, -12032)
-    max_x = max(max_x, 6144)
+    max_x = max(max_x, 12032)
     min_z = min(min_z, -12544)
-    max_z = max(max_z, 1280)
+    max_z = max(max_z, 2816)
     ix_min = int(math.floor(min_x / TILE_SIZE))
     ix_max = int(math.ceil(max_x / TILE_SIZE)) - 1
     iz_min = int(math.floor(min_z / TILE_SIZE))
@@ -498,7 +502,17 @@ def main():
             continue
         tags = el.get("tags", {})
         hw = tags.get("highway", "").removesuffix("_link")
-        if hw not in ROAD_CLASS:
+        aw = tags.get("aeroway", "")
+        if hw in ROAD_CLASS:
+            cls, def_w, def_lanes = ROAD_CLASS[hw]
+            max_w = 22.0
+        elif aw == "runway":
+            cls, def_w, def_lanes = 0, 34.0, 6
+            max_w = 42.0
+        elif aw == "taxiway":
+            cls, def_w, def_lanes = 1, 15.0, 2
+            max_w = 24.0
+        else:
             continue
         raw = el.get("geometry", [])
         if len(raw) < 2:
@@ -509,13 +523,12 @@ def main():
         line = LineString(pts).simplify(0.35, preserve_topology=False)
         if line.is_empty or line.length < 1.0:
             continue
-        cls, def_w, def_lanes = ROAD_CLASS[hw]
-        w = parse_num(tags.get("width")) or (3.2 * parse_num(tags.get("lanes")) if cls <= 3 else 0.0) or def_w
-        w = round(max(1.6, min(22.0, w)), 1)
+        w = parse_num(tags.get("width")) or (3.2 * parse_num(tags.get("lanes")) if cls <= 3 and not aw else 0.0) or def_w
+        w = round(max(1.6, min(max_w, w)), 1)
         lanes = int(parse_num(tags.get("lanes"))) or def_lanes
-        name = (tags.get("name") or "").strip()
+        name = (tags.get("name") or ("ВПП Аэропорт Краснодар (KRR)" if aw == "runway" else "Рулёжная дорожка KRR" if aw == "taxiway" else "")).strip()
         road_geoms.append(line)
-        road_meta.append({"line": line, "cls": cls, "w": w, "lanes": lanes, "name": name})
+        road_meta.append({"line": line, "cls": cls, "w": w, "lanes": lanes, "name": name, "is_air": bool(aw)})
         if cls <= 3:
             driving_geoms.append(line)
             for p in list(line.coords):
@@ -822,8 +835,8 @@ def main():
                         continue
                     coords = list(sg.coords)
                     tile_roads[(ix, iz)].append((coords, rm["w"], rm["cls"], rm["lanes"], rm["name"]))
-                    # Place streetlights along primary/secondary/tertiary roads every 28m
-                    if rm["cls"] <= 2 and sg.length >= 24.0:
+                    # Place streetlights along primary/secondary/tertiary roads every 28m (never on airport runways!)
+                    if rm["cls"] <= 2 and not rm.get("is_air") and sg.length >= 24.0:
                         d = 12.0
                         while d < sg.length - 6.0:
                             p0 = sg.interpolate(d)

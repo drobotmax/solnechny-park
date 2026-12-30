@@ -926,20 +926,27 @@ function buildTileGeometry(tile) {
 
     if (cls <= 2) {
       buildRibbonTerrain(buckets.roadMajor, pts, w, cx, cz, 0.098, 0.14);
-      buildRaisedCurbsTerrain(buckets.curb, pts, w, cx, cz, makeSkipCurb());
-      if (w >= 7.2) {
-        if (w >= 11.5) {
-          buildRibbonTerrain(buckets.marking, offsetPolyline(pts, -0.18), 0.15, cx, cz, 0.120, 0.16, false);
-          buildRibbonTerrain(buckets.marking, offsetPolyline(pts,  0.18), 0.15, cx, cz, 0.120, 0.16, false);
-          buildRibbonTerrain(buckets.marking, offsetPolyline(pts, -3.4), 0.13, cx, cz, 0.118, 0.14, false);
-          buildRibbonTerrain(buckets.marking, offsetPolyline(pts,  3.4), 0.13, cx, cz, 0.118, 0.14, false);
-        } else {
-          buildRibbonTerrain(buckets.marking, pts, 0.16, cx, cz, 0.118, 0.15, false);
-        }
-        // Crisp solid white road-edge striping (1.2) on wide boulevards
-        if (w >= 9.0) {
-          buildRibbonTerrain(buckets.solidMarking, offsetPolyline(pts, -(w * 0.5 - 0.30)), 0.14, cx, cz, 0.116, 0.15, false);
-          buildRibbonTerrain(buckets.solidMarking, offsetPolyline(pts,  (w * 0.5 - 0.30)), 0.14, cx, cz, 0.116, 0.15, false);
+      if (w >= 24) {
+        // Real Krasnodar Airport Runway: crisp aviation centerline & wide edge stripes, zero curbs!
+        buildRibbonTerrain(buckets.marking, pts, 0.55, cx, cz, 0.122, 0.08, false);
+        buildRibbonTerrain(buckets.solidMarking, offsetPolyline(pts, -(w * 0.5 - 0.85)), 0.45, cx, cz, 0.118, 0.10, false);
+        buildRibbonTerrain(buckets.solidMarking, offsetPolyline(pts,  (w * 0.5 - 0.85)), 0.45, cx, cz, 0.118, 0.10, false);
+      } else {
+        buildRaisedCurbsTerrain(buckets.curb, pts, w, cx, cz, makeSkipCurb());
+        if (w >= 7.2) {
+          if (w >= 11.5) {
+            buildRibbonTerrain(buckets.marking, offsetPolyline(pts, -0.18), 0.15, cx, cz, 0.120, 0.16, false);
+            buildRibbonTerrain(buckets.marking, offsetPolyline(pts,  0.18), 0.15, cx, cz, 0.120, 0.16, false);
+            buildRibbonTerrain(buckets.marking, offsetPolyline(pts, -3.4), 0.13, cx, cz, 0.118, 0.14, false);
+            buildRibbonTerrain(buckets.marking, offsetPolyline(pts,  3.4), 0.13, cx, cz, 0.118, 0.14, false);
+          } else {
+            buildRibbonTerrain(buckets.marking, pts, 0.16, cx, cz, 0.118, 0.15, false);
+          }
+          // Crisp solid white road-edge striping (1.2) on wide boulevards
+          if (w >= 9.0) {
+            buildRibbonTerrain(buckets.solidMarking, offsetPolyline(pts, -(w * 0.5 - 0.30)), 0.14, cx, cz, 0.116, 0.15, false);
+            buildRibbonTerrain(buckets.solidMarking, offsetPolyline(pts,  (w * 0.5 - 0.30)), 0.14, cx, cz, 0.116, 0.15, false);
+          }
         }
       }
       majorSegs.push({ pts, w });
@@ -1189,6 +1196,7 @@ function buildTileGeometry(tile) {
     let treeSeq = 0;
     let benchSeq = 0;
     for (const ms of majorSegs) {
+      if (ms.w >= 24) continue; // Keep airport runways 100% clear of trees, benches & bus stops!
       let acc = 14;
       for (let i = 0; i < ms.pts.length - 1; i++) {
         const a = ms.pts[i], b = ms.pts[i + 1];

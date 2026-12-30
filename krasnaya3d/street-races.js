@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=44';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=45';
 
 /**
- * Krasnodar Street Racing & Time-Trial Checkpoints (?v=44):
+ * Krasnodar Street Racing & Time-Trial Checkpoints (?v=45):
  * - 4 real road-snapped Krasnodar street circuits routed along the real A* OSM road graph!
  * - Giant glowing 3D holographic checkpoint arch gates + vertical sky-beam beacons
  * - 3-2-1-GO start countdown, live stopwatch, Gold/Silver/Bronze medals & Garage ruble payouts!
@@ -124,6 +124,40 @@ export const STREET_RACES = [
       { px: -4420, pz: -3238 },
       { px: -7176, pz: -5727 },
       { px: -11305, pz: -7646 },
+    ],
+  },
+  {
+    id: 'airport_krr_express',
+    name: 'Аэроэкспресс (Аэропорт KRR → ул. Красная)',
+    sub: '16 км VIP-трансфер на предельной скорости: Пашковский KRR → Уральская → Северная → Центр!',
+    timeOfDay: 'night',
+    goldSec: 360,
+    silverSec: 450,
+    bronzeSec: 560,
+    reward: 18000,
+    waypoints: [
+      { px:  6627, pz: -2966 },
+      { px:  1984, pz: -3289 },
+      { px: -1820, pz: -3975 },
+      { px: -4420, pz: -3238 },
+      { px: -6185, pz: -3102 },
+    ],
+  },
+  {
+    id: 'mega_adygeya_run',
+    name: 'Южный мост (МЕГА Адыгея → Парк Галицкого)',
+    sub: '14 км через Яблоновский мост и центр Краснодара до стадиона «Краснодар»!',
+    timeOfDay: 'day',
+    goldSec: 320,
+    silverSec: 400,
+    bronzeSec: 500,
+    reward: 15000,
+    waypoints: [
+      { px: -9564, pz:  -541 },
+      { px: -7439, pz:   350 },
+      { px: -6360, pz:  -962 },
+      { px: -4420, pz: -3238 },
+      { px: -1820, pz: -3975 },
     ],
   },
 ];

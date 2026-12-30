@@ -1,10 +1,10 @@
 import * as THREE from '../vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from '../elevation.js?v=44';
-import { createRealisticBlueSpruce } from '../foliage-assets.js?v=44';
-import { createShimmerWaterMaterial } from '../living-fx.js?v=44';
+import { PARK_TO_WORLD_Z } from '../elevation.js?v=45';
+import { createRealisticBlueSpruce } from '../foliage-assets.js?v=45';
+import { createShimmerWaterMaterial } from '../living-fx.js?v=45';
 
 /**
- * Handcrafted Expansion Districts #8 & #9 (?v=44):
+ * Handcrafted Expansion Districts #8 & #9 (?v=45):
  * - District 8 (West): ЮМР (Юбилейный микрорайон) – Храм Рождества Христова (5 golden onion domes),
  *   Рождественская набережная promenade & Проспект Чекистов boulevard pylon.
  * - District 9 (East): СБС Мегамолл glowing LED pylon & portal + ТРК «Галактика» / Океанариум
@@ -670,9 +670,262 @@ export function buildYumrSbsExpansionDistricts(root, elevation) {
     sign.position.set(0, 5.2, 3.46); nd.add(sign);
   }
 
+  // =========================================================================
+  // 14. МЕЖДУНАРОДНЫЙ АЭРОПОРТ КРАСНОДАР (ПАШКОВСКИЙ · KRR) + LIVE JETLINER!
+  // =========================================================================
+  let radarDish = null;
+  let flyingJet = null;
+  {
+    // Helper to build a sleek 32m Boeing 737 / A320 Krasnodar passenger jetliner
+    const buildAirliner = (liveryHex = 0x1652a8) => {
+      const plane = new THREE.Group();
+      const fuseMat = new THREE.MeshStandardMaterial({ color: 0xf4f7fb, roughness: 0.28, metalness: 0.35 });
+      const bellyMat = new THREE.MeshStandardMaterial({ color: liveryHex, roughness: 0.32, metalness: 0.42 });
+      const wingMat = new THREE.MeshStandardMaterial({ color: 0xd8e0ea, roughness: 0.38, metalness: 0.48 });
+      const winMat = new THREE.MeshStandardMaterial({ color: 0x152236, roughness: 0.14, metalness: 0.85 });
+      const engMat = new THREE.MeshStandardMaterial({ color: 0x262d38, roughness: 0.45, metalness: 0.72 });
+
+      // Fuselage aligned along -Z (forward nose at -16, tail at +16)
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.75, 24.0, 16), fuseMat);
+      body.rotation.x = Math.PI * 0.5; body.position.y = 3.2; body.castShadow = true; plane.add(body);
+      const nose = new THREE.Mesh(new THREE.SphereGeometry(1.75, 14, 10), fuseMat);
+      nose.scale.set(1, 0.92, 2.2); nose.position.set(0, 3.05, -12.0); plane.add(nose);
+      const cockpit = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.65, 1.6), winMat);
+      cockpit.position.set(0, 3.72, -13.1); plane.add(cockpit);
+      const tailCone = new THREE.Mesh(new THREE.ConeGeometry(1.75, 6.2, 14), fuseMat);
+      tailCone.rotation.x = Math.PI * 0.5; tailCone.position.set(0, 3.45, 15.1); plane.add(tailCone);
+
+      // Swept main wings + winglets + twin underwing turbofan engines
+      for (const side of [-1, 1]) {
+        const wing = new THREE.Mesh(new THREE.BoxGeometry(13.5, 0.34, 4.0), wingMat);
+        wing.position.set(side * 7.2, 2.65, -0.4);
+        wing.rotation.y = side * -0.34;
+        wing.rotation.z = side * 0.05;
+        wing.castShadow = true;
+        plane.add(wing);
+        const winglet = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.7, 1.4), bellyMat);
+        winglet.position.set(side * 13.7, 3.65, 2.0);
+        winglet.rotation.z = side * -0.22;
+        plane.add(winglet);
+        const eng = new THREE.Mesh(new THREE.CylinderGeometry(0.88, 0.78, 3.2, 12), bellyMat);
+        eng.rotation.x = Math.PI * 0.5;
+        eng.position.set(side * 4.8, 1.75, -1.6);
+        plane.add(eng);
+        const intake = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.76, 0.25, 12), engMat);
+        intake.rotation.x = Math.PI * 0.5;
+        intake.position.set(side * 4.8, 1.75, -3.22);
+        plane.add(intake);
+      }
+
+      // Vertical stabilizer (Kuban blue livery fin) + horizontal tailplanes
+      const vFin = new THREE.Mesh(new THREE.BoxGeometry(0.32, 6.4, 4.2), bellyMat);
+      vFin.position.set(0, 6.8, 13.6);
+      vFin.rotation.x = -0.32;
+      vFin.castShadow = true;
+      plane.add(vFin);
+      const hStab = new THREE.Mesh(new THREE.BoxGeometry(10.2, 0.24, 2.4), wingMat);
+      hStab.position.set(0, 3.6, 14.5);
+      plane.add(hStab);
+
+      // Wingtip nav lights (red port / green starboard) + white landing nose light
+      const navL = new THREE.Mesh(new THREE.SphereGeometry(0.28, 6, 6), new THREE.MeshBasicMaterial({ color: 0xff2838 }));
+      navL.position.set(-13.8, 3.0, 2.0); plane.add(navL);
+      const navR = new THREE.Mesh(new THREE.SphereGeometry(0.28, 6, 6), new THREE.MeshBasicMaterial({ color: 0x26f57a }));
+      navR.position.set(13.8, 3.0, 2.0); plane.add(navR);
+      const noseLight = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfff8dc }));
+      noseLight.position.set(0, 2.3, -15.4); plane.add(noseLight);
+
+      return plane;
+    };
+
+    // Airport Terminal Welcome Arch & ATC Control Tower at real KRR Terminal forecourt (6645, -2965)
+    const [tx, ty, tz] = toWorld(6648.0, -2965.0, 0);
+    const krr = new THREE.Group();
+    krr.position.set(tx, ty, tz);
+    krr.rotation.y = 1.57;
+    group.add(krr);
+
+    const krrTex = makeSignTex(512, 160, (ctx, w, h) => {
+      const g = ctx.createLinearGradient(0, 0, w, 0);
+      g.addColorStop(0, '#0a1f44'); g.addColorStop(0.5, '#133e84'); g.addColorStop(1, '#0c2854');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#62e0ff'; ctx.lineWidth = 6; ctx.strokeRect(5, 5, w - 10, h - 10);
+      ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = '900 40px -apple-system, sans-serif';
+      ctx.fillText('АЭРОПОРТ КРАСНОДАР · KRR', w * 0.5, 58, w - 30);
+      ctx.fillStyle = '#ffd978'; ctx.font = '700 22px -apple-system, sans-serif';
+      ctx.fillText('МЕЖДУНАРОДНЫЙ ТЕРМИНАЛ · ВПП 05L / 23R', w * 0.5, 114, w - 30);
+    });
+    const krrMat = new THREE.MeshStandardMaterial({ map: krrTex, emissive: 0xffffff, emissiveMap: krrTex, emissiveIntensity: 0.72, roughness: 0.45 });
+    emissiveMats.push(krrMat);
+
+    const portal = new THREE.Mesh(new THREE.BoxGeometry(18.0, 4.0, 1.1), darkSteel);
+    portal.position.y = 7.4; portal.castShadow = true; krr.add(portal);
+    for (const px of [-7.8, 7.8]) {
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.58, 5.6, 10), darkSteel);
+      col.position.set(px, 2.8, 0); krr.add(col);
+    }
+    const sf = new THREE.Mesh(new THREE.PlaneGeometry(17.2, 3.5), krrMat);
+    sf.position.set(0, 7.4, 0.58); krr.add(sf);
+    const sb = new THREE.Mesh(new THREE.PlaneGeometry(17.2, 3.5), krrMat);
+    sb.position.set(0, 7.4, -0.58); sb.rotation.y = Math.PI; krr.add(sb);
+
+    // ATC Control Tower with glass cab & rotating radar dish!
+    const atc = new THREE.Group();
+    atc.position.set(-22, 0, -18);
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 3.6, 26, 10), whiteStone);
+    shaft.position.y = 13; shaft.castShadow = true; atc.add(shaft);
+    const cab = new THREE.Mesh(new THREE.CylinderGeometry(5.2, 3.6, 4.5, 12), new THREE.MeshStandardMaterial({ color: 0x2a6696, roughness: 0.16, metalness: 0.78 }));
+    cab.position.y = 28.0; atc.add(cab);
+    const roof = new THREE.Mesh(new THREE.CylinderGeometry(5.6, 5.4, 0.9, 12), darkSteel);
+    roof.position.y = 30.6; atc.add(roof);
+    radarDish = new THREE.Group();
+    radarDish.position.y = 32.4;
+    const dish = new THREE.Mesh(new THREE.BoxGeometry(4.4, 1.1, 0.25), new THREE.MeshStandardMaterial({ color: 0xff9d2e, roughness: 0.4, metalness: 0.5 }));
+    radarDish.add(dish);
+    atc.add(radarDish);
+    krr.add(atc);
+
+    // Parked airliner right on the apron visible from Terminal & Runway 05L!
+    const [px1, py1, pz1] = toWorld(6935.0, -2790.0, 0);
+    const parkedJet = buildAirliner(0x1652a8);
+    parkedJet.position.set(px1, py1, pz1);
+    parkedJet.rotation.y = 0.65;
+    group.add(parkedJet);
+
+    // Illuminated Runway 05L/23R Edge Lights (p0: 6822.7,-2411.7 -> p1: 8554.6,-3731.8, len=2178m)
+    const r0x = 6822.7, r0z = -2411.7, r1x = 8554.6, r1z = -3731.8;
+    const rdx = r1x - r0x, rdz = r1z - r0z, rLen = Math.hypot(rdx, rdz);
+    const ux = rdx / rLen, uz = rdz / rLen;
+    const nx = -uz, nz = ux;
+    const edgeLightMat = new THREE.MeshBasicMaterial({ color: 0xffe8a8 });
+    const greenThreshMat = new THREE.MeshBasicMaterial({ color: 0x28ff88 });
+    const lightGeo = new THREE.SphereGeometry(0.45, 6, 6);
+    const rwLights = new THREE.Group();
+    for (let d = 0; d <= rLen; d += 72) {
+      const mat = (d < 80 || d > rLen - 80) ? greenThreshMat : edgeLightMat;
+      for (const side of [-19.5, 19.5]) {
+        const lx = r0x + ux * d + nx * side;
+        const lz = r0z + uz * d + nz * side;
+        const [wx, wy, wz] = toWorld(lx, lz, 0.55);
+        const m = new THREE.Mesh(lightGeo, mat);
+        m.position.set(wx, wy, wz);
+        rwLights.add(m);
+      }
+    }
+    group.add(rwLights);
+
+    // Live animated passenger jetliner taking off from Runway 05L & climbing over Krasnodar!
+    flyingJet = buildAirliner(0xc82432);
+    group.add(flyingJet);
+  }
+
+  // =========================================================================
+  // 15. МЕГА АДЫГЕЯ-КУБАНЬ & ЯБЛОНОВСКИЙ МОСТ (За рекой Кубань)
+  // =========================================================================
+  {
+    // MEGA Adygeya-Kuban iconic yellow/navy shopping portal
+    const [mx, my, mz] = toWorld(-9595.0, -562.0, 0);
+    const mega = new THREE.Group();
+    mega.position.set(mx, my, mz);
+    mega.rotation.y = 0.55;
+    group.add(mega);
+
+    const megaTex = makeSignTex(256, 768, (ctx, w, h) => {
+      ctx.fillStyle = '#0e2548'; ctx.fillRect(0, 0, w, h);
+      const bands = [
+        { y: 18,  h: 210, bg: '#f6c418', fg: '#0e2242', title: 'МЕГА',    sub: 'АДЫГЕЯ-КУБАНЬ' },
+        { y: 244, h: 120, bg: '#1666c4', fg: '#ffffff', title: 'АШАН',    sub: 'ГИПЕРМАРКЕТ' },
+        { y: 380, h: 120, bg: '#228b3c', fg: '#ffffff', title: 'ЛЕМАНА ПРО', sub: 'ДОМ И САД' },
+        { y: 516, h: 120, bg: '#d6323c', fg: '#ffffff', title: 'ФУД-ПАРК',sub: 'КИНО · КАТОК' },
+        { y: 652, h: 98,  bg: '#1c2a40', fg: '#92f0ff', title: 'НОВАЯ АДЫГЕЯ', sub: 'ТУРГЕНЕВСКОЕ Ш.' },
+      ];
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      for (const b of bands) {
+        ctx.fillStyle = b.bg; ctx.fillRect(14, b.y, w - 28, b.h);
+        ctx.fillStyle = b.fg;
+        ctx.font = b.title.length <= 6 ? '900 48px -apple-system, sans-serif' : '900 28px -apple-system, sans-serif';
+        ctx.fillText(b.title, w * 0.5, b.y + b.h * 0.42, w - 36);
+        ctx.font = '700 18px -apple-system, sans-serif';
+        ctx.fillText(b.sub, w * 0.5, b.y + b.h * 0.76, w - 36);
+      }
+    });
+    const megaMat = new THREE.MeshStandardMaterial({ map: megaTex, emissive: 0xffffff, emissiveMap: megaTex, emissiveIntensity: 0.68, roughness: 0.48 });
+    emissiveMats.push(megaMat);
+
+    const tower = new THREE.Mesh(new THREE.BoxGeometry(4.8, 20.0, 1.4), darkSteel);
+    tower.position.y = 10.0; tower.castShadow = true; mega.add(tower);
+    const mf1 = new THREE.Mesh(new THREE.PlaneGeometry(4.5, 19.2), megaMat);
+    mf1.position.set(0, 10.0, 0.72); mega.add(mf1);
+    const mf2 = new THREE.Mesh(new THREE.PlaneGeometry(4.5, 19.2), megaMat);
+    mf2.position.set(0, 10.0, -0.72); mf2.rotation.y = Math.PI; mega.add(mf2);
+
+    // Yablonovsky Bridge South Entrance Stele (Республика Адыгея)
+    const [yx, yy, yz] = toWorld(-7456.0, 362.0, 0);
+    const yab = new THREE.Group();
+    yab.position.set(yx, yy, yz);
+    yab.rotation.y = 0.25;
+    group.add(yab);
+    const yabTex = makeSignTex(512, 256, (ctx, w, h) => {
+      const g = ctx.createLinearGradient(0, 0, w, h);
+      g.addColorStop(0, '#0f542c'); g.addColorStop(1, '#1c7a42');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#ffd258'; ctx.lineWidth = 8; ctx.strokeRect(6, 6, w - 12, h - 12);
+      ctx.fillStyle = '#ffd970'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = '900 40px -apple-system, sans-serif';
+      ctx.fillText('ЯБЛОНОВСКИЙ МОСТ', w * 0.5, 90, w - 36);
+      ctx.fillStyle = '#ffffff'; ctx.font = '700 24px -apple-system, sans-serif';
+      ctx.fillText('РЕСПУБЛИКА АДЫГЕЯ · НОВАЯ АДЫГЕЯ', w * 0.5, 166, w - 36);
+    });
+    const yabMat = new THREE.MeshStandardMaterial({ map: yabTex, emissive: 0xffffff, emissiveMap: yabTex, emissiveIntensity: 0.62, roughness: 0.50 });
+    emissiveMats.push(yabMat);
+    const yb = new THREE.Mesh(new THREE.BoxGeometry(8.4, 4.0, 0.52), darkSteel);
+    yb.position.y = 3.2; yab.add(yb);
+    const yf = new THREE.Mesh(new THREE.PlaneGeometry(8.0, 3.6), yabMat);
+    yf.position.set(0, 3.2, 0.28); yab.add(yf);
+    const yback = new THREE.Mesh(new THREE.PlaneGeometry(8.0, 3.6), yabMat);
+    yback.position.set(0, 3.2, -0.28); yback.rotation.y = Math.PI; yab.add(yback);
+  }
+
   return {
     group,
     fountainJets,
+    update(dt, t) {
+      if (radarDish) radarDish.rotation.y += dt * 1.4;
+      if (flyingJet) {
+        // 48-second realistic takeoff & climb cycle down Runway 05L/23R and over Eastern Krasnodar!
+        const cycle = (t % 48) / 48;
+        const r0x = 6822.7, r0z = -2411.7, r1x = 8554.6, r1z = -3731.8;
+        const rdx = r1x - r0x, rdz = r1z - r0z;
+        const rwYaw = -0.920;
+        let px, pz, alt, pitch = 0, roll = 0, yaw = rwYaw;
+        if (cycle < 0.35) {
+          // Takeoff roll & liftoff along real Runway 05L
+          const u = cycle / 0.35;
+          const distU = u * u * 1.25;
+          px = r0x + rdx * distU;
+          pz = r0z + rdz * distU;
+          alt = u > 0.58 ? Math.pow((u - 0.58) / 0.42, 1.7) * 92 : 0.4;
+          pitch = u > 0.55 ? 0.22 : 0.0;
+        } else {
+          // Wide scenic banking climb & approach loop over Krasnodar!
+          const u = (cycle - 0.35) / 0.65;
+          const ang = u * Math.PI * 2;
+          const cx = 7700, cz = -3100;
+          px = cx + Math.cos(ang - 0.65) * 2600;
+          pz = cz + Math.sin(ang - 0.65) * 1900;
+          alt = 92 + Math.sin(u * Math.PI) * 165;
+          const vx = -Math.sin(ang - 0.65) * 2600;
+          const vz = Math.cos(ang - 0.65) * 1900;
+          yaw = Math.atan2(-vx, -vz);
+          roll = -0.22;
+          pitch = Math.cos(u * Math.PI) * 0.08;
+        }
+        const [wx, wy, wz] = toWorld(px, pz, alt);
+        flyingJet.position.set(wx, wy, wz);
+        flyingJet.rotation.set(pitch, yaw, roll, 'YXZ');
+      }
+    },
     setTimeMode(mode) {
       const em = mode === 'night' ? 0.96 : mode === 'sunset' ? 0.64 : 0.16;
       for (const m of emissiveMats) m.emissiveIntensity = em;

@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=44';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=45';
 
 const STORAGE_KEY = 'krasnodar3d_career_v1';
 
@@ -39,6 +39,8 @@ export const MISSION_HUBS = [
   { id: 'oz_mall',      name: 'OZ Молл · М-4 «Дон»',        px: 5145.4,  pz: -719.5 },
   { id: 'basket_hall',  name: 'Баскет-Холл · Город Спорта', px: -5576.9, pz: -11298.0 },
   { id: 'nemetskaya',   name: 'ЖК Немецкая деревня',        px: -11304.7, pz: -7646.2 },
+  { id: 'airport_krr',  name: 'Аэропорт Краснодар (KRR)',   px: 6627.3,  pz: -2965.7 },
+  { id: 'mega_adygeya', name: 'МЕГА Адыгея-Кубань',         px: -9564.3, pz: -541.2 },
 ];
 
 const ORDER_FLAVORS = [
