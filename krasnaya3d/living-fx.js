@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
 
 /**
- * Shared Living World FX & Photorealism Module (?v=123):
+ * Shared Living World FX & Photorealism Module (?v=124):
  * 1. Animated shimmering water surfaces (dual-layer rippling normal + caustic shimmer texture)
  *    for ALL Krasnodar fountains, ponds & pools across Districts 1-6 + landmarks.
  * 2. Swimming Koi fish orbital animation (Japanese Garden Oike Pond + Mirror Labyrinth).
@@ -311,25 +311,38 @@ export function createCarHeadlightRig(heroGroup) {
   let modeFactor = 0.0;
   let beamOverride = 'auto'; // 'auto' | 'high' | 'fso' | 'off'
   let hazardTimer = 0;
+  let flashTimer = 0;
+  let bulbHex = null; // custom xenon tint hex or null for stock
 
   function applyBeam() {
-    const isHigh = beamOverride === 'high' || beamOverride === 'fso';
-    const eff = beamOverride === 'off' ? 0.0 : isHigh ? 1.65 : modeFactor;
-    beamMat.opacity = Math.min(0.28, eff * 0.15);
-    coneMat.opacity = Math.min(0.24, eff * 0.11);
+    const isHigh = beamOverride === 'high' || beamOverride === 'fso' || flashTimer > 0;
+    const eff = beamOverride === 'off' && flashTimer <= 0 ? 0.0 : isHigh ? 1.65 : modeFactor;
+    const colHex = bulbHex != null ? bulbHex : (isHigh ? 0xdceeff : 0xfff0cc);
+    beamMat.color.setHex(colHex);
+    coneMat.color.setHex(colHex);
+    beamMat.opacity = Math.min(0.32, eff * 0.16);
+    coneMat.opacity = Math.min(0.28, eff * 0.12);
     for (const cm of coneMeshes) {
       cm.scale.set(isHigh ? 1.18 : 1.0, isHigh ? 1.65 : 1.0, 1);
       cm.position.z = isHigh ? -7.6 : -5.8;
     }
-    frontLight.color.setHex(isHigh ? 0xdceeff : 0xfff0cc);
-    frontLight.intensity = eff * (isHigh ? 2.15 : 1.65);
+    frontLight.color.setHex(colHex);
+    frontLight.intensity = eff * (isHigh ? 2.25 : 1.65);
     frontLight.distance = isHigh ? 38 : 20;
-    rig.visible = eff > 0.01 || hazardTimer > 0 || beamOverride === 'fso';
+    rig.visible = eff > 0.01 || hazardTimer > 0 || beamOverride === 'fso' || flashTimer > 0;
   }
 
   return {
     setTimeMode(mode) {
       modeFactor = mode === 'night' ? 1.0 : (mode === 'sunset' ? 0.34 : 0.0);
+      applyBeam();
+    },
+    setBulbTint(hex) {
+      bulbHex = hex ?? null;
+      applyBeam();
+    },
+    flashHighBeam(sec = 0.42) {
+      flashTimer = Math.max(flashTimer, sec);
       applyBeam();
     },
     getBeamMode() { return beamOverride; },
@@ -348,6 +361,10 @@ export function createCarHeadlightRig(heroGroup) {
       applyBeam();
     },
     update(isBraking, isParked = false, dt = 0.016, t = 0, steer = 0, isReversing = false) {
+      if (flashTimer > 0) {
+        flashTimer = Math.max(0, flashTimer - dt);
+        if (flashTimer <= 0) applyBeam();
+      }
       const blink = Math.sin(t * 11) > 0;
       if (hazardTimer > 0) {
         hazardTimer = Math.max(0, hazardTimer - dt);

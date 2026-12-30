@@ -1,10 +1,10 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=123';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=124';
 
 /**
  * Krasnodar Garage, Studio PBR GLB Fleet Loader (5 High-Detail 3D Cars),
  * Performance Tuning Shop, Live Clearcoat Paint & Underglow Neon,
- * Drift-Combo Scoring & 16-District Discovery Quest (?v=123).
+ * Drift-Combo Scoring & 16-District Discovery Quest (?v=124).
  */
 
 const GARAGE_KEY = 'krasnodar3d_garage_v2';
@@ -59,6 +59,13 @@ export const TINT_LEVELS = [
   { id: 'stock',  name: 'Аквариум',  color: 0x243448, opacity: 0.36, rough: 0.08 },
   { id: 'mid50',  name: 'Тонир 50%', color: 0x101620, opacity: 0.68, rough: 0.06 },
   { id: 'bunker', name: 'Бункер 5%', color: 0x05070a, opacity: 0.94, rough: 0.04 },
+];
+
+export const HEADLIGHT_TINTS = [
+  { id: 'stock',    name: 'Фары: 6000K',    hex: null },
+  { id: 'jdm_yel',  name: 'Фары: JDM 3000K',hex: 0xffd23a },
+  { id: 'ice_blue', name: 'Фары: Лёд 8000K',hex: 0x62d6ff },
+  { id: 'vice_pnk', name: 'Фары: Неон Vice',hex: 0xff52c8 },
 ];
 
 export const PAINT_FINISHES = [
@@ -238,6 +245,7 @@ function loadGarageState() {
         liveryId: LIVERY_STYLES.some(l => l.id === p.liveryId) ? p.liveryId : 'none',
         spoilerOn: Boolean(p.spoilerOn),
         caliperId: CALIPER_COLORS.some(c => c.id === p.caliperId) ? p.caliperId : 'brembo_red',
+        bulbId: HEADLIGHT_TINTS.some(b => b.id === p.bulbId) ? p.bulbId : 'stock',
         owned: Array.isArray(p.owned) ? Array.from(new Set(['ferrari', 'skyline', ...p.owned])) : ['ferrari', 'skyline'],
         visited: Array.isArray(p.visited) ? p.visited : [],
         allBonusClaimed: Boolean(p.allBonusClaimed),
@@ -261,6 +269,7 @@ function loadGarageState() {
     liveryId: 'none',
     spoilerOn: false,
     caliperId: 'brembo_red',
+    bulbId: 'stock',
     owned: ['ferrari', 'skyline'],
     visited: [],
     allBonusClaimed: false,
@@ -533,7 +542,7 @@ export async function loadPlayableGlbCar(carId, paintHex, gltfLoader, ferrariTem
  * Manages Garage UI, car unlocks/test-drives, paint & rim styling, live Drift-Combo banking & 25-District Quest!
  */
 export class GarageAndQuestManager {
-  constructor({ onSelectCar, onSelectPaint, onSelectFinish, onSelectLivery, onToggleSpoiler, onSelectCaliper, onSelectRim, onSelectTint, onSelectNeon, getActiveNeonId, onRouteDistrict, getMoney, addMoney, onToast, onChime }) {
+  constructor({ onSelectCar, onSelectPaint, onSelectFinish, onSelectLivery, onToggleSpoiler, onSelectCaliper, onSelectBulb, onSelectRim, onSelectTint, onSelectNeon, getActiveNeonId, onRouteDistrict, getMoney, addMoney, onToast, onChime }) {
     this.state = loadGarageState();
     this.onSelectCar = onSelectCar;
     this.onSelectPaint = onSelectPaint;
@@ -541,6 +550,7 @@ export class GarageAndQuestManager {
     this.onSelectLivery = onSelectLivery || (() => {});
     this.onToggleSpoiler = onToggleSpoiler || (() => {});
     this.onSelectCaliper = onSelectCaliper || (() => {});
+    this.onSelectBulb = onSelectBulb || (() => {});
     this.onSelectRim = onSelectRim || (() => {});
     this.onSelectTint = onSelectTint || (() => {});
     this.onSelectNeon = onSelectNeon || (() => {});
@@ -647,6 +657,10 @@ export class GarageAndQuestManager {
 
   getActiveCaliperSpec() {
     return CALIPER_COLORS.find(c => c.id === this.state.caliperId) || CALIPER_COLORS[0];
+  }
+
+  getActiveBulbSpec() {
+    return HEADLIGHT_TINTS.find(b => b.id === this.state.bulbId) || HEADLIGHT_TINTS[0];
   }
 
   toggle(force) {
@@ -782,6 +796,16 @@ export class GarageAndQuestManager {
     saveGarageState(this.state);
     this.onSelectCaliper(c);
     this.onToast(c.name);
+    this.render();
+  }
+
+  selectBulb(bulbId) {
+    const b = HEADLIGHT_TINTS.find(x => x.id === bulbId);
+    if (!b) return;
+    this.state.bulbId = bulbId;
+    saveGarageState(this.state);
+    this.onSelectBulb(b);
+    this.onToast(b.name);
     this.render();
   }
 
@@ -1006,6 +1030,14 @@ export class GarageAndQuestManager {
         b.className = 'g-btn' + (this.state.tintId === tl.id ? ' active' : '');
         b.textContent = tl.name;
         b.onclick = () => this.selectTint(tl.id);
+        tintsEl.appendChild(b);
+      }
+      for (const hb of HEADLIGHT_TINTS) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'g-btn' + (this.state.bulbId === hb.id ? ' active' : '');
+        b.textContent = hb.name;
+        b.onclick = () => this.selectBulb(hb.id);
         tintsEl.appendChild(b);
       }
     }
