@@ -1,6 +1,6 @@
-import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=162';
-import { STUNT_JUMPS, SPEED_TRAPS, DRIFT_ZONES, PIT_STOPS } from './open-world-activities.js?v=162';
-import { PHOTO_SAFARI_SPOTS } from './photo-mode.js?v=162';
+import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=163';
+import { STUNT_JUMPS, SPEED_TRAPS, DRIFT_ZONES, PIT_STOPS } from './open-world-activities.js?v=163';
+import { PHOTO_SAFARI_SPOTS } from './photo-mode.js?v=163';
 
 /** Curated teleport locations across Solnechny Island and 54 km^2 of Krasnodar (park coords -> world coords) */
 export const CITY_TELEPORTS = [
@@ -121,7 +121,7 @@ export function parkToWorld(px, pz) {
   return { x: px, z: pz + PARK_TO_WORLD_Z };
 }
 
-export function createCityMapOverlay({ onTeleport, onRoute, getPlayerPose, drawRouteOverlay = null, searchStreets = null, getStatsSummary = null }) {
+export function createCityMapOverlay({ onTeleport, onRoute, onClearRoute = null, getPlayerPose, drawRouteOverlay = null, searchStreets = null, getStatsSummary = null }) {
   const modal = document.getElementById('mapModal');
   const canvas = document.getElementById('cityMapCanvas');
   const listEl = document.getElementById('mapPlaceList');
@@ -224,6 +224,10 @@ export function createCityMapOverlay({ onTeleport, onRoute, getPlayerPose, drawR
   document.getElementById('mapTogglePins')?.addEventListener('click', e => {
     forceShowPins = !forceShowPins;
     e.currentTarget.classList.toggle('active', forceShowPins);
+    draw();
+  });
+  document.getElementById('mapClearGps')?.addEventListener('click', () => {
+    if (onClearRoute) onClearRoute();
     draw();
   });
 
