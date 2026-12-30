@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=111';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=112';
 
 /**
- * GTA 6 Open-World Activities, Living Sky, Collectibles & 3rd-Person Playable Walker (?v=111):
+ * GTA 6 Open-World Activities, Living Sky, Collectibles & 3rd-Person Playable Walker (?v=112):
  * 1. 14 Stunt Jumps (Безумные прыжки) across Krasnodar with glowing launch ramps,
  *    physical airborne arcs, GTA slow-motion jump camera, air distance & cash payouts!
  * 2. 12 Roadside Speed Traps (Радары скорости) with record tracking & speed-flash rewards!
@@ -908,7 +908,7 @@ export class OpenWorldActivitiesManager {
   }
 
   /** Returns { airHeight, jumpPitch, timeScale, driftZoneText } to blend into hero car physics & camera! */
-  update(dt, t, { x, z, yaw, speed, onFoot, isDrifting = false, wantedStars = 0, camMode = 'chase', radioBeat = 0 }) {
+  update(dt, t, { x, z, yaw, speed, onFoot, isDrifting = false, wantedStars = 0, camMode = 'chase', radioBeat = 0, walkJumpY = 0, walkWave = false }) {
     if (this.jumpCooldown > 0) this.jumpCooldown = Math.max(0, this.jumpCooldown - dt);
 
     // 1. Pulse stunt ramp & speed trap beacons
@@ -1243,15 +1243,21 @@ export class OpenWorldActivitiesManager {
     const showAvatar = onFoot && camMode !== 'hood';
     this.avatar.group.visible = showAvatar;
     if (showAvatar) {
-      const gy = this._groundY(x, z);
+      const gy = this._groundY(x, z) + walkJumpY;
       this.avatar.group.position.set(x, gy, z);
       this.avatar.group.rotation.y = yaw;
       const moveAmt = Math.min(1, Math.abs(speed) / 3.2);
-      const stride = moveAmt > 0.05 ? Math.sin(t * (Math.abs(speed) > 4 ? 12 : 8)) * 0.65 * moveAmt : 0;
+      const stride = walkJumpY > 0.08 ? 0.45 : (moveAmt > 0.05 ? Math.sin(t * (Math.abs(speed) > 4 ? 12 : 8)) * 0.65 * moveAmt : 0);
       this.avatar.legL.rotation.x = stride;
       this.avatar.legR.rotation.x = -stride;
       this.avatar.armL.rotation.x = -stride * 0.75;
-      this.avatar.armR.rotation.x = stride * 0.75;
+      if (walkWave) {
+        this.avatar.armR.rotation.x = -2.65;
+        this.avatar.armR.rotation.z = 0.25 + Math.sin(t * 14) * 0.35;
+      } else {
+        this.avatar.armR.rotation.x = stride * 0.75;
+        this.avatar.armR.rotation.z = 0;
+      }
     }
 
     return { airHeight: this.airHeight, jumpPitch, timeScale, airborne: this.airborne, driftZoneText };
