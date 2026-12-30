@@ -1,6 +1,6 @@
-import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=156';
-import { STUNT_JUMPS, SPEED_TRAPS, DRIFT_ZONES, PIT_STOPS } from './open-world-activities.js?v=156';
-import { PHOTO_SAFARI_SPOTS } from './photo-mode.js?v=156';
+import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=157';
+import { STUNT_JUMPS, SPEED_TRAPS, DRIFT_ZONES, PIT_STOPS } from './open-world-activities.js?v=157';
+import { PHOTO_SAFARI_SPOTS } from './photo-mode.js?v=157';
 
 /** Curated teleport locations across Solnechny Island and 54 km^2 of Krasnodar (park coords -> world coords) */
 export const CITY_TELEPORTS = [
@@ -847,7 +847,8 @@ export function createCityMapOverlay({ onTeleport, onRoute, getPlayerPose, drawR
       let distStr = '';
       if (pose) {
         const dM = Math.hypot(parkX - pose.x, (parkZ + PARK_TO_WORLD_Z) - pose.z);
-        distStr = dM >= 1000 ? ` · ${(dM / 1000).toFixed(1)} км от тебя` : ` · ${Math.round(dM)} м от тебя`;
+        const etaMin = Math.max(1, Math.round(dM / (32 * 60)));
+        distStr = dM >= 1000 ? ` · ${(dM / 1000).toFixed(1)} км (~${etaMin} мин)` : ` · ${Math.round(dM)} м`;
       }
       coordsEl.textContent = nearest
         ? `${nearest.name}${distStr} · ПКМ – телепорт`

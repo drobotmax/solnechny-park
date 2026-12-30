@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
 
 /**
- * GTA 6 Visual Polish & Driving Juice Module (?v=156):
+ * GTA 6 Visual Polish & Driving Juice Module (?v=157):
  * 1. GtaAtmospherePass: Filmic Vice-City / Kuban split-tone color grading per time-of-day,
  *    subtle cinema vignette, turbo radial chromatic-edge speed sense, lens raindrops & storm flash.
  * 2. TireSkidmarkPool: Persistent asphalt rubber skidmarks laid beneath rear tires on drift/hard brake.
@@ -545,7 +545,17 @@ export class NitroAndStatsManager {
   update(dt, { x, z, speed, onFoot, isTurbo, isDrifting, nearestMovingDist = 999, burnMult = 1.0, regenMult = 1.0 }) {
     if (this.lastX !== null) {
       const d = Math.hypot(x - this.lastX, z - this.lastZ);
-      if (d > 0.05 && d < 35) this.stats.totalKm += d / 1000;
+      if (d > 0.05 && d < 35) {
+        const prev5 = Math.floor(this.stats.totalKm / 5);
+        this.stats.totalKm += d / 1000;
+        const next5 = Math.floor(this.stats.totalKm / 5);
+        if (next5 > prev5 && !onFoot) {
+          this.addMoney(500);
+          this.onChime();
+          this.onToast(`🛣 Пробег ${next5 * 5} км по Кубани! Бонус дальнобойщика +500 ₽`);
+          this._save();
+        }
+      }
     }
     this.lastX = x;
     this.lastZ = z;
