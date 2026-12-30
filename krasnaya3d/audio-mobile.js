@@ -139,6 +139,22 @@ export function createAudioSystem() {
     });
   }
 
+  function playPoliceRadioBlip() {
+    if (!ctx || muted || ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+    [0, 0.09].forEach((off, idx) => {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(idx === 0 ? 1120 : 1480, now + off);
+      g.gain.setValueAtTime(0.001, now + off);
+      g.gain.linearRampToValueAtTime(0.06, now + off + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + off + 0.065);
+      osc.connect(g); g.connect(master);
+      osc.start(now + off); osc.stop(now + off + 0.07);
+    });
+  }
+
   function playNearMissWhoosh() {
     if (!ctx || muted || ctx.state !== 'running' || !noiseBuf) return;
     const now = ctx.currentTime;
@@ -405,6 +421,7 @@ export function createAudioSystem() {
     playSguChirp,
     playTramBell,
     playThunder,
+    playPoliceRadioBlip,
     playNearMissWhoosh,
     playTurboFlutter,
     playAirSuspensionHiss,

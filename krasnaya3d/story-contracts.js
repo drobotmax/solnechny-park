@@ -1,9 +1,9 @@
-import { PARK_TO_WORLD_Z } from './elevation.js?v=148';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=149';
 
 const STORAGE_KEY = 'krasnodar3d_story_v1';
 
 /**
- * 5 Handcrafted GTA 6 Story Contracts spanning Krasnodar Center -> Park Galitsky -> Black Sea Riviera!
+ * 8 Handcrafted GTA 6 Story Contracts spanning Krasnodar Center -> Airport KRR -> Black Sea Riviera!
  */
 export const STORY_CONTRACTS = [
   {
@@ -43,6 +43,30 @@ export const STORY_CONTRACTS = [
     title: 'Открытка с Ривьеры',
     sub: 'Сделай открытку в Фото-режиме (P) у Чёрного моря (Новороссийск / Геленджик / Анапа)',
     reward: 25000,
+  },
+  {
+    id: 'krr_supersonic',
+    chapter: 'Глава 6',
+    title: 'Сверхзвук ВПП KRR',
+    sub: 'Выйди на ВПП Аэропорта Краснодар (KRR) и разгонись до 215+ км/ч (Shift = N2O)',
+    reward: 22000,
+    gpsTarget: { x: 6850, z: -2432 + PARK_TO_WORLD_Z, name: 'ВПП Аэропорта KRR' },
+  },
+  {
+    id: 'gelendzhik_grand_tour',
+    chapter: 'Глава 7',
+    title: 'Закат в Геленджике',
+    sub: 'Примчись на пальмовую набережную Геленджикской бухты (арка Ривьера)',
+    reward: 30000,
+    gpsTarget: { x: -76930.9, z: 49455.0 + PARK_TO_WORLD_Z, name: 'Геленджик · Бухта Ривьера' },
+  },
+  {
+    id: 'anapa_finale',
+    chapter: 'Глава 8 · Финал',
+    title: 'Легенда Золотого берега',
+    sub: 'Добейся финала в Анапе у Золотого пляжа и сними открытку на память (P)',
+    reward: 75000,
+    gpsTarget: { x: -137194.9, z: 12497.3 + PARK_TO_WORLD_Z, name: 'Анапа · Золотой пляж' },
   },
 ];
 
@@ -112,12 +136,14 @@ export class StoryContractManager {
   }
 
   onPhotoCaptured(wx, wz) {
-    if (!this.active || this.active.spec.id !== 'riviera_postcard') return;
-    // Black Sea Riviera spans Gelendzhik (-76.9k), Novorossiysk (-100k), Anapa (-137.2k)
-    if (wx < -68000) {
-      this._completeActive(wx, wz);
-    } else {
-      this.onToast('📜 Для «Открытки с Ривьеры» сними фото у Чёрного моря (Новороссийск, Геленджик или Анапа)!');
+    if (!this.active) return;
+    if (this.active.spec.id === 'riviera_postcard') {
+      if (wx < -68000) this._completeActive(wx, wz);
+      else this.onToast('📜 Для «Открытки с Ривьеры» сними фото у Чёрного моря (Новороссийск, Геленджик или Анапа)!');
+    } else if (this.active.spec.id === 'anapa_finale') {
+      const dist = Math.hypot(wx - this.active.spec.gpsTarget.x, wz - this.active.spec.gpsTarget.z);
+      if (dist < 1600) this._completeActive(wx, wz);
+      else this.onToast('📜 Для Финала сними открытку в Анапе у Золотого пляжа!');
     }
   }
 
@@ -163,6 +189,21 @@ export class StoryContractManager {
       progressText = atSea
         ? '✓ Вы на Чёрном море! Нажми P и сними открытку'
         : 'Отправляйся к морю (I → Новороссийск / Геленджик / Анапа) и нажми P';
+    } else if (id === 'krr_supersonic') {
+      const onRwy = x > 6500 && x < 11900 && z < -1800 && z > -3700;
+      progressText = onRwy
+        ? `На ВПП KRR · Скорость: ${Math.round(kmh)} / 215 км/ч (Shift = N2O)`
+        : 'Езжай на ВПП Аэропорта KRR (или I → ВПП KRR) и разгонись до 215+ км/ч';
+      if (onRwy && kmh >= 215) { this._completeActive(x, z); return; }
+    } else if (id === 'gelendzhik_grand_tour') {
+      const dist = Math.hypot(x - this.active.spec.gpsTarget.x, z - this.active.spec.gpsTarget.z);
+      progressText = `До Геленджикской бухты: ${(dist / 1000).toFixed(1)} км`;
+      if (dist < 280) { this._completeActive(x, z); return; }
+    } else if (id === 'anapa_finale') {
+      const dist = Math.hypot(x - this.active.spec.gpsTarget.x, z - this.active.spec.gpsTarget.z);
+      progressText = dist < 1600
+        ? '✓ Вы в Анапе! Нажми P и сними финальную открытку!'
+        : `До Анапы · Золотой пляж: ${(dist / 1000).toFixed(1)} км`;
     }
 
     const subEl = document.getElementById('storyBannerSub');

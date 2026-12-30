@@ -1,6 +1,6 @@
-import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=148';
-import { STUNT_JUMPS, SPEED_TRAPS, DRIFT_ZONES, PIT_STOPS } from './open-world-activities.js?v=148';
-import { PHOTO_SAFARI_SPOTS } from './photo-mode.js?v=148';
+import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=149';
+import { STUNT_JUMPS, SPEED_TRAPS, DRIFT_ZONES, PIT_STOPS } from './open-world-activities.js?v=149';
+import { PHOTO_SAFARI_SPOTS } from './photo-mode.js?v=149';
 
 /** Curated teleport locations across Solnechny Island and 54 km^2 of Krasnodar (park coords -> world coords) */
 export const CITY_TELEPORTS = [
@@ -154,6 +154,7 @@ export function createCityMapOverlay({ onTeleport, onRoute, getPlayerPose, drawR
   let viewZoom = 1.0;
   let viewPanX = 0; // canvas pixel pan offset relative to center
   let viewPanY = 0;
+  let forceShowPins = false;
   let isDragging = false;
   let dragMoved = false;
   let dragStartX = 0, dragStartY = 0, dragOriginX = 0, dragOriginY = 0;
@@ -220,6 +221,11 @@ export function createCityMapOverlay({ onTeleport, onRoute, getPlayerPose, drawR
   document.getElementById('mapZoomOut')?.addEventListener('click', () => setZoom(viewZoom / 1.65));
   document.getElementById('mapZoomReset')?.addEventListener('click', () => setZoom(1.0));
   document.getElementById('mapFocusCar')?.addEventListener('click', () => centerOnPlayer(6.0));
+  document.getElementById('mapTogglePins')?.addEventListener('click', e => {
+    forceShowPins = !forceShowPins;
+    e.currentTarget.classList.toggle('active', forceShowPins);
+    draw();
+  });
 
   function buildRow(tp) {
     const row = document.createElement('div');
@@ -616,8 +622,8 @@ export function createCityMapOverlay({ onTeleport, onRoute, getPlayerPose, drawR
       }
     }
 
-    // Highlight Open-World GTA Activities (Stunt Jumps, Speed Traps, Drift Zones, Pit-Stops & Car Meets) when zoomed in (>=2.0x)!
-    if (viewZoom >= 2.0) {
+    // Highlight Open-World GTA Activities (Stunt Jumps, Speed Traps, Drift Zones, Pit-Stops & Car Meets) when zoomed in (>=2.0x) or pinned!
+    if (viewZoom >= 2.0 || forceShowPins) {
       for (const ps of PIT_STOPS) {
         const [cx, cy] = toCanvas(ps.px, ps.pz);
         ctx.beginPath(); ctx.arc(cx, cy, 4.2, 0, Math.PI * 2);
@@ -780,7 +786,7 @@ export function createCityMapOverlay({ onTeleport, onRoute, getPlayerPose, drawR
       const d = Math.hypot(tx - cx, ty - cy);
       if (d < bestD) { bestD = d; nearest = tp; }
     }
-    if (!nearest && viewZoom >= 2.0) {
+    if (!nearest && (viewZoom >= 2.0 || forceShowPins)) {
       const actPools = [
         ...STUNT_JUMPS.map(a => ({ id: a.id, name: `▲ ${a.name}`, parkX: a.px, parkZ: a.pz, yaw: a.yaw || 0, mode: 'car' })),
         ...SPEED_TRAPS.map(a => ({ id: a.id, name: `◆ ${a.name} (${a.targetKmh} км/ч)`, parkX: a.px, parkZ: a.pz, yaw: 0, mode: 'car' })),
