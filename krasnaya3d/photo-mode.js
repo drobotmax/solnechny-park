@@ -1,5 +1,5 @@
 /**
- * Cinematic Photo Mode & Krasnodar Postcard Studio (?v=130):
+ * Cinematic Photo Mode & Krasnodar Postcard Studio (?v=131):
  * - Free 360° orbit, height, zoom & lens FOV (28°..75°) around your car or walker
  * - Live Time-of-Day toggle (День / Закат / Ночь) right inside Photo Mode
  * - 4 color-grading presets (Оригинал / 35мм Плёнка / Тёплый Юг / Неон Ночь)
@@ -13,7 +13,7 @@
 const ALBUM_KEY = 'krasnodar3d_postcards_v1';
 const SAFARI_KEY = 'krasnodar3d_photo_safari_v1';
 
-const PHOTO_SAFARI_SPOTS = [
+export const PHOTO_SAFARI_SPOTS = [
   { id: 'solnechny',  name: 'Солнечный остров',        wx:    0, wz:   425, rad: 380 },
   { id: 'galitsky',   name: 'Парк Галицкого',          wx: -1580, wz: -3635, rad: 460 },
   { id: 'teatr',      name: 'Театральная площадь',     wx: -6190, wz: -2677, rad: 280 },
@@ -22,6 +22,8 @@ const PHOTO_SAFARI_SPOTS = [
   { id: 'kissbridge', name: 'Мост Поцелуев',           wx: -6890, wz:  -885, rad: 340 },
   { id: 'ekaterina',  name: 'Памятник Екатерине II',   wx: -6445, wz: -1020, rad: 260 },
   { id: 'airport',    name: 'Аэропорт Краснодар KRR',  wx:  7400, wz: -2475, rad: 950 },
+  { id: 'kutuzov',    name: 'Крейсер «Михаил Кутузов»',wx: -100007, wz: 32439, rad: 450 },
+  { id: 'gelendzhik', name: 'Геленджик · Бухта Ривьера',wx: -76931, wz: 49880, rad: 450 },
 ];
 
 function loadSafari() {

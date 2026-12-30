@@ -668,12 +668,14 @@
     <button id="phoneCloseBtn" class="map-close" type="button">×</button>
   </div>
   <div class="phone-prog-bar" title="Общий прогресс мира 100%"><i id="phoneProgFill"></i></div>
-  <div class="phone-btns" style="margin-bottom:8px">
-    <button id="phStoryBtn" type="button" style="border-color:rgba(255,214,110,.55);background:rgba(255,196,64,.16);color:#ffe8a8">📜 Сюжет (0/5)</button>
-    <button id="phTrialBtn" type="button" style="border-color:rgba(56,224,255,.55);background:rgba(56,224,255,.14);color:#c8f6ff">⏱ Триал (0/3)</button>
+  <div class="phone-btns" style="margin-bottom:8px;grid-template-columns:repeat(3,1fr)">
+    <button id="phStoryBtn" type="button" style="border-color:rgba(255,214,110,.55);background:rgba(255,196,64,.16);color:#ffe8a8">📜 Сюжет</button>
+    <button id="phTrialBtn" type="button" style="border-color:rgba(56,224,255,.55);background:rgba(56,224,255,.14);color:#c8f6ff">⏱ Триал</button>
+    <button id="phSafariBtn" type="button" style="border-color:rgba(255,120,210,.55);background:rgba(255,96,196,.14);color:#ffd0f0">📸 Фото</button>
   </div>
   <div class="phone-ach-list" id="phoneStoryList" style="margin-bottom:8px"></div>
   <div class="phone-ach-list" id="phoneTrialList" style="margin-bottom:8px"></div>
+  <div class="phone-ach-list" id="phoneSafariList" style="margin-bottom:8px"></div>
   <div class="phone-stats">
     <div class="p-stat"><b id="phKm">0.0 км</b><span>Пробег</span></div>
     <div class="p-stat"><b id="phTopKmh">0 км/ч</b><span>Макс. скорость</span></div>
@@ -873,6 +875,6 @@
 <script src="../park-house-surroundings.js"></script>
 <script src="../park-veranda.js"></script>
 <script src="../park-planetarium.js"></script>
-<script type="module" src="./app.js?v=130"></script>
+<script type="module" src="./app.js?v=131"></script>
 </body>
 </html>
