@@ -453,6 +453,10 @@ def main():
         box(6144, -4608, 12032, -512),
         box(2816, -3584, 6144, -2560),
         box(-11008, -1280, -5120, 2816),
+        # 110K+ Buildings Contiguous Expansion: Rossiyskaya/Muzykalny NE + KMR North + Krasnodar Reservoir (Kuban Sea)
+        box(-4864, -10496, 512, -7424),
+        box(512, -4864, 6144, -3584),
+        box(2816, 768, 7168, 2816),
     ])
     min_x = min(min_x, -12032)
     max_x = max(max_x, 12032)

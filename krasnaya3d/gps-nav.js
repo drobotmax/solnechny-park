@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=46';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=47';
 
 /** Crisp animated chevron texture for the 3D holographic GPS road ribbon */
 function makeGpsRibbonTex() {
@@ -180,12 +180,51 @@ export class GpsNavigator {
         }
       }
       this.adj = adj;
+      // Build real Krasnodar street search index (every named OSM street -> midpoint park coords & yaw!)
+      const stAcc = new Map();
+      for (let i = 0; i < edges.length; i += 6) {
+        const u = edges[i], v = edges[i + 1], nameIdx = edges[i + 5];
+        if (nameIdx < 0 || !this.names[nameIdx]) continue;
+        let rec = stAcc.get(nameIdx);
+        if (!rec) {
+          const ux = this.nodes[u * 2], uz = this.nodes[u * 2 + 1];
+          const vx = this.nodes[v * 2], vz = this.nodes[v * 2 + 1];
+          rec = { name: this.names[nameIdx], sumX: 0, sumZ: 0, n: 0, sampleX: ux, sampleZ: uz, yaw: Math.atan2(-(vx - ux), -(vz - uz)) };
+          stAcc.set(nameIdx, rec);
+        }
+        rec.sumX += this.nodes[u * 2];
+        rec.sumZ += this.nodes[u * 2 + 1];
+        rec.n++;
+      }
+      this.streetIndex = [];
+      for (const rec of stAcc.values()) {
+        // Snap midpoint to actual road node on that street
+        const mx = rec.sumX / rec.n, mz = rec.sumZ / rec.n;
+        const ni = this._nearestNode(mx, mz);
+        const px = ni >= 0 ? this.nodes[ni * 2] : rec.sampleX;
+        const pz = ni >= 0 ? this.nodes[ni * 2 + 1] : rec.sampleZ;
+        this.streetIndex.push({ name: rec.name, lower: rec.name.toLowerCase(), parkX: px, parkZ: pz, yaw: rec.yaw });
+      }
+      this.streetIndex.sort((a, b) => a.name.localeCompare(b.name, 'ru'));
       this.ready = true;
       return true;
     } catch (err) {
       console.error('GPS road-graph load error:', err);
       return false;
     }
+  }
+
+  searchStreets(query, limit = 18) {
+    if (!this.streetIndex || !query) return [];
+    const q = query.trim().toLowerCase();
+    if (q.length < 2) return [];
+    const starts = [], contains = [];
+    for (const st of this.streetIndex) {
+      if (st.lower.startsWith(q)) starts.push(st);
+      else if (st.lower.includes(q)) contains.push(st);
+      if (starts.length + contains.length >= limit * 2) break;
+    }
+    return [...starts, ...contains].slice(0, limit);
   }
 
   _nearestNode(px, pz) {

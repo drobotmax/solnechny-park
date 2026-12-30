@@ -155,6 +155,10 @@
   .map-right { border-left: 1px solid rgba(255,255,255,.10); padding: 14px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
   .map-right-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
   .map-right-top span { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: rgba(255,220,160,.82); }
+  .map-search { width: 100%; padding: 8px 11px; border-radius: 10px; border: 1px solid rgba(83,182,255,.36);
+    background: rgba(255,255,255,.06); color: #f6efe2; font-size: 12.5px; outline: none; margin-bottom: 4px; }
+  .map-search:focus { border-color: #52e8ff; background: rgba(56,216,255,.10); }
+  .map-search::placeholder { color: rgba(200,220,242,.52); }
   .map-close { appearance: none; border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.06); color: #fff;
     border-radius: 8px; padding: 4px 10px; font-size: 12px; font-weight: 600; cursor: pointer; }
   .map-close:hover { background: rgba(255,190,85,.24); }
@@ -464,7 +468,7 @@
   <div class="map-shell">
     <div class="map-left">
       <div class="map-header">
-        <h2>Краснодар 1:1 · 370 км² (2 777 тайлов · 94 521 здание OSM)</h2>
+        <h2>Краснодар 1:1 · 370 км² (3 244 тайла · 107 821 здание · 1 356 улиц OSM)</h2>
         <div class="map-mode-toggle">
           <button id="mapModeGps" type="button" class="active">GPS-маршрут</button>
           <button id="mapModeTp" type="button">Телепорт</button>
@@ -477,9 +481,10 @@
     </div>
     <div class="map-right">
       <div class="map-right-top">
-        <span>Районы и телепорты</span>
+        <span>Поиск улиц и районов</span>
         <button id="mapCloseBtn" class="map-close" type="button">Esc · Закрыть</button>
       </div>
+      <input id="mapSearchInput" class="map-search" type="search" placeholder="Поиск среди 1 356 улиц Краснодара…" autocomplete="off" />
       <div id="mapPlaceList"></div>
     </div>
   </div>
@@ -531,6 +536,6 @@
 <script src="../park-house-surroundings.js"></script>
 <script src="../park-veranda.js"></script>
 <script src="../park-planetarium.js"></script>
-<script type="module" src="./app.js?v=46"></script>
+<script type="module" src="./app.js?v=47"></script>
 </body>
 </html>

@@ -1,10 +1,10 @@
 import * as THREE from '../vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from '../elevation.js?v=46';
-import { createRealisticBlueSpruce } from '../foliage-assets.js?v=46';
-import { createShimmerWaterMaterial } from '../living-fx.js?v=46';
+import { PARK_TO_WORLD_Z } from '../elevation.js?v=47';
+import { createRealisticBlueSpruce } from '../foliage-assets.js?v=47';
+import { createShimmerWaterMaterial } from '../living-fx.js?v=47';
 
 /**
- * Handcrafted Expansion Districts #8 & #9 (?v=46):
+ * Handcrafted Expansion Districts #8 & #9 (?v=47):
  * - District 8 (West): ЮМР (Юбилейный микрорайон) – Храм Рождества Христова (5 golden onion domes),
  *   Рождественская набережная promenade & Проспект Чекистов boulevard pylon.
  * - District 9 (East): СБС Мегамолл glowing LED pylon & portal + ТРК «Галактика» / Океанариум
@@ -885,6 +885,44 @@ export function buildYumrSbsExpansionDistricts(root, elevation) {
     yf.position.set(0, 3.2, 0.28); yab.add(yf);
     const yback = new THREE.Mesh(new THREE.PlaneGeometry(8.0, 3.6), yabMat);
     yback.position.set(0, 3.2, -0.28); yback.rotation.y = Math.PI; yab.add(yback);
+  }
+
+  // =========================================================================
+  // 16. КРАСНОДАРСКОЕ ВОДОХРАНИЛИЩЕ («КУБАНСКОЕ МОРЕ») LIGHTHOUSE & STELE
+  // =========================================================================
+  {
+    const [kx, ky, kz] = toWorld(4718.0, 1242.0, 0);
+    const sea = new THREE.Group();
+    sea.position.set(kx, ky, kz);
+    sea.rotation.y = -1.42;
+    group.add(sea);
+
+    const lhTower = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.8, 14.0, 14), whiteStone);
+    lhTower.position.set(7.5, 7.0, 0); lhTower.castShadow = true; sea.add(lhTower);
+    const lhBand = new THREE.Mesh(new THREE.CylinderGeometry(1.32, 1.48, 3.2, 14), new THREE.MeshStandardMaterial({ color: 0xd82834, roughness: 0.45 }));
+    lhBand.position.set(7.5, 9.2, 0); sea.add(lhBand);
+    const lhLamp = new THREE.Mesh(new THREE.SphereGeometry(0.85, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffe488 }));
+    lhLamp.position.set(7.5, 14.6, 0); sea.add(lhLamp);
+
+    const seaTex = makeSignTex(512, 224, (ctx, w, h) => {
+      const g = ctx.createLinearGradient(0, 0, w, h);
+      g.addColorStop(0, '#0a2d5a'); g.addColorStop(1, '#146696');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#70e8ff'; ctx.lineWidth = 7; ctx.strokeRect(5, 5, w - 10, h - 10);
+      ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = '900 36px -apple-system, sans-serif';
+      ctx.fillText('КУБАНСКОЕ МОРЕ', w * 0.5, 78);
+      ctx.fillStyle = '#a4f2ff'; ctx.font = '700 22px -apple-system, sans-serif';
+      ctx.fillText('КРАСНОДАРСКОЕ ВОДОХРАНИЛИЩЕ · ДАМБА', w * 0.5, 150, w - 32);
+    });
+    const seaMat = new THREE.MeshStandardMaterial({ map: seaTex, emissive: 0xffffff, emissiveMap: seaTex, emissiveIntensity: 0.65, roughness: 0.48 });
+    emissiveMats.push(seaMat);
+    const sb = new THREE.Mesh(new THREE.BoxGeometry(8.6, 3.8, 0.52), darkSteel);
+    sb.position.y = 3.2; sea.add(sb);
+    const sf = new THREE.Mesh(new THREE.PlaneGeometry(8.2, 3.4), seaMat);
+    sf.position.set(0, 3.2, 0.28); sea.add(sf);
+    const sbk = new THREE.Mesh(new THREE.PlaneGeometry(8.2, 3.4), seaMat);
+    sbk.position.set(0, 3.2, -0.28); sbk.rotation.y = Math.PI; sea.add(sbk);
   }
 
   return {

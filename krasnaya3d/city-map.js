@@ -1,4 +1,4 @@
-import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=46';
+import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=47';
 
 /** Curated teleport locations across Solnechny Island and 54 km^2 of Krasnodar (park coords -> world coords) */
 export const CITY_TELEPORTS = [
@@ -68,16 +68,19 @@ export const CITY_TELEPORTS = [
   { id: 'city-airport-runway', group: 'Аэропорт KRR и Адыгея', name: 'ВПП Аэропорта KRR · 2.2 км (Разгон!)', parkX: 6850.0, parkZ: -2432.0, yaw: -0.920, mode: 'car', hero: true },
   { id: 'city-mega-adygeya', group: 'Аэропорт KRR и Адыгея', name: 'МЕГА Адыгея-Кубань · Новая Адыгея', parkX: -9564.3, parkZ: -541.2, yaw: 1.15, mode: 'car', hero: true },
   { id: 'city-yablonovsky-bridge', group: 'Аэропорт KRR и Адыгея', name: 'Яблоновский мост · За Кубанью', parkX: -7438.9, parkZ: 350.1, yaw: 2.90, mode: 'car', hero: true },
+  { id: 'city-rossiyskaya', group: 'ФМР, Север и ГМР', name: 'ул. Российская · Музыкальный / Метальникова', parkX: -2618.5, parkZ: -8598.2, yaw: -0.15, mode: 'car', hero: true },
+  { id: 'city-krasnodar-sea', group: 'Аэропорт KRR и Адыгея', name: 'Краснодарское водохранилище (Кубанское море)', parkX: 4694.4, parkZ: 1246.2, yaw: -1.42, mode: 'car', hero: true },
 ];
 
 export function parkToWorld(px, pz) {
   return { x: px, z: pz + PARK_TO_WORLD_Z };
 }
 
-export function createCityMapOverlay({ onTeleport, onRoute, getPlayerPose, drawRouteOverlay = null }) {
+export function createCityMapOverlay({ onTeleport, onRoute, getPlayerPose, drawRouteOverlay = null, searchStreets = null }) {
   const modal = document.getElementById('mapModal');
   const canvas = document.getElementById('cityMapCanvas');
   const listEl = document.getElementById('mapPlaceList');
+  const searchInput = document.getElementById('mapSearchInput');
   const closeBtn = document.getElementById('mapCloseBtn');
   const coordsEl = document.getElementById('mapHoverCoords');
   const modeGpsBtn = document.getElementById('mapModeGps');
@@ -131,8 +134,85 @@ export function createCityMapOverlay({ onTeleport, onRoute, getPlayerPose, drawR
     };
   }
 
-  function buildSidebar() {
+  function buildRow(tp) {
+    const row = document.createElement('div');
+    row.className = 'map-place-row' + (tp.hero ? ' hero' : '');
+    row.addEventListener('mouseenter', () => { hoveredTp = tp; draw(); });
+    row.addEventListener('mouseleave', () => { hoveredTp = null; draw(); });
+
+    const mainBtn = document.createElement('button');
+    mainBtn.type = 'button';
+    mainBtn.className = 'map-place-main';
+    mainBtn.textContent = tp.name;
+    mainBtn.addEventListener('click', () => {
+      const target = { x: tp.parkX, z: tp.parkZ + PARK_TO_WORLD_Z, yaw: tp.yaw ?? 0, name: tp.name, mode: tp.mode || 'car' };
+      if (clickMode === 'gps' && onRoute) {
+        onRoute(target);
+        draw();
+      } else {
+        close();
+        onTeleport(target);
+      }
+    });
+
+    const acts = document.createElement('div');
+    acts.className = 'map-place-acts';
+    const gpsBtn = document.createElement('button');
+    gpsBtn.type = 'button';
+    gpsBtn.title = 'Проложить GPS-маршрут по дорогам';
+    gpsBtn.textContent = 'GPS';
+    gpsBtn.addEventListener('click', ev => {
+      ev.stopPropagation();
+      if (onRoute) {
+        onRoute({ x: tp.parkX, z: tp.parkZ + PARK_TO_WORLD_Z, name: tp.name });
+        draw();
+      }
+    });
+    const tpBtn = document.createElement('button');
+    tpBtn.type = 'button';
+    tpBtn.title = 'Мгновенный телепорт';
+    tpBtn.textContent = '⚡';
+    tpBtn.addEventListener('click', ev => {
+      ev.stopPropagation();
+      close();
+      onTeleport({ x: tp.parkX, z: tp.parkZ + PARK_TO_WORLD_Z, yaw: tp.yaw ?? 0, name: tp.name, mode: tp.mode || 'car' });
+    });
+    acts.append(gpsBtn, tpBtn);
+    row.append(mainBtn, acts);
+    return row;
+  }
+
+  function buildSidebar(query = '') {
     listEl.innerHTML = '';
+    const q = (query || '').trim().toLowerCase();
+    if (q.length >= 2) {
+      const matchedTps = CITY_TELEPORTS.filter(tp => tp.name.toLowerCase().includes(q) || tp.group.toLowerCase().includes(q));
+      if (matchedTps.length) {
+        const h = document.createElement('div');
+        h.className = 'map-group-title';
+        h.textContent = `Ориентиры и районы (${matchedTps.length})`;
+        listEl.appendChild(h);
+        for (const tp of matchedTps) listEl.appendChild(buildRow(tp));
+      }
+      const streets = searchStreets ? searchStreets(q, 24) : [];
+      if (streets.length) {
+        const h = document.createElement('div');
+        h.className = 'map-group-title';
+        h.textContent = `Реальные улицы OSM (${streets.length})`;
+        listEl.appendChild(h);
+        for (const st of streets) {
+          listEl.appendChild(buildRow({ name: st.name, parkX: st.parkX, parkZ: st.parkZ, yaw: st.yaw, mode: 'car', hero: false }));
+        }
+      }
+      if (!matchedTps.length && !streets.length) {
+        const emp = document.createElement('div');
+        emp.className = 'map-group-title';
+        emp.textContent = 'Ничего не найдено';
+        listEl.appendChild(emp);
+      }
+      return;
+    }
+
     const groups = new Map();
     for (const tp of CITY_TELEPORTS) {
       if (!groups.has(tp.group)) groups.set(tp.group, []);
@@ -143,55 +223,10 @@ export function createCityMapOverlay({ onTeleport, onRoute, getPlayerPose, drawR
       h.className = 'map-group-title';
       h.textContent = gName;
       listEl.appendChild(h);
-      for (const tp of items) {
-        const row = document.createElement('div');
-        row.className = 'map-place-row' + (tp.hero ? ' hero' : '');
-        row.addEventListener('mouseenter', () => { hoveredTp = tp; draw(); });
-        row.addEventListener('mouseleave', () => { hoveredTp = null; draw(); });
-
-        const mainBtn = document.createElement('button');
-        mainBtn.type = 'button';
-        mainBtn.className = 'map-place-main';
-        mainBtn.textContent = tp.name;
-        mainBtn.addEventListener('click', () => {
-          const target = { x: tp.parkX, z: tp.parkZ + PARK_TO_WORLD_Z, yaw: tp.yaw, name: tp.name, mode: tp.mode };
-          if (clickMode === 'gps' && onRoute) {
-            onRoute(target);
-            draw();
-          } else {
-            close();
-            onTeleport(target);
-          }
-        });
-
-        const acts = document.createElement('div');
-        acts.className = 'map-place-acts';
-        const gpsBtn = document.createElement('button');
-        gpsBtn.type = 'button';
-        gpsBtn.title = 'Проложить GPS-маршрут по дорогам';
-        gpsBtn.textContent = 'GPS';
-        gpsBtn.addEventListener('click', ev => {
-          ev.stopPropagation();
-          if (onRoute) {
-            onRoute({ x: tp.parkX, z: tp.parkZ + PARK_TO_WORLD_Z, name: tp.name });
-            draw();
-          }
-        });
-        const tpBtn = document.createElement('button');
-        tpBtn.type = 'button';
-        tpBtn.title = 'Мгновенный телепорт';
-        tpBtn.textContent = '⚡';
-        tpBtn.addEventListener('click', ev => {
-          ev.stopPropagation();
-          close();
-          onTeleport({ x: tp.parkX, z: tp.parkZ + PARK_TO_WORLD_Z, yaw: tp.yaw, name: tp.name, mode: tp.mode });
-        });
-        acts.append(gpsBtn, tpBtn);
-        row.append(mainBtn, acts);
-        listEl.appendChild(row);
-      }
+      for (const tp of items) listEl.appendChild(buildRow(tp));
     }
   }
+  searchInput?.addEventListener('input', () => buildSidebar(searchInput.value));
 
   function draw() {
     if (!open) return;
@@ -242,6 +277,9 @@ export function createCityMapOverlay({ onTeleport, onRoute, getPlayerPose, drawR
         [6144, -4608, 12032, -512, 'rgba(56, 224, 255, 0.22)'],
         [2816, -3584, 6144, -2560, 'rgba(56, 224, 255, 0.16)'],
         [-11008, -1280, -5120, 2816, 'rgba(246, 196, 24, 0.20)'],
+        [-4864, -10496, 512, -7424, 'rgba(138, 118, 255, 0.20)'],
+        [512, -4864, 6144, -3584, 'rgba(62, 198, 168, 0.18)'],
+        [2816, 768, 7168, 2816, 'rgba(38, 148, 232, 0.24)'],
       ]) {
         const [mx0, my0] = toCanvas(ex0, ez0);
         const [mx1, my1] = toCanvas(ex1, ez1);

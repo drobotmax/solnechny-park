@@ -10,27 +10,27 @@ import {
   UnrealBloomPass,
   OutputPass,
 } from './vendor/three-bundle.js';
-import { buildDistrictBuildings } from './facades.js?v=46';
-import { buildKrasnayaStorefronts, buildStreetfrontRetailBays } from './storefronts.js?v=46';
-import { buildBoulevardAndArch } from './boulevard.js?v=46';
-import { spawnCityTraffic, spawnParkedCars, samplePolylineOffset } from './vehicles.js?v=46';
-import { buildBoulevardTreesAndBenches } from './living-street.js?v=46';
-import { buildNightSkyDome, makeSkyTexture, buildLampHalos, buildStreetMicroDetails } from './atmosphere.js?v=46';
-import { buildSolnechnyDistrict, spawnRealTrees } from './solnechny-district.js?v=46';
-import { buildKrasnodarLandmarks } from './landmarks.js?v=46';
-import { buildStavropolskayaCmrDistrict } from './districts/stavropolskaya-cmr.js?v=46';
-import { buildStavropolskayaKubsuVishnyakiDistrict } from './districts/stavropolskaya-kubsu-vishnyaki.js?v=46';
-import { buildCenterK1KrasnayaDistrict } from './districts/center-k1-krasnaya.js?v=46';
-import { buildKrasnayaCenterDistrict } from './districts/krasnaya-center.js?v=46';
-import { buildParkGalitskogoDistrict } from './districts/park-galitskogo.js?v=46';
-import { buildChistyakovskayaSevernayaDistrict } from './districts/chistyakovskaya-severnaya.js?v=46';
-import { buildKubanEmbankmentDistrict } from './districts/kuban-embankment.js?v=46';
-import { buildKubanskayaStartDistrict } from './districts/kubanskaya-start.js?v=46';
-import { buildYumrSbsExpansionDistricts } from './districts/yumr-sbs-expansion.js?v=46';
-import { CityLifeManager } from './city-life.js?v=46';
-import { ParkStreamLoader } from './park-stream-loader.js?v=46';
-import { CityStreamerV3 } from './city-streamer.js?v=46';
-import { createAudioSystem, bindTouchControls } from './audio-mobile.js?v=46';
+import { buildDistrictBuildings } from './facades.js?v=47';
+import { buildKrasnayaStorefronts, buildStreetfrontRetailBays } from './storefronts.js?v=47';
+import { buildBoulevardAndArch } from './boulevard.js?v=47';
+import { spawnCityTraffic, spawnParkedCars, samplePolylineOffset } from './vehicles.js?v=47';
+import { buildBoulevardTreesAndBenches } from './living-street.js?v=47';
+import { buildNightSkyDome, makeSkyTexture, buildLampHalos, buildStreetMicroDetails } from './atmosphere.js?v=47';
+import { buildSolnechnyDistrict, spawnRealTrees } from './solnechny-district.js?v=47';
+import { buildKrasnodarLandmarks } from './landmarks.js?v=47';
+import { buildStavropolskayaCmrDistrict } from './districts/stavropolskaya-cmr.js?v=47';
+import { buildStavropolskayaKubsuVishnyakiDistrict } from './districts/stavropolskaya-kubsu-vishnyaki.js?v=47';
+import { buildCenterK1KrasnayaDistrict } from './districts/center-k1-krasnaya.js?v=47';
+import { buildKrasnayaCenterDistrict } from './districts/krasnaya-center.js?v=47';
+import { buildParkGalitskogoDistrict } from './districts/park-galitskogo.js?v=47';
+import { buildChistyakovskayaSevernayaDistrict } from './districts/chistyakovskaya-severnaya.js?v=47';
+import { buildKubanEmbankmentDistrict } from './districts/kuban-embankment.js?v=47';
+import { buildKubanskayaStartDistrict } from './districts/kubanskaya-start.js?v=47';
+import { buildYumrSbsExpansionDistricts } from './districts/yumr-sbs-expansion.js?v=47';
+import { CityLifeManager } from './city-life.js?v=47';
+import { ParkStreamLoader } from './park-stream-loader.js?v=47';
+import { CityStreamerV3 } from './city-streamer.js?v=47';
+import { createAudioSystem, bindTouchControls } from './audio-mobile.js?v=47';
 import {
   PARK_TO_WORLD_Z,
   KRASNAYA_PARK_X,
@@ -38,22 +38,22 @@ import {
   KRASNAYA_WORLD_X,
   KRASNAYA_WORLD_Z,
   KRASNAYA_HERO_INNER,
-} from './elevation.js?v=46';
-import { CITY_TELEPORTS, createCityMapOverlay } from './city-map.js?v=46';
-import { GpsNavigator } from './gps-nav.js?v=46';
-import { MissionManager } from './missions.js?v=46';
-import { FastSSAOPass } from './ssao-pass.js?v=46';
-import { createCarHeadlightRig, updateLivingWorldFX, setLivingWaterTimeMode } from './living-fx.js?v=46';
-import { GarageAndQuestManager, loadPlayableGlbCar } from './garage.js?v=46';
-import { PhotoModeManager } from './photo-mode.js?v=46';
-import { StreetRaceManager } from './street-races.js?v=46';
+} from './elevation.js?v=47';
+import { CITY_TELEPORTS, createCityMapOverlay } from './city-map.js?v=47';
+import { GpsNavigator } from './gps-nav.js?v=47';
+import { MissionManager } from './missions.js?v=47';
+import { FastSSAOPass } from './ssao-pass.js?v=47';
+import { createCarHeadlightRig, updateLivingWorldFX, setLivingWaterTimeMode } from './living-fx.js?v=47';
+import { GarageAndQuestManager, loadPlayableGlbCar } from './garage.js?v=47';
+import { PhotoModeManager } from './photo-mode.js?v=47';
+import { StreetRaceManager } from './street-races.js?v=47';
 import {
   GtaAtmospherePass, TireSkidmarkPool, ExhaustNitroRig, WeatherController, WEATHER_LABELS,
   UnderglowNeonRig, NitroAndStatsManager, CrashSparkPool, DriftSmokePool, CelestialDisc,
-} from './gta-fx.js?v=46';
-import { WantedChaseManager } from './wanted-system.js?v=46';
-import { KrasnodarRadio } from './radio-system.js?v=46';
-import { OpenWorldActivitiesManager } from './open-world-activities.js?v=46';
+} from './gta-fx.js?v=47';
+import { WantedChaseManager } from './wanted-system.js?v=47';
+import { KrasnodarRadio } from './radio-system.js?v=47';
+import { OpenWorldActivitiesManager } from './open-world-activities.js?v=47';
 
 const params = new URLSearchParams(location.search);
 const INITIAL_DISTRICT = params.get('district') === 'krasnaya' ? 'krasnaya' : 'solnechny';
@@ -1070,6 +1070,7 @@ const cityMap = createCityMapOverlay({
     ? { x: walker.x, z: walker.z, yaw: walker.yaw }
     : { x: hero.position.x, z: hero.position.z, yaw: hero.rotation.y }),
   drawRouteOverlay: (ctx, toCanvas) => gpsNav.drawOnCityMap(ctx, toCanvas),
+  searchStreets: (q, lim) => gpsNav.searchStreets(q, lim),
 });
 
 document.getElementById('gpsClearBtn')?.addEventListener('click', () => {
@@ -1347,6 +1348,14 @@ function toggleMuteUi() {
 document.getElementById('muteBtn')?.addEventListener('click', toggleMuteUi);
 
 window.addEventListener('keydown', e => {
+  // Never hijack typing inside Map Street Search input (except Escape to close map!)
+  if (document.activeElement && document.activeElement.tagName === 'INPUT') {
+    if (e.code === 'Escape' && cityMap.isOpen()) {
+      document.activeElement.blur();
+      cityMap.close();
+    }
+    return;
+  }
   if (e.code === 'Escape' && photoMode.isActive()) {
     photoMode.toggle(false);
     return;
