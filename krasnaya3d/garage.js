@@ -1,10 +1,10 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=85';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=86';
 
 /**
  * Krasnodar Garage, Studio PBR GLB Fleet Loader (5 High-Detail 3D Cars),
  * Performance Tuning Shop, Live Clearcoat Paint & Underglow Neon,
- * Drift-Combo Scoring & 16-District Discovery Quest (?v=85).
+ * Drift-Combo Scoring & 16-District Discovery Quest (?v=86).
  */
 
 const GARAGE_KEY = 'krasnodar3d_garage_v2';
@@ -45,6 +45,12 @@ export const NEON_SWATCHES = [
   { id: 'gold',    name: 'Золото 123',   css: '#ffbe38' },
   { id: 'emerald', name: 'Изумруд ФК',   css: '#22f088' },
   { id: 'violet',  name: 'Ультрафиолет', css: '#a642ff' },
+];
+
+export const TINT_LEVELS = [
+  { id: 'stock',  name: 'Аквариум',  color: 0x243448, opacity: 0.36, rough: 0.08 },
+  { id: 'mid50',  name: 'Тонир 50%', color: 0x101620, opacity: 0.68, rough: 0.06 },
+  { id: 'bunker', name: 'Бункер 5%', color: 0x05070a, opacity: 0.94, rough: 0.04 },
 ];
 
 export const RIM_FINISHES = [
@@ -182,6 +188,7 @@ function loadGarageState() {
         carId: GARAGE_CARS.some(c => c.id === p.carId) ? p.carId : 'ferrari',
         paintId: PAINT_COLORS.some(c => c.id === p.paintId) ? p.paintId : 'stock',
         rimId: RIM_FINISHES.some(r => r.id === p.rimId) ? p.rimId : 'stock',
+        tintId: TINT_LEVELS.some(t => t.id === p.tintId) ? p.tintId : 'stock',
         owned: Array.isArray(p.owned) ? Array.from(new Set(['ferrari', 'skyline', ...p.owned])) : ['ferrari', 'skyline'],
         visited: Array.isArray(p.visited) ? p.visited : [],
         allBonusClaimed: Boolean(p.allBonusClaimed),
@@ -198,6 +205,7 @@ function loadGarageState() {
     carId: 'ferrari',
     paintId: 'stock',
     rimId: 'stock',
+    tintId: 'stock',
     owned: ['ferrari', 'skyline'],
     visited: [],
     allBonusClaimed: false,
@@ -272,6 +280,19 @@ export async function loadPlayableGlbCar(carId, paintHex, gltfLoader, ferrariTem
         }
       });
     };
+    inst.setTint = tint => {
+      inst.car.traverse(n => {
+        if (!n.isMesh || !n.material || Array.isArray(n.material)) return;
+        const nm = (n.name || '').toLowerCase();
+        const mn = (n.material.name || '').toLowerCase();
+        if (nm.includes('glass') || nm.includes('wind') || mn.includes('glass') || mn.includes('window')) {
+          if (n.material.color) n.material.color.setHex(tint.color);
+          n.material.transparent = true;
+          n.material.opacity = tint.opacity;
+          if ('roughness' in n.material) n.material.roughness = tint.rough;
+        }
+      });
+    };
     return inst;
   }
 
@@ -286,6 +307,7 @@ export async function loadPlayableGlbCar(carId, paintHex, gltfLoader, ferrariTem
   // Clone materials so repainting one car never mutates the cached template
   const paintMaterials = [];
   const rimMaterials = [];
+  const glassMaterials = [];
   const origColors = new Map();
   const wheels = [];
   const frontWheels = [];
@@ -325,6 +347,11 @@ export async function loadPlayableGlbCar(carId, paintHex, gltfLoader, ferrariTem
               origColors.set(m, m.color.clone());
               rimMaterials.push(m);
             }
+          } else if (
+            (mn.includes('glass') || mn.includes('window') || mn.includes('windshield') || onm.includes('glass') || onm.includes('window')) &&
+            !mn.includes('headlight') && !mn.includes('taillight') && !mn.includes('lamp')
+          ) {
+            glassMaterials.push(m);
           }
         }
       }
@@ -403,6 +430,15 @@ export async function loadPlayableGlbCar(carId, paintHex, gltfLoader, ferrariTem
     }
   };
 
+  const setTint = tint => {
+    for (const m of glassMaterials) {
+      if (m.color) m.color.setHex(tint.color);
+      m.transparent = true;
+      m.opacity = tint.opacity;
+      if ('roughness' in m) m.roughness = tint.rough;
+    }
+  };
+
   if (paintHex != null) setPaint(paintHex);
 
   return {
@@ -411,18 +447,20 @@ export async function loadPlayableGlbCar(carId, paintHex, gltfLoader, ferrariTem
     frontWheels,
     setPaint,
     setRim,
+    setTint,
   };
 }
 
 /**
- * Manages Garage UI, car unlocks/test-drives, paint & rim styling, live Drift-Combo banking & 21-District Quest!
+ * Manages Garage UI, car unlocks/test-drives, paint & rim styling, live Drift-Combo banking & 25-District Quest!
  */
 export class GarageAndQuestManager {
-  constructor({ onSelectCar, onSelectPaint, onSelectRim, onSelectNeon, getActiveNeonId, onRouteDistrict, getMoney, addMoney, onToast, onChime }) {
+  constructor({ onSelectCar, onSelectPaint, onSelectRim, onSelectTint, onSelectNeon, getActiveNeonId, onRouteDistrict, getMoney, addMoney, onToast, onChime }) {
     this.state = loadGarageState();
     this.onSelectCar = onSelectCar;
     this.onSelectPaint = onSelectPaint;
     this.onSelectRim = onSelectRim || (() => {});
+    this.onSelectTint = onSelectTint || (() => {});
     this.onSelectNeon = onSelectNeon || (() => {});
     this.getActiveNeonId = getActiveNeonId || (() => 'off');
     this.onRouteDistrict = onRouteDistrict;
@@ -505,6 +543,10 @@ export class GarageAndQuestManager {
     return RIM_FINISHES.find(r => r.id === this.state.rimId) || RIM_FINISHES[0];
   }
 
+  getActiveTintSpec() {
+    return TINT_LEVELS.find(t => t.id === this.state.tintId) || TINT_LEVELS[0];
+  }
+
   toggle(force) {
     this.open = typeof force === 'boolean' ? force : !this.open;
     if (this.modal) this.modal.classList.toggle('open', this.open);
@@ -572,6 +614,16 @@ export class GarageAndQuestManager {
     saveGarageState(this.state);
     this.onSelectRim(r);
     this.onToast(r.name);
+    this.render();
+  }
+
+  selectTint(tintId) {
+    const t = TINT_LEVELS.find(x => x.id === tintId);
+    if (!t) return;
+    this.state.tintId = tintId;
+    saveGarageState(this.state);
+    this.onSelectTint(t);
+    this.onToast(`Тонировка 123: ${t.name}`);
     this.render();
   }
 
@@ -661,6 +713,7 @@ export class GarageAndQuestManager {
     const paintsEl = document.getElementById('garagePaints');
     const rimsEl = document.getElementById('garageRims');
     const neonsEl = document.getElementById('garageNeons');
+    const tintsEl = document.getElementById('garageTints');
     const tuneEl = document.getElementById('garageTuning');
     const questEl = document.getElementById('garageQuests');
     const questProgEl = document.getElementById('garageQuestProg');
@@ -748,6 +801,18 @@ export class GarageAndQuestManager {
           this.render();
         };
         neonsEl.appendChild(sw);
+      }
+    }
+
+    if (tintsEl) {
+      tintsEl.innerHTML = '';
+      for (const tl of TINT_LEVELS) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'g-btn' + (this.state.tintId === tl.id ? ' active' : '');
+        b.textContent = tl.name;
+        b.onclick = () => this.selectTint(tl.id);
+        tintsEl.appendChild(b);
       }
     }
 

@@ -871,26 +871,77 @@ export function createCityMaterials(wallPBR, asphPBR, pavePBR) {
   let lastTimeMode = 'sunset';
   let lastWeather = 'clear';
 
+  // Organic GTA 6 Rain Puddle Roughness Map (mirror-smooth puddle pools inside damp gritty asphalt!)
+  const wetPuddleRoughTex = (() => {
+    const s = 512;
+    const c = document.createElement('canvas'); c.width = s; c.height = s;
+    const ctx = c.getContext('2d');
+    const rand = seededRand(8821);
+    ctx.fillStyle = 'rgb(198,198,198)';
+    ctx.fillRect(0, 0, s, s);
+    for (let i = 0; i < 4200; i++) {
+      const v = Math.round(168 + rand() * 58);
+      ctx.fillStyle = `rgb(${v},${v},${v})`;
+      ctx.fillRect(rand() * s, rand() * s, 2 + rand() * 4, 2 + rand() * 4);
+    }
+    // 26 organic rainwater puddles with soft feathered damp rims and mirror-smooth centers (roughness ~0.07)
+    for (let i = 0; i < 26; i++) {
+      const px = rand() * s, py = rand() * s;
+      const rx = 24 + rand() * 68, ry = 18 + rand() * 54;
+      for (const ox of [-s, 0, s]) {
+        for (const oy of [-s, 0, s]) {
+          ctx.save();
+          ctx.translate(px + ox, py + oy);
+          ctx.scale(1, ry / rx);
+          const g = ctx.createRadialGradient(0, 0, rx * 0.12, 0, 0, rx);
+          g.addColorStop(0.0, 'rgba(16,16,16,0.96)');
+          g.addColorStop(0.58, 'rgba(32,32,32,0.88)');
+          g.addColorStop(0.84, 'rgba(128,128,128,0.45)');
+          g.addColorStop(1.0, 'rgba(198,198,198,0.0)');
+          ctx.fillStyle = g;
+          ctx.beginPath(); ctx.arc(0, 0, rx, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        }
+      }
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = 16;
+    return t;
+  })();
+
   function applySurfaceConditions() {
     const mode = lastTimeMode;
     const wet = lastWeather === 'rain' || lastWeather === 'storm';
     const storm = lastWeather === 'storm';
     if (wet) {
-      roadMajor.roughness = mode === 'night' ? 0.42 : 0.24;
-      roadMajor.color.setHex(mode === 'night' ? 0x181e28 : (storm ? 0x545e6c : 0x646e7c));
-      roadMajor.envMapIntensity = mode === 'night' ? 0.14 : 0.54;
-      roadMinor.roughness = mode === 'night' ? 0.46 : 0.28;
-      roadMinor.color.setHex(mode === 'night' ? 0x161c24 : 0x5e6874);
-      roadMinor.envMapIntensity = mode === 'night' ? 0.12 : 0.44;
-      walk.roughness = 0.42;
-      walk.color.setHex(mode === 'night' ? 0x343b46 : 0x949ea9);
+      roadMajor.roughnessMap = wetPuddleRoughTex;
+      roadMinor.roughnessMap = wetPuddleRoughTex;
+      roadMajor.roughness = mode === 'night' ? 0.68 : 0.62;
+      roadMajor.metalness = 0.14;
+      roadMajor.color.setHex(mode === 'night' ? 0x1a2230 : (storm ? 0x4c5868 : 0x5c6878));
+      roadMajor.envMapIntensity = mode === 'night' ? 0.34 : 0.85;
+      roadMinor.roughness = mode === 'night' ? 0.72 : 0.68;
+      roadMinor.metalness = 0.12;
+      roadMinor.color.setHex(mode === 'night' ? 0x18202c : 0x566272);
+      roadMinor.envMapIntensity = mode === 'night' ? 0.28 : 0.68;
+      roadMajor.needsUpdate = true;
+      roadMinor.needsUpdate = true;
+      walk.roughness = 0.36;
+      walk.color.setHex(mode === 'night' ? 0x343b46 : 0x909ca8);
     } else {
+      roadMajor.roughnessMap = asphaltPack.roughnessMap;
+      roadMinor.roughnessMap = asphaltPack.roughnessMap;
       roadMajor.roughness = mode === 'night' ? 0.72 : 0.74;
+      roadMajor.metalness = 0.05;
       roadMajor.color.setHex(mode === 'night' ? 0x1e242e : 0xffffff);
       roadMajor.envMapIntensity = mode === 'night' ? 0.08 : 0.22;
       roadMinor.roughness = mode === 'night' ? 0.76 : 0.82;
+      roadMinor.metalness = 0.04;
       roadMinor.color.setHex(mode === 'night' ? 0x1c222c : 0xffffff);
       roadMinor.envMapIntensity = mode === 'night' ? 0.07 : 0.18;
+      roadMajor.needsUpdate = true;
+      roadMinor.needsUpdate = true;
       walk.roughness = 0.74;
       walk.color.setHex(mode === 'night' ? 0x5a606a : 0xffffff);
     }
