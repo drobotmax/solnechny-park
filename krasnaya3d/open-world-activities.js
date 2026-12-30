@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=78';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=79';
 
 /**
- * GTA 6 Open-World Activities, Living Sky, Collectibles & 3rd-Person Playable Walker (?v=78):
+ * GTA 6 Open-World Activities, Living Sky, Collectibles & 3rd-Person Playable Walker (?v=79):
  * 1. 14 Stunt Jumps (Безумные прыжки) across Krasnodar with glowing launch ramps,
  *    physical airborne arcs, GTA slow-motion jump camera, air distance & cash payouts!
  * 2. 12 Roadside Speed Traps (Радары скорости) with record tracking & speed-flash rewards!
@@ -277,14 +277,33 @@ export class OpenWorldActivitiesManager {
       }
       g.add(canopy);
 
-      // Glowing green drive-through Repair + N2O Pit-Stop service ring on the lane
+      // Glowing green drive-through Repair + Car Wash Mist Arch + N2O Pit-Stop ring on the lane
       const pad = new THREE.Mesh(new THREE.RingGeometry(3.4, 4.0, 28), padMat);
       pad.rotation.x = -Math.PI * 0.5;
       pad.position.y = 0.09;
       g.add(pad);
 
+      // Sleek Neon Car Wash & Coffee Drive-Thru Arch spanning the pit-stop lane!
+      const washArchMat = new THREE.MeshStandardMaterial({
+        color: 0x24e8ff, emissive: 0x16b8e8, emissiveIntensity: 0.72, roughness: 0.25,
+      });
+      const mistMat = new THREE.MeshBasicMaterial({
+        color: 0x9cf4ff, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false,
+      });
+      for (const sx of [-4.6, 4.6]) {
+        const p = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 4.2, 8), washArchMat);
+        p.position.set(sx, 2.1, 0);
+        g.add(p);
+      }
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(9.4, 0.34, 0.42), washArchMat);
+      bar.position.set(0, 4.2, 0);
+      g.add(bar);
+      const mist = new THREE.Mesh(new THREE.PlaneGeometry(8.6, 3.6), mistMat);
+      mist.position.set(0, 2.2, 0);
+      g.add(mist);
+
       this.group.add(g);
-      this.pitStops.push({ spec, wx, wz, group: g, cooldown: 0 });
+      this.pitStops.push({ spec, wx, wz, group: g, mist, cooldown: 0 });
     }
 
     // 5 Glowing Magenta-Gold Street Drift Zone Arches
@@ -974,16 +993,22 @@ export class OpenWorldActivitiesManager {
       }
     }
 
-    // 3.6. Drive-Through Pit-Stop Gas Stations (Instant Car Repair + 100% N2O Refill!)
+    // 3.6. Drive-Through Pit-Stop Gas Stations + Car Wash & Coffee Drive-Thru (Instant Repair + Wash + 100% N2O!)
     for (const ps of this.pitStops) {
       if (ps.cooldown > 0) ps.cooldown = Math.max(0, ps.cooldown - dt);
+      if (ps.mist) {
+        ps.mist.material.opacity = ps.cooldown > 13.5
+          ? 0.55 + Math.sin(t * 28) * 0.20
+          : 0.16 + Math.sin(t * 3.5 + ps.wx) * 0.05;
+      }
       if (onFoot || ps.cooldown > 0) continue;
       const dx = x - ps.wx, dz = z - ps.wz;
       if (dx * dx + dz * dz < 46.0) {
         ps.cooldown = 16.0;
         this.onPitStop(ps.spec);
+        this.addMoney(200);
         this.onChime();
-        this.onToast(`⛽ ${ps.spec.name}: Авто отремонтировано · N2O 100%!`);
+        this.onToast(`🚿 ${ps.spec.name} · Автомойка & Кофе-драйв: кузов блестит, N2O 100%, +200 ₽!`);
       }
     }
 

@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three-bundle.js';
-import { buildVehicle } from './vehicles.js?v=78';
+import { buildVehicle } from './vehicles.js?v=79';
 
 /**
- * GTA 6 Wanted Level & Krasnodar DPS 123 Police Pursuit System (?v=78):
+ * GTA 6 Wanted Level & Krasnodar DPS 123 Police Pursuit System (?v=79):
  * - 1..5 Wanted Stars triggered by traffic collisions, hitting police, or reckless speeding (>130 km/h)
  * - Live DPS 123 Interceptor sedans with flashing red/blue lightbars & road-cast strobe pools
  * - Distance-attenuated procedural Russian DPS wail/yelp siren
@@ -139,6 +139,7 @@ export class WantedChaseManager {
     this.cooldownGrace = 4.0;
     for (const u of this.units) this.group.remove(u.mesh);
     this.units.length = 0;
+    this._clearRoadblock();
     this._updateSiren(0, 999);
     if (toastMsg) this.onToast(toastMsg);
     this._renderHud();
@@ -213,6 +214,68 @@ export class WantedChaseManager {
     });
   }
 
+  _clearRoadblock() {
+    if (this.roadblock) {
+      this.group.remove(this.roadblock.group);
+      this.roadblock = null;
+    }
+  }
+
+  _spawnRoadblock(px, pz, pyaw) {
+    this._clearRoadblock();
+    const dist = 108;
+    const rx = px - Math.sin(pyaw) * dist;
+    const rz = pz - Math.cos(pyaw) * dist;
+    if (this.isBlocked(rx, rz)) return;
+    const ry = this._groundY(rx, rz);
+
+    const g = new THREE.Group();
+    g.position.set(rx, ry, rz);
+    g.rotation.y = pyaw;
+
+    const barrierMat = new THREE.MeshStandardMaterial({ color: 0xe62c38, emissive: 0x550810, emissiveIntensity: 0.45, roughness: 0.35 });
+    const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf4f7fc, roughness: 0.35 });
+    const coneMat = new THREE.MeshStandardMaterial({ color: 0xff6218, emissive: 0x661a00, emissiveIntensity: 0.35, roughness: 0.4 });
+    const cones = [];
+
+    // 5 smashable roadblock cones across the avenue
+    for (let i = -2; i <= 2; i++) {
+      const c = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.85, 8), coneMat);
+      c.position.set(i * 1.55, 0.42, 0);
+      c.userData = { vx: 0, vy: 0, vz: 0, flying: false };
+      g.add(c);
+      cones.push(c);
+    }
+
+    // Police barrier beam + strobe lights
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.28, 0.22), barrierMat);
+    beam.position.set(0, 1.02, -0.5);
+    g.add(beam);
+    for (const sx of [-2.4, 0, 2.4]) {
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.30, 0.24), whiteMat);
+      stripe.position.set(sx, 1.02, -0.5);
+      g.add(stripe);
+    }
+
+    const rLight = new THREE.PointLight(0xff2030, 6.0, 22, 1.7);
+    rLight.position.set(-3.2, 2.1, -0.6);
+    const bLight = new THREE.PointLight(0x2482ff, 6.0, 22, 1.7);
+    bLight.position.set(3.2, 2.1, -0.6);
+    g.add(rLight, bLight);
+
+    // Two flanking parked DPS interceptors angling inward
+    for (const side of [-1, 1]) {
+      const v = buildVehicle('police', 0xf6f8fc, true);
+      v.car.position.set(side * 5.2, 0, -1.6);
+      v.car.rotation.y = side * 0.65;
+      g.add(v.car);
+    }
+
+    this.group.add(g);
+    this.roadblock = { group: g, x: rx, z: rz, yaw: pyaw, cones, beam, rLight, bLight, smashed: false, smashAge: 0 };
+    this.onToast('🚧 Впереди кордон ДПС 123! Прорвись на скорости!');
+  }
+
   _renderHud() {
     if (!this.hudEl || !this.starsEl) return;
     if (this.stars <= 0) {
@@ -258,6 +321,51 @@ export class WantedChaseManager {
     }
 
     if (this.stars <= 0) return;
+
+    // 3-5★ Dynamic Police Roadblock Barricade ahead on the road!
+    if (this.stars >= 3 && !this.evading && !onFoot) {
+      if (!this.roadblock) {
+        this._spawnRoadblock(x, z, yaw);
+      } else {
+        const rb = this.roadblock;
+        const rbDist = Math.hypot(x - rb.x, z - rb.z);
+        const st = Math.sin(t * 17) > 0;
+        rb.rLight.intensity = st ? 6.5 : 0.4;
+        rb.bLight.intensity = st ? 0.4 : 6.5;
+
+        if (!rb.smashed && rbDist < 5.2 && Math.abs(speed) > 6.5) {
+          rb.smashed = true;
+          rb.beam.visible = false;
+          for (const c of rb.cones) {
+            c.userData.flying = true;
+            c.userData.vx = (Math.random() - 0.5) * 14;
+            c.userData.vy = 5.5 + Math.random() * 5.0;
+            c.userData.vz = -10 - Math.random() * 12;
+          }
+          this.addMoney(1000);
+          this.onChime();
+          this.onToast('💥 ПРОРЫВ КОРДОНА ДПС 123! +1 000 ₽!');
+        }
+        if (rb.smashed) {
+          rb.smashAge += dt;
+          for (const c of rb.cones) {
+            if (!c.userData.flying) continue;
+            c.position.x += c.userData.vx * dt;
+            c.position.y += c.userData.vy * dt;
+            c.position.z += c.userData.vz * dt;
+            c.userData.vy -= 14 * dt;
+            c.rotation.x += 9 * dt;
+            c.rotation.z += 7 * dt;
+            if (c.position.y < 0.15) { c.position.y = 0.15; c.userData.flying = false; }
+          }
+        }
+        if (rbDist > 240 || rb.smashAge > 6.0) {
+          this._clearRoadblock();
+        }
+      }
+    } else if (this.roadblock) {
+      this._clearRoadblock();
+    }
 
     const desiredUnits = this.stars >= 4 ? 3 : this.stars >= 2 ? 2 : 1;
     while (this.units.length < desiredUnits) {
@@ -413,6 +521,18 @@ export class WantedChaseManager {
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 1.2;
       ctx.stroke();
+    }
+    if (this.roadblock && !this.roadblock.smashed) {
+      const rx = (this.roadblock.x - activeX) * sc;
+      const ry = (this.roadblock.z - activeZ) * sc;
+      if (rx * rx + ry * ry <= 76 * 76) {
+        ctx.strokeStyle = redPhase ? '#ff3a48' : '#38b2ff';
+        ctx.lineWidth = 3.0;
+        ctx.beginPath();
+        ctx.moveTo(rx - 6, ry);
+        ctx.lineTo(rx + 6, ry);
+        ctx.stroke();
+      }
     }
   }
 
