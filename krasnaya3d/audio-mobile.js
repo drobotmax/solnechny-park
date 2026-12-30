@@ -284,6 +284,28 @@ export function createAudioSystem() {
     src.start(now); src.stop(now + 0.75);
   }
 
+  let lastTramBellAt = 0;
+  function playTramBell() {
+    if (!ctx || muted || ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+    if (now - lastTramBellAt < 9.0) return;
+    lastTramBellAt = now;
+    // Nostalgic Krasnodar Tatra T3 brass tram bell double-ding!
+    [0, 0.24].forEach(off => {
+      [1318, 2637].forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + off);
+        g.gain.setValueAtTime(0.0001, now + off);
+        g.gain.linearRampToValueAtTime(idx === 0 ? 0.08 : 0.035, now + off + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + off + 0.42);
+        osc.connect(g); g.connect(master);
+        osc.start(now + off); osc.stop(now + off + 0.45);
+      });
+    });
+  }
+
   let lastBumpAt = 0;
   function playBump(intensity = 0.6) {
     if (!ctx || muted || ctx.state !== 'running') return;
@@ -318,6 +340,7 @@ export function createAudioSystem() {
     playBump,
     playHorn,
     playSguChirp,
+    playTramBell,
     playThunder,
     playTurboFlutter,
     playAirSuspensionHiss,

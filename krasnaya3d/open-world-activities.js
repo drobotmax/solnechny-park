@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=127';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=128';
 
 /**
- * GTA 6 Open-World Activities, Living Sky, Collectibles & 3rd-Person Playable Walker (?v=127):
+ * GTA 6 Open-World Activities, Living Sky, Collectibles & 3rd-Person Playable Walker (?v=128):
  * 1. 14 Stunt Jumps (Безумные прыжки) across Krasnodar with glowing launch ramps,
  *    physical airborne arcs, GTA slow-motion jump camera, air distance & cash payouts!
  * 2. 12 Roadside Speed Traps (Радары скорости) with record tracking & speed-flash rewards!
@@ -41,6 +41,11 @@ export const GOLDEN_SUNS = [
   { id: 'sun-23', name: 'Парк 30-летия Победы · Т-34',      px: -7755.0,  pz: -1158.0 },
   { id: 'sun-24', name: 'OZ Молл · Восточный портал',       px: 5150.0,   pz: -715.0 },
   { id: 'sun-25', name: 'ЖК Немецкая деревня · Ратуша',     px: -11290.0, pz: -7620.0 },
+  { id: 'sun-26', name: 'Аэропорт Краснодар (KRR) · ВПП',   px: 6890.0,   pz: -2462.0 },
+  { id: 'sun-27', name: 'Новороссийск · Крейсер «Кутузов»', px: -100018.0,pz: 32025.0 },
+  { id: 'sun-28', name: 'Геленджик · Бухта Ривьера',        px: -76932.0, pz: 49468.0 },
+  { id: 'sun-29', name: 'Анапа · Золотой пляж и Маяк',      px: -137205.0,pz: 12505.0 },
+  { id: 'sun-30', name: 'Горячий Ключ · Предгорья Кавказа', px: 10960.0,  pz: 37520.0 },
 ];
 
 // 8 Interactive Drive-Through Pit-Stop Gas Stations (Instant Car Repair + 100% N2O Refill!)
@@ -83,7 +88,7 @@ export const STUNT_JUMPS = [
   { id: 'jump-kraspl',     name: 'Прыжок · ТРК Красная Площадь', px: -5750.0,  pz: -10310.0, yaw: -0.36 },
   { id: 'jump-panorama',   name: 'Прыжок · ЖК Панорама',         px: -1630.0,  pz: -5360.0, yaw: -1.58 },
   { id: 'jump-gmr',        name: 'Прыжок · ГМР / Благоева',      px: 2170.0,   pz: 660.0,   yaw: -0.28 },
-  { id: 'jump-novoros',    name: 'Прыжок · Новороссийск Пирс',   px: -99960.0, pz: 31975.0, yaw: -0.84 },
+  { id: 'jump-novoros',    name: 'Прыжок · Новороссийск Набережная', px: -100035.0, pz: 32032.0, yaw: -0.84 },
   { id: 'jump-gelendzh',   name: 'Прыжок · Геленджик Ривьера',   px: -76880.0, pz: 49435.0, yaw:  1.55 },
   { id: 'jump-anapa',      name: 'Прыжок · Анапа Маяк',          px: -137150.0,pz: 12510.0, yaw:  1.55 },
 ];
