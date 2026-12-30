@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=134';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=135';
 
 /**
- * GTA 6 Open-World Activities, Living Sky, Collectibles & 3rd-Person Playable Walker (?v=134):
+ * GTA 6 Open-World Activities, Living Sky, Collectibles & 3rd-Person Playable Walker (?v=135):
  * 1. 14 Stunt Jumps (Безумные прыжки) across Krasnodar with glowing launch ramps,
  *    physical airborne arcs, GTA slow-motion jump camera, air distance & cash payouts!
  * 2. 12 Roadside Speed Traps (Радары скорости) with record tracking & speed-flash rewards!
@@ -1355,6 +1355,28 @@ export class OpenWorldActivitiesManager {
       if (s.collected) continue;
       const d = Math.hypot(s.wx - x, s.wz - z);
       if (d < bestD) { bestD = d; best = { wx: s.wx, wz: s.wz, dist: d, name: s.spec.name }; }
+    }
+    return best;
+  }
+
+  getNearestUncompletedJump(x, z) {
+    let best = null, bestD = Infinity;
+    for (const j of STUNT_JUMPS) {
+      if (this.state.jumps[j.id]) continue;
+      const wx = j.px, wz = j.pz + PARK_TO_WORLD_Z;
+      const d = Math.hypot(wx - x, wz - z);
+      if (d < bestD) { bestD = d; best = { wx, wz, dist: d, name: j.name }; }
+    }
+    return best;
+  }
+
+  getNearestUncompletedTrap(x, z) {
+    let best = null, bestD = Infinity;
+    for (const t of SPEED_TRAPS) {
+      if (this.state.traps[t.id]) continue;
+      const wx = t.px, wz = t.pz + PARK_TO_WORLD_Z;
+      const d = Math.hypot(wx - x, wz - z);
+      if (d < bestD) { bestD = d; best = { wx, wz, dist: d, name: `${t.name} (${t.targetKmh} км/ч)` }; }
     }
     return best;
   }

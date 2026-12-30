@@ -1,10 +1,10 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=134';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=135';
 
 /**
  * Krasnodar Garage, Studio PBR GLB Fleet Loader (5 High-Detail 3D Cars),
  * Performance Tuning Shop, Live Clearcoat Paint & Underglow Neon,
- * Drift-Combo Scoring & 16-District Discovery Quest (?v=134).
+ * Drift-Combo Scoring & 16-District Discovery Quest (?v=135).
  */
 
 const GARAGE_KEY = 'krasnodar3d_garage_v2';
@@ -1200,5 +1200,16 @@ export class GarageAndQuestManager {
       row.appendChild(btn);
       questEl.appendChild(row);
     }
+  }
+
+  getNearestUnvisitedDistrict(x, z) {
+    let best = null, bestD = Infinity;
+    for (const d of QUEST_DISTRICTS) {
+      if (this.state.visited.includes(d.id)) continue;
+      const wx = d.px, wz = d.pz + PARK_TO_WORLD_Z;
+      const dist = Math.hypot(wx - x, wz - z);
+      if (dist < bestD) { bestD = dist; best = { wx, wz, dist, name: d.name }; }
+    }
+    return best;
   }
 }

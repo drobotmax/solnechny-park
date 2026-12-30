@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=134';
-import { createRealisticBlueSpruce } from './foliage-assets.js?v=134';
-import { createShimmerWaterMaterial } from './living-fx.js?v=134';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=135';
+import { createRealisticBlueSpruce } from './foliage-assets.js?v=135';
+import { createShimmerWaterMaterial } from './living-fx.js?v=135';
 
 function makeLandmarkSignTex(title, sub, bgHex = '#1b3556', fgHex = '#fff6e0', borderHex = '#e6c278') {
   const w = 512, h = 112;
@@ -1691,6 +1691,31 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
     bRoof.position.set(0, 4.2, -0.5); boat.add(bRoof);
     root.add(boat);
     seaShips.push({ mesh: boat, cx: rx, cz: rz, y: ry - 0.1, rad: 145, speed: 0.08, phase: 0.9 });
+
+    // 2 Floating Illuminated Musical Water-Fountain Barges on Kuban River near Zaton / Kissing Bridge!
+    for (const [bIdx, [bx, bz]] of [[-7145, -1425], [-7310, -1565]].entries()) {
+      const [fx, fy, fz] = toWorld(bx, bz);
+      const barge = new THREE.Group();
+      barge.position.set(fx, fy - 0.25, fz);
+      root.add(barge);
+      const pontoon = new THREE.Mesh(new THREE.CylinderGeometry(4.8, 5.2, 0.75, 16), darkSteel);
+      pontoon.position.y = 0.2; barge.add(pontoon);
+      for (let j = 0; j < 5; j++) {
+        const isC = j === 0;
+        const ang = (j / 4) * Math.PI * 2;
+        const rad = isC ? 0 : 2.6;
+        const jMat = new THREE.MeshBasicMaterial({ color: 0x62e8ff, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false });
+        const ledMat = new THREE.MeshBasicMaterial({ color: 0x62e8ff });
+        const jet = new THREE.Mesh(new THREE.CylinderGeometry(isC ? 0.22 : 0.14, isC ? 0.52 : 0.32, 1.0, 8), jMat);
+        jet.position.set(Math.cos(ang) * rad, 0.65, Math.sin(ang) * rad);
+        jet.geometry.translate(0, 0.5, 0);
+        barge.add(jet);
+        const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 0.24, 8), ledMat);
+        nozzle.position.set(Math.cos(ang) * rad, 0.6, Math.sin(ang) * rad);
+        barge.add(nozzle);
+        musicalFountainJets.push({ jet, jMat, ledMat, radial: rad * 0.45, phase: j * 1.1 + bIdx * 2.1, isCenter: isC });
+      }
+    }
   }
 
   function setTimeMode(mode) {

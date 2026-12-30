@@ -1,4 +1,5 @@
-import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=134';
+import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=135';
+import { STUNT_JUMPS, SPEED_TRAPS, DRIFT_ZONES, PIT_STOPS } from './open-world-activities.js?v=135';
 
 /** Curated teleport locations across Solnechny Island and 54 km^2 of Krasnodar (park coords -> world coords) */
 export const CITY_TELEPORTS = [
@@ -605,8 +606,36 @@ export function createCityMapOverlay({ onTeleport, onRoute, getPlayerPose, drawR
       }
     }
 
-    // Highlight 8 Street Car Meet neon hubs when zoomed in (>=2.5x) on Krasnodar!
-    if (viewZoom >= 2.5) {
+    // Highlight Open-World GTA Activities (Stunt Jumps, Speed Traps, Drift Zones, Pit-Stops & Car Meets) when zoomed in (>=2.0x)!
+    if (viewZoom >= 2.0) {
+      for (const ps of PIT_STOPS) {
+        const [cx, cy] = toCanvas(ps.px, ps.pz);
+        ctx.beginPath(); ctx.arc(cx, cy, 4.2, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(46, 232, 138, 0.85)'; ctx.fill();
+        ctx.strokeStyle = '#06141a'; ctx.lineWidth = 1.1; ctx.stroke();
+      }
+      for (const dz of DRIFT_ZONES) {
+        const [cx, cy] = toCanvas(dz.px, dz.pz);
+        ctx.beginPath(); ctx.arc(cx, cy, 5.0, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255, 68, 178, 0.30)'; ctx.fill();
+        ctx.strokeStyle = '#ff54b8'; ctx.lineWidth = 1.5; ctx.stroke();
+      }
+      for (const tr of SPEED_TRAPS) {
+        const [cx, cy] = toCanvas(tr.px, tr.pz);
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - 4.8); ctx.lineTo(cx + 4.4, cy); ctx.lineTo(cx, cy + 4.8); ctx.lineTo(cx - 4.4, cy);
+        ctx.closePath();
+        ctx.fillStyle = '#38ecff'; ctx.fill();
+        ctx.strokeStyle = '#06141a'; ctx.lineWidth = 1.1; ctx.stroke();
+      }
+      for (const sj of STUNT_JUMPS) {
+        const [cx, cy] = toCanvas(sj.px, sj.pz);
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - 5.2); ctx.lineTo(cx + 4.8, cy + 4.0); ctx.lineTo(cx - 4.8, cy + 4.0);
+        ctx.closePath();
+        ctx.fillStyle = '#ffbe38'; ctx.fill();
+        ctx.strokeStyle = '#06141a'; ctx.lineWidth = 1.1; ctx.stroke();
+      }
       const meets = [
         [-1838, -3952], [-6172, -3118], [5140, -712], [-10540, -2942],
         [-5745, -10325], [-9550, -530], [6635, -2950], [-11290, -7635],
@@ -621,6 +650,18 @@ export function createCityMapOverlay({ onTeleport, onRoute, getPlayerPose, drawR
         ctx.lineWidth = 1.6;
         ctx.stroke();
       }
+      // Crisp top-right activity legend pill (zero overlap with bottom caption)
+      ctx.fillStyle = 'rgba(6, 12, 22, 0.86)';
+      ctx.fillRect(W - 352, 10, 340, 22);
+      ctx.strokeStyle = 'rgba(56, 224, 255, 0.35)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(W - 352, 10, 340, 22);
+      ctx.font = '600 10px -apple-system, sans-serif';
+      ctx.fillStyle = '#ffbe38'; ctx.fillText('▲ Трамплин', W - 344, 24);
+      ctx.fillStyle = '#38ecff'; ctx.fillText('◆ Радар', W - 268, 24);
+      ctx.fillStyle = '#ff54b8'; ctx.fillText('○ Дрифт', W - 208, 24);
+      ctx.fillStyle = '#2ee88a'; ctx.fillText('● АЗС', W - 148, 24);
+      ctx.fillStyle = '#d478ff'; ctx.fillText('◎ Сходка', W - 98, 24);
     }
 
     // Active GPS route overlay on full 54 km^2 map
