@@ -514,7 +514,7 @@ export function createAudioSystem() {
   };
 }
 
-export function bindTouchControls(keys, { onCam = null } = {}) {
+export function bindTouchControls(keys, { onCam = null, onHorn = null, onMap = null } = {}) {
   const bind = (id, code) => {
     const el = document.getElementById(id);
     if (!el) return;
@@ -534,5 +534,13 @@ export function bindTouchControls(keys, { onCam = null } = {}) {
   document.getElementById('tcCam')?.addEventListener('pointerdown', e => {
     e.preventDefault();
     if (onCam) onCam();
+  });
+  document.getElementById('tcHorn')?.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    if (onHorn) onHorn();
+  });
+  document.getElementById('tcMap')?.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    if (onMap) onMap();
   });
 }
