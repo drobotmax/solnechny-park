@@ -1,10 +1,10 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=100';
-import { buildVehicle } from './vehicles.js?v=100';
-import { MISSION_HUBS } from './missions.js?v=100';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=101';
+import { buildVehicle } from './vehicles.js?v=101';
+import { MISSION_HUBS } from './missions.js?v=101';
 
 /**
- * GTA 6 / Midnight Club Impromptu 1v1 Street Duels (K · Дуэль 1 на 1) (?v=100):
+ * GTA 6 / Midnight Club Impromptu 1v1 Street Duels (K · Дуэль 1 на 1) (?v=101):
  * - Press K anywhere in Greater Krasnodar to challenge a live AI Rival Supercar!
  * - Picks a real Krasnodar landmark 1.4–3.4 km away along the real A* OSM road graph.
  * - Spawns a glowing magenta-underglow Rival AI racer that actually drives node-by-node
@@ -68,8 +68,132 @@ export class ImpromptuDuelManager {
     if (!this.active) return;
     this.group.remove(this.active.rival.group);
     this.group.remove(this.active.finishGate);
+    if (this.active.christmasTree) this.group.remove(this.active.christmasTree);
+    const wasDrag = this.active.mode === 'drag402';
     this.active = null;
-    if (!silent) this.onToast('Уличная дуэль отменена');
+    if (!silent) this.onToast(wasDrag ? 'Драг-заезд 402м отменён' : 'Уличная дуэль отменена');
+  }
+
+  /**
+   * GTA 6 Airport KRR 402m (1/4 Mile) 1v1 Drag-Strip Showdown with 3D Christmas-Tree Lights!
+   * Spawns a Studio High-Poly GLB Lamborghini Centenario Rival right in the adjacent lane!
+   */
+  startDrag402(startWx, startWz, yaw = -0.920) {
+    if (this.active) this.cancel(true);
+    const fwdX = -Math.sin(yaw);
+    const fwdZ = -Math.cos(yaw);
+    const rightX = Math.cos(yaw);
+    const rightZ = -Math.sin(yaw);
+
+    // 402m straight runway strip
+    const totalDist = 402;
+    const endWx = startWx + fwdX * totalDist;
+    const endWz = startWz + fwdZ * totalDist;
+
+    // Rival Lamborghini Centenario in right lane (+4.8m right of player!)
+    const rivalGrp = new THREE.Group();
+    const veh = buildVehicle('sport', 0x6a18cc);
+    rivalGrp.add(veh.car);
+    const glowMat = new THREE.MeshBasicMaterial({
+      color: 0x26f4ff, transparent: true, opacity: 0.78,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    });
+    const under = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 5.2), glowMat);
+    under.rotation.x = -Math.PI * 0.5;
+    under.position.y = 0.08;
+    rivalGrp.add(under);
+    const arrow = new THREE.Mesh(
+      new THREE.ConeGeometry(0.50, 1.2, 4),
+      new THREE.MeshBasicMaterial({ color: 0x38f2ff })
+    );
+    arrow.rotation.x = Math.PI;
+    arrow.position.y = 3.1;
+    rivalGrp.add(arrow);
+
+    const rStartX = startWx + rightX * 4.8;
+    const rStartZ = startWz + rightZ * 4.8;
+    rivalGrp.position.set(rStartX, this._groundY(rStartX, rStartZ), rStartZ);
+    rivalGrp.rotation.y = yaw;
+    this.group.add(rivalGrp);
+
+    // 3D Glowing NHRA Drag-Strip Christmas Tree positioned 15m ahead between both lanes!
+    const treeGrp = new THREE.Group();
+    const tx = startWx + fwdX * 15 + rightX * 2.4;
+    const tz = startWz + fwdZ * 15 + rightZ * 2.4;
+    treeGrp.position.set(tx, this._groundY(tx, tz), tz);
+    treeGrp.rotation.y = yaw;
+    const poleMat = new THREE.MeshStandardMaterial({ color: 0x1a202c, metalness: 0.7, roughness: 0.3 });
+    const pole = new THREE.Mesh(new THREE.BoxGeometry(0.32, 4.6, 0.32), poleMat);
+    pole.position.y = 2.3;
+    treeGrp.add(pole);
+    const board = new THREE.Mesh(new THREE.BoxGeometry(0.95, 3.2, 0.24), poleMat);
+    board.position.y = 3.1;
+    treeGrp.add(board);
+    const bulbs = [];
+    const bulbSpecs = [
+      { y: 4.15, col: 0xffb820 }, // Amber 1
+      { y: 3.45, col: 0xffb820 }, // Amber 2
+      { y: 2.75, col: 0xffb820 }, // Amber 3
+      { y: 1.98, col: 0x22ff78 }, // GREEN GO!
+    ];
+    for (const bs of bulbSpecs) {
+      const m = new THREE.MeshBasicMaterial({ color: 0x282828 });
+      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 10), m);
+      orb.position.set(0, bs.y, 0.16);
+      treeGrp.add(orb);
+      bulbs.push({ mat: m, onColor: bs.col });
+    }
+    this.group.add(treeGrp);
+
+    // 402m Glowing Checkered Finish Arch!
+    const finishGate = new THREE.Group();
+    finishGate.position.set(endWx + rightX * 2.4, this._groundY(endWx, endWz), endWz + rightZ * 2.4);
+    finishGate.rotation.y = yaw;
+    const postMat = new THREE.MeshBasicMaterial({ color: 0x38f2ff });
+    for (const sx of [-7.5, 7.5]) {
+      const p = new THREE.Mesh(new THREE.BoxGeometry(0.65, 8.5, 0.65), postMat);
+      p.position.set(sx, 4.25, 0);
+      finishGate.add(p);
+    }
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(15.8, 1.1, 0.5), new THREE.MeshBasicMaterial({ color: 0xffd848 }));
+    bar.position.y = 8.4;
+    finishGate.add(bar);
+    this.group.add(finishGate);
+
+    const duelRef = {
+      mode: 'drag402',
+      rival: { group: rivalGrp, wheels: veh.wheels, arrow, x: rStartX, z: rStartZ, yaw },
+      startWx, startWz, fwdX, fwdZ, rightX, rightZ, yaw,
+      totalDist,
+      rivalDist: 0,
+      rivalSpeed: 0,
+      destName: 'ВПП Аэропорта KRR · 402м',
+      destWx: endWx,
+      destWz: endWz,
+      rivalName: 'Lamborghini Centenario 123',
+      finishGate,
+      christmasTree: treeGrp,
+      bulbs,
+      countdown: 2.8,
+      stageIdx: -1,
+      launched: false,
+      timer: 0,
+    };
+    this.active = duelRef;
+
+    // Immediately load Studio High-Poly GLB Lamborghini Centenario into rival slot!
+    if (this.loadGlbCar) {
+      this.loadGlbCar('lambo', 0x6a18cc).then(inst => {
+        if (this.active !== duelRef || !inst?.car) return;
+        rivalGrp.remove(veh.car);
+        rivalGrp.add(inst.car);
+        duelRef.rival.wheels = inst.wheels || [];
+      }).catch(() => {});
+    }
+
+    this.onChime();
+    this.onToast('🏁 ДРАГ 402м KRR vs Lamborghini Centenario! Зажми Space+W (Лаунч-контроль) и жди ЗЕЛЁНЫЙ! Приз +10 000 ₽');
+    return true;
   }
 
   startDuel(playerX, playerZ) {
@@ -207,9 +331,69 @@ export class ImpromptuDuelManager {
     return { wx, wz, yaw, segIdx: i };
   }
 
-  update(dt, t, playerX, playerZ) {
+  update(dt, t, playerX, playerZ, playerSpeed = 0) {
     if (!this.active) return '';
     const a = this.active;
+
+    // Special 402m Airport KRR Drag-Strip Showdown mode with Christmas-Tree countdown!
+    if (a.mode === 'drag402') {
+      const playerProj = (playerX - a.startWx) * a.fwdX + (playerZ - a.startWz) * a.fwdZ;
+      a.rival.arrow.position.y = 3.1 + Math.sin(t * 7.0) * 0.3;
+      a.rival.arrow.rotation.y = t * 3.0;
+
+      if (!a.launched) {
+        a.countdown -= dt;
+        const elapsed = 2.8 - a.countdown;
+        const nextStage = elapsed >= 2.8 ? 3 : elapsed >= 2.1 ? 2 : elapsed >= 1.4 ? 1 : elapsed >= 0.7 ? 0 : -1;
+        if (nextStage > a.stageIdx) {
+          a.stageIdx = nextStage;
+          if (nextStage >= 0 && nextStage <= 2) {
+            a.bulbs[nextStage].mat.color.setHex(a.bulbs[nextStage].onColor);
+            this.onChime();
+          } else if (nextStage === 3) {
+            a.bulbs[3].mat.color.setHex(a.bulbs[3].onColor);
+            a.launched = true;
+            this.onChime();
+            this.onToast('🟢 ЗЕЛЁНЫЙ! ГАЗ В ПОЛ (Shift = N2O)!');
+          }
+        }
+        return `🚦 ДРАГ 402м · ЖДИ ЗЕЛЁНЫЙ (${Math.max(0, a.countdown).toFixed(1)}с) · Space+W Лаунч!`;
+      }
+
+      a.timer += dt;
+      // Competitive Lamborghini Centenario 402m curve (~10.9s quarter-mile, top ~65 m/s)
+      const accel = a.rivalSpeed < 28 ? 11.2 : a.rivalSpeed < 48 ? 6.8 : 3.2;
+      a.rivalSpeed = Math.min(65.0, a.rivalSpeed + accel * dt);
+      a.rivalDist += a.rivalSpeed * dt;
+
+      const wx = a.startWx + a.fwdX * a.rivalDist + a.rightX * 4.8;
+      const wz = a.startWz + a.fwdZ * a.rivalDist + a.rightZ * 4.8;
+      a.rival.x = wx; a.rival.z = wz;
+      a.rival.group.position.set(wx, this._groundY(wx, wz), wz);
+      for (const w of a.rival.wheels) w.rotation.x -= a.rivalSpeed * dt * 2.6;
+
+      const gap = Math.round(playerProj - a.rivalDist);
+      const rem = Math.max(0, Math.round(a.totalDist - playerProj));
+      if (playerProj >= a.totalDist) {
+        this.stats.wins++;
+        saveDuelStats(this.stats);
+        this.addMoney(10000);
+        this.onChime();
+        const trapKmh = Math.round(Math.abs(playerSpeed) * 3.6);
+        this.onToast(`🏆 ПОБЕДА НА 402м vs Lamborghini! ${a.timer.toFixed(2)}с · Финиш ${trapKmh} км/ч · +10 000 ₽!`);
+        this.cancel(true);
+        return '';
+      }
+      if (a.rivalDist >= a.totalDist) {
+        this.addMoney(1000);
+        this.onToast(`🏁 Lamborghini прошёл 402м за ${a.timer.toFixed(2)}с! Утешительный +1 000 ₽ · Прокачай N2O в Гараже!`);
+        this.cancel(true);
+        return '';
+      }
+      const posStr = gap >= 0 ? `ТЫ 1-Й (+${gap} м)` : `ТЫ 2-Й (${gap} м)`;
+      return `🏁 ДРАГ 402м · ${a.timer.toFixed(1)}с · ${posStr} · Финиш ${rem} м`;
+    }
+
     a.timer += dt;
 
     // Compare road-path remaining distance for both player & rival (exact to the meter!)
