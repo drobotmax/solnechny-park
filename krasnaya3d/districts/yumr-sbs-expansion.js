@@ -1,0 +1,302 @@
+import * as THREE from '../vendor/three-bundle.js';
+import { PARK_TO_WORLD_Z } from '../elevation.js?v=38';
+import { createRealisticBlueSpruce } from '../foliage-assets.js?v=38';
+import { createShimmerWaterMaterial } from '../living-fx.js?v=38';
+
+/**
+ * Handcrafted Expansion Districts #8 & #9 (?v=38):
+ * - District 8 (West): ЮМР (Юбилейный микрорайон) – Храм Рождества Христова (5 golden onion domes),
+ *   Рождественская набережная promenade & Проспект Чекистов boulevard pylon.
+ * - District 9 (East): СБС Мегамолл glowing LED pylon & portal + ТРК «Галактика» / Океанариум
+ *   + КМР / ул. Уральская illuminated gateway pylon.
+ */
+
+function makeSignTex(w, h, drawFn) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const ctx = c.getContext('2d');
+  drawFn(ctx, w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+
+function makeOnionDome(radius, height, goldMat) {
+  const g = new THREE.Group();
+  // Sculpted lathe onion dome profile
+  const pts = [];
+  for (let i = 0; i <= 16; i++) {
+    const u = i / 16;
+    const y = u * height;
+    const r = u < 0.42
+      ? radius * Math.sin((u / 0.42) * Math.PI * 0.5) * 1.05
+      : radius * 1.05 * Math.pow(Math.max(0, 1 - (u - 0.42) / 0.58), 1.55);
+    pts.push(new THREE.Vector2(Math.max(0.04, r), y));
+  }
+  const dome = new THREE.Mesh(new THREE.LatheGeometry(pts, 18), goldMat);
+  dome.castShadow = true;
+  g.add(dome);
+  // Spire + Orthodox cross
+  const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.08, height * 0.48, 6), goldMat);
+  spire.position.y = height + height * 0.22;
+  g.add(spire);
+  const bar1 = new THREE.Mesh(new THREE.BoxGeometry(height * 0.26, 0.09, 0.09), goldMat);
+  bar1.position.y = height + height * 0.34;
+  g.add(bar1);
+  const bar2 = new THREE.Mesh(new THREE.BoxGeometry(height * 0.16, 0.07, 0.07), goldMat);
+  bar2.position.y = height + height * 0.42;
+  g.add(bar2);
+  return g;
+}
+
+export function buildYumrSbsExpansionDistricts(root, elevation) {
+  const group = new THREE.Group();
+  root.add(group);
+  const fountainJets = [];
+  const emissiveMats = [];
+
+  const yAt = (px, pz) => (elevation ? elevation.heightPark(px, pz) : 0);
+  const toWorld = (px, pz, dy = 0) => [px, yAt(px, pz) + dy, pz + PARK_TO_WORLD_Z];
+
+  const whiteStone = new THREE.MeshStandardMaterial({ color: 0xf4efe4, roughness: 0.56, metalness: 0.04 });
+  const creamTrim = new THREE.MeshStandardMaterial({ color: 0xe6dac4, roughness: 0.62, metalness: 0.06 });
+  const darkRoof = new THREE.MeshStandardMaterial({ color: 0x224c38, roughness: 0.46, metalness: 0.28 });
+  const goldMat = new THREE.MeshStandardMaterial({ color: 0xf5c842, roughness: 0.18, metalness: 0.90, envMapIntensity: 1.4 });
+  const darkSteel = new THREE.MeshStandardMaterial({ color: 0x1e2530, roughness: 0.36, metalness: 0.72 });
+  const stainedGlass = new THREE.MeshStandardMaterial({
+    color: 0x3a6494, emissive: 0xffc66e, emissiveIntensity: 0.45, roughness: 0.18, metalness: 0.35,
+  });
+  emissiveMats.push(stainedGlass);
+
+  // =========================================================================
+  // 1. ХРАМ РОЖДЕСТВА ХРИСТОВА (ЮМР · Рождественская набережная, на сухом берегу)
+  //    Park coords: (-10708.0, -2462.0) — directly on Rozhdestvenskaya Naberezhnaya bank!
+  // =========================================================================
+  {
+    const [wx, wy, wz] = toWorld(-10708.0, -2462.0, 0);
+    const ch = new THREE.Group();
+    ch.position.set(wx, wy, wz);
+    ch.rotation.y = 0.55;
+    group.add(ch);
+
+    // Raised granite plaza & steps
+    const plaza = new THREE.Mesh(new THREE.BoxGeometry(44, 0.45, 44), creamTrim);
+    plaza.position.y = 0.22; plaza.receiveShadow = true; ch.add(plaza);
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(24, 1.4, 24), creamTrim);
+    plinth.position.y = 1.1; plinth.receiveShadow = true; ch.add(plinth);
+
+    // Main cross-in-square white cathedral nave
+    const mainHall = new THREE.Mesh(new THREE.BoxGeometry(19.5, 13.5, 19.5), whiteStone);
+    mainHall.position.y = 8.4; mainHall.castShadow = true; mainHall.receiveShadow = true; ch.add(mainHall);
+    const transeptA = new THREE.Mesh(new THREE.BoxGeometry(22.5, 11.2, 11.5), whiteStone);
+    transeptA.position.y = 7.3; transeptA.castShadow = true; ch.add(transeptA);
+    const transeptB = new THREE.Mesh(new THREE.BoxGeometry(11.5, 11.2, 22.5), whiteStone);
+    transeptB.position.y = 7.3; transeptB.castShadow = true; ch.add(transeptB);
+
+    // Emerald copper hipped roof cornice
+    const roofCap = new THREE.Mesh(new THREE.BoxGeometry(20.6, 0.85, 20.6), darkRoof);
+    roofCap.position.y = 15.3; ch.add(roofCap);
+
+    // Tall glowing arched cathedral windows proudly visible on all 4 outer facades
+    for (let s = 0; s < 4; s++) {
+      const sideG = new THREE.Group();
+      sideG.rotation.y = (s * Math.PI) / 2;
+      for (const wx2 of [-3.4, 0, 3.4]) {
+        const win = new THREE.Mesh(new THREE.BoxGeometry(1.45, 5.4, 0.22), stainedGlass);
+        win.position.set(wx2, 8.2, 11.34);
+        sideG.add(win);
+      }
+      ch.add(sideG);
+    }
+
+    // Central soaring drum + main golden onion dome
+    const mainDrum = new THREE.Mesh(new THREE.CylinderGeometry(4.1, 4.4, 7.6, 16), whiteStone);
+    mainDrum.position.y = 19.1; mainDrum.castShadow = true; ch.add(mainDrum);
+    const mainDome = makeOnionDome(4.2, 6.2, goldMat);
+    mainDome.position.y = 22.8;
+    ch.add(mainDome);
+
+    // 4 Corner drums + golden onion domes
+    for (const [dx2, dz2] of [[-6.8, -6.8], [6.8, -6.8], [-6.8, 6.8], [6.8, 6.8]]) {
+      const d = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.3, 5.2, 12), whiteStone);
+      d.position.set(dx2, 17.8, dz2); d.castShadow = true; ch.add(d);
+      const dm = makeOnionDome(2.25, 3.6, goldMat);
+      dm.position.set(dx2, 20.3, dz2);
+      ch.add(dm);
+    }
+
+    // Entrance bell-tower portico facing Rozhdestvenskaya Naberezhnaya
+    const porch = new THREE.Mesh(new THREE.BoxGeometry(6.8, 16.5, 6.8), whiteStone);
+    porch.position.set(0, 9.8, 13.6); porch.castShadow = true; ch.add(porch);
+    const bellDome = makeOnionDome(2.1, 3.5, goldMat);
+    bellDome.position.set(0, 18.0, 13.6);
+    ch.add(bellDome);
+
+    // Surrounding Blue Spruces framing the cathedral square
+    for (const [sx, sz] of [[-17, 16], [17, 16], [-17, -16], [17, -16]]) {
+      const sp = createRealisticBlueSpruce(1.18, sx + sz);
+      sp.position.set(sx, 0.45, sz);
+      ch.add(sp);
+    }
+  }
+
+  // =========================================================================
+  // 2. РОЖДЕСТВЕНСКАЯ НАБЕРЕЖНАЯ & ПРОСПЕКТ ЧЕКИСТОВ PYLON (ЮМР)
+  // =========================================================================
+  {
+    // Cozy riverfront fountain plaza near (-10748, -2440) right beside Rozhdestvenskaya Naberezhnaya
+    const [wx, wy, wz] = toWorld(-10748.0, -2440.0, 0);
+    const nb = new THREE.Group();
+    nb.position.set(wx, wy, wz);
+    group.add(nb);
+
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(5.6, 5.9, 0.55, 24), creamTrim);
+    rim.position.y = 0.28; nb.add(rim);
+    const waterDisc = new THREE.Mesh(
+      new THREE.CircleGeometry(5.1, 24),
+      createShimmerWaterMaterial(0x7ad6f2, 3, 0.92)
+    );
+    waterDisc.rotation.x = -Math.PI / 2;
+    waterDisc.position.y = 0.52;
+    nb.add(waterDisc);
+
+    // Fountain particle jet registered for main loop animation
+    const jN = 90;
+    const jGeo = new THREE.BufferGeometry();
+    jGeo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(jN * 3), 3));
+    const jPts = new THREE.Points(jGeo, new THREE.PointsMaterial({ color: 0xe2f6ff, size: 0.22, transparent: true, opacity: 0.85 }));
+    jPts.position.y = 0.35;
+    nb.add(jPts);
+    fountainJets.push({ geo: jGeo, n: jN, spread: 2.6 });
+
+    // Glowing "ЮМР · РОЖДЕСТВЕНСКАЯ НАБЕРЕЖНАЯ" entrance stele
+    const yumrTex = makeSignTex(512, 256, (ctx, w, h) => {
+      const g = ctx.createLinearGradient(0, 0, w, h);
+      g.addColorStop(0, '#122c52'); g.addColorStop(1, '#1d4c78');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#f5c842'; ctx.lineWidth = 8; ctx.strokeRect(6, 6, w - 12, h - 12);
+      ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = '900 44px -apple-system, sans-serif';
+      ctx.fillText('ЮБИЛЕЙНЫЙ (ЮМР)', w * 0.5, 92);
+      ctx.fillStyle = '#ffd978'; ctx.font = '700 24px -apple-system, sans-serif';
+      ctx.fillText('ПРОСПЕКТ ЧЕКИСТОВ · РОЖДЕСТВЕНСКАЯ НАБЕРЕЖНАЯ', w * 0.5, 166, w - 40);
+    });
+    const yumrMat = new THREE.MeshStandardMaterial({
+      map: yumrTex, emissive: 0xffffff, emissiveMap: yumrTex, emissiveIntensity: 0.58, roughness: 0.55,
+    });
+    emissiveMats.push(yumrMat);
+
+    const [px2, py2, pz2] = toWorld(-10514.0, -2945.0, 0);
+    const stele = new THREE.Group();
+    stele.position.set(px2, py2, pz2);
+    stele.rotation.y = 0.55;
+    const base = new THREE.Mesh(new THREE.BoxGeometry(8.6, 1.4, 1.2), darkSteel);
+    base.position.y = 0.7; stele.add(base);
+    const board = new THREE.Mesh(new THREE.BoxGeometry(8.2, 4.0, 0.55), darkSteel);
+    board.position.y = 3.4; stele.add(board);
+    const faceF = new THREE.Mesh(new THREE.PlaneGeometry(7.8, 3.6), yumrMat);
+    faceF.position.set(0, 3.4, 0.29); stele.add(faceF);
+    const faceB = new THREE.Mesh(new THREE.PlaneGeometry(7.8, 3.6), yumrMat);
+    faceB.position.set(0, 3.4, -0.29); faceB.rotation.y = Math.PI; stele.add(faceB);
+    group.add(stele);
+  }
+
+  // =========================================================================
+  // 3. ТРК «СБС МЕГАМОЛЛ» LED PYLON & PORTAL (ул. Уральская, 79/1)
+  // =========================================================================
+  {
+    const [wx, wy, wz] = toWorld(-38.0, -2526.0, 0);
+    const sbs = new THREE.Group();
+    sbs.position.set(wx, wy, wz);
+    sbs.rotation.y = 0.22;
+    group.add(sbs);
+
+    const sbsTex = makeSignTex(256, 768, (ctx, w, h) => {
+      ctx.fillStyle = '#121826'; ctx.fillRect(0, 0, w, h);
+      const bands = [
+        { y: 18, h: 195, bg: '#e03628', fg: '#ffffff', title: 'СБС', sub: 'МЕГАМОЛЛ' },
+        { y: 228, h: 120, bg: '#1668b8', fg: '#ffffff', title: 'IMAX', sub: 'КИНОЦЕНТР 3D' },
+        { y: 364, h: 120, bg: '#2c8e3c', fg: '#ffffff', title: 'АШАН', sub: 'ГИПЕРМАРКЕТ' },
+        { y: 500, h: 120, bg: '#f2a424', fg: '#141820', title: 'БОУЛИНГ', sub: 'ФУДКОРТ · 24 Ч' },
+        { y: 636, h: 112, bg: '#222b3e', fg: '#ffd978', title: 'УРАЛЬСКАЯ', sub: 'КРАСНОДАР · 79/1' },
+      ];
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      for (const b of bands) {
+        ctx.fillStyle = b.bg; ctx.fillRect(14, b.y, w - 28, b.h);
+        ctx.fillStyle = b.fg;
+        ctx.font = b.title.length <= 5 ? '900 54px -apple-system, sans-serif' : '900 34px -apple-system, sans-serif';
+        ctx.fillText(b.title, w * 0.5, b.y + b.h * 0.42, w - 44);
+        ctx.font = '700 22px -apple-system, sans-serif';
+        ctx.fillText(b.sub, w * 0.5, b.y + b.h * 0.76, w - 44);
+      }
+    });
+    const sbsMat = new THREE.MeshStandardMaterial({
+      map: sbsTex, emissive: 0xffffff, emissiveMap: sbsTex, emissiveIntensity: 0.65, roughness: 0.52,
+    });
+    emissiveMats.push(sbsMat);
+
+    // Towering 18.5m glowing SBS Megamall highway pylon
+    const tower = new THREE.Mesh(new THREE.BoxGeometry(4.4, 18.5, 1.35), darkSteel);
+    tower.position.y = 9.25; tower.castShadow = true; sbs.add(tower);
+    const f1 = new THREE.Mesh(new THREE.PlaneGeometry(4.1, 17.6), sbsMat);
+    f1.position.set(0, 9.25, 0.70); sbs.add(f1);
+    const f2 = new THREE.Mesh(new THREE.PlaneGeometry(4.1, 17.6), sbsMat);
+    f2.position.set(0, 9.25, -0.70); f2.rotation.y = Math.PI; sbs.add(f2);
+
+    // Blue spruces around SBS entrance island
+    for (const sx of [-5.8, 5.8]) {
+      const sp = createRealisticBlueSpruce(1.08, sx);
+      sp.position.set(sx, 0, 0);
+      sbs.add(sp);
+    }
+  }
+
+  // =========================================================================
+  // 4. ТРК «ГАЛАКТИКА» & ОКЕАНАРИУМ + КМР GATEWAY (ул. Уральская)
+  // =========================================================================
+  {
+    const [wx, wy, wz] = toWorld(676.0, -2904.0, 0);
+    const gal = new THREE.Group();
+    gal.position.set(wx, wy, wz);
+    gal.rotation.y = 0.08;
+    group.add(gal);
+
+    const galTex = makeSignTex(512, 160, (ctx, w, h) => {
+      const g = ctx.createLinearGradient(0, 0, w, 0);
+      g.addColorStop(0, '#0c2454'); g.addColorStop(0.5, '#1c4ea8'); g.addColorStop(1, '#1288b8');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#6ce8ff'; ctx.lineWidth = 6; ctx.strokeRect(5, 5, w - 10, h - 10);
+      ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = '900 46px -apple-system, sans-serif';
+      ctx.fillText('ТРК «ГАЛАКТИКА»', w * 0.5, 62);
+      ctx.fillStyle = '#8ef4ff'; ctx.font = '700 22px -apple-system, sans-serif';
+      ctx.fillText('ОКЕАНАРИУМ · БОЛЬШОЙ ШОПИНГ · УРАЛЬСКАЯ', w * 0.5, 118, w - 30);
+    });
+    const galMat = new THREE.MeshStandardMaterial({
+      map: galTex, emissive: 0xffffff, emissiveMap: galTex, emissiveIntensity: 0.65, roughness: 0.50,
+    });
+    emissiveMats.push(galMat);
+
+    // Sleek glowing wave canopy entrance arch
+    const arch = new THREE.Mesh(new THREE.BoxGeometry(16.0, 4.4, 1.1), darkSteel);
+    arch.position.y = 6.2; arch.castShadow = true; gal.add(arch);
+    for (const px of [-6.8, 6.8]) {
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.48, 4.4, 10), darkSteel);
+      col.position.set(px, 2.2, 0); gal.add(col);
+    }
+    const signF = new THREE.Mesh(new THREE.PlaneGeometry(15.2, 3.9), galMat);
+    signF.position.set(0, 6.2, 0.58); gal.add(signF);
+    const signB = new THREE.Mesh(new THREE.PlaneGeometry(15.2, 3.9), galMat);
+    signB.position.set(0, 6.2, -0.58); signB.rotation.y = Math.PI; gal.add(signB);
+  }
+
+  return {
+    group,
+    fountainJets,
+    setTimeMode(mode) {
+      const em = mode === 'night' ? 0.96 : mode === 'sunset' ? 0.64 : 0.16;
+      for (const m of emissiveMats) m.emissiveIntensity = em;
+    },
+  };
+}

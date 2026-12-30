@@ -73,9 +73,11 @@ export class CityElevation {
   }
 
   rawHeightPark(px, pz) {
-    if (!this.containsPark(px, pz)) return 0;
-    const col = (px - this.bounds.minX) / this.step;
-    const row = (pz - this.bounds.minZ) / this.step;
+    // Smoothly clamp outside legacy GEDTM30 raster bounds so expanded YuMR / SBS / KMR districts stay level with city edges
+    const cpx = Math.min(this.bounds.maxX, Math.max(this.bounds.minX, px));
+    const cpz = Math.min(this.bounds.maxZ, Math.max(this.bounds.minZ, pz));
+    const col = (cpx - this.bounds.minX) / this.step;
+    const row = (cpz - this.bounds.minZ) / this.step;
     const i = Math.min(this.cols - 2, Math.max(0, Math.floor(col)));
     const j = Math.min(this.rows - 2, Math.max(0, Math.floor(row)));
     const u = Math.min(1, Math.max(0, col - i));

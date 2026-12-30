@@ -69,6 +69,7 @@ const HERO_LANDMARK_ZONES = [
   [-6360.0,  -985.0, 42], // Pushkin Square & Krasnodar Regional Pushkin Library
   [-6412.0, -1086.0, 24], // Catherine II Monument Square
   [-7080.0, -1483.0, 48], // Kissing Bridge & Kuban Zaton Lagoon
+  [-10708.0, -2462.0, 38], // Christmas Cathedral (Khram Rozhdestva Khristova, YuMR)
 ];
 
 function insideHeroLandmark(px, pz) {
@@ -1073,6 +1074,20 @@ function buildTileGeometry(tile) {
   }
 
   // 3. Context polygons (parks, grass, parking, water) + track parking/water boxes to keep furniture & trees out
+  // Expanded tiles & eastern SBS edge outside legacy CTY3 coverage get a continuous 256x256m ground base!
+  if (cx < -7168 || cx > -512 || cz < -4864 || cz > 768) {
+    const step = 64;
+    for (let gx = -128; gx < 128; gx += step) {
+      for (let gz = -128; gz < 128; gz += step) {
+        buildPolygonFlat(
+          buckets.grass,
+          [[gx, gz], [gx + step, gz], [gx + step, gz + step], [gx, gz + step]],
+          cx, cz, -0.06, 0.05
+        );
+      }
+    }
+  }
+
   const blockedGroundBoxes = [];
   for (const gr of (tile.gr || [])) {
     const [kind, pts] = gr;

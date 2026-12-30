@@ -428,7 +428,16 @@ def main():
         box(old_ox + t["ix"] * old_sz, old_oz + t["iz"] * old_sz,
             old_ox + (t["ix"] + 1) * old_sz, old_oz + (t["iz"] + 1) * old_sz)
         for t in old_manifest["tiles"]
+    ] + [
+        # West Expansion: Turgenevsky Bridge + YuMR (Prospekt Chekistov, Christmas Cathedral & Embankment)
+        box(-11008, -3584, -7168, -1280),
+        # East Expansion: SBS Megamall + TRK Galaktika + Uralskaya + Karasun Lakes + KMR
+        box(512, -3584, 2560, -1280),
     ])
+    min_x = min(min_x, -11008)
+    max_x = max(max_x, 2560)
+    ix_min = int(math.floor(min_x / TILE_SIZE))
+    ix_max = int(math.ceil(max_x / TILE_SIZE)) - 1
 
     active_tiles = []
     for iz in range(iz_min, iz_max + 1):
@@ -447,8 +456,18 @@ def main():
     active_set = set(active_tiles)
     print(f"[2/6] Scope={args.scope}: {len(active_tiles)} active 256x256m tiles (~{len(active_tiles) * 0.0655:.1f} km^2)")
 
-    # Parse roads
-    roads_data = json.loads((OSM_DIR / "local-osm-roads.json").read_text())["elements"]
+    # Parse roads (base + all expansion OSM road files, deduplicated by OSM id)
+    roads_data = []
+    seen_road_ids = set()
+    for rf in [OSM_DIR / "local-osm-roads.json"] + sorted(OSM_DIR.glob("expand-*-roads.json")):
+        if not rf.exists():
+            continue
+        for el in json.loads(rf.read_text()).get("elements", []):
+            key = (el.get("type"), el.get("id"))
+            if key in seen_road_ids:
+                continue
+            seen_road_ids.add(key)
+            roads_data.append(el)
     road_geoms = []
     road_meta = []
     driving_geoms = []
@@ -486,8 +505,18 @@ def main():
     road_idx = STRtree(driving_geoms)
     print(f"[3/6] Parsed {len(road_meta)} roads/alleys/sidewalks ({len(driving_geoms)} driving) in {time.time() - t0:.1f}s")
 
-    # Parse buildings (assign strictly to 1 tile by centroid)
-    b_elements = json.loads((OSM_DIR / "local-osm-buildings.json").read_text())["elements"]
+    # Parse buildings (base + all expansion OSM building files, deduplicated by OSM id)
+    b_elements = []
+    seen_bld_ids = set()
+    for bf in [OSM_DIR / "local-osm-buildings.json"] + sorted(OSM_DIR.glob("expand-*-buildings.json")):
+        if not bf.exists():
+            continue
+        for el in json.loads(bf.read_text()).get("elements", []):
+            key = (el.get("type"), el.get("id"))
+            if key in seen_bld_ids:
+                continue
+            seen_bld_ids.add(key)
+            b_elements.append(el)
     bld_geoms = []
     bld_meta = []
     tile_buildings = defaultdict(list)
@@ -652,8 +681,18 @@ def main():
 
     print(f"[5/6] Snapped {snapped_count} real storefronts/signs to building walls (from {len(raw_pois)} unique POIs) in {time.time() - t0:.1f}s")
 
-    # Parse context features (parks, grass, water, parking, fences, tree rows)
-    ctx_elements = json.loads((OSM_DIR / "local-osm-context.json").read_text())["elements"]
+    # Parse context features (base + expansion parks, grass, water, parking, Kuban River & Karasun Lakes)
+    ctx_elements = []
+    seen_ctx_ids = set()
+    for cf in [OSM_DIR / "local-osm-context.json"] + sorted(OSM_DIR.glob("expand-*-context.json")):
+        if not cf.exists():
+            continue
+        for el in json.loads(cf.read_text()).get("elements", []):
+            key = (el.get("type"), el.get("id"))
+            if key in seen_ctx_ids:
+                continue
+            seen_ctx_ids.add(key)
+            ctx_elements.append(el)
     tile_context = defaultdict(list)
     tile_trees = defaultdict(list)
 

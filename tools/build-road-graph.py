@@ -41,11 +41,19 @@ def main():
     def proj(lon, lat):
         return (lon - lon0) * kx, (lat0 - lat) * kz
 
-    data = json.loads(ROADS_JSON.read_text())
-    ways = [e for e in data.get("elements", []) if e.get("type") == "way"]
+    ways = []
+    seen_way_ids = set()
+    for rf in [ROADS_JSON] + sorted(ROADS_JSON.parent.glob("expand-*-roads.json")):
+        if not rf.exists():
+            continue
+        data = json.loads(rf.read_text())
+        for e in data.get("elements", []):
+            if e.get("type") == "way" and e.get("id") not in seen_way_ids:
+                seen_way_ids.add(e.get("id"))
+                ways.append(e)
 
-    # World bounds in park coords (matching 54 km2 city manifest)
-    MIN_X, MAX_X = -7180.0, 540.0
+    # World bounds in park coords (matching expanded ~70 km2 city manifest: YuMR .. SBS/KMR)
+    MIN_X, MAX_X = -11040.0, 2600.0
     MIN_Z, MAX_Z = -4880.0, 780.0
 
     # Snap nodes onto 1.2m grid so shared intersections merge cleanly
