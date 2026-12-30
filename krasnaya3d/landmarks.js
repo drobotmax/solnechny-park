@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=104';
-import { createRealisticBlueSpruce } from './foliage-assets.js?v=104';
-import { createShimmerWaterMaterial } from './living-fx.js?v=104';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=105';
+import { createRealisticBlueSpruce } from './foliage-assets.js?v=105';
+import { createShimmerWaterMaterial } from './living-fx.js?v=105';
 
 function makeLandmarkSignTex(title, sub, bgHex = '#1b3556', fgHex = '#fff6e0', borderHex = '#e6c278') {
   const w = 512, h = 112;
@@ -1397,6 +1397,60 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
     aSign.position.set(16, 6.2, -55);
     aSign.rotation.y = Math.PI * 0.5;
     lh.add(aSign);
+
+    // Luxury White Black Sea Motor Yachts & Animated Jet-Skis across Gelendzhik & Anapa Bays!
+    const yachtHull = new THREE.MeshStandardMaterial({ color: 0xf4f7fc, roughness: 0.25, metalness: 0.15 });
+    const yachtGlass = new THREE.MeshStandardMaterial({ color: 0x182636, emissive: 0xffd27a, emissiveIntensity: 0.65, roughness: 0.12 });
+    const wakeMat = new THREE.MeshBasicMaterial({ color: 0xeaf6ff, transparent: true, opacity: 0.45, depthWrite: false });
+    glowMats.push(yachtGlass);
+    const yachtSpecs = [
+      { px: -77350, pz: 49880, rad: 160, spd: 0.09, phase: 0.4, scale: 1.0 },   // Gelendzhik Bay Yacht 1
+      { px: -77820, pz: 50320, rad: 220, spd: -0.07, phase: 2.1, scale: 1.25 }, // Gelendzhik Bay Yacht 2
+      { px: -138250, pz: 12150, rad: 210, spd: 0.08, phase: 1.2, scale: 1.1 },  // Anapa Golden Beach Yacht
+      { px: -137920, pz: 12650, rad: 95, spd: 0.32, phase: 3.4, scale: 0.38 },  // Anapa Zipping Jet-Ski
+      { px: -77120, pz: 49640, rad: 85, spd: 0.36, phase: 5.0, scale: 0.38 },   // Gelendzhik Zipping Jet-Ski
+    ];
+    for (const ys of yachtSpecs) {
+      const [ycx, ycy, ycz] = toWorld(ys.px, ys.pz);
+      const yGrp = new THREE.Group();
+      const hull = new THREE.Mesh(new THREE.BoxGeometry(5.2, 2.2, 16.5), yachtHull);
+      hull.position.y = 1.1; yGrp.add(hull);
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(4.4, 1.9, 9.2), yachtGlass);
+      deck.position.set(0, 3.0, -1.2); yGrp.add(deck);
+      const fly = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.5, 6.4), yachtHull);
+      fly.position.set(0, 4.1, -1.4); yGrp.add(fly);
+      const wake = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 18), wakeMat);
+      wake.rotation.x = -Math.PI * 0.5;
+      wake.position.set(0, 0.12, 15.5); yGrp.add(wake);
+      yGrp.scale.setScalar(ys.scale);
+      root.add(yGrp);
+      seaShips.push({ mesh: yGrp, cx: ycx, cz: ycz, y: ycy - 0.12, rad: ys.rad, speed: ys.spd, phase: ys.phase });
+    }
+  }
+
+  // =========================================================================
+  // 16. ANIMATED LED DIGITAL KRASNODAR MEDIA SCREENS (Kubanskaya / Krasnaya / Galitsky)
+  // =========================================================================
+  const ledBillboards = [];
+  {
+    const ledSpecs = [
+      { px: -522, pz: -582, yaw: 0.52, title: 'КРАСНОДАР 123', sub: 'СХОДКА СУПЕРКАРОВ · ПАРК ГАЛИЦКОГО 23:00' },
+      { px: -6215, pz: -3060, yaw: -0.22, title: 'ЮЖНАЯ СТОЛИЦА', sub: 'ЧЁРНОЕ МОРЕ 170 КМ · АНАПА · ГЕЛЕНДЖИК' },
+      { px: -1870, pz: -3915, yaw: 0.72, title: 'ФК КРАСНОДАР', sub: 'СТАДИОН ГАЛИЦКОГО · DRIFT & CAR MEET' },
+    ];
+    for (const ls of ledSpecs) {
+      const [bx, by, bz] = toWorld(ls.px, ls.pz);
+      const grp = new THREE.Group();
+      grp.position.set(bx, by, bz);
+      grp.rotation.y = ls.yaw;
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.40, 8.2, 8), darkSteel);
+      pole.position.y = 4.1; grp.add(pole);
+      const scr = makeSignMesh(ls.title, ls.sub, 9.6, 3.6, '#0c1830', '#58f4ff', '#ffd868', signMats);
+      scr.position.set(0, 9.2, 0);
+      grp.add(scr);
+      root.add(grp);
+      ledBillboards.push({ mat: scr.material, phase: bx * 0.01 });
+    }
   }
 
   function setTimeMode(mode) {
@@ -1451,6 +1505,11 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
       const u = (t * 0.055 + cc.phase) % 1;
       const p = u < 0.5 ? u * 2 : (1 - u) * 2;
       cc.mesh.position.set(-45 + p * 90, 14 + p * 46, -15 - p * 42);
+    }
+    for (const lb of ledBillboards) {
+      if (currentMode !== 'day') {
+        lb.mat.emissiveIntensity = 0.72 + 0.28 * Math.sin(t * 2.4 + lb.phase);
+      }
     }
   }
 

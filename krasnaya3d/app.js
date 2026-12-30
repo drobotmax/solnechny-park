@@ -10,27 +10,27 @@ import {
   UnrealBloomPass,
   OutputPass,
 } from './vendor/three-bundle.js';
-import { buildDistrictBuildings } from './facades.js?v=104';
-import { buildKrasnayaStorefronts, buildStreetfrontRetailBays } from './storefronts.js?v=104';
-import { buildBoulevardAndArch } from './boulevard.js?v=104';
-import { spawnCityTraffic, spawnParkedCars, samplePolylineOffset } from './vehicles.js?v=104';
-import { buildBoulevardTreesAndBenches } from './living-street.js?v=104';
-import { buildNightSkyDome, makeSkyTexture, buildLampHalos, buildStreetMicroDetails } from './atmosphere.js?v=104';
-import { buildSolnechnyDistrict, spawnRealTrees } from './solnechny-district.js?v=104';
-import { buildKrasnodarLandmarks } from './landmarks.js?v=104';
-import { buildStavropolskayaCmrDistrict } from './districts/stavropolskaya-cmr.js?v=104';
-import { buildStavropolskayaKubsuVishnyakiDistrict } from './districts/stavropolskaya-kubsu-vishnyaki.js?v=104';
-import { buildCenterK1KrasnayaDistrict } from './districts/center-k1-krasnaya.js?v=104';
-import { buildKrasnayaCenterDistrict } from './districts/krasnaya-center.js?v=104';
-import { buildParkGalitskogoDistrict } from './districts/park-galitskogo.js?v=104';
-import { buildChistyakovskayaSevernayaDistrict } from './districts/chistyakovskaya-severnaya.js?v=104';
-import { buildKubanEmbankmentDistrict } from './districts/kuban-embankment.js?v=104';
-import { buildKubanskayaStartDistrict } from './districts/kubanskaya-start.js?v=104';
-import { buildYumrSbsExpansionDistricts } from './districts/yumr-sbs-expansion.js?v=104';
-import { CityLifeManager } from './city-life.js?v=104';
-import { ParkStreamLoader } from './park-stream-loader.js?v=104';
-import { CityStreamerV3 } from './city-streamer.js?v=104';
-import { createAudioSystem, bindTouchControls } from './audio-mobile.js?v=104';
+import { buildDistrictBuildings } from './facades.js?v=105';
+import { buildKrasnayaStorefronts, buildStreetfrontRetailBays } from './storefronts.js?v=105';
+import { buildBoulevardAndArch } from './boulevard.js?v=105';
+import { spawnCityTraffic, spawnParkedCars, samplePolylineOffset } from './vehicles.js?v=105';
+import { buildBoulevardTreesAndBenches } from './living-street.js?v=105';
+import { buildNightSkyDome, makeSkyTexture, buildLampHalos, buildStreetMicroDetails } from './atmosphere.js?v=105';
+import { buildSolnechnyDistrict, spawnRealTrees } from './solnechny-district.js?v=105';
+import { buildKrasnodarLandmarks } from './landmarks.js?v=105';
+import { buildStavropolskayaCmrDistrict } from './districts/stavropolskaya-cmr.js?v=105';
+import { buildStavropolskayaKubsuVishnyakiDistrict } from './districts/stavropolskaya-kubsu-vishnyaki.js?v=105';
+import { buildCenterK1KrasnayaDistrict } from './districts/center-k1-krasnaya.js?v=105';
+import { buildKrasnayaCenterDistrict } from './districts/krasnaya-center.js?v=105';
+import { buildParkGalitskogoDistrict } from './districts/park-galitskogo.js?v=105';
+import { buildChistyakovskayaSevernayaDistrict } from './districts/chistyakovskaya-severnaya.js?v=105';
+import { buildKubanEmbankmentDistrict } from './districts/kuban-embankment.js?v=105';
+import { buildKubanskayaStartDistrict } from './districts/kubanskaya-start.js?v=105';
+import { buildYumrSbsExpansionDistricts } from './districts/yumr-sbs-expansion.js?v=105';
+import { CityLifeManager } from './city-life.js?v=105';
+import { ParkStreamLoader } from './park-stream-loader.js?v=105';
+import { CityStreamerV3 } from './city-streamer.js?v=105';
+import { createAudioSystem, bindTouchControls } from './audio-mobile.js?v=105';
 import {
   PARK_TO_WORLD_Z,
   KRASNAYA_PARK_X,
@@ -38,25 +38,25 @@ import {
   KRASNAYA_WORLD_X,
   KRASNAYA_WORLD_Z,
   KRASNAYA_HERO_INNER,
-} from './elevation.js?v=104';
-import { CITY_TELEPORTS, createCityMapOverlay } from './city-map.js?v=104';
-import { GpsNavigator } from './gps-nav.js?v=104';
-import { MissionManager } from './missions.js?v=104';
-import { FastSSAOPass } from './ssao-pass.js?v=104';
-import { createCarHeadlightRig, updateLivingWorldFX, setLivingWaterTimeMode } from './living-fx.js?v=104';
-import { GarageAndQuestManager, loadPlayableGlbCar } from './garage.js?v=104';
-import { PhotoModeManager } from './photo-mode.js?v=104';
-import { StreetRaceManager } from './street-races.js?v=104';
+} from './elevation.js?v=105';
+import { CITY_TELEPORTS, createCityMapOverlay } from './city-map.js?v=105';
+import { GpsNavigator } from './gps-nav.js?v=105';
+import { MissionManager } from './missions.js?v=105';
+import { FastSSAOPass } from './ssao-pass.js?v=105';
+import { createCarHeadlightRig, updateLivingWorldFX, setLivingWaterTimeMode } from './living-fx.js?v=105';
+import { GarageAndQuestManager, loadPlayableGlbCar } from './garage.js?v=105';
+import { PhotoModeManager } from './photo-mode.js?v=105';
+import { StreetRaceManager } from './street-races.js?v=105';
 import {
   GtaAtmospherePass, TireSkidmarkPool, ExhaustNitroRig, WeatherController, WEATHER_LABELS,
   UnderglowNeonRig, NitroAndStatsManager, CrashSparkPool, DriftSmokePool, CelestialDisc,
   SkyCloudLayer, AchievementManager, ACHIEVEMENTS, RainRipplePool, FireworkShowPool,
-} from './gta-fx.js?v=104';
-import { WantedChaseManager } from './wanted-system.js?v=104';
-import { KrasnodarRadio } from './radio-system.js?v=104';
-import { OpenWorldActivitiesManager } from './open-world-activities.js?v=104';
-import { ImpromptuDuelManager } from './street-duels.js?v=104';
-import { StoryContractManager, STORY_CONTRACTS } from './story-contracts.js?v=104';
+} from './gta-fx.js?v=105';
+import { WantedChaseManager } from './wanted-system.js?v=105';
+import { KrasnodarRadio } from './radio-system.js?v=105';
+import { OpenWorldActivitiesManager } from './open-world-activities.js?v=105';
+import { ImpromptuDuelManager } from './street-duels.js?v=105';
+import { StoryContractManager, STORY_CONTRACTS } from './story-contracts.js?v=105';
 
 const params = new URLSearchParams(location.search);
 const INITIAL_DISTRICT = params.get('district') === 'krasnaya' ? 'krasnaya' : 'solnechny';
@@ -265,9 +265,20 @@ rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
 const rainLines = new THREE.LineSegments(rainGeo, new THREE.LineBasicMaterial({ color: 0x9ab4d8, transparent: true, opacity: 0.28 }));
 scene.add(rainLines);
 
-const sprayN = 120, sprayGeo = new THREE.BufferGeometry(), sprayPos = new Float32Array(sprayN * 3);
+const sprayN = 90, sprayGeo = new THREE.BufferGeometry(), sprayPos = new Float32Array(sprayN * 3);
 sprayGeo.setAttribute('position', new THREE.BufferAttribute(sprayPos, 3));
-const sprayPoints = new THREE.Points(sprayGeo, new THREE.PointsMaterial({ color: 0xd0dce8, size: 0.24, transparent: true, opacity: 0.34, depthWrite: false }));
+const spraySpriteCanvas = document.createElement('canvas');
+spraySpriteCanvas.width = 64; spraySpriteCanvas.height = 64;
+const spCtx = spraySpriteCanvas.getContext('2d');
+const spGrad = spCtx.createRadialGradient(32, 32, 2, 32, 32, 30);
+spGrad.addColorStop(0, 'rgba(220,234,248,0.65)');
+spGrad.addColorStop(0.5, 'rgba(195,214,235,0.22)');
+spGrad.addColorStop(1, 'rgba(180,200,224,0)');
+spCtx.fillStyle = spGrad;
+spCtx.fillRect(0, 0, 64, 64);
+const sprayPoints = new THREE.Points(sprayGeo, new THREE.PointsMaterial({
+  color: 0xd6e4f2, map: new THREE.CanvasTexture(spraySpriteCanvas), size: 0.42, transparent: true, opacity: 0.22, depthWrite: false,
+}));
 worldRoot.add(sprayPoints);
 
 const followLamps = [];
@@ -1168,6 +1179,30 @@ document.querySelectorAll('#garageCamBar button').forEach(btn => {
 let telemOpen = false;
 let prevSpeedForG = 0;
 let smoothLatG = 0, smoothLongG = 0;
+let fpvDrone = { active: false, x: 0, y: 18, z: 0, yaw: 0, pitch: -0.22 };
+function toggleFpvDrone(force) {
+  const next = typeof force === 'boolean' ? force : !fpvDrone.active;
+  fpvDrone.active = next;
+  if (next) {
+    const px = onFoot ? walker.x : hero.position.x;
+    const pz = onFoot ? walker.z : hero.position.z;
+    const py = groundYAt(px, pz);
+    fpvDrone.x = px;
+    fpvDrone.y = py + 16;
+    fpvDrone.z = pz;
+    fpvDrone.yaw = onFoot ? walker.yaw : hero.rotation.y;
+    fpvDrone.pitch = -0.24;
+    showGpsToast('🛸 FPV Дрон-камера: WASD полёт · Space/Shift высота · Мышь обзор · Esc выход');
+  } else {
+    showGpsToast('🛸 Дрон-камера выключена');
+  }
+  const db = document.getElementById('phDroneBtn');
+  if (db) db.classList.toggle('active', fpvDrone.active);
+}
+document.getElementById('phDroneBtn')?.addEventListener('click', () => {
+  togglePhone(false);
+  toggleFpvDrone();
+});
 document.getElementById('phTelemBtn')?.addEventListener('click', () => {
   telemOpen = !telemOpen;
   document.getElementById('telemHud')?.classList.toggle('show', telemOpen);
@@ -1949,6 +1984,10 @@ window.addEventListener('keydown', e => {
     streetRaces.toggleModal(false);
     return;
   }
+  if (e.code === 'Escape' && fpvDrone.active) {
+    toggleFpvDrone(false);
+    return;
+  }
   if (e.code === 'Escape' && garage.isOpen()) {
     garage.toggle(false);
     return;
@@ -2721,22 +2760,26 @@ function animate() {
     rainLines.position.set(relX, activeY, relZ);
   }
 
-  // Tire spray / drift smoke (world coords inside worldRoot)
+  // Soft wet-road fine mist spray (only on wet asphalt — dry driving uses clean TireSkidmarkPool & DriftSmokePool!)
   const rx = Math.cos(hero.rotation.y), rz = -Math.sin(hero.rotation.y);
-  const sp = sprayGeo.attributes.position.array;
-  const carY = hero.position.y;
-  sprayPoints.material.size = isDrifting ? 0.44 : 0.24;
-  sprayPoints.material.opacity = isDrifting ? 0.56 : 0.34;
-  for (let i = 0; i < sprayN; i++) {
-    const side = i % 2 === 0 ? -0.82 : 0.82;
-    const life = (t * (isDrifting ? 4.4 : 3.4) + i * 0.13) % 1;
-    const back = 1.85 + life * (1.8 + Math.abs(speed) * 0.14);
-    const driftSpread = isDrifting ? (Math.sin(i * 3.1) * life * 0.85) : 0;
-    sp[i * 3] = hero.position.x + rx * (side + driftSpread) - fx * back;
-    sp[i * 3 + 1] = (!onFoot && Math.abs(speed) > 1.5) ? (carY + 0.12 + life * (isDrifting ? 1.05 : 0.68) - life * life * 0.45) : -50;
-    sp[i * 3 + 2] = hero.position.z + rz * (side + driftSpread) - fz * back;
+  const showWetMist = !onFoot && weatherCtrl.isWet() && Math.abs(speed) > 9;
+  sprayPoints.visible = showWetMist;
+  if (showWetMist) {
+    const sp = sprayGeo.attributes.position.array;
+    const carY = hero.position.y;
+    sprayPoints.material.size = isDrifting ? 0.62 : 0.44;
+    sprayPoints.material.opacity = isDrifting ? 0.34 : 0.22;
+    for (let i = 0; i < sprayN; i++) {
+      const side = i % 2 === 0 ? -0.82 : 0.82;
+      const life = (t * 3.8 + i * 0.17) % 1;
+      const back = 1.85 + life * (1.6 + Math.abs(speed) * 0.12);
+      const scatter = Math.sin(i * 4.3 + t * 2) * life * 0.55;
+      sp[i * 3] = hero.position.x + rx * (side + scatter) - fx * back;
+      sp[i * 3 + 1] = carY + 0.16 + life * 0.82 - life * life * 0.38;
+      sp[i * 3 + 2] = hero.position.z + rz * (side + scatter) - fz * back;
+    }
+    sprayGeo.attributes.position.needsUpdate = true;
   }
-  sprayGeo.attributes.position.needsUpdate = true;
 
   // Dynamic speed + N2O turbo FOV surge across all driving camera modes
   const targetFov = (!onFoot && camMode !== 'drone')
@@ -2783,6 +2826,24 @@ function animate() {
   }
   if (garage.isOpen() && !onFoot) {
     // handled above
+  } else if (fpvDrone.active) {
+    // Free-flying GTA 6 FPV City Drone (WASD move, Space/Shift altitude, Mouse orbit!)
+    const flySpd = (keys.KeyE ? 65 : 28) * rawDt;
+    const dyaw = fpvDrone.yaw + camOrbit;
+    const dfx = -Math.sin(dyaw), dfz = -Math.cos(dyaw);
+    const drx = Math.cos(dyaw), drz = -Math.sin(dyaw);
+    if (keys.KeyW || keys.ArrowUp) { fpvDrone.x += dfx * flySpd; fpvDrone.z += dfz * flySpd; }
+    if (keys.KeyS || keys.ArrowDown) { fpvDrone.x -= dfx * flySpd; fpvDrone.z -= dfz * flySpd; }
+    if (keys.KeyA || keys.ArrowLeft) { fpvDrone.x -= drx * flySpd; fpvDrone.z -= drz * flySpd; }
+    if (keys.KeyD || keys.ArrowRight) { fpvDrone.x += drx * flySpd; fpvDrone.z += drz * flySpd; }
+    if (keys.Space) fpvDrone.y += 18 * rawDt;
+    if (keys.ShiftLeft || keys.ShiftRight) fpvDrone.y -= 18 * rawDt;
+    const floorY = groundYAt(fpvDrone.x, fpvDrone.z) + 2.5;
+    fpvDrone.y = Math.max(floorY, Math.min(floorY + 260, fpvDrone.y));
+    const dxRel = fpvDrone.x - originX;
+    const dzRel = fpvDrone.z - originZ;
+    camera.position.set(dxRel, fpvDrone.y, dzRel);
+    camera.lookAt(dxRel + dfx * 32, fpvDrone.y + Math.sin(fpvDrone.pitch) * 32, dzRel + dfz * 32);
   } else if (onFoot) {
     const cyaw = activeYaw + camOrbit;
     const bob = Math.abs(speed) > 0.2 ? Math.sin(t * 9) * 0.05 : 0;
