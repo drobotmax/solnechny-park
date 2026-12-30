@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=126';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=127';
 
 /**
- * GTA 6 Open-World Activities, Living Sky, Collectibles & 3rd-Person Playable Walker (?v=126):
+ * GTA 6 Open-World Activities, Living Sky, Collectibles & 3rd-Person Playable Walker (?v=127):
  * 1. 14 Stunt Jumps (Безумные прыжки) across Krasnodar with glowing launch ramps,
  *    physical airborne arcs, GTA slow-motion jump camera, air distance & cash payouts!
  * 2. 12 Roadside Speed Traps (Радары скорости) with record tracking & speed-flash rewards!
@@ -62,6 +62,9 @@ export const DRIFT_ZONES = [
   { id: 'dz-yumr',     name: 'Дрифт-зона · Проспект Чекистов',  px: -10525.0, pz: -2958.0, yaw: 2.12, target: 2000, reward: 2500 },
   { id: 'dz-fmr',      name: 'Дрифт-зона · ФМР Атарбекова',     px: -7176.0,  pz: -5727.0, yaw: -1.23, target: 2000, reward: 2500 },
   { id: 'dz-airport',  name: 'Дрифт-зона · ВПП Аэропорта KRR',  px: 7020.0,   pz: -2562.0, yaw: -0.92, target: 2600, reward: 3200 },
+  { id: 'dz-novoros',  name: 'Дрифт-зона · Новороссийск Море',  px: -100025.0,pz: 32040.0, yaw: -0.84, target: 2200, reward: 3000 },
+  { id: 'dz-gelendzh', name: 'Дрифт-зона · Бухта Геленджик',    px: -76910.0, pz: 49440.0, yaw:  1.55, target: 2200, reward: 3000 },
+  { id: 'dz-anapa',    name: 'Дрифт-зона · Анапа Золотой пляж', px: -137180.0,pz: 12485.0, yaw:  1.55, target: 2200, reward: 3000 },
 ];
 
 // Curated Stunt Jump ramps (park coords -> world via +PARK_TO_WORLD_Z)
@@ -80,6 +83,9 @@ export const STUNT_JUMPS = [
   { id: 'jump-kraspl',     name: 'Прыжок · ТРК Красная Площадь', px: -5750.0,  pz: -10310.0, yaw: -0.36 },
   { id: 'jump-panorama',   name: 'Прыжок · ЖК Панорама',         px: -1630.0,  pz: -5360.0, yaw: -1.58 },
   { id: 'jump-gmr',        name: 'Прыжок · ГМР / Благоева',      px: 2170.0,   pz: 660.0,   yaw: -0.28 },
+  { id: 'jump-novoros',    name: 'Прыжок · Новороссийск Пирс',   px: -99960.0, pz: 31975.0, yaw: -0.84 },
+  { id: 'jump-gelendzh',   name: 'Прыжок · Геленджик Ривьера',   px: -76880.0, pz: 49435.0, yaw:  1.55 },
+  { id: 'jump-anapa',      name: 'Прыжок · Анапа Маяк',          px: -137150.0,pz: 12510.0, yaw:  1.55 },
 ];
 
 // Roadside Speed Traps across the 165 km^2 city
@@ -96,6 +102,9 @@ export const SPEED_TRAPS = [
   { id: 'trap-moskov',     name: 'Радар · ул. Московская / ЗИП', px: -4084.0,  pz: -5325.0, targetKmh: 110 },
   { id: 'trap-partizan',   name: 'Радар · ул. Красных Партизан', px: -7208.0,  pz: -4739.0, targetKmh: 115 },
   { id: 'trap-machugi',    name: 'Радар · ул. Мачуги / ГМР',     px: 1071.0,   pz: -565.0,  targetKmh: 120 },
+  { id: 'trap-novoros',    name: 'Радар · Новороссийск Набережная', px: -100060.0, pz: 32060.0, targetKmh: 105 },
+  { id: 'trap-gelendzh',   name: 'Радар · Геленджик Прибойная',  px: -76945.0, pz: 49455.0, targetKmh: 100 },
+  { id: 'trap-anapa',      name: 'Радар · Анапа Променад',       px: -137210.0,pz: 12525.0, targetKmh: 100 },
 ];
 
 function makeHazardStripeTex() {
