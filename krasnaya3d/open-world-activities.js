@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=45';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=46';
 
 /**
- * GTA 6 Open-World Activities, Living Sky, Collectibles & 3rd-Person Playable Walker (?v=45):
+ * GTA 6 Open-World Activities, Living Sky, Collectibles & 3rd-Person Playable Walker (?v=46):
  * 1. 14 Stunt Jumps (Безумные прыжки) across Krasnodar with glowing launch ramps,
  *    physical airborne arcs, GTA slow-motion jump camera, air distance & cash payouts!
  * 2. 12 Roadside Speed Traps (Радары скорости) with record tracking & speed-flash rewards!
@@ -41,6 +41,27 @@ export const GOLDEN_SUNS = [
   { id: 'sun-23', name: 'Парк 30-летия Победы · Т-34',      px: -7755.0,  pz: -1158.0 },
   { id: 'sun-24', name: 'OZ Молл · Восточный портал',       px: 5150.0,   pz: -715.0 },
   { id: 'sun-25', name: 'ЖК Немецкая деревня · Ратуша',     px: -11290.0, pz: -7620.0 },
+];
+
+// 8 Interactive Drive-Through Pit-Stop Gas Stations (Instant Car Repair + 100% N2O Refill!)
+export const PIT_STOPS = [
+  { id: 'pit-kubanskaya', name: 'АЗС «Лукойл 123» · ЧМР / Кубанская',   brand: 'lukoil',  px: -395.0,   pz: -725.0,   yaw: 1.08 },
+  { id: 'pit-kubsu',      name: 'АЗС «Газпромнефть» · Ставропольская',  brand: 'gazprom', px: -1810.0,  pz: -1305.0,  yaw: 1.52 },
+  { id: 'pit-severnaya',  name: 'АЗС «Лукойл 123» · Северные мосты',    brand: 'lukoil',  px: -4400.0,  pz: -3225.0,  yaw: 1.38 },
+  { id: 'pit-galitsky',   name: 'АЗС «Газпромнефть» · Парк Галицкого',  brand: 'gazprom', px: -1800.0,  pz: -3965.0,  yaw: 0.87 },
+  { id: 'pit-yumr',       name: 'АЗС «Лукойл 123» · ЮМР Чекистов',      brand: 'lukoil',  px: -10505.0, pz: -2940.0,  yaw: 2.12 },
+  { id: 'pit-fmr',        name: 'АЗС «Газпромнефть» · ФМР Атарбекова',  brand: 'gazprom', px: -7160.0,  pz: -5710.0,  yaw: -1.23 },
+  { id: 'pit-ozmall',     name: 'АЗС «Лукойл 123» · OZ Молл / М-4',     brand: 'lukoil',  px: 5130.0,   pz: -705.0,   yaw: -0.47 },
+  { id: 'pit-airport',    name: 'Пит-стоп KRR · Аэропорт Краснодар',    brand: 'gazprom', px: 6645.0,   pz: -2942.0,  yaw: -1.57 },
+];
+
+// 5 Scored Street Drift Zones with glowing magenta neon entry gates
+export const DRIFT_ZONES = [
+  { id: 'dz-stavrop',  name: 'Дрифт-зона · Ставропольская',     px: -885.0,   pz: -982.0,  yaw: 1.24, target: 1800, reward: 2200 },
+  { id: 'dz-galitsky', name: 'Дрифт-зона · Стадион Краснодар',  px: -1820.0,  pz: -3975.0, yaw: 0.87, target: 2200, reward: 2600 },
+  { id: 'dz-yumr',     name: 'Дрифт-зона · Проспект Чекистов',  px: -10525.0, pz: -2958.0, yaw: 2.12, target: 2000, reward: 2500 },
+  { id: 'dz-fmr',      name: 'Дрифт-зона · ФМР Атарбекова',     px: -7176.0,  pz: -5727.0, yaw: -1.23, target: 2000, reward: 2500 },
+  { id: 'dz-airport',  name: 'Дрифт-зона · ВПП Аэропорта KRR',  px: 7020.0,   pz: -2562.0, yaw: -0.92, target: 2600, reward: 3200 },
 ];
 
 // Curated Stunt Jump ramps (park coords -> world via +PARK_TO_WORLD_Z)
@@ -108,6 +129,7 @@ export class OpenWorldActivitiesManager {
     this.addMoney = callbacks.addMoney || (() => {});
     this.onToast = callbacks.onToast || (() => {});
     this.onChime = callbacks.onChime || (() => {});
+    this.onPitStop = callbacks.onPitStop || (() => {});
 
     this.group = new THREE.Group();
     this.root.add(this.group);
@@ -116,6 +138,9 @@ export class OpenWorldActivitiesManager {
     this.ramps = [];
     this.traps = [];
     this.suns = [];
+    this.pitStops = [];
+    this.driftZones = [];
+    this.activeDriftZone = null;
     this.beaconMats = [];
 
     // Airborne jump physics state
@@ -129,6 +154,7 @@ export class OpenWorldActivitiesManager {
 
     this._buildRampsAndTraps();
     this._buildGoldenSuns();
+    this._buildPitStopsAndDriftZones();
     this.heli = this._buildHelicopter();
     this.birds = this._buildBirdFlock();
     this.avatar = this._buildPlayerAvatar();
@@ -144,10 +170,11 @@ export class OpenWorldActivitiesManager {
           jumps: p.jumps || {},
           traps: p.traps || {},
           suns: Array.isArray(p.suns) ? p.suns : [],
+          driftZones: p.driftZones || {},
         };
       }
     } catch {}
-    return { jumps: {}, traps: {}, suns: [] };
+    return { jumps: {}, traps: {}, suns: [], driftZones: {} };
   }
 
   _saveState() {
@@ -177,6 +204,91 @@ export class OpenWorldActivitiesManager {
     for (const s of this.suns) {
       const gy = this._groundY(s.wx, s.wz);
       s.group.position.set(s.wx, gy, s.wz);
+    }
+    for (const ps of this.pitStops) {
+      const gy = this._groundY(ps.wx, ps.wz);
+      ps.group.position.set(ps.wx, gy, ps.wz);
+    }
+    for (const dz of this.driftZones) {
+      const gy = this._groundY(dz.wx, dz.wz);
+      dz.group.position.set(dz.wx, gy, dz.wz);
+    }
+  }
+
+  _buildPitStopsAndDriftZones() {
+    const padMat = new THREE.MeshBasicMaterial({
+      color: 0x26f598, transparent: true, opacity: 0.42, side: THREE.DoubleSide,
+    });
+    const lukoilMat = new THREE.MeshStandardMaterial({
+      color: 0xd81e2c, emissive: 0xaa1420, emissiveIntensity: 0.55, roughness: 0.42,
+    });
+    const gazpromMat = new THREE.MeshStandardMaterial({
+      color: 0x1674d6, emissive: 0x1254a8, emissiveIntensity: 0.55, roughness: 0.42,
+    });
+    const steelMat = new THREE.MeshStandardMaterial({ color: 0xeaf0f8, roughness: 0.36, metalness: 0.45 });
+    this.beaconMats.push(padMat);
+
+    for (const spec of PIT_STOPS) {
+      const wx = spec.px;
+      const wz = spec.pz + PARK_TO_WORLD_Z;
+      const g = new THREE.Group();
+      g.position.set(wx, this._groundY(wx, wz), wz);
+      g.rotation.y = spec.yaw;
+
+      // Drive-through illuminated canopy positioned cleanly off to roadside + green pit-stop ring on road
+      const brandMat = spec.brand === 'lukoil' ? lukoilMat : gazpromMat;
+      const canopy = new THREE.Group();
+      canopy.position.set(8.2, 0, 0);
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.72, 10.5), steelMat);
+      roof.position.y = 5.4; roof.castShadow = true; canopy.add(roof);
+      const fascia = new THREE.Mesh(new THREE.BoxGeometry(7.0, 0.65, 10.7), brandMat);
+      fascia.position.y = 5.55; canopy.add(fascia);
+      for (const sx of [-2.8, 2.8]) {
+        for (const sz of [-4.2, 4.2]) {
+          const col = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 5.2, 8), steelMat);
+          col.position.set(sx, 2.6, sz); canopy.add(col);
+        }
+      }
+      // Two glowing fuel dispensers
+      for (const sz of [-2.1, 2.1]) {
+        const pump = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.8, 0.65), brandMat);
+        pump.position.set(0, 0.9, sz); canopy.add(pump);
+      }
+      g.add(canopy);
+
+      // Glowing green drive-through Repair + N2O Pit-Stop service ring on the lane
+      const pad = new THREE.Mesh(new THREE.RingGeometry(3.4, 4.0, 28), padMat);
+      pad.rotation.x = -Math.PI * 0.5;
+      pad.position.y = 0.09;
+      g.add(pad);
+
+      this.group.add(g);
+      this.pitStops.push({ spec, wx, wz, group: g, cooldown: 0 });
+    }
+
+    // 5 Glowing Magenta-Gold Street Drift Zone Arches
+    const driftPostMat = new THREE.MeshStandardMaterial({
+      color: 0xff2ea8, emissive: 0xff2ea8, emissiveIntensity: 0.78, roughness: 0.3,
+    });
+    const driftTopMat = new THREE.MeshBasicMaterial({
+      color: 0xffbe3b, transparent: true, opacity: 0.82,
+    });
+    this.beaconMats.push(driftTopMat);
+
+    for (const spec of DRIFT_ZONES) {
+      const wx = spec.px;
+      const wz = spec.pz + PARK_TO_WORLD_Z;
+      const g = new THREE.Group();
+      g.position.set(wx, this._groundY(wx, wz), wz);
+      g.rotation.y = spec.yaw;
+      for (const sx of [-5.8, 5.8]) {
+        const pylon = new THREE.Mesh(new THREE.BoxGeometry(0.45, 5.8, 0.45), driftPostMat);
+        pylon.position.set(sx, 2.9, 0); g.add(pylon);
+      }
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(12.2, 0.42, 0.42), driftTopMat);
+      bar.position.y = 5.8; g.add(bar);
+      this.group.add(g);
+      this.driftZones.push({ spec, wx, wz, group: g, cooldown: 0 });
     }
   }
 
@@ -453,8 +565,8 @@ export class OpenWorldActivitiesManager {
     this.birds.group.visible = mode !== 'night';
   }
 
-  /** Returns { airHeight, jumpPitch, timeScale } to blend into hero car physics & camera! */
-  update(dt, t, { x, z, yaw, speed, onFoot, wantedStars = 0, camMode = 'chase' }) {
+  /** Returns { airHeight, jumpPitch, timeScale, driftZoneText } to blend into hero car physics & camera! */
+  update(dt, t, { x, z, yaw, speed, onFoot, isDrifting = false, wantedStars = 0, camMode = 'chase' }) {
     if (this.jumpCooldown > 0) this.jumpCooldown = Math.max(0, this.jumpCooldown - dt);
 
     // 1. Pulse stunt ramp & speed trap beacons
@@ -563,6 +675,58 @@ export class OpenWorldActivitiesManager {
       }
     }
 
+    // 3.6. Drive-Through Pit-Stop Gas Stations (Instant Car Repair + 100% N2O Refill!)
+    for (const ps of this.pitStops) {
+      if (ps.cooldown > 0) ps.cooldown = Math.max(0, ps.cooldown - dt);
+      if (onFoot || ps.cooldown > 0) continue;
+      const dx = x - ps.wx, dz = z - ps.wz;
+      if (dx * dx + dz * dz < 46.0) {
+        ps.cooldown = 16.0;
+        this.onPitStop(ps.spec);
+        this.onChime();
+        this.onToast(`⛽ ${ps.spec.name}: Авто отремонтировано · N2O 100%!`);
+      }
+    }
+
+    // 3.7. Scored Street Drift Zones (14s challenge with bonus cash!)
+    let driftZoneText = '';
+    for (const dz of this.driftZones) {
+      if (dz.cooldown > 0) dz.cooldown = Math.max(0, dz.cooldown - dt);
+      if (!onFoot && !this.activeDriftZone && dz.cooldown <= 0 && Math.abs(speed) > 8) {
+        const dx = x - dz.wx, dzz = z - dz.wz;
+        if (dx * dx + dzz * dzz < 56.0) {
+          this.activeDriftZone = { dz, score: 0, timeLeft: 14.0 };
+          this.onToast(`🔥 ${dz.spec.name}! Набери ${dz.spec.target} очк. в дрифте (Space) за 14с!`);
+        }
+      }
+    }
+    if (this.activeDriftZone) {
+      const a = this.activeDriftZone;
+      a.timeLeft -= dt;
+      if (!onFoot && isDrifting && Math.abs(speed) > 5.5) {
+        a.score += Math.abs(speed) * 24.0 * dt;
+      }
+      driftZoneText = `🔥 ${a.dz.spec.name}: ${Math.round(a.score)} / ${a.dz.spec.target} (${Math.max(0, a.timeLeft).toFixed(1)}с)`;
+      if (a.timeLeft <= 0 || a.score >= a.dz.spec.target) {
+        const pts = Math.round(a.score);
+        a.dz.cooldown = 25.0;
+        if (pts >= a.dz.spec.target) {
+          const prev = this.state.driftZones[a.dz.spec.id] || 0;
+          if (pts > prev) {
+            this.state.driftZones[a.dz.spec.id] = pts;
+            this._saveState();
+          }
+          this.addMoney(a.dz.spec.reward);
+          this.onChime();
+          this.onToast(`🏆 ${a.dz.spec.name} ПРОЙДЕНА (${pts} очк.)! +${a.dz.spec.reward.toLocaleString('ru-RU')} ₽!`);
+        } else {
+          this.onToast(`Дрифт-зона завершена: ${pts} / ${a.dz.spec.target} очк.`);
+        }
+        this.activeDriftZone = null;
+        driftZoneText = '';
+      }
+    }
+
     // 4. Living Krasnodar Helicopter (circles nearby, or tracks player closely when Wanted >= 3★!)
     const h = this.heli;
     h.orbitAngle += dt * (wantedStars >= 3 ? 0.42 : 0.16);
@@ -610,11 +774,26 @@ export class OpenWorldActivitiesManager {
       this.avatar.armR.rotation.x = stride * 0.75;
     }
 
-    return { airHeight: this.airHeight, jumpPitch, timeScale, airborne: this.airborne };
+    return { airHeight: this.airHeight, jumpPitch, timeScale, airborne: this.airborne, driftZoneText };
   }
 
-  /** Draw nearby stunt jumps (cyan ▲) & speed traps (amber ◉) on minimap */
+  /** Draw nearby stunt jumps (cyan ▲), speed traps (amber ◉), Golden Suns (gold ★), Pit-Stops (green +) & Drift Zones (magenta) on minimap */
   drawOnMinimap(ctx, activeX, activeZ, sc) {
+    for (const ps of this.pitStops) {
+      const mx = (ps.wx - activeX) * sc;
+      const my = (ps.wz - activeZ) * sc;
+      if (mx * mx + my * my > 85 * 85) continue;
+      ctx.fillStyle = '#28f59a';
+      ctx.fillRect(mx - 3, my - 1, 6, 2);
+      ctx.fillRect(mx - 1, my - 3, 2, 6);
+    }
+    for (const dz of this.driftZones) {
+      const mx = (dz.wx - activeX) * sc;
+      const my = (dz.wz - activeZ) * sc;
+      if (mx * mx + my * my > 85 * 85) continue;
+      ctx.fillStyle = '#ff38b8';
+      ctx.beginPath(); ctx.arc(mx, my, 3.2, 0, Math.PI * 2); ctx.fill();
+    }
     for (const r of this.ramps) {
       const mx = (r.wx - activeX) * sc;
       const my = (r.wz - activeZ) * sc;

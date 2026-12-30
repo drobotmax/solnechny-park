@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
 
 /**
- * GTA 6 Visual Polish & Driving Juice Module (?v=45):
+ * GTA 6 Visual Polish & Driving Juice Module (?v=46):
  * 1. GtaAtmospherePass: Filmic Vice-City / Kuban split-tone color grading per time-of-day,
  *    subtle cinema vignette, turbo radial chromatic-edge speed sense, lens raindrops & storm flash.
  * 2. TireSkidmarkPool: Persistent asphalt rubber skidmarks laid beneath rear tires on drift/hard brake.
@@ -493,6 +493,11 @@ export class NitroAndStatsManager {
     return this.nitro > 4.0;
   }
 
+  refillNitro() {
+    this.nitro = 100;
+    if (this.barEl) this.barEl.style.width = '100%';
+  }
+
   update(dt, { x, z, speed, onFoot, isTurbo, isDrifting, nearestMovingDist = 999, burnMult = 1.0, regenMult = 1.0 }) {
     if (this.lastX !== null) {
       const d = Math.hypot(x - this.lastX, z - this.lastZ);
@@ -652,7 +657,7 @@ export class DriftSmokePool {
     p.mat.opacity = 0.56;
   }
 
-  update(dt, { wx, wy, wz, yaw, active, intensity = 1.0, isNight = false }) {
+  update(dt, { wx, wy, wz, yaw, active, intensity = 1.0, isNight = false, hoodDamage = false }) {
     if (active) {
       this.emitAcc += dt * (24 + intensity * 14);
       const rx = Math.cos(yaw), rz = -Math.sin(yaw);
@@ -671,6 +676,18 @@ export class DriftSmokePool {
           );
         }
       }
+    }
+    if (hoodDamage && Math.random() < dt * 11) {
+      const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+      this._spawn(
+        wx + fx * 1.55 + (Math.random() - 0.5) * 0.45,
+        wy + 0.95,
+        wz + fz * 1.55 + (Math.random() - 0.5) * 0.45,
+        (Math.random() - 0.5) * 0.6,
+        1.55 + Math.random() * 0.65,
+        (Math.random() - 0.5) * 0.6,
+        0.58 + Math.random() * 0.28
+      );
     }
 
     const tint = isNight ? 0x8ea4c4 : 0xeef3fa;

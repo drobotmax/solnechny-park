@@ -44,6 +44,11 @@
   .speed .n2o-lbl { font-size: 9px; font-weight: 800; letter-spacing: .08em; color: #6eeeff; }
   .speed .n2o-bar { flex: 1; height: 4px; background: rgba(56,216,255,.16); border-radius: 2px; overflow: hidden; }
   .speed .n2o-bar i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #24d8ff, #62ffcb); transition: width .08s; }
+  .speed .hp-row { display: none; align-items: center; gap: 6px; margin-top: 4px; }
+  .speed .hp-row.show { display: flex; }
+  .speed .hp-lbl { font-size: 9px; font-weight: 800; letter-spacing: .08em; color: #ff9a68; }
+  .speed .hp-bar { flex: 1; height: 4px; background: rgba(255,96,68,.18); border-radius: 2px; overflow: hidden; }
+  .speed .hp-bar i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #ff4438, #ffbe3b, #44e888); transition: width .15s; }
 
   /* GTA 6 Smartphone Career & Live Settings Overlay (I) */
   .phone-modal { position: fixed; right: 20px; bottom: 138px; width: 292px; display: none; flex-direction: column; gap: 10px;
@@ -425,6 +430,7 @@
   <div class="alt" id="altVal">0.0 м н.у.о.</div>
   <div class="bar"><i id="spBar"></i></div>
   <div class="n2o-row"><span class="n2o-lbl">N2O</span><div class="n2o-bar"><i id="nitroBar"></i></div></div>
+  <div class="hp-row" id="hpRow"><span class="hp-lbl">АВТО</span><div class="hp-bar"><i id="hpBar"></i></div></div>
 </div>
 <div class="phone-modal" id="phoneModal" role="dialog" aria-label="Смартфон Краснодар 123">
   <div class="phone-head">
@@ -525,6 +531,6 @@
 <script src="../park-house-surroundings.js"></script>
 <script src="../park-veranda.js"></script>
 <script src="../park-planetarium.js"></script>
-<script type="module" src="./app.js?v=45"></script>
+<script type="module" src="./app.js?v=46"></script>
 </body>
 </html>
