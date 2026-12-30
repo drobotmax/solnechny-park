@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
 
 /**
- * GTA 6 Visual Polish & Driving Juice Module (?v=164):
+ * GTA 6 Visual Polish & Driving Juice Module (?v=165):
  * 1. GtaAtmospherePass: Filmic Vice-City / Kuban split-tone color grading per time-of-day,
  *    subtle cinema vignette, turbo radial chromatic-edge speed sense, lens raindrops & storm flash.
  * 2. TireSkidmarkPool: Persistent asphalt rubber skidmarks laid beneath rear tires on drift/hard brake.
@@ -624,11 +624,20 @@ export class NitroAndStatsManager {
     }
 
     // Burn / recharge Nitro N2O (scaled by Garage N2O Tuning!)
+    const prevNitro = this.nitro;
     if (!onFoot && isTurbo && Math.abs(speed) > 4.5 && this.nitro > 0) {
       this.nitro = Math.max(0, this.nitro - dt * 20.0 * burnMult);
+      if (this.nitro < 40) this._nitroWasLow = true;
     } else {
       const regen = ((!onFoot && isDrifting) ? 20.0 : 4.2) * regenMult;
       this.nitro = Math.min(100, this.nitro + dt * regen);
+      if (this._nitroWasLow && prevNitro < 100 && this.nitro >= 100) {
+        this._nitroWasLow = false;
+        if (this.barEl) {
+          this.barEl.style.boxShadow = '0 0 14px #38ecff';
+          setTimeout(() => { if (this.barEl) this.barEl.style.boxShadow = ''; }, 900);
+        }
+      }
     }
 
     // High-speed traffic Near-Miss detection (>74 km/h passing within 4.1m of moving AI car without colliding!)

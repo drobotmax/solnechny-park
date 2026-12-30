@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
 
 /**
- * Shared Living World FX & Photorealism Module (?v=164):
+ * Shared Living World FX & Photorealism Module (?v=165):
  * 1. Animated shimmering water surfaces (dual-layer rippling normal + caustic shimmer texture)
  *    for ALL Krasnodar fountains, ponds & pools across Districts 1-6 + landmarks.
  * 2. Swimming Koi fish orbital animation (Japanese Garden Oike Pond + Mirror Labyrinth).
@@ -484,9 +484,10 @@ export function updateLivingWorldFX(dt, t) {
 export function setLivingWaterTimeMode(mode) {
   const isNight = mode === 'night';
   const isSunset = mode === 'sunset';
+  const isDawn = mode === 'dawn';
   for (const w of animatedWaterMaps) {
-    w.mat.color.setHex(isNight ? 0x265e78 : (isSunset ? 0x6ca4be : 0x9ce2f2));
-    w.mat.emissive.setHex(isNight ? 0x0c3448 : 0x000000);
-    w.mat.emissiveIntensity = isNight ? 0.55 : 0.0;
+    w.mat.color.setHex(isNight ? 0x265e78 : isSunset ? 0x7aa4c0 : isDawn ? 0x9ac2dc : 0x9ce2f2);
+    w.mat.emissive.setHex(isNight ? 0x0c3448 : isSunset ? 0x24140a : isDawn ? 0x1e1614 : 0x000000);
+    w.mat.emissiveIntensity = isNight ? 0.55 : (isSunset || isDawn) ? 0.28 : 0.0;
   }
 }
