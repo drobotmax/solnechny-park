@@ -1,4 +1,4 @@
-import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=108';
+import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=109';
 
 /** Curated teleport locations across Solnechny Island and 54 km^2 of Krasnodar (park coords -> world coords) */
 export const CITY_TELEPORTS = [
@@ -149,33 +149,75 @@ export function createCityMapOverlay({ onTeleport, onRoute, getPlayerPose, drawR
 
   // World bounds in park coordinates (~25,230 km^2 197x128 km Black Sea Golden Triangle: -141824..+55296, -73728..+54272)
   let bounds = { minX: -141824, maxX: 55296, minZ: -73728, maxZ: 54272 };
+  let viewZoom = 1.0;
+  let viewPanX = 0; // canvas pixel pan offset relative to center
+  let viewPanY = 0;
+  let isDragging = false;
+  let dragMoved = false;
+  let dragStartX = 0, dragStartY = 0, dragOriginX = 0, dragOriginY = 0;
 
-  function toCanvas(px, pz) {
+  function _baseTransform() {
     const pad = 28;
     const w = canvas.width - pad * 2;
     const h = canvas.height - pad * 2;
     const sx = w / (bounds.maxX - bounds.minX);
     const sz = h / (bounds.maxZ - bounds.minZ);
-    const s = Math.min(sx, sz);
-    const ox = pad + (w - (bounds.maxX - bounds.minX) * s) * 0.5;
-    const oz = pad + (h - (bounds.maxZ - bounds.minZ) * s) * 0.5;
-    return [ox + (px - bounds.minX) * s, oz + (pz - bounds.minZ) * s, s];
+    const s0 = Math.min(sx, sz);
+    const s = s0 * viewZoom;
+    const cx0 = canvas.width * 0.5 + viewPanX;
+    const cy0 = canvas.height * 0.5 + viewPanY;
+    const midX = (bounds.minX + bounds.maxX) * 0.5;
+    const midZ = (bounds.minZ + bounds.maxZ) * 0.5;
+    return { s, cx0, cy0, midX, midZ };
+  }
+
+  function toCanvas(px, pz) {
+    const { s, cx0, cy0, midX, midZ } = _baseTransform();
+    return [cx0 + (px - midX) * s, cy0 + (pz - midZ) * s, s];
   }
 
   function fromCanvas(cx, cy) {
-    const pad = 28;
-    const w = canvas.width - pad * 2;
-    const h = canvas.height - pad * 2;
-    const sx = w / (bounds.maxX - bounds.minX);
-    const sz = h / (bounds.maxZ - bounds.minZ);
-    const s = Math.min(sx, sz);
-    const ox = pad + (w - (bounds.maxX - bounds.minX) * s) * 0.5;
-    const oz = pad + (h - (bounds.maxZ - bounds.minZ) * s) * 0.5;
+    const { s, cx0, cy0, midX, midZ } = _baseTransform();
     return {
-      parkX: bounds.minX + (cx - ox) / s,
-      parkZ: bounds.minZ + (cy - oz) / s,
+      parkX: midX + (cx - cx0) / s,
+      parkZ: midZ + (cy - cy0) / s,
     };
   }
+
+  function setZoom(nextZoom, anchorCx = canvas.width * 0.5, anchorCy = canvas.height * 0.5) {
+    const clamped = Math.max(1.0, Math.min(14.0, nextZoom));
+    const before = fromCanvas(anchorCx, anchorCy);
+    viewZoom = clamped;
+    if (viewZoom <= 1.01) {
+      viewZoom = 1.0;
+      viewPanX = 0;
+      viewPanY = 0;
+    } else {
+      const after = toCanvas(before.parkX, before.parkZ);
+      viewPanX += (anchorCx - after[0]);
+      viewPanY += (anchorCy - after[1]);
+    }
+    const zLbl = document.getElementById('mapZoomReset');
+    if (zLbl) zLbl.textContent = `${viewZoom.toFixed(1).replace('.0', '')}×`;
+    draw();
+  }
+
+  function centerOnPlayer(zoomLevel = 6.0) {
+    const pose = getPlayerPose();
+    if (!pose) return;
+    viewZoom = zoomLevel;
+    const { s, midX, midZ } = _baseTransform();
+    viewPanX = -(pose.x - midX) * s;
+    viewPanY = -((pose.z - PARK_TO_WORLD_Z) - midZ) * s;
+    const zLbl = document.getElementById('mapZoomReset');
+    if (zLbl) zLbl.textContent = `${viewZoom.toFixed(1).replace('.0', '')}×`;
+    draw();
+  }
+
+  document.getElementById('mapZoomIn')?.addEventListener('click', () => setZoom(viewZoom * 1.65));
+  document.getElementById('mapZoomOut')?.addEventListener('click', () => setZoom(viewZoom / 1.65));
+  document.getElementById('mapZoomReset')?.addEventListener('click', () => setZoom(1.0));
+  document.getElementById('mapFocusCar')?.addEventListener('click', () => centerOnPlayer(6.0));
 
   function buildRow(tp) {
     const row = document.createElement('div');
@@ -299,14 +341,40 @@ export function createCityMapOverlay({ onTeleport, onRoute, getPlayerPose, drawR
     // Subtle grid
     ctx.strokeStyle = 'rgba(255, 214, 140, 0.06)';
     ctx.lineWidth = 1;
-    for (let x = Math.ceil(bounds.minX / 1000) * 1000; x <= bounds.maxX; x += 1000) {
+    const gridStep = viewZoom >= 4 ? 2000 : 10000;
+    for (let x = Math.ceil(bounds.minX / gridStep) * gridStep; x <= bounds.maxX; x += gridStep) {
       const [cx] = toCanvas(x, 0);
       ctx.beginPath(); ctx.moveTo(cx, 10); ctx.lineTo(cx, H - 10); ctx.stroke();
     }
-    for (let z = Math.ceil(bounds.minZ / 1000) * 1000; z <= bounds.maxZ; z += 1000) {
+    for (let z = Math.ceil(bounds.minZ / gridStep) * gridStep; z <= bounds.maxZ; z += gridStep) {
       const [, cy] = toCanvas(0, z);
       ctx.beginPath(); ctx.moveTo(10, cy); ctx.lineTo(W - 10, cy); ctx.stroke();
     }
+
+    // Scenic Black Sea Ocean Shelf shading along the SW Riviera coast (Anapa -> Novorossiysk -> Gelendzhik)
+    ctx.save();
+    ctx.fillStyle = 'rgba(18, 92, 146, 0.34)';
+    ctx.beginPath();
+    const coastPts = [
+      [-155000, -12000], [-137500, 12500], [-112000, 29000], [-100500, 33000],
+      [-77200, 49800], [-58000, 66000], [-155000, 66000],
+    ];
+    coastPts.forEach(([px, pz], i) => {
+      const [mx, my] = toCanvas(px, pz);
+      if (i === 0) ctx.moveTo(mx, my); else ctx.lineTo(mx, my);
+    });
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(72, 204, 245, 0.45)';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    const [seaLx, seaLy] = toCanvas(-122000, 46000);
+    ctx.fillStyle = 'rgba(124, 224, 255, 0.65)';
+    ctx.font = '800 12px -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('Ч Ё Р Н О Е   М О Р Е', seaLx, seaLy);
+    ctx.textAlign = 'left';
+    ctx.restore();
 
     // 154 city tiles footprint
     if (manifest?.tiles) {
@@ -473,11 +541,13 @@ export function createCityMapOverlay({ onTeleport, onRoute, getPlayerPose, drawR
     // Teleport pins with smart 2D label collision-avoidance so dense center labels never overlap!
     const placedBoxes = [];
     const majorIds = new Set([
-      'city-kubanskaya-street', 'park-entrance', 'city-galitsky', 'city-kubsu', 'city-krasnodar-one',
+      'city-anapa', 'city-novorossiysk', 'city-gelendzhik', 'city-goryachy-klyuch', 'city-korenovsk',
+      'city-timashevsk', 'city-abinsk', 'city-krymsk', 'city-slavyansk', 'city-adygeysk', 'city-ilsky',
+      'city-ust-labinsk', 'city-kubanskaya-street', 'park-entrance', 'city-galitsky', 'city-kubsu', 'city-krasnodar-one',
       'city-chistyakovskaya', 'city-alexandrovsky', 'city-teatralnaya', 'city-avrora', 'city-kissing-bridge',
       'city-chekistov', 'city-christmas-cathedral', 'city-botanical', 'city-park-pobedy', 'city-sbs', 'city-kmr-uralskaya',
       'city-fmr-atarbekova', 'city-zip-moskovskaya', 'city-krasnaya-ploshchad', 'city-basket-hall', 'city-nemetskaya', 'city-oz-mall', 'city-panorama', 'city-gmr-blagoeva',
-      'city-yuzhny', 'city-novotitarovskaya', 'city-staromyshastovskaya', 'city-dinskaya', 'city-plastunovskaya', 'city-voronezhskaya', 'city-ust-labinsk', 'city-novovelichkovskaya', 'city-novomyshastovskaya', 'city-starokorsunskaya', 'city-vasiurinskaya', 'city-severskaya', 'city-severskaya-center', 'city-afipsky', 'city-takhtamukay', 'city-tlyustenkhabl', 'city-elizavetinskaya', 'city-maryanskaya', 'city-enem', 'city-airport-krr',
+      'city-yuzhny', 'city-novotitarovskaya', 'city-staromyshastovskaya', 'city-dinskaya', 'city-plastunovskaya', 'city-voronezhskaya', 'city-novovelichkovskaya', 'city-novomyshastovskaya', 'city-starokorsunskaya', 'city-vasiurinskaya', 'city-severskaya', 'city-severskaya-center', 'city-afipsky', 'city-takhtamukay', 'city-tlyustenkhabl', 'city-elizavetinskaya', 'city-maryanskaya', 'city-enem', 'city-airport-krr',
     ]);
     for (const tp of CITY_TELEPORTS) {
       const [cx, cy] = toCanvas(tp.parkX, tp.parkZ);
@@ -556,8 +626,40 @@ export function createCityMapOverlay({ onTeleport, onRoute, getPlayerPose, drawR
     );
   }
 
+  canvas.addEventListener('wheel', e => {
+    e.preventDefault();
+    const rect = canvas.getBoundingClientRect();
+    const cx = (e.clientX - rect.left) * (canvas.width / rect.width);
+    const cy = (e.clientY - rect.top) * (canvas.height / rect.height);
+    const factor = e.deltaY < 0 ? 1.28 : 1 / 1.28;
+    setZoom(viewZoom * factor, cx, cy);
+  }, { passive: false });
+
+  canvas.addEventListener('mousedown', e => {
+    if (e.button !== 0) return;
+    isDragging = true;
+    dragMoved = false;
+    dragStartX = e.clientX;
+    dragStartY = e.clientY;
+    dragOriginX = viewPanX;
+    dragOriginY = viewPanY;
+  });
+
+  window.addEventListener('mouseup', () => { isDragging = false; });
+
   canvas.addEventListener('mousemove', e => {
     const rect = canvas.getBoundingClientRect();
+    if (isDragging) {
+      const dx = (e.clientX - dragStartX) * (canvas.width / rect.width);
+      const dy = (e.clientY - dragStartY) * (canvas.height / rect.height);
+      if (Math.hypot(dx, dy) > 4) dragMoved = true;
+      if (viewZoom > 1.01) {
+        viewPanX = dragOriginX + dx;
+        viewPanY = dragOriginY + dy;
+        draw();
+      }
+      return;
+    }
     const cx = (e.clientX - rect.left) * (canvas.width / rect.width);
     const cy = (e.clientY - rect.top) * (canvas.height / rect.height);
     const { parkX, parkZ } = fromCanvas(cx, cy);
@@ -601,6 +703,7 @@ export function createCityMapOverlay({ onTeleport, onRoute, getPlayerPose, drawR
   });
 
   canvas.addEventListener('click', e => {
+    if (dragMoved) { dragMoved = false; return; }
     const rect = canvas.getBoundingClientRect();
     const cx = (e.clientX - rect.left) * (canvas.width / rect.width);
     const cy = (e.clientY - rect.top) * (canvas.height / rect.height);
