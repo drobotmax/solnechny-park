@@ -1,10 +1,10 @@
 import * as THREE from '../vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from '../elevation.js?v=65';
-import { createRealisticBlueSpruce } from '../foliage-assets.js?v=65';
-import { createShimmerWaterMaterial } from '../living-fx.js?v=65';
+import { PARK_TO_WORLD_Z } from '../elevation.js?v=66';
+import { createRealisticBlueSpruce } from '../foliage-assets.js?v=66';
+import { createShimmerWaterMaterial } from '../living-fx.js?v=66';
 
 /**
- * Handcrafted Expansion Districts #8 & #9 (?v=65):
+ * Handcrafted Expansion Districts #8 & #9 (?v=66):
  * - District 8 (West): ЮМР (Юбилейный микрорайон) – Храм Рождества Христова (5 golden onion domes),
  *   Рождественская набережная promenade & Проспект Чекистов boulevard pylon.
  * - District 9 (East): СБС Мегамолл glowing LED pylon & portal + ТРК «Галактика» / Океанариум
@@ -1267,6 +1267,39 @@ export function buildYumrSbsExpansionDistricts(root, elevation) {
     emissiveMats.push(bMat);
     const bSign = new THREE.Mesh(new THREE.PlaneGeometry(14, 3.5), bMat);
     bSign.position.set(0, 7.6, 7.12); bol.add(bSign);
+  }
+
+  // =========================================================================
+  // 26. СТЕЛА «Я ♥ КРАСНОДАР» НА КУБАНСКОЙ НАБЕРЕЖНОЙ (Мост Поцелуев)
+  // =========================================================================
+  {
+    const [hx, hy, hz] = toWorld(-7028.0, -1495.0, 0);
+    const st = new THREE.Group();
+    st.position.set(hx, hy, hz);
+    st.rotation.y = 1.57;
+    group.add(st);
+
+    const base = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.8, 2.0), creamTrim);
+    base.position.y = 0.4; st.add(base);
+    const hTex = makeSignTex(512, 160, (ctx, w, h) => {
+      ctx.fillStyle = '#0e1624'; ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#ff3858'; ctx.lineWidth = 6; ctx.strokeRect(5, 5, w - 10, h - 10);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = '900 54px -apple-system, sans-serif';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText('Я       КРАСНОДАР', w * 0.5, h * 0.52);
+      ctx.fillStyle = '#ff2848';
+      ctx.font = '900 68px -apple-system, sans-serif';
+      ctx.fillText('♥', w * 0.255, h * 0.52);
+    });
+    const hMat = new THREE.MeshStandardMaterial({ map: hTex, emissive: 0xffffff, emissiveMap: hTex, emissiveIntensity: 0.82, roughness: 0.35 });
+    emissiveMats.push(hMat);
+    const board = new THREE.Mesh(new THREE.BoxGeometry(9.0, 2.9, 0.45), darkSteel);
+    board.position.y = 2.3; st.add(board);
+    const f1 = new THREE.Mesh(new THREE.PlaneGeometry(8.8, 2.7), hMat);
+    f1.position.set(0, 2.3, 0.24); st.add(f1);
+    const f2 = new THREE.Mesh(new THREE.PlaneGeometry(8.8, 2.7), hMat);
+    f2.position.set(0, 2.3, -0.24); f2.rotation.y = Math.PI; st.add(f2);
   }
 
   return {

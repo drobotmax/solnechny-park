@@ -48,6 +48,16 @@
   .speed .foc-lbl { font-size: 9px; font-weight: 800; letter-spacing: .06em; color: #ffd978; }
   .speed .foc-bar { flex: 1; height: 3px; background: rgba(255,210,88,.15); border-radius: 2px; overflow: hidden; }
   .speed .foc-bar i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #ffb838, #48f4ff); transition: width .08s; }
+  .speed .blinkers { display: flex; justify-content: space-between; font-size: 11px; font-weight: 900; margin-bottom: 2px; color: rgba(255,255,255,.14); }
+  .speed .blinkers .on { color: #36ff88; text-shadow: 0 0 8px rgba(54,255,136,.85); }
+  .help-modal { position: fixed; inset: 0; z-index: 44; display: none; align-items: center; justify-content: center;
+    background: rgba(5, 9, 18, .78); backdrop-filter: blur(10px); padding: 18px; }
+  .help-modal.open { display: flex; }
+  .help-card { width: min(760px, 96vw); background: rgba(10, 16, 28, .96); border: 1px solid rgba(110, 218, 255, .42);
+    border-radius: 18px; padding: 18px 22px; color: #eef5ff; box-shadow: 0 24px 64px rgba(0,0,0,.72); }
+  .help-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; font-size: 11.5px; }
+  .help-item { padding: 7px 10px; border-radius: 9px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.09); }
+  .help-item b { color: #ffd978; margin-right: 6px; }
   .speed .hp-row { display: none; align-items: center; gap: 6px; margin-top: 4px; }
   .speed .hp-row.show { display: flex; }
   .speed .hp-lbl { font-size: 9px; font-weight: 800; letter-spacing: .08em; color: #ff9a68; }
@@ -500,6 +510,7 @@
   <button id="weatherBtn" type="button">Y · Ясно</button>
   <button id="radioBtn" type="button">Q · Радио</button>
   <button id="phoneBtn" type="button">I · Тел</button>
+  <button id="helpBtn" type="button" title="Все клавиши и фичи GTA 6 (?)">?</button>
   <button id="muteBtn" type="button">V</button>
   <span class="sep"></span>
   <a class="classic" href="../park.html">Классика</a>
@@ -521,7 +532,7 @@
   <span id="radioMiniText">102.7 FM · Кубань Synthwave</span>
 </div>
 <div class="speed">
-  <div class="tag" id="driveTag">TURBO</div>
+  <div class="blinkers"><span id="blL">◀</span><span class="tag" id="driveTag" style="margin:0">TURBO</span><span id="blR">▶</span></div>
   <div><span class="v" id="spVal">0</span><span class="u" id="spUnit">КМ/Ч</span><span class="u" id="gearVal" style="color:#ffd978;margin-left:8px;font-weight:800">N</span></div>
   <div class="alt" id="altVal">0.0 м н.у.о.</div>
   <div class="bar"><i id="spBar"></i></div>
@@ -565,6 +576,34 @@
   <div class="grp"><button id="tcDown">▼</button><button id="tcUp">▲</button></div>
 </div>
 
+<div class="help-modal" id="helpModal" role="dialog" aria-label="Управление Краснодар 1:1">
+  <div class="help-card">
+    <div class="garage-head">
+      <h2>Управление · Краснодар 1:1 GTA 6 Edition</h2>
+      <button id="helpCloseBtn" class="map-close" type="button">Esc · Закрыть</button>
+    </div>
+    <div class="help-grid">
+      <div class="help-item"><b>WASD</b>Езда / ходьба</div>
+      <div class="help-item"><b>Shift</b>Турбо-нитро N2O</div>
+      <div class="help-item"><b>Space</b>Ручник-дрифт</div>
+      <div class="help-item"><b>Space+W</b>Лаунч-контроль</div>
+      <div class="help-item"><b>N</b>Фокус Slow-Mo</div>
+      <div class="help-item"><b>O</b>GPS-Автопилот</div>
+      <div class="help-item"><b>Tab</b>Колесо действий</div>
+      <div class="help-item"><b>I</b>Смартфон 123</div>
+      <div class="help-item"><b>M</b>Карта + Поиск улиц</div>
+      <div class="help-item"><b>B</b>Гараж и Тюнинг</div>
+      <div class="help-item"><b>F</b>Уличные гонки</div>
+      <div class="help-item"><b>K</b>Уличная дуэль 1v1</div>
+      <div class="help-item"><b>G</b>Заказ / VIP-доставка</div>
+      <div class="help-item"><b>P</b>Фото-режим PNG</div>
+      <div class="help-item"><b>C / Z</b>5 камер / Зеркало</div>
+      <div class="help-item"><b>T / Y</b>Время / Погода</div>
+      <div class="help-item"><b>Q / U</b>Радио 5 FM / Неон</div>
+      <div class="help-item"><b>J / L / X</b>На дорогу / Фары / Гудок</div>
+    </div>
+  </div>
+</div>
 <div class="map-modal" id="mapModal" role="dialog" aria-modal="true" aria-label="Карта Краснодара">
   <div class="map-shell">
     <div class="map-left">
@@ -637,6 +676,6 @@
 <script src="../park-house-surroundings.js"></script>
 <script src="../park-veranda.js"></script>
 <script src="../park-planetarium.js"></script>
-<script type="module" src="./app.js?v=65"></script>
+<script type="module" src="./app.js?v=66"></script>
 </body>
 </html>
