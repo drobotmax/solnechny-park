@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=69';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=70';
 
 /**
- * Krasnodar Street Racing & Time-Trial Checkpoints (?v=69):
+ * Krasnodar Street Racing & Time-Trial Checkpoints (?v=70):
  * - 4 real road-snapped Krasnodar street circuits routed along the real A* OSM road graph!
  * - Giant glowing 3D holographic checkpoint arch gates + vertical sky-beam beacons
  * - 3-2-1-GO start countdown, live stopwatch, Gold/Silver/Bronze medals & Garage ruble payouts!
@@ -305,7 +305,7 @@ export function formatRaceTime(sec) {
 }
 
 export class StreetRaceManager {
-  constructor(worldRoot, elevation, gpsNav, { onTeleportStart, onSetTime, addMoney, onToast, onChime }) {
+  constructor(worldRoot, elevation, gpsNav, { onTeleportStart, onSetTime, addMoney, onToast, onChime, loadGlbCar }) {
     this.worldRoot = worldRoot;
     this.elevation = elevation;
     this.gpsNav = gpsNav;
@@ -314,6 +314,8 @@ export class StreetRaceManager {
     this.addMoney = addMoney;
     this.onToast = onToast || (() => {});
     this.onChime = onChime || (() => {});
+    this.loadGlbCar = loadGlbCar || null;
+    this.ghostGlbLoaded = false;
 
     this.records = loadRecords();
     this.ghosts = loadGhosts();
@@ -508,6 +510,21 @@ export class StreetRaceManager {
       this.ghostMesh.position.set(g0[1], gy0, g0[2]);
       this.ghostMesh.rotation.y = g0[3];
       this.ghostMesh.visible = true;
+      // Upgrade Ghost Car to glowing cyan translucent Studio GLB Lamborghini Centenario!
+      if (!this.ghostGlbLoaded && this.loadGlbCar) {
+        this.ghostGlbLoaded = true;
+        this.loadGlbCar('lambo', null).then(inst => {
+          if (!inst?.car) return;
+          const holoMat = new THREE.MeshBasicMaterial({
+            color: 0x3ef4ff, transparent: true, opacity: 0.36, blending: THREE.AdditiveBlending, depthWrite: false,
+          });
+          inst.car.traverse(o => { if (o.isMesh) { o.material = holoMat; o.castShadow = false; } });
+          const beacon = this.ghostMesh.userData.beacon;
+          while (this.ghostMesh.children.length) this.ghostMesh.remove(this.ghostMesh.children[0]);
+          this.ghostMesh.add(inst.car);
+          if (beacon) this.ghostMesh.add(beacon);
+        }).catch(() => {});
+      }
     }
 
     this._positionGates();

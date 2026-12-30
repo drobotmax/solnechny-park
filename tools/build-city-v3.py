@@ -495,10 +495,13 @@ def main():
         # Solid NW Quadrant Fill: Kopanskoy, Novovelichkovskaya & Novomyshastovskaya!
         box(-17920, -24576, -8192, -14848),
         box(-24576, -14848, -17920, -6144),
+        # 2,000 km2 Krasnodar Krai Metro (245K+ Real OSM Buildings): Staromyshastovskaya Far North + Voronezhskaya Far East!
+        box(-8192, -28672, 4864, -22016),
+        box(20480, -16384, 28672, -6144),
     ])
     min_x = min(min_x, -24576)
     max_x = max(max_x, 28672)
-    min_z = min(min_z, -24576)
+    min_z = min(min_z, -28672)
     max_z = max(max_z, 8192)
     ix_min = int(math.floor(min_x / TILE_SIZE))
     ix_max = int(math.ceil(max_x / TILE_SIZE)) - 1

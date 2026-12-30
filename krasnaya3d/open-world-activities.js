@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=69';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=70';
 
 /**
- * GTA 6 Open-World Activities, Living Sky, Collectibles & 3rd-Person Playable Walker (?v=69):
+ * GTA 6 Open-World Activities, Living Sky, Collectibles & 3rd-Person Playable Walker (?v=70):
  * 1. 14 Stunt Jumps (Безумные прыжки) across Krasnodar with glowing launch ramps,
  *    physical airborne arcs, GTA slow-motion jump camera, air distance & cash payouts!
  * 2. 12 Roadside Speed Traps (Радары скорости) with record tracking & speed-flash rewards!
@@ -575,10 +575,14 @@ export class OpenWorldActivitiesManager {
   /** 4 Interactive Krasnodar Street Car Meets («Сходка 123»): parked neon supercars + VIP photo spot! */
   _buildCarMeets() {
     const spots = [
-      { id: 'meet-galitsky',    name: 'Сходка 123 · Парк Галицкого',   px: -1838.0,  pz: -3952.0, yaw: 0.87 },
-      { id: 'meet-teatralnaya', name: 'Сходка 123 · Театральная пл.',  px: -6172.0,  pz: -3118.0, yaw: -1.81 },
-      { id: 'meet-ozmall',      name: 'Сходка 123 · OZ Молл',          px:  5140.0,  pz:  -712.0, yaw: -0.47 },
-      { id: 'meet-yumr',        name: 'Сходка 123 · Набережная ЮМР',   px: -10540.0, pz: -2942.0, yaw: 2.12 },
+      { id: 'meet-galitsky',    name: 'Сходка 123 · Парк Галицкого',       px: -1838.0,  pz:  -3952.0, yaw:  0.87 },
+      { id: 'meet-teatralnaya', name: 'Сходка 123 · Театральная пл.',      px: -6172.0,  pz:  -3118.0, yaw: -1.81 },
+      { id: 'meet-ozmall',      name: 'Сходка 123 · OZ Молл',              px:  5140.0,  pz:   -712.0, yaw: -0.47 },
+      { id: 'meet-yumr',        name: 'Сходка 123 · Набережная ЮМР',       px: -10540.0, pz:  -2942.0, yaw:  2.12 },
+      { id: 'meet-kraspl',      name: 'Сходка 123 · ТРК Красная Площадь',  px: -5745.0,  pz: -10325.0, yaw: -0.36 },
+      { id: 'meet-mega',        name: 'Сходка 123 · МЕГА Адыгея',          px: -9550.0,  pz:   -530.0, yaw:  1.15 },
+      { id: 'meet-airport',     name: 'Сходка 123 · Аэропорт KRR',         px:  6635.0,  pz:  -2950.0, yaw: -1.57 },
+      { id: 'meet-nemetskaya',  name: 'Сходка 123 · Немецкая деревня',     px: -11290.0, pz:  -7635.0, yaw:  2.73 },
     ];
     const palette = [
       { body: 0xd91c34, neon: 0xff2858 },
