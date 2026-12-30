@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=41';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=42';
 
 /**
- * GTA 6 Open-World Activities, Living Sky & 3rd-Person Playable Walker (?v=41):
+ * GTA 6 Open-World Activities, Living Sky & 3rd-Person Playable Walker (?v=42):
  * 1. 10 Stunt Jumps (Безумные прыжки) across Krasnodar with glowing launch ramps,
  *    physical airborne arcs, GTA slow-motion jump camera, air distance & cash payouts!
  * 2. 8 Roadside Speed Traps (Радары скорости) with record tracking & speed-flash rewards!
@@ -25,9 +25,13 @@ export const STUNT_JUMPS = [
   { id: 'jump-severnaya',  name: 'Прыжок · Северные мосты',      px: -4405.0,  pz: -3238.0, yaw: 1.40 },
   { id: 'jump-yumr',       name: 'Прыжок · Проспект Чекистов',   px: -10525.0, pz: -2958.0, yaw: 2.12 },
   { id: 'jump-sbs',        name: 'Прыжок · СБС / Уральская',     px: 20.0,     pz: -2510.0, yaw: -1.42 },
+  { id: 'jump-fmr',        name: 'Прыжок · ФМР / Атарбекова',    px: -7145.0,  pz: -5715.0, yaw: -1.23 },
+  { id: 'jump-kraspl',     name: 'Прыжок · ТРК Красная Площадь', px: -5750.0,  pz: -10310.0, yaw: -0.36 },
+  { id: 'jump-panorama',   name: 'Прыжок · ЖК Панорама',         px: -1630.0,  pz: -5360.0, yaw: -1.58 },
+  { id: 'jump-gmr',        name: 'Прыжок · ГМР / Благоева',      px: 2170.0,   pz: 660.0,   yaw: -0.28 },
 ];
 
-// Roadside Speed Traps across the 76 km^2 city
+// Roadside Speed Traps across the 165 km^2 city
 export const SPEED_TRAPS = [
   { id: 'trap-kubanskaya', name: 'Радар · ул. Кубанская',        px: -390.0,   pz: -630.0,  targetKmh: 75 },
   { id: 'trap-stavrop',    name: 'Радар · ул. Ставропольская',   px: -1120.0,  pz: -1045.0, targetKmh: 110 },
@@ -37,6 +41,10 @@ export const SPEED_TRAPS = [
   { id: 'trap-galitsky',   name: 'Радар · Восточно-Кругликовская', px: -1820.0, pz: -3975.0, targetKmh: 105 },
   { id: 'trap-yumr',       name: 'Радар · ЮМР / Чекистов',       px: -10560.0, pz: -2935.0, targetKmh: 100 },
   { id: 'trap-uralskaya',  name: 'Радар · ул. Уральская / КМР',  px: 1960.0,   pz: -3285.0, targetKmh: 115 },
+  { id: 'trap-dzerzh',     name: 'Радар · ул. Дзержинского',     px: -6439.0,  pz: -6814.0, targetKmh: 125 },
+  { id: 'trap-moskov',     name: 'Радар · ул. Московская / ЗИП', px: -4084.0,  pz: -5325.0, targetKmh: 110 },
+  { id: 'trap-partizan',   name: 'Радар · ул. Красных Партизан', px: -7208.0,  pz: -4739.0, targetKmh: 115 },
+  { id: 'trap-machugi',    name: 'Радар · ул. Мачуги / ГМР',     px: 1071.0,   pz: -565.0,  targetKmh: 120 },
 ];
 
 function makeHazardStripeTex() {

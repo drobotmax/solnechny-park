@@ -441,6 +441,10 @@ def main():
         box(-2816, -7424, 512, -4864),
         # Far-North Expansion: TRK Krasnaya Ploshchad / Enka / Dzerzhinskogo North
         box(-6912, -10496, -4352, -7424),
+        # Contiguous City Gaps: ZIP/Moskovskaya/KKB + Botanical Garden/KubGAU + Park Pobedy (Zaton)
+        box(-4864, -7424, -2816, -4864),
+        box(-11008, -4864, -7168, -3584),
+        box(-8960, -1280, -7168, 256),
     ])
     min_x = min(min_x, -11008)
     max_x = max(max_x, 2816)

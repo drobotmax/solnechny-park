@@ -1,10 +1,10 @@
 import * as THREE from '../vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from '../elevation.js?v=41';
-import { createRealisticBlueSpruce } from '../foliage-assets.js?v=41';
-import { createShimmerWaterMaterial } from '../living-fx.js?v=41';
+import { PARK_TO_WORLD_Z } from '../elevation.js?v=42';
+import { createRealisticBlueSpruce } from '../foliage-assets.js?v=42';
+import { createShimmerWaterMaterial } from '../living-fx.js?v=42';
 
 /**
- * Handcrafted Expansion Districts #8 & #9 (?v=41):
+ * Handcrafted Expansion Districts #8 & #9 (?v=42):
  * - District 8 (West): ЮМР (Юбилейный микрорайон) – Храм Рождества Христова (5 golden onion domes),
  *   Рождественская набережная promenade & Проспект Чекистов boulevard pylon.
  * - District 9 (East): СБС Мегамолл glowing LED pylon & portal + ТРК «Галактика» / Океанариум
@@ -447,6 +447,91 @@ export function buildYumrSbsExpansionDistricts(root, elevation) {
     faceF.position.set(0, 3.3, 0.28); pan.add(faceF);
     const faceB = new THREE.Mesh(new THREE.PlaneGeometry(8.0, 3.6), panMat);
     faceB.position.set(0, 3.3, -0.28); faceB.rotation.y = Math.PI; pan.add(faceB);
+  }
+
+  // =========================================================================
+  // 9. ПАРК 30-ЛЕТИЯ ПОБЕДЫ (Затон · Памятный танк Т-34 на постаменте)
+  // =========================================================================
+  {
+    const [wx, wy, wz] = toWorld(-7978.0, 155.0, 0);
+    const pb = new THREE.Group();
+    pb.position.set(wx, wy, wz);
+    pb.rotation.y = 0.42;
+    group.add(pb);
+
+    const redGranite = new THREE.MeshStandardMaterial({ color: 0x6b2c2a, roughness: 0.44, metalness: 0.14 });
+    const oliveArmor = new THREE.MeshStandardMaterial({ color: 0x3b4d32, roughness: 0.62, metalness: 0.28 });
+    const trackMat = new THREE.MeshStandardMaterial({ color: 0x1e2226, roughness: 0.85 });
+
+    const ped1 = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.65, 9.6), creamTrim);
+    ped1.position.y = 0.32; pb.add(ped1);
+    const ped2 = new THREE.Mesh(new THREE.BoxGeometry(4.4, 2.2, 6.8), redGranite);
+    ped2.position.y = 1.7; ped2.castShadow = true; pb.add(ped2);
+
+    // Stylized T-34 monument tank silhouette perched on pedestal
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.82, 5.4), oliveArmor);
+    hull.position.set(0, 3.35, 0); hull.castShadow = true; pb.add(hull);
+    for (const tx of [-1.25, 1.25]) {
+      const tr = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.72, 5.2), trackMat);
+      tr.position.set(tx, 3.12, 0); pb.add(tr);
+    }
+    const turret = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 1.05, 0.72, 10), oliveArmor);
+    turret.position.set(0, 4.05, -0.3); turret.castShadow = true; pb.add(turret);
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.10, 3.4, 8), oliveArmor);
+    barrel.rotation.x = Math.PI * 0.5 - 0.10;
+    barrel.position.set(0, 4.22, -2.4); pb.add(barrel);
+
+    const pbTex = makeSignTex(512, 144, (ctx, w, h) => {
+      ctx.fillStyle = '#5a1e22'; ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#f5c842'; ctx.lineWidth = 6; ctx.strokeRect(5, 5, w - 10, h - 10);
+      ctx.fillStyle = '#fff5e0'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = '900 36px -apple-system, sans-serif';
+      ctx.fillText('ПАРК 30-ЛЕТИЯ ПОБЕДЫ', w * 0.5, 54);
+      ctx.fillStyle = '#ffd978'; ctx.font = '700 20px -apple-system, sans-serif';
+      ctx.fillText('МУЗЕЙ БОЕВОЙ СЛАВЫ · ЗАТОН', w * 0.5, 102);
+    });
+    const pbMat = new THREE.MeshStandardMaterial({ map: pbTex, emissive: 0xffffff, emissiveMap: pbTex, emissiveIntensity: 0.5, roughness: 0.55 });
+    emissiveMats.push(pbMat);
+    const plaque = new THREE.Mesh(new THREE.PlaneGeometry(4.0, 1.15), pbMat);
+    plaque.position.set(0, 1.75, 3.42); pb.add(plaque);
+  }
+
+  // =========================================================================
+  // 10. БОТАНИЧЕСКИЙ САД ИМ. КОСЕНКО (ДЕНДРАРИЙ · КубГАУ, ул. Калинина)
+  // =========================================================================
+  {
+    const [wx, wy, wz] = toWorld(-9855.0, -3955.0, 0);
+    const bg = new THREE.Group();
+    bg.position.set(wx, wy, wz);
+    bg.rotation.y = 0.25;
+    group.add(bg);
+
+    const bgTex = makeSignTex(512, 160, (ctx, w, h) => {
+      const g = ctx.createLinearGradient(0, 0, w, 0);
+      g.addColorStop(0, '#144428'); g.addColorStop(1, '#267844');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#ffd978'; ctx.lineWidth = 6; ctx.strokeRect(5, 5, w - 10, h - 10);
+      ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = '900 38px -apple-system, sans-serif';
+      ctx.fillText('БОТАНИЧЕСКИЙ САД', w * 0.5, 58);
+      ctx.fillStyle = '#d4ffbe'; ctx.font = '700 22px -apple-system, sans-serif';
+      ctx.fillText('ДЕНДРАРИЙ ИМ. КОСЕНКО · КУБГАУ', w * 0.5, 114);
+    });
+    const bgMat = new THREE.MeshStandardMaterial({ map: bgTex, emissive: 0xffffff, emissiveMap: bgTex, emissiveIntensity: 0.54, roughness: 0.55 });
+    emissiveMats.push(bgMat);
+
+    for (const px of [-5.2, 5.2]) {
+      const col = new THREE.Mesh(new THREE.BoxGeometry(0.95, 5.4, 0.95), whiteStone);
+      col.position.set(px, 2.7, 0); col.castShadow = true; bg.add(col);
+      const sp = createRealisticBlueSpruce(1.15, px);
+      sp.position.set(px * 1.45, 0, 0); bg.add(sp);
+    }
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(11.8, 2.4, 0.9), whiteStone);
+    lintel.position.y = 5.6; lintel.castShadow = true; bg.add(lintel);
+    const f1 = new THREE.Mesh(new THREE.PlaneGeometry(10.8, 2.0), bgMat);
+    f1.position.set(0, 5.6, 0.47); bg.add(f1);
+    const f2 = new THREE.Mesh(new THREE.PlaneGeometry(10.8, 2.0), bgMat);
+    f2.position.set(0, 5.6, -0.47); f2.rotation.y = Math.PI; bg.add(f2);
   }
 
   return {

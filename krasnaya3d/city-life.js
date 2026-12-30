@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three-bundle.js';
 import { mergeGeometries } from './vendor/three-bundle.js';
-import { buildVehicle, setVehicleTimeMode, updateVehicleFX, samplePolylineOffset } from './vehicles.js?v=41';
-import { getSignalState } from './street-details.js?v=41';
-import { PARK_TO_WORLD_Z, KRASNAYA_WORLD_X, KRASNAYA_WORLD_Z } from './elevation.js?v=41';
+import { buildVehicle, setVehicleTimeMode, updateVehicleFX, samplePolylineOffset } from './vehicles.js?v=42';
+import { getSignalState } from './street-details.js?v=42';
+import { PARK_TO_WORLD_Z, KRASNAYA_WORLD_X, KRASNAYA_WORLD_Z } from './elevation.js?v=42';
 
 const BRAKE_GLOW_MAT = new THREE.MeshBasicMaterial({ color: 0xff1e12 });
 const BRAKE_BAR_GEO = new THREE.BoxGeometry(1.55, 0.14, 0.08);
@@ -603,8 +603,28 @@ export class CityLifeManager {
 
     const crossCount = Math.min(10, Math.floor(pedCount * 0.3));
     const walkCount = pedCount - crossCount;
+    const umbColors = [0xd62839, 0x1e4e8c, 0xf2b428, 0x1c8c6e, 0xe8e4dc, 0x7a349c];
+    const makeUmbrella = idx => {
+      const u = new THREE.Group();
+      const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.92, 5), new THREE.MeshStandardMaterial({ color: 0x22262e, roughness: 0.5 }));
+      stick.position.y = 0.46; u.add(stick);
+      const canopy = new THREE.Mesh(
+        new THREE.ConeGeometry(0.62, 0.24, 8, 1, true),
+        new THREE.MeshStandardMaterial({ color: umbColors[idx % umbColors.length], roughness: 0.55, side: THREE.DoubleSide })
+      );
+      canopy.position.y = 0.92; u.add(canopy);
+      u.position.set(0.24, 1.18, -0.08);
+      u.rotation.x = 0.14;
+      u.visible = false;
+      return u;
+    };
+    this.umbrellas = [];
+
     for (let i = 0; i < walkCount; i++) {
       const ped = buildWalkingPedestrian(i);
+      const umb = makeUmbrella(i);
+      ped.group.add(umb);
+      this.umbrellas.push(umb);
       ped.group.visible = false;
       this.root.add(ped.group);
       this.peds.push({
@@ -620,6 +640,9 @@ export class CityLifeManager {
     // Dedicated crosswalk pedestrians waiting at curb on green & crossing zebra on red!
     for (let i = 0; i < crossCount; i++) {
       const ped = buildWalkingPedestrian(walkCount + i);
+      const umb = makeUmbrella(walkCount + i);
+      ped.group.add(umb);
+      this.umbrellas.push(umb);
       ped.group.visible = false;
       this.root.add(ped.group);
       this.crossPeds.push({
@@ -638,6 +661,15 @@ export class CityLifeManager {
     const winEm = mode === 'day' ? 0.04 : mode === 'sunset' ? 0.44 : 0.88;
     for (const m of this.tramWinMats) m.emissiveIntensity = winEm;
     setVehicleTimeMode(mode);
+  }
+
+  setWeather(weather) {
+    const wet = weather === 'rain' || weather === 'storm';
+    if (this.umbrellas) {
+      for (let i = 0; i < this.umbrellas.length; i++) {
+        this.umbrellas[i].visible = wet;
+      }
+    }
   }
 
   rebuildPathPoolsFromStreamer(cityV3) {

@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
 
 /**
- * GTA 6 Visual Polish & Driving Juice Module (?v=41):
+ * GTA 6 Visual Polish & Driving Juice Module (?v=42):
  * 1. GtaAtmospherePass: Filmic Vice-City / Kuban split-tone color grading per time-of-day,
  *    subtle cinema vignette, turbo radial chromatic-edge speed sense, lens raindrops & storm flash.
  * 2. TireSkidmarkPool: Persistent asphalt rubber skidmarks laid beneath rear tires on drift/hard brake.
@@ -543,4 +543,65 @@ export class NitroAndStatsManager {
     }
   }
 }
+
+/** Ballistic orange-gold crash spark shower on high-speed collisions */
+export class CrashSparkPool {
+  constructor(parent, count = 72) {
+    this.count = count;
+    this.pos = new Float32Array(count * 3);
+    this.vel = new Float32Array(count * 3);
+    this.life = new Float32Array(count);
+    for (let i = 0; i < count; i++) this.pos[i * 3 + 1] = -999;
+
+    this.geo = new THREE.BufferGeometry();
+    this.geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
+    const mat = new THREE.PointsMaterial({
+      color: 0xffb83c,
+      size: 0.26,
+      transparent: true,
+      opacity: 0.94,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    this.mesh = new THREE.Points(this.geo, mat);
+    this.mesh.frustumCulled = false;
+    parent.add(this.mesh);
+  }
+
+  emit(wx, wy, wz, intensity = 0.8) {
+    const n = Math.min(this.count, Math.max(18, Math.round(intensity * 54)));
+    for (let i = 0; i < n; i++) {
+      const idx = i % this.count;
+      const ang = Math.random() * Math.PI * 2;
+      const spd = (3.5 + Math.random() * 9.5) * Math.max(0.5, intensity);
+      this.pos[idx * 3] = wx + (Math.random() - 0.5) * 0.7;
+      this.pos[idx * 3 + 1] = wy + 0.55 + Math.random() * 0.4;
+      this.pos[idx * 3 + 2] = wz + (Math.random() - 0.5) * 0.7;
+      this.vel[idx * 3] = Math.cos(ang) * spd;
+      this.vel[idx * 3 + 1] = 2.8 + Math.random() * 5.2;
+      this.vel[idx * 3 + 2] = Math.sin(ang) * spd;
+      this.life[idx] = 0.35 + Math.random() * 0.45;
+    }
+    this.geo.attributes.position.needsUpdate = true;
+  }
+
+  update(dt) {
+    let any = false;
+    for (let i = 0; i < this.count; i++) {
+      if (this.life[i] <= 0) continue;
+      any = true;
+      this.life[i] -= dt;
+      if (this.life[i] <= 0) {
+        this.pos[i * 3 + 1] = -999;
+      } else {
+        this.vel[i * 3 + 1] -= 14.5 * dt;
+        this.pos[i * 3] += this.vel[i * 3] * dt;
+        this.pos[i * 3 + 1] += this.vel[i * 3 + 1] * dt;
+        this.pos[i * 3 + 2] += this.vel[i * 3 + 2] * dt;
+      }
+    }
+    if (any) this.geo.attributes.position.needsUpdate = true;
+  }
+}
+
 

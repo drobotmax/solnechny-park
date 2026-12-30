@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
 
 /**
- * Shared Living World FX & Photorealism Module (?v=41):
+ * Shared Living World FX & Photorealism Module (?v=42):
  * 1. Animated shimmering water surfaces (dual-layer rippling normal + caustic shimmer texture)
  *    for ALL Krasnodar fountains, ponds & pools across Districts 1-6 + landmarks.
  * 2. Swimming Koi fish orbital animation (Japanese Garden Oike Pond + Mirror Labyrinth).
@@ -279,20 +279,53 @@ export function createCarHeadlightRig(heroGroup) {
   brakePool.position.set(0, 0.05, 4.4);
   rig.add(brakePool);
 
+  // Amber hazard flashers (front & rear corners) triggered briefly after crashes
+  const hazMat = new THREE.MeshBasicMaterial({ color: 0xffa618, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false });
+  const hazGeo = new THREE.SphereGeometry(0.16, 6, 6);
+  for (const [hx, hz] of [[-0.86, -2.08], [0.86, -2.08], [-0.86, 2.12], [0.86, 2.12]]) {
+    const hm = new THREE.Mesh(hazGeo, hazMat);
+    hm.position.set(hx, 0.56, hz);
+    rig.add(hm);
+  }
+
   let modeFactor = 0.0;
+  let beamOverride = 'auto'; // 'auto' | 'high' | 'off'
+  let hazardTimer = 0;
+
+  function applyBeam() {
+    const eff = beamOverride === 'off' ? 0.0 : beamOverride === 'high' ? 1.55 : modeFactor;
+    beamMat.opacity = Math.min(0.46, eff * 0.28);
+    coneMat.opacity = Math.min(0.28, eff * 0.15);
+    frontLight.intensity = eff * 2.9;
+    frontLight.distance = beamOverride === 'high' ? 34 : 22;
+    rig.visible = eff > 0.01 || hazardTimer > 0;
+  }
 
   return {
     setTimeMode(mode) {
       modeFactor = mode === 'night' ? 1.0 : (mode === 'sunset' ? 0.34 : 0.0);
-      beamMat.opacity = modeFactor * 0.28;
-      coneMat.opacity = modeFactor * 0.15;
-      frontLight.intensity = modeFactor * 2.8;
-      rig.visible = modeFactor > 0.01;
+      applyBeam();
     },
-    update(isBraking, isParked = false) {
-      rig.visible = modeFactor > 0.01 && !isParked;
+    cycleBeamMode() {
+      beamOverride = beamOverride === 'auto' ? 'high' : beamOverride === 'high' ? 'off' : 'auto';
+      applyBeam();
+      return beamOverride;
+    },
+    triggerHazard(sec = 4.0) {
+      hazardTimer = Math.max(hazardTimer, sec);
+      applyBeam();
+    },
+    update(isBraking, isParked = false, dt = 0.016, t = 0) {
+      if (hazardTimer > 0) {
+        hazardTimer = Math.max(0, hazardTimer - dt);
+        hazMat.opacity = Math.sin(t * 11) > 0 ? 0.92 : 0.0;
+      } else {
+        hazMat.opacity = 0.0;
+      }
+      const eff = beamOverride === 'off' ? 0.0 : beamOverride === 'high' ? 1.55 : modeFactor;
+      rig.visible = (eff > 0.01 && !isParked) || hazardTimer > 0;
       if (!rig.visible) return;
-      const targetBrake = modeFactor * (isBraking ? 0.80 : 0.28);
+      const targetBrake = Math.max(0.15, eff) * (isBraking ? 0.82 : 0.28);
       brakeMat.opacity += (targetBrake - brakeMat.opacity) * 0.25;
     },
   };
