@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
 
 /**
- * GTA 6 Visual Polish & Driving Juice Module (?v=66):
+ * GTA 6 Visual Polish & Driving Juice Module (?v=67):
  * 1. GtaAtmospherePass: Filmic Vice-City / Kuban split-tone color grading per time-of-day,
  *    subtle cinema vignette, turbo radial chromatic-edge speed sense, lens raindrops & storm flash.
  * 2. TireSkidmarkPool: Persistent asphalt rubber skidmarks laid beneath rear tires on drift/hard brake.
@@ -1040,9 +1040,18 @@ export class FireworkShowPool {
     this.geo.attributes.position.needsUpdate = true;
   }
 
+  triggerSalvo(wx, wz) {
+    this.mesh.visible = true;
+    this.forceShowTimer = 9.0;
+    this._burst(wx, 72, wz);
+    this.burstTimer = 0.9;
+  }
+
   update(dt, { isNight, playerX, playerZ }) {
-    this.mesh.visible = isNight;
-    if (!isNight) return;
+    if (this.forceShowTimer > 0) this.forceShowTimer = Math.max(0, this.forceShowTimer - dt);
+    const show = isNight || this.forceShowTimer > 0;
+    this.mesh.visible = show;
+    if (!show) return;
     this.burstTimer -= dt;
     if (this.burstTimer <= 0) {
       this.burstTimer = 3.2 + Math.random() * 2.5;

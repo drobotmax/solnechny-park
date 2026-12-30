@@ -1,10 +1,10 @@
 import * as THREE from '../vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from '../elevation.js?v=66';
-import { createRealisticBlueSpruce } from '../foliage-assets.js?v=66';
-import { createShimmerWaterMaterial } from '../living-fx.js?v=66';
+import { PARK_TO_WORLD_Z } from '../elevation.js?v=67';
+import { createRealisticBlueSpruce } from '../foliage-assets.js?v=67';
+import { createShimmerWaterMaterial } from '../living-fx.js?v=67';
 
 /**
- * Handcrafted Expansion Districts #8 & #9 (?v=66):
+ * Handcrafted Expansion Districts #8 & #9 (?v=67):
  * - District 8 (West): ЮМР (Юбилейный микрорайон) – Храм Рождества Христова (5 golden onion domes),
  *   Рождественская набережная promenade & Проспект Чекистов boulevard pylon.
  * - District 9 (East): СБС Мегамолл glowing LED pylon & portal + ТРК «Галактика» / Океанариум
@@ -1270,10 +1270,10 @@ export function buildYumrSbsExpansionDistricts(root, elevation) {
   }
 
   // =========================================================================
-  // 26. СТЕЛА «Я ♥ КРАСНОДАР» НА КУБАНСКОЙ НАБЕРЕЖНОЙ (Мост Поцелуев)
+  // 26. СТЕЛА «Я ♥ КРАСНОДАР» НА КУБАНСКОЙ НАБЕРЕЖНОЙ (Мост Поцелуев — open promenade!)
   // =========================================================================
   {
-    const [hx, hy, hz] = toWorld(-7028.0, -1495.0, 0);
+    const [hx, hy, hz] = toWorld(-7084.0, -1483.0, 0);
     const st = new THREE.Group();
     st.position.set(hx, hy, hz);
     st.rotation.y = 1.57;
@@ -1300,6 +1300,44 @@ export function buildYumrSbsExpansionDistricts(root, elevation) {
     f1.position.set(0, 2.3, 0.24); st.add(f1);
     const f2 = new THREE.Mesh(new THREE.PlaneGeometry(8.8, 2.7), hMat);
     f2.position.set(0, 2.3, -0.24); f2.rotation.y = Math.PI; st.add(f2);
+  }
+
+  // =========================================================================
+  // 27. ШУХОВСКАЯ ГИПЕРБОЛОИДНАЯ БАШНЯ (1935 · у ТРК «Галерея» / Головатого)
+  // =========================================================================
+  {
+    const [sx, sy, sz] = toWorld(-6456.0, -3726.0, 0);
+    const sh = new THREE.Group();
+    sh.position.set(sx, sy, sz);
+    group.add(sh);
+
+    const shSteel = new THREE.MeshStandardMaterial({
+      color: 0xd8a85a, emissive: 0xffb842, emissiveIntensity: 0.62, roughness: 0.38, metalness: 0.72,
+    });
+    emissiveMats.push(shSteel);
+
+    // Classic Shukhov hyperboloid lattice: 16 straight leaning steel struts twisting both ways!
+    const hTot = 24.0, rBot = 4.6, rTop = 2.8, twist = 1.15;
+    for (let dir of [-1, 1]) {
+      for (let i = 0; i < 14; i++) {
+        const a0 = (i / 14) * Math.PI * 2;
+        const a1 = a0 + dir * twist;
+        const p0 = new THREE.Vector3(Math.cos(a0) * rBot, 0, Math.sin(a0) * rBot);
+        const p1 = new THREE.Vector3(Math.cos(a1) * rTop, hTot, Math.sin(a1) * rTop);
+        const len = p0.distanceTo(p1);
+        const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, len, 5), shSteel);
+        strut.position.copy(p0).add(p1).multiplyScalar(0.5);
+        strut.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), p1.clone().sub(p0).normalize());
+        sh.add(strut);
+      }
+    }
+    // Horizontal steel rings + upper water tank gallery
+    for (const [ry, rr] of [[0.4, 4.6], [8, 3.6], [16, 3.1], [24, 2.85]]) {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(rr, 0.14, 6, 24), shSteel);
+      ring.rotation.x = Math.PI * 0.5; ring.position.y = ry; sh.add(ring);
+    }
+    const tank = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.0, 2.8, 16), shSteel);
+    tank.position.y = 25.4; sh.add(tank);
   }
 
   return {
