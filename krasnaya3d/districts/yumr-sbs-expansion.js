@@ -1,10 +1,10 @@
 import * as THREE from '../vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from '../elevation.js?v=61';
-import { createRealisticBlueSpruce } from '../foliage-assets.js?v=61';
-import { createShimmerWaterMaterial } from '../living-fx.js?v=61';
+import { PARK_TO_WORLD_Z } from '../elevation.js?v=62';
+import { createRealisticBlueSpruce } from '../foliage-assets.js?v=62';
+import { createShimmerWaterMaterial } from '../living-fx.js?v=62';
 
 /**
- * Handcrafted Expansion Districts #8 & #9 (?v=61):
+ * Handcrafted Expansion Districts #8 & #9 (?v=62):
  * - District 8 (West): ЮМР (Юбилейный микрорайон) – Храм Рождества Христова (5 golden onion domes),
  *   Рождественская набережная promenade & Проспект Чекистов boulevard pylon.
  * - District 9 (East): СБС Мегамолл glowing LED pylon & portal + ТРК «Галактика» / Океанариум
@@ -1157,12 +1157,83 @@ export function buildYumrSbsExpansionDistricts(root, elevation) {
     tv.add(tvBeacon);
   }
 
+  // =========================================================================
+  // 23. ILLUMINATED NIGHT LED BRIDGE ARCHES (Тургеневский & Яблоновский мосты)
+  // =========================================================================
+  const bridgeLedMats = [];
+  for (const br of [
+    { px: -8046.5, pz: -2148.1, yaw: 0.29, span: 18 }, // Тургеневский мост
+    { px: -7438.9, pz:   350.1, yaw: 2.90, span: 17 }, // Яблоновский мост
+  ]) {
+    const [bx, by, bz] = toWorld(br.px, br.pz, 0);
+    const bg = new THREE.Group();
+    bg.position.set(bx, by, bz);
+    bg.rotation.y = br.yaw;
+    group.add(bg);
+
+    const ledMat = new THREE.MeshStandardMaterial({
+      color: 0x3ef4ff, emissive: 0x24d8ff, emissiveIntensity: 0.85, roughness: 0.25, metalness: 0.65,
+    });
+    emissiveMats.push(ledMat);
+    bridgeLedMats.push(ledMat);
+
+    // 3 sleek illuminated architectural rib arches spanning across the bridge roadway!
+    for (const zOff of [-22, 0, 22]) {
+      const arch = new THREE.Mesh(new THREE.TorusGeometry(br.span * 0.52, 0.36, 8, 28, Math.PI), ledMat);
+      arch.position.set(0, 0.6, zOff);
+      bg.add(arch);
+    }
+  }
+
+  // =========================================================================
+  // 24. АКАДЕМИЯ ФК «КРАСНОДАР» & МАНЕЖ (рядом с Парком Галицкого)
+  // =========================================================================
+  {
+    const [ax, ay, az] = toWorld(-1618.0, -4155.0, 0);
+    const ac = new THREE.Group();
+    ac.position.set(ax, ay, az);
+    ac.rotation.y = 0.87;
+    group.add(ac);
+
+    const domeMat = new THREE.MeshStandardMaterial({ color: 0xeff4f8, roughness: 0.38, metalness: 0.32 });
+    const greenNeon = new THREE.MeshStandardMaterial({
+      color: 0x16a858, emissive: 0x14d468, emissiveIntensity: 0.72, roughness: 0.32,
+    });
+    emissiveMats.push(greenNeon);
+
+    const dome = new THREE.Mesh(new THREE.CylinderGeometry(16, 18, 9.5, 24), domeMat);
+    dome.position.y = 4.75; dome.scale.set(1.25, 1.0, 0.85); ac.add(dome);
+    const crown = new THREE.Mesh(new THREE.TorusGeometry(16.2, 0.42, 8, 32), greenNeon);
+    crown.rotation.x = Math.PI * 0.5; crown.position.y = 9.5; crown.scale.set(1.25, 0.85, 1.0); ac.add(crown);
+
+    const acTex = makeSignTex(512, 128, (ctx, w, h) => {
+      ctx.fillStyle = '#0d2618'; ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#24e078'; ctx.lineWidth = 6; ctx.strokeRect(5, 5, w - 10, h - 10);
+      ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = '900 34px -apple-system, sans-serif';
+      ctx.fillText('АКАДЕМИЯ ФК «КРАСНОДАР»', w * 0.5, 48);
+      ctx.fillStyle = '#8effbe'; ctx.font = '700 20px -apple-system, sans-serif';
+      ctx.fillText('МАНЕЖ · ЧЕМПИОНСКИЕ ПОЛЯ', w * 0.5, 92);
+    });
+    const acMat = new THREE.MeshStandardMaterial({ map: acTex, emissive: 0xffffff, emissiveMap: acTex, emissiveIntensity: 0.65, roughness: 0.45 });
+    emissiveMats.push(acMat);
+    const sF = new THREE.Mesh(new THREE.PlaneGeometry(14.5, 3.6), acMat);
+    sF.position.set(0, 6.2, 15.5); ac.add(sF);
+  }
+
   return {
     group,
     fountainJets,
     update(dt, t) {
       if (radarDish) radarDish.rotation.y += dt * 1.4;
       if (tvBeacon) tvBeacon.visible = Math.sin(t * 4.5) > -0.15;
+      if (bridgeLedMats.length) {
+        const hue = (0.48 + 0.14 * Math.sin(t * 0.35)) % 1;
+        for (const bm of bridgeLedMats) {
+          bm.emissive.setHSL(hue, 0.92, 0.54);
+          bm.color.setHSL(hue, 0.85, 0.62);
+        }
+      }
       for (const sl of searchlights) {
         if (!sl.cone.visible) continue;
         sl.cone.rotation.x = Math.sin(t * 0.42 + sl.phase) * 0.24;

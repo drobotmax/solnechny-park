@@ -483,8 +483,11 @@ def main():
         box(4864, -22016, 16384, -11264),
         box(10240, -24576, 20480, -21504),
         box(-10240, 2816, -2048, 8192),
+        # 1,475 km2 Mega-Region (220K+ Real OSM Buildings): st. Maryanskaya Far West + North Corridor Bridge!
+        box(-24576, -6144, -17920, 0),
+        box(2048, -24576, 10240, -18432),
     ])
-    min_x = min(min_x, -17920)
+    min_x = min(min_x, -24576)
     max_x = max(max_x, 20480)
     min_z = min(min_z, -24576)
     max_z = max(max_z, 8192)
