@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=98';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=99';
 
 /**
- * GTA 6 Open-World Activities, Living Sky, Collectibles & 3rd-Person Playable Walker (?v=98):
+ * GTA 6 Open-World Activities, Living Sky, Collectibles & 3rd-Person Playable Walker (?v=99):
  * 1. 14 Stunt Jumps (Безумные прыжки) across Krasnodar with glowing launch ramps,
  *    physical airborne arcs, GTA slow-motion jump camera, air distance & cash payouts!
  * 2. 12 Roadside Speed Traps (Радары скорости) with record tracking & speed-flash rewards!
@@ -882,7 +882,7 @@ export class OpenWorldActivitiesManager {
   }
 
   /** Returns { airHeight, jumpPitch, timeScale, driftZoneText } to blend into hero car physics & camera! */
-  update(dt, t, { x, z, yaw, speed, onFoot, isDrifting = false, wantedStars = 0, camMode = 'chase' }) {
+  update(dt, t, { x, z, yaw, speed, onFoot, isDrifting = false, wantedStars = 0, camMode = 'chase', radioBeat = 0 }) {
     if (this.jumpCooldown > 0) this.jumpCooldown = Math.max(0, this.jumpCooldown - dt);
 
     // 1. Pulse stunt ramp & speed trap beacons
@@ -1149,11 +1149,13 @@ export class OpenWorldActivitiesManager {
               }).catch(() => {});
             });
           }
-          const glow = this.timeMode === 'day' ? 0.22 : 0.62 + 0.16 * Math.sin(t * 3.8);
+          const beatBoost = radioBeat > 0 ? radioBeat * 0.34 : 0;
+          const glow = Math.min(1.0, (this.timeMode === 'day' ? 0.22 : 0.62 + 0.16 * Math.sin(t * 3.8)) + beatBoost);
           for (const nm of cm.neonMats) nm.opacity = glow;
           for (let i = 0; i < cm.spectators.length; i++) {
             const by = cm.spectators[i].userData?.baseY || 0;
-            cm.spectators[i].position.y = by + Math.max(0, Math.sin(t * 5.2 + i * 2.1)) * 0.14;
+            const hop = Math.max(0, Math.sin(t * 5.2 + i * 2.1)) * (0.14 + beatBoost * 0.42);
+            cm.spectators[i].position.y = by + hop;
           }
         }
         if (!cm.visited && d2 < 225) {
