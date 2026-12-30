@@ -1,4 +1,4 @@
-import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=33';
+import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=34';
 
 /** Curated teleport locations across Solnechny Island and 54 km^2 of Krasnodar (park coords -> world coords) */
 export const CITY_TELEPORTS = [
@@ -10,6 +10,7 @@ export const CITY_TELEPORTS = [
   { id: 'park-zoo', group: 'Парк «Солнечный остров»', name: 'Сафари-парк · Зоопарк', parkX: -78.0, parkZ: -163.0, yaw: 2.85, mode: 'foot' },
 
   // ЧМР и ул. Ставропольская
+  { id: 'city-kubanskaya-street', group: 'ЧМР и Ставропольская', name: 'ул. Кубанская', parkX: -348.4, parkZ: -639.5, yaw: -1.33, mode: 'car', hero: true },
   { id: 'city-kubanskaya', group: 'ЧМР и Ставропольская', name: 'Выезд · Ставропольская / Табрис', parkX: -405.0, parkZ: -742.0, yaw: 1.08, mode: 'car', hero: true },
   { id: 'city-stasova', group: 'ЧМР и Ставропольская', name: 'Ставропольская · Аллея и ул. Стасова', parkX: -883.5, parkZ: -981.5, yaw: 1.24, mode: 'car', hero: true },
   { id: 'city-bulgaria', group: 'ЧМР и Ставропольская', name: 'Кинотеатр «Болгария» и пл. Димитрова', parkX: -1374.0, parkZ: -1018.0, yaw: 2.84, mode: 'car', hero: true },
