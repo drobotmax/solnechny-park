@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=121';
-import { createRealisticBlueSpruce } from './foliage-assets.js?v=121';
-import { createShimmerWaterMaterial } from './living-fx.js?v=121';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=122';
+import { createRealisticBlueSpruce } from './foliage-assets.js?v=122';
+import { createShimmerWaterMaterial } from './living-fx.js?v=122';
 
 function makeLandmarkSignTex(title, sub, bgHex = '#1b3556', fgHex = '#fff6e0', borderHex = '#e6c278') {
   const w = 512, h = 112;
@@ -1425,6 +1425,38 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
       yGrp.scale.setScalar(ys.scale);
       root.add(yGrp);
       seaShips.push({ mesh: yGrp, cx: ycx, cz: ycz, y: ycy - 0.12, rad: ys.rad, speed: ys.spd, phase: ys.phase });
+    }
+
+    // Coastal Vice-Beach Palm Trees & Warm Promenade Lanterns along Gelendzhik Bay & Anapa Golden Beach!
+    const palmTrunkMat = new THREE.MeshStandardMaterial({ color: 0x6b4f38, roughness: 0.88 });
+    const palmLeafMat = new THREE.MeshStandardMaterial({ color: 0x266b34, roughness: 0.65, side: THREE.DoubleSide });
+    const pierLampMat = new THREE.MeshStandardMaterial({ color: 0xffe8a8, emissive: 0xffb848, emissiveIntensity: 0.95, roughness: 0.25 });
+    glowMats.push(pierLampMat);
+    const buildPalm = (px, pz, lean = 0.12) => {
+      const [wx, wy, wz] = toWorld(px, pz);
+      const pg = new THREE.Group();
+      pg.position.set(wx, wy, wz);
+      const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.28, 7.6, 7), palmTrunkMat);
+      tr.position.y = 3.8; tr.rotation.z = lean; pg.add(tr);
+      const topX = -Math.sin(lean) * 7.2;
+      for (let f = 0; f < 7; f++) {
+        const ang = (f / 7) * Math.PI * 2;
+        const frond = new THREE.Mesh(new THREE.ConeGeometry(0.75, 3.6, 4), palmLeafMat);
+        frond.scale.set(0.55, 1.0, 0.18);
+        frond.position.set(topX + Math.cos(ang) * 1.35, 7.25, Math.sin(ang) * 1.35);
+        frond.rotation.set(Math.sin(ang) * 0.95, -ang, -Math.cos(ang) * 0.95);
+        pg.add(frond);
+      }
+      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 6), pierLampMat);
+      lamp.position.set(2.2, 3.4, 0);
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 3.4, 6), darkSteel);
+      post.position.set(2.2, 1.7, 0);
+      pg.add(lamp, post);
+      root.add(pg);
+    };
+    for (let i = 0; i < 8; i++) {
+      buildPalm(-76955 - i * 18, 49445 + i * 11, (i % 2 === 0 ? 0.11 : -0.09)); // Gelendzhik Bay Palm Boulevard
+      buildPalm(-137265 - i * 6, 12440 + i * 26, (i % 2 === 0 ? 0.13 : -0.10)); // Anapa Golden Beach Promenade
     }
   }
 
