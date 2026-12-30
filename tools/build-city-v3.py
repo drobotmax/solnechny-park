@@ -524,11 +524,13 @@ def main():
         box(-107520, 12288, -86016, 39424),
         box(-81920, -35840, -51200, -10240),
         box(-53248, -30720, -24576, -9216),
+        # 20,840 km2 BLACK SEA RIVIERA: Kabardinka, Gelendzhik Bay & Divnomorskoye (M-4 Coastal Serpentine!)
+        box(-93184, 34816, -68096, 54272),
     ])
     min_x = min(min_x, -107520)
     max_x = max(max_x, 55296)
     min_z = min(min_z, -73728)
-    max_z = max(max_z, 45056)
+    max_z = max(max_z, 54272)
     ix_min = int(math.floor(min_x / TILE_SIZE))
     ix_max = int(math.ceil(max_x / TILE_SIZE)) - 1
     iz_min = int(math.floor(min_z / TILE_SIZE))

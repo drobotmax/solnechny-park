@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=94';
-import { createRealisticBlueSpruce } from './foliage-assets.js?v=94';
-import { createShimmerWaterMaterial } from './living-fx.js?v=94';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=95';
+import { createRealisticBlueSpruce } from './foliage-assets.js?v=95';
+import { createShimmerWaterMaterial } from './living-fx.js?v=95';
 
 function makeLandmarkSignTex(title, sub, bgHex = '#1b3556', fgHex = '#fff6e0', borderHex = '#e6c278') {
   const w = 512, h = 112;
@@ -218,6 +218,7 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
   let musicalFountainLight = null;
   let seaLighthouseBeam = null;
   const seaShips = [];
+  const cableCars = [];
   let currentMode = 'day';
 
   // Shared architectural PBR materials
@@ -1315,6 +1316,46 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
     }
   }
 
+  // =========================================================================
+  // 14. GELENDZHIK BLACK SEA BAY + ICONIC "ГЕЛЕНДЖИК" RIDGE SIGN + CABLE CAR!
+  // =========================================================================
+  {
+    const [gx, gy, gz] = toWorld(-78400.0, 49650.0);
+    const gelSeaMat = createShimmerWaterMaterial(0x187c9c, 34, 0.94);
+    const gelSea = new THREE.Mesh(new THREE.PlaneGeometry(3600, 4200), gelSeaMat);
+    gelSea.rotation.x = -Math.PI * 0.5;
+    gelSea.position.set(gx, gy - 0.15, gz);
+    root.add(gelSea);
+
+    // Iconic illuminated Hollywood-style "ГЕЛЕНДЖИК" ridge monument + Cableway towers overlooking the bay!
+    const [sx, sy, sz] = toWorld(-76720.0, 49160.0);
+    const ridge = new THREE.Group();
+    ridge.position.set(sx, sy, sz);
+    ridge.rotation.y = -0.65;
+    root.add(ridge);
+
+    const hill = new THREE.Mesh(
+      new THREE.ConeGeometry(165, 68, 7),
+      new THREE.MeshStandardMaterial({ color: 0x385234, roughness: 0.92 })
+    );
+    hill.scale.set(1.6, 1.0, 0.7);
+    hill.position.set(0, 32, -85);
+    ridge.add(hill);
+
+    const gSign = makeSignMesh('ГЕЛЕНДЖИК', 'ЧЕРНОМОРСКАЯ РИВЬЕРА · 123', 64, 11.5, '#12324c', '#ffffff', '#ffd868', signMats);
+    gSign.position.set(0, 52, -32);
+    ridge.add(gSign);
+
+    // Glowing Cable Car ("Олимп") cable line & 4 animated gondolas climbing the ridge!
+    const cabGlow = new THREE.MeshStandardMaterial({ color: 0xffd868, emissive: 0xffa828, emissiveIntensity: 0.9, roughness: 0.3 });
+    glowMats.push(cabGlow);
+    for (let ci = 0; ci < 4; ci++) {
+      const cab = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.2, 2.0), cabGlow);
+      ridge.add(cab);
+      cableCars.push({ mesh: cab, phase: ci * 0.25 });
+    }
+  }
+
   function setTimeMode(mode) {
     currentMode = mode;
     const sEm = mode === 'day' ? 0.14 : mode === 'sunset' ? 0.55 : 0.92;
@@ -1362,6 +1403,11 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
       const a = t * sh.speed + sh.phase;
       sh.mesh.position.set(sh.cx + Math.cos(a) * sh.rad, sh.y + Math.sin(t * 1.3 + sh.phase) * 0.18, sh.cz + Math.sin(a) * sh.rad);
       sh.mesh.rotation.y = -a;
+    }
+    for (const cc of cableCars) {
+      const u = (t * 0.055 + cc.phase) % 1;
+      const p = u < 0.5 ? u * 2 : (1 - u) * 2;
+      cc.mesh.position.set(-45 + p * 90, 14 + p * 46, -15 - p * 42);
     }
   }
 

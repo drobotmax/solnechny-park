@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=94';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=95';
 
 /**
- * Krasnodar Street Racing & Time-Trial Checkpoints (?v=94):
+ * Krasnodar Street Racing & Time-Trial Checkpoints (?v=95):
  * - 4 real road-snapped Krasnodar street circuits routed along the real A* OSM road graph!
  * - Giant glowing 3D holographic checkpoint arch gates + vertical sky-beam beacons
  * - 3-2-1-GO start countdown, live stopwatch, Gold/Silver/Bronze medals & Garage ruble payouts!
@@ -396,6 +396,21 @@ export const STREET_RACES = [
       { px:  -70435, pz: 15624 },
       { px:  -83707, pz:  8652 },
       { px: -100217, pz: 31953 },
+    ],
+  },
+  {
+    id: 'black_sea_riviera_38km',
+    name: '🌴 Черноморский серпантин 38 км (Новороссийск → Геленджик)',
+    sub: 'Живописная прибрежная гонка вдоль Чёрного моря через Кабардинку в Геленджикскую бухту!',
+    timeOfDay: 'sunset',
+    goldSec: 840,
+    silverSec: 1060,
+    bronzeSec: 1320,
+    reward: 150000,
+    waypoints: [
+      { px: -100007, pz: 32014 },
+      { px:  -88140, pz: 39331 },
+      { px:  -76931, pz: 49455 },
     ],
   },
 ];

@@ -1,10 +1,10 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=94';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=95';
 
 /**
  * Krasnodar Garage, Studio PBR GLB Fleet Loader (5 High-Detail 3D Cars),
  * Performance Tuning Shop, Live Clearcoat Paint & Underglow Neon,
- * Drift-Combo Scoring & 16-District Discovery Quest (?v=94).
+ * Drift-Combo Scoring & 16-District Discovery Quest (?v=95).
  */
 
 const GARAGE_KEY = 'krasnodar3d_garage_v2';
@@ -190,6 +190,7 @@ export const QUEST_DISTRICTS = [
   { id: 'd28', name: '28. г. Крымск · Трасса А-146',        sub: 'Адагумская ул. · 118 км Запад', px: -83707, pz: 8652, rad: 2200 },
   { id: 'd29', name: '29. г. Славянск-на-Кубани · А-289',   sub: 'Путь к Крыму · 88 км СЗ', px: -73118, pz: -27372, rad: 2300 },
   { id: 'd30', name: '30. 🌊 г. Новороссийск · Чёрное море', sub: 'Цемесская бухта · 155 км ЮЗ', px: -100217, pz: 31953, rad: 2800 },
+  { id: 'd31', name: '31. 🌴 г. Геленджик · Бухта Ривьера',  sub: 'Прибойная ул. · 176 км ЮЗ', px: -76931, pz: 49455, rad: 2800 },
 ];
 
 function loadGarageState() {
