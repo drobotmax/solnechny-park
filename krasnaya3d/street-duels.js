@@ -1,10 +1,10 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=163';
-import { buildVehicle } from './vehicles.js?v=163';
-import { MISSION_HUBS } from './missions.js?v=163';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=164';
+import { buildVehicle } from './vehicles.js?v=164';
+import { MISSION_HUBS } from './missions.js?v=164';
 
 /**
- * GTA 6 / Midnight Club Impromptu 1v1 Street Duels (K · Дуэль 1 на 1) (?v=163):
+ * GTA 6 / Midnight Club Impromptu 1v1 Street Duels (K · Дуэль 1 на 1) (?v=164):
  * - Press K anywhere in Greater Krasnodar to challenge a live AI Rival Supercar!
  * - Picks a real Krasnodar landmark 1.4–3.4 km away along the real A* OSM road graph.
  * - Spawns a glowing magenta-underglow Rival AI racer that actually drives node-by-node
@@ -14,12 +14,11 @@ import { MISSION_HUBS } from './missions.js?v=163';
 
 const DUEL_KEY = 'krasnodar3d_duels_v1';
 
-const RIVAL_NAMES = [
-  'Артём · GT-R ЧМР',
-  'Макс · Турбо Красная',
-  'Денис · Ночной Дрифт 123',
-  'Влад · ЮМР Спринт',
-  'Илья · Ставропольский Экспресс',
+const RIVAL_ROSTER = [
+  { name: 'Артём · Skyline GT-R 123',    glbId: 'skyline', paint: 0x16448a },
+  { name: 'Макс · 911 GT3 Красная',      glbId: 'porsche', paint: 0xe8a818 },
+  { name: 'Денис · Silvia S15 Дрифт',    glbId: 'silvia',  paint: 0xc21b26 },
+  { name: 'Влад · Centenario VI Ривьера',glbId: 'lambo',   paint: 0x6a18cc },
 ];
 
 function loadDuelStats() {
@@ -292,7 +291,8 @@ export class ImpromptuDuelManager {
     finishGate.add(bar);
     this.group.add(finishGate);
 
-    const rivalName = RIVAL_NAMES[Math.floor(Math.random() * RIVAL_NAMES.length)];
+    const rivalSpec = RIVAL_ROSTER[Math.floor(Math.random() * RIVAL_ROSTER.length)];
+    const rivalName = rivalSpec.name;
     const duelRef = {
       rival: { group: rivalGrp, wheels: veh.wheels, arrow, x: p0.wx, z: p0.wz, yaw: initYaw },
       path: routePts.map(p => ({ wx: p.wx, wz: p.wz })),
@@ -309,11 +309,9 @@ export class ImpromptuDuelManager {
     };
     this.active = duelRef;
 
-    // Upgrade Rival car asynchronously to a photorealistic Studio High-Poly GLB Supercar!
+    // Upgrade Rival car asynchronously to exact matching photorealistic Studio High-Poly GLB Supercar!
     if (this.loadGlbCar) {
-      const rivalGlbs = ['porsche', 'skyline', 'lambo', 'silvia'];
-      const glbId = rivalGlbs[Math.floor(Math.random() * rivalGlbs.length)];
-      this.loadGlbCar(glbId, null).then(inst => {
+      this.loadGlbCar(rivalSpec.glbId, rivalSpec.paint).then(inst => {
         if (this.active !== duelRef || !inst?.car) return;
         rivalGrp.remove(veh.car);
         rivalGrp.add(inst.car);
