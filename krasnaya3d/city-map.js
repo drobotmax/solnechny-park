@@ -1,5 +1,5 @@
-import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=137';
-import { STUNT_JUMPS, SPEED_TRAPS, DRIFT_ZONES, PIT_STOPS } from './open-world-activities.js?v=137';
+import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=138';
+import { STUNT_JUMPS, SPEED_TRAPS, DRIFT_ZONES, PIT_STOPS } from './open-world-activities.js?v=138';
 
 /** Curated teleport locations across Solnechny Island and 54 km^2 of Krasnodar (park coords -> world coords) */
 export const CITY_TELEPORTS = [
@@ -100,20 +100,20 @@ export const CITY_TELEPORTS = [
   { id: 'city-voronezhskaya', group: 'Аэропорт KRR и Адыгея', name: 'ст. Воронежская · Дальний СВ', parkX: 24029.3, parkZ: -10995.5, yaw: 1.40, mode: 'car', hero: true },
   { id: 'city-ust-labinsk', group: 'Аэропорт KRR и Адыгея', name: 'Усть-Лабинск (Запад · р. Кубань)', parkX: 31002.4, parkZ: -12074.7, yaw: 1.50, mode: 'car', hero: true },
   { id: 'city-severskaya-center', group: 'Аэропорт KRR и Адыгея', name: 'ст. Северская · Трасса А-146 (Дальний ЮЗ)', parkX: -28102.3, parkZ: 4914.6, yaw: -1.10, mode: 'car', hero: true },
-  { id: 'city-adygeysk', group: 'Аэропорт KRR и Адыгея', name: 'г. Адыгейск · Трасса М-4 «Дон» (Юг)', parkX: 10596.7, parkZ: 13904.1, yaw: -0.007, mode: 'car', hero: true },
-  { id: 'city-ilsky', group: 'Аэропорт KRR и Адыгея', name: 'пгт. Ильский · Трасса А-146 (Дальний ЮЗ)', parkX: -38731.7, parkZ: 17830.3, yaw: 1.572, mode: 'car', hero: true },
-  { id: 'city-ust-labinsk-center', group: 'Аэропорт KRR и Адыгея', name: 'г. Усть-Лабинск · Центр (Октябрьская ул.)', parkX: 49918.6, parkZ: -22602.7, yaw: -3.127, mode: 'car', hero: true },
-  { id: 'city-saratovskaya', group: 'Аэропорт KRR и Адыгея', name: 'ст. Саратовская · Трасса М-4 «Дон»', parkX: 12690.8, parkZ: 31164.0, yaw: 2.774, mode: 'car', hero: true },
-  { id: 'city-goryachy-klyuch', group: 'Аэропорт KRR и Адыгея', name: 'г. Горячий Ключ · Ворота Кавказа (55 км Юг)', parkX: 6421.8, parkZ: 41273.7, yaw: -1.849, mode: 'car', hero: true },
-  { id: 'city-medvedovskaya', group: 'ФМР, Север и ГМР', name: 'ст. Медведовская · Ейское ш. (55 км Север)', parkX: -4695.6, parkZ: -48849.8, yaw: 1.023, mode: 'car', hero: true },
-  { id: 'city-korenovsk', group: 'ФМР, Север и ГМР', name: 'г. Кореновск · Трасса М-4 «Дон» (69 км Север)', parkX: 31031.6, parkZ: -50591.4, yaw: 2.979, mode: 'car', hero: true },
-  { id: 'city-abinsk', group: 'Аэропорт KRR и Адыгея', name: 'г. Абинск · Трасса А-146 (99 км Запад)', parkX: -70435.2, parkZ: 15624.3, yaw: -2.724, mode: 'car', hero: true },
-  { id: 'city-timashevsk', group: 'ФМР, Север и ГМР', name: 'г. Тимашёвск · Север Кубани (74 км Север)', parkX: -8530.2, parkZ: -67361.6, yaw: -2.492, mode: 'car', hero: true },
-  { id: 'city-krymsk', group: 'Аэропорт KRR и Адыгея', name: 'г. Крымск · Трасса А-146 (118 км Запад)', parkX: -83706.8, parkZ: 8651.8, yaw: -0.455, mode: 'car', hero: true },
-  { id: 'city-slavyansk', group: 'ФМР, Север и ГМР', name: 'г. Славянск-на-Кубани · Трасса А-289 (88 км СЗ)', parkX: -73118.2, parkZ: -27371.8, yaw: 2.057, mode: 'car', hero: true },
-  { id: 'city-novorossiysk', group: 'Аэропорт KRR и Адыгея', name: '🌊 г. Новороссийск · Чёрное море (Набережная)', parkX: -100006.7, parkZ: 32014.3, yaw: -0.84, mode: 'car', hero: true },
-  { id: 'city-gelendzhik', group: 'Аэропорт KRR и Адыгея', name: '🌴 г. Геленджик · Геленджикская бухта (176 км ЮЗ)', parkX: -76930.9, parkZ: 49455.0, yaw: 1.55, mode: 'car', hero: true },
-  { id: 'city-anapa', group: 'Аэропорт KRR и Адыгея', name: '🏖 г. Анапа · Чёрное море и Золотой пляж (177 км Запад)', parkX: -137194.9, parkZ: 12497.3, yaw: 1.55, mode: 'car', hero: true },
+  { id: 'city-adygeysk', group: '🏔 Города и курорты Кубани', name: 'г. Адыгейск · Трасса М-4 «Дон» (Юг)', parkX: 10596.7, parkZ: 13904.1, yaw: -0.007, mode: 'car', hero: true },
+  { id: 'city-ilsky', group: '🏔 Города и курорты Кубани', name: 'пгт. Ильский · Трасса А-146 (Дальний ЮЗ)', parkX: -38731.7, parkZ: 17830.3, yaw: 1.572, mode: 'car', hero: true },
+  { id: 'city-ust-labinsk-center', group: '🏔 Города и курорты Кубани', name: 'г. Усть-Лабинск · Центр (Октябрьская ул.)', parkX: 49918.6, parkZ: -22602.7, yaw: -3.127, mode: 'car', hero: true },
+  { id: 'city-saratovskaya', group: '🏔 Города и курорты Кубани', name: 'ст. Саратовская · Трасса М-4 «Дон»', parkX: 12690.8, parkZ: 31164.0, yaw: 2.774, mode: 'car', hero: true },
+  { id: 'city-goryachy-klyuch', group: '🏔 Города и курорты Кубани', name: 'г. Горячий Ключ · Ворота Кавказа (55 км Юг)', parkX: 6421.8, parkZ: 41273.7, yaw: -1.849, mode: 'car', hero: true },
+  { id: 'city-medvedovskaya', group: '🏔 Города и курорты Кубани', name: 'ст. Медведовская · Ейское ш. (55 км Север)', parkX: -4695.6, parkZ: -48849.8, yaw: 1.023, mode: 'car', hero: true },
+  { id: 'city-korenovsk', group: '🏔 Города и курорты Кубани', name: 'г. Кореновск · Трасса М-4 «Дон» (69 км Север)', parkX: 31031.6, parkZ: -50591.4, yaw: 2.979, mode: 'car', hero: true },
+  { id: 'city-abinsk', group: '🏔 Города и курорты Кубани', name: 'г. Абинск · Трасса А-146 (99 км Запад)', parkX: -70435.2, parkZ: 15624.3, yaw: -2.724, mode: 'car', hero: true },
+  { id: 'city-timashevsk', group: '🏔 Города и курорты Кубани', name: 'г. Тимашёвск · Север Кубани (74 км Север)', parkX: -8530.2, parkZ: -67361.6, yaw: -2.492, mode: 'car', hero: true },
+  { id: 'city-krymsk', group: '🏔 Города и курорты Кубани', name: 'г. Крымск · Трасса А-146 (118 км Запад)', parkX: -83706.8, parkZ: 8651.8, yaw: -0.455, mode: 'car', hero: true },
+  { id: 'city-slavyansk', group: '🏔 Города и курорты Кубани', name: 'г. Славянск-на-Кубани · Трасса А-289 (88 км СЗ)', parkX: -73118.2, parkZ: -27371.8, yaw: 2.057, mode: 'car', hero: true },
+  { id: 'city-novorossiysk', group: '🌊 Черноморская Ривьера (Море)', name: '🌊 г. Новороссийск · Чёрное море (Набережная)', parkX: -100006.7, parkZ: 32014.3, yaw: -0.84, mode: 'car', hero: true },
+  { id: 'city-gelendzhik', group: '🌊 Черноморская Ривьера (Море)', name: '🌴 г. Геленджик · Геленджикская бухта (176 км ЮЗ)', parkX: -76930.9, parkZ: 49455.0, yaw: 1.55, mode: 'car', hero: true },
+  { id: 'city-anapa', group: '🌊 Черноморская Ривьера (Море)', name: '🏖 г. Анапа · Чёрное море и Золотой пляж (177 км Запад)', parkX: -137194.9, parkZ: 12497.3, yaw: 1.55, mode: 'car', hero: true },
 ];
 
 export function parkToWorld(px, pz) {

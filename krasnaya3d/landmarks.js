@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=137';
-import { createRealisticBlueSpruce } from './foliage-assets.js?v=137';
-import { createShimmerWaterMaterial } from './living-fx.js?v=137';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=138';
+import { createRealisticBlueSpruce } from './foliage-assets.js?v=138';
+import { createShimmerWaterMaterial } from './living-fx.js?v=138';
 
 function makeLandmarkSignTex(title, sub, bgHex = '#1b3556', fgHex = '#fff6e0', borderHex = '#e6c278') {
   const w = 512, h = 112;
@@ -1705,11 +1705,13 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
     krrRadar = radar;
   }
 
-  // Black Sea Vice-City Illuminated Resort Promenade Arches + Colorful Sun Umbrellas!
+  // Black Sea Vice-City Illuminated Resort Promenade Arches + Colorful Sun Umbrellas + Anapa Ferris Wheel!
+  let anapaWheel = null;
   {
     const resorts = [
-      { px: -76955,  pz: 49455, yaw: 1.55, title: 'ГЕЛЕНДЖИК · РИВЬЕРА', sub: 'НАБЕРЕЖНАЯ БУХТЫ · 123 RUS', bg: '#161038', fg: '#ff8ad8', acc: '#4ef8ff' },
-      { px: -137219, pz: 12497, yaw: 1.55, title: 'АНАПА · ЗОЛОТОЙ ПЛЯЖ', sub: 'КУРОРТНЫЙ ПРОМЕНАД · ЧЁРНОЕ МОРЕ', bg: '#1a1230', fg: '#ffe47a', acc: '#ff64b8' },
+      { px: -76955,  pz: 49455, yaw:  1.55, title: 'ГЕЛЕНДЖИК · РИВЬЕРА', sub: 'НАБЕРЕЖНАЯ БУХТЫ · 123 RUS', bg: '#161038', fg: '#ff8ad8', acc: '#4ef8ff' },
+      { px: -137219, pz: 12497, yaw:  1.55, title: 'АНАПА · ЗОЛОТОЙ ПЛЯЖ', sub: 'КУРОРТНЫЙ ПРОМЕНАД · ЧЁРНОЕ МОРЕ', bg: '#1a1230', fg: '#ffe47a', acc: '#ff64b8' },
+      { px: -99986,  pz: 31995, yaw: -0.84, title: 'НОВОРОССИЙСК · ГОРОД-ГЕРОЙ', sub: 'НАБЕРЕЖНАЯ АДМИРАЛА СЕРЕБРЯКОВА', bg: '#0c2246', fg: '#ffffff', acc: '#ffd65c' },
     ];
     const umbCols = [0xff4d7a, 0x38e4ff, 0xffbe38, 0x34e89a];
     for (const rs of resorts) {
@@ -1735,6 +1737,36 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
       }
       root.add(rg);
     }
+    // Anapa Golden Beach Illuminated Observation Ferris Wheel overlooking the Black Sea!
+    const [awx, awy, awz] = toWorld(-137268, 12552);
+    const awBase = new THREE.Group();
+    awBase.position.set(awx, awy, awz);
+    awBase.rotation.y = 0.35;
+    for (const sx of [-5.2, 5.2]) {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.55, 22, 8), darkSteel);
+      leg.position.set(sx * 0.55, 10.5, 0);
+      leg.rotation.z = sx > 0 ? 0.24 : -0.24;
+      awBase.add(leg);
+    }
+    const awRim = new THREE.Group();
+    awRim.position.y = 21.5;
+    const rimMat = new THREE.MeshBasicMaterial({ color: 0x4ef8ff });
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(15.5, 0.36, 8, 32), rimMat);
+    awRim.add(ring);
+    for (let k = 0; k < 12; k++) {
+      const a = (k / 12) * Math.PI * 2;
+      const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.16, 31.0, 0.16), darkSteel);
+      spoke.rotation.z = a;
+      awRim.add(spoke);
+      const cab = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.7, 1.5), new THREE.MeshStandardMaterial({
+        color: 0xffffff, emissive: k % 2 ? 0xff54b8 : 0x38ecff, emissiveIntensity: 0.9, roughness: 0.25,
+      }));
+      cab.position.set(Math.cos(a) * 15.5, Math.sin(a) * 15.5, 0);
+      awRim.add(cab);
+    }
+    awBase.add(awRim);
+    root.add(awBase);
+    anapaWheel = { rim: awRim, mat: rimMat };
   }
 
   // =========================================================================
@@ -1895,6 +1927,10 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
       krrJet.navR.visible = strobeOn;
     }
     if (krrRadar) krrRadar.rotation.y = t * 1.45;
+    if (anapaWheel) {
+      anapaWheel.rim.rotation.z = t * 0.18;
+      anapaWheel.mat.color.setHSL((t * 0.07 + 0.5) % 1, 0.92, 0.62);
+    }
     if (krrRabbitStrobes.length) {
       const activeIdx = Math.floor(t * 14) % krrRabbitStrobes.length;
       for (const rs of krrRabbitStrobes) {
