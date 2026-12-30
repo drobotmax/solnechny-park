@@ -1,14 +1,68 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=59';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=60';
 
 /**
- * Krasnodar Street Racing & Time-Trial Checkpoints (?v=59):
+ * Krasnodar Street Racing & Time-Trial Checkpoints (?v=60):
  * - 4 real road-snapped Krasnodar street circuits routed along the real A* OSM road graph!
  * - Giant glowing 3D holographic checkpoint arch gates + vertical sky-beam beacons
  * - 3-2-1-GO start countdown, live stopwatch, Gold/Silver/Bronze medals & Garage ruble payouts!
  */
 
 const RACE_KEY = 'krasnodar3d_races_v1';
+const GHOST_KEY = 'krasnodar3d_ghosts_v1';
+
+function loadGhosts() {
+  try {
+    const raw = localStorage.getItem(GHOST_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch {}
+  return {};
+}
+function saveGhosts(g) {
+  try { localStorage.setItem(GHOST_KEY, JSON.stringify(g)); } catch {}
+}
+
+function buildGhostSupercarMesh() {
+  const g = new THREE.Group();
+  const holoMat = new THREE.MeshBasicMaterial({
+    color: 0x3ef4ff,
+    transparent: true,
+    opacity: 0.34,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const wireMat = new THREE.MeshBasicMaterial({
+    color: 0x8efaff,
+    wireframe: true,
+    transparent: true,
+    opacity: 0.55,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const bodyGeo = new THREE.BoxGeometry(1.94, 0.62, 4.45);
+  const body = new THREE.Mesh(bodyGeo, holoMat);
+  body.position.y = 0.56;
+  const bodyWire = new THREE.Mesh(bodyGeo, wireMat);
+  bodyWire.position.y = 0.56;
+  const cabGeo = new THREE.BoxGeometry(1.52, 0.48, 2.05);
+  const cab = new THREE.Mesh(cabGeo, holoMat);
+  cab.position.set(0, 1.04, 0.12);
+  const cabWire = new THREE.Mesh(cabGeo, wireMat);
+  cabWire.position.set(0, 1.04, 0.12);
+  const tail = new THREE.Mesh(
+    new THREE.BoxGeometry(1.74, 0.12, 0.14),
+    new THREE.MeshBasicMaterial({ color: 0xff3b6e, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending })
+  );
+  tail.position.set(0, 0.66, 2.24);
+  const beacon = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.32, 0),
+    new THREE.MeshBasicMaterial({ color: 0x3ef4ff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending })
+  );
+  beacon.position.set(0, 1.95, 0);
+  g.add(body, bodyWire, cab, cabWire, tail, beacon);
+  g.userData.beacon = beacon;
+  return g;
+}
 
 export const STREET_RACES = [
   {
@@ -194,6 +248,23 @@ export const STREET_RACES = [
       { px: -8557, pz:   5165 },
     ],
   },
+  {
+    id: 'grand_tour_kuban_45km',
+    name: 'Гран-Тур Кубань 123 (Афипский → Центр → ст. Динская)',
+    sub: '45+ км мега-марафон через весь мегаполис 1 250 км²: ЮЗ А-146 → Яблоновский → Центр → М-4 → Динская!',
+    timeOfDay: 'sunset',
+    goldSec: 1020,
+    silverSec: 1260,
+    bronzeSec: 1520,
+    reward: 65000,
+    waypoints: [
+      { px: -13254, pz:   4202 },
+      { px:  -7439, pz:    350 },
+      { px:  -6185, pz:  -3102 },
+      { px:   6635, pz: -11399 },
+      { px:  14453, pz: -22855 },
+    ],
+  },
 ];
 
 function loadRecords() {
@@ -228,6 +299,7 @@ export class StreetRaceManager {
     this.onChime = onChime || (() => {});
 
     this.records = loadRecords();
+    this.ghosts = loadGhosts();
     this.modal = document.getElementById('raceModal');
     this.hud = document.getElementById('raceHud');
     this.countdownEl = document.getElementById('raceCountdown');
@@ -278,6 +350,11 @@ export class StreetRaceManager {
     );
     this.nextBeam.visible = false;
     worldRoot.add(this.nextBeam);
+
+    // Holographic Cyan Ghost Supercar (replays your PB run or Gold-medal Pace Ghost!)
+    this.ghostMesh = buildGhostSupercarMesh();
+    this.ghostMesh.visible = false;
+    worldRoot.add(this.ghostMesh);
 
     this._bindUI();
     this.renderModal();
@@ -340,7 +417,7 @@ export class StreetRaceManager {
         checkpoints.push({ wx: pts[i].x, wz: pts[i].z, yaw });
       }
     }
-    return { start: { wx: pts[0].x, wz: pts[0].z, yaw: startYaw }, checkpoints };
+    return { start: { wx: pts[0].x, wz: pts[0].z, yaw: startYaw }, checkpoints, routePts: pts };
   }
 
   async startRace(raceId) {
@@ -368,24 +445,65 @@ export class StreetRaceManager {
       mode: 'car',
     });
 
+    // Prepare either saved PB Ghost replay or synthetic Gold-medal Pace Ghost along real road polyline!
+    let ghostTrack = this.ghosts[race.id] || null;
+    let ghostLabel = 'Рекорд';
+    if (!ghostTrack && built.routePts && built.routePts.length >= 2) {
+      ghostLabel = 'Золото';
+      let totalLen = 0;
+      const cum = [0];
+      for (let i = 1; i < built.routePts.length; i++) {
+        totalLen += Math.hypot(built.routePts[i].x - built.routePts[i - 1].x, built.routePts[i].z - built.routePts[i - 1].z);
+        cum.push(totalLen);
+      }
+      const nSamples = Math.min(320, Math.max(40, Math.round(race.goldSec * 2)));
+      ghostTrack = [];
+      let segIdx = 0;
+      for (let s = 0; s <= nSamples; s++) {
+        const u = s / nSamples;
+        const targetD = u * totalLen;
+        while (segIdx < cum.length - 2 && cum[segIdx + 1] < targetD) segIdx++;
+        const segLen = Math.max(0.01, cum[segIdx + 1] - cum[segIdx]);
+        const frac = Math.max(0, Math.min(1, (targetD - cum[segIdx]) / segLen));
+        const a = built.routePts[segIdx], b = built.routePts[segIdx + 1];
+        const gx = a.x + (b.x - a.x) * frac;
+        const gz = a.z + (b.z - a.z) * frac;
+        const gyaw = Math.atan2(-(b.x - a.x), -(b.z - a.z));
+        ghostTrack.push([Number((u * race.goldSec).toFixed(2)), Number(gx.toFixed(1)), Number(gz.toFixed(1)), Number(gyaw.toFixed(3))]);
+      }
+    }
+
     this.active = {
       race,
       checkpoints: built.checkpoints,
       idx: 0,
       elapsed: 0,
       countdown: 3.1,
+      ghostTrack,
+      ghostLabel,
+      recSamples: [],
+      recAcc: 0,
     };
+
+    if (ghostTrack && ghostTrack.length) {
+      const g0 = ghostTrack[0];
+      const gy0 = this.elevation ? this.elevation.heightWorld(g0[1], g0[2]) : 0;
+      this.ghostMesh.position.set(g0[1], gy0, g0[2]);
+      this.ghostMesh.rotation.y = g0[3];
+      this.ghostMesh.visible = true;
+    }
 
     this._positionGates();
     this._updateRaceHud();
     if (this.hud) this.hud.classList.add('open');
-    this.onToast(`Гонка «${race.name}»: ${built.checkpoints.length} чекпоинтов!`);
+    this.onToast(`Гонка «${race.name}»: ${built.checkpoints.length} КП + Призрак (${ghostLabel})!`);
   }
 
   cancelRace() {
     this.active = null;
     this.gateGroup.visible = false;
     this.nextBeam.visible = false;
+    this.ghostMesh.visible = false;
     if (this.hud) this.hud.classList.remove('open');
     if (this.countdownEl) this.countdownEl.classList.remove('show');
     this.gpsNav?.clearRoute();
@@ -415,10 +533,13 @@ export class StreetRaceManager {
     }
   }
 
-  update(dt, t, wx, wz) {
+  update(dt, t, wx, wz, wyaw = 0) {
     if (!this.active) return;
     this.gateDiamond.rotation.y = t * 2.6;
     this.gateDiamond.position.y = 8.9 + Math.sin(t * 4.2) * 0.45;
+    if (this.ghostMesh.visible && this.ghostMesh.userData.beacon) {
+      this.ghostMesh.userData.beacon.rotation.y = t * 3.2;
+    }
 
     if (this.active.countdown > 0) {
       this.active.countdown -= dt;
@@ -439,6 +560,40 @@ export class StreetRaceManager {
     }
 
     this.active.elapsed += dt;
+
+    // Record player ghost track at 4 Hz (capped at 600 points for compact localStorage)
+    this.active.recAcc += dt;
+    if (this.active.recAcc >= 0.25 && this.active.recSamples.length < 600) {
+      this.active.recAcc = 0;
+      this.active.recSamples.push([
+        Number(this.active.elapsed.toFixed(2)),
+        Number(wx.toFixed(1)),
+        Number(wz.toFixed(1)),
+        Number(wyaw.toFixed(3)),
+      ]);
+    }
+
+    // Interpolate Holographic Ghost Supercar along its recorded/Gold-pace track!
+    const gt = this.active.ghostTrack;
+    if (gt && gt.length >= 2) {
+      const et = this.active.elapsed;
+      let gi = 0;
+      while (gi < gt.length - 2 && gt[gi + 1][0] < et) gi++;
+      const a = gt[gi], b = gt[gi + 1];
+      const span = Math.max(0.01, b[0] - a[0]);
+      const u = Math.max(0, Math.min(1, (et - a[0]) / span));
+      const gx = a[1] + (b[1] - a[1]) * u;
+      const gz = a[2] + (b[2] - a[2]) * u;
+      let dYaw = b[3] - a[3];
+      while (dYaw > Math.PI) dYaw -= Math.PI * 2;
+      while (dYaw < -Math.PI) dYaw += Math.PI * 2;
+      const gyaw = a[3] + dYaw * u;
+      const gy = this.elevation ? this.elevation.heightWorld(gx, gz) : 0;
+      this.ghostMesh.position.set(gx, gy, gz);
+      this.ghostMesh.rotation.y = gyaw;
+      this.ghostMesh.visible = true;
+    }
+
     const cp = this.active.checkpoints[this.active.idx];
     const dist = Math.hypot(wx - cp.wx, wz - cp.wz);
 
@@ -459,12 +614,17 @@ export class StreetRaceManager {
         if (isRecord) {
           this.records[r.id] = Number(sec.toFixed(2));
           saveRecords(this.records);
+          if (this.active.recSamples.length >= 8) {
+            this.ghosts[r.id] = this.active.recSamples;
+            saveGhosts(this.ghosts);
+          }
         }
 
         this.addMoney(payout);
         this.active = null;
         this.gateGroup.visible = false;
         this.nextBeam.visible = false;
+        this.ghostMesh.visible = false;
         if (this.hud) this.hud.classList.remove('open');
         this.gpsNav?.clearRoute();
         this.onToast(`ФИНИШ «${r.name}»! ${formatRaceTime(sec)} (${medal}${isRecord ? ' · РЕКОРД!' : ''}) · +${payout.toLocaleString('ru-RU')} ₽!`);

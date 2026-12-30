@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
 
 /**
- * GTA 6 Visual Polish & Driving Juice Module (?v=59):
+ * GTA 6 Visual Polish & Driving Juice Module (?v=60):
  * 1. GtaAtmospherePass: Filmic Vice-City / Kuban split-tone color grading per time-of-day,
  *    subtle cinema vignette, turbo radial chromatic-edge speed sense, lens raindrops & storm flash.
  * 2. TireSkidmarkPool: Persistent asphalt rubber skidmarks laid beneath rear tires on drift/hard brake.
@@ -981,7 +981,8 @@ export class RainRipplePool {
 
 /** Festive Night Fireworks Show bursting high over Park Galitskogo, Teatralnaya & Solnechny Island! */
 export class FireworkShowPool {
-  constructor(parent, parkToWorldZ = 415) {
+  constructor(parent, parkToWorldZ = 415, onBoom = null) {
+    this.onBoom = onBoom;
     this.sites = [
       { wx: -1760, wz: -4020 + parkToWorldZ }, // Park Galitskogo / Stadium
       { wx: -6185, wz: -3102 + parkToWorldZ }, // Teatralnaya Square / Krasnaya
@@ -1013,6 +1014,7 @@ export class FireworkShowPool {
   }
 
   _burst(wx, wy, wz) {
+    if (this.onBoom) this.onBoom();
     const col = this.colors[Math.floor(Math.random() * this.colors.length)];
     this.mat.color.setHex(col);
     for (let i = 0; i < this.count; i++) {

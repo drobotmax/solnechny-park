@@ -189,6 +189,40 @@ export function createAudioSystem() {
     osc.start(now); osc.stop(now + 0.20);
   }
 
+  function cricket() {
+    if (!ctx || muted || ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+    for (let k = 0; k < 3; k++) {
+      const t0 = now + k * 0.055;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(4200 + Math.random() * 260, t0);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.linearRampToValueAtTime(0.016, t0 + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.042);
+      osc.connect(g); g.connect(master);
+      osc.start(t0); osc.stop(t0 + 0.045);
+    }
+  }
+
+  function playFireworkBoom() {
+    if (!ctx || muted || ctx.state !== 'running' || !noiseBuf) return;
+    const now = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = noiseBuf;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(340, now);
+    lp.frequency.exponentialRampToValueAtTime(75, now + 0.65);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.16, now + 0.025);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.72);
+    src.connect(lp); lp.connect(g); g.connect(master);
+    src.start(now); src.stop(now + 0.75);
+  }
+
   let lastBumpAt = 0;
   function playBump(intensity = 0.6) {
     if (!ctx || muted || ctx.state !== 'running') return;
@@ -224,7 +258,8 @@ export function createAudioSystem() {
     playHorn,
     playThunder,
     playTurboFlutter,
-    update(dt, { onFoot, speed, isPark, timeMode, drifting = false, turbo = false, weather = 'clear' }) {
+    playFireworkBoom,
+    update(dt, { onFoot, speed, isPark, nearAirport = false, timeMode, drifting = false, turbo = false, weather = 'clear' }) {
       if (!ctx || ctx.state !== 'running') return;
       const now = ctx.currentTime;
       const absSp = Math.abs(speed);
@@ -266,15 +301,17 @@ export function createAudioSystem() {
       }
       if (ambGain && ambFilt) {
         const wet = weather === 'rain' || weather === 'storm';
-        const rainBoost = weather === 'storm' ? 0.52 : wet ? 0.38 : (timeMode === 'night' ? 0.24 : 0.14);
+        const jetBoost = nearAirport ? 0.14 : 0.0;
+        const rainBoost = (weather === 'storm' ? 0.52 : wet ? 0.38 : (timeMode === 'night' ? 0.24 : 0.14)) + jetBoost;
         ambGain.gain.setTargetAtTime(rainBoost, now, 0.25);
-        ambFilt.frequency.setTargetAtTime(wet ? 1650 : 620, now, 0.25);
+        ambFilt.frequency.setTargetAtTime(wet ? 1650 : nearAirport ? 940 : 620, now, 0.25);
       }
-      if (isPark && timeMode !== 'night' && weather === 'clear') {
+      if (isPark && weather === 'clear') {
         birdTimer -= dt;
         if (birdTimer <= 0) {
-          birdTimer = 3.5 + Math.random() * 6.0;
-          chirp();
+          birdTimer = timeMode === 'night' ? (2.2 + Math.random() * 3.8) : (3.5 + Math.random() * 6.0);
+          if (timeMode === 'night') cricket();
+          else chirp();
         }
       }
     },

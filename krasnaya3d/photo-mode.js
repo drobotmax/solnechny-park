@@ -1,5 +1,5 @@
 /**
- * Cinematic Photo Mode & Krasnodar Postcard Studio (?v=59):
+ * Cinematic Photo Mode & Krasnodar Postcard Studio (?v=60):
  * - Free 360° orbit, height, zoom & lens FOV (28°..75°) around your car or walker
  * - Live Time-of-Day toggle (День / Закат / Ночь) right inside Photo Mode
  * - 4 color-grading presets (Оригинал / 35мм Плёнка / Тёплый Юг / Неон Ночь)
@@ -14,9 +14,11 @@ const ALBUM_KEY = 'krasnodar3d_postcards_v1';
 
 const FILTERS = [
   { id: 'none',   name: 'Оригинал',    css: 'none' },
+  { id: 'vice',   name: 'Vice Sunset', css: 'contrast(1.16) saturate(1.42) hue-rotate(-10deg) sepia(0.14) brightness(1.04)' },
   { id: 'film',   name: '35мм Плёнка', css: 'contrast(1.12) saturate(0.90) sepia(0.14) brightness(1.02)' },
   { id: 'south',  name: 'Тёплый Юг',   css: 'contrast(1.08) saturate(1.26) sepia(0.10) brightness(1.05)' },
   { id: 'neon',   name: 'Неон Ночь',   css: 'contrast(1.22) saturate(1.38) hue-rotate(-6deg) brightness(1.04)' },
+  { id: 'noir',   name: 'Нуар Ч/Б',    css: 'grayscale(1) contrast(1.32) brightness(1.02)' },
 ];
 
 const FRAMES = [
@@ -38,13 +40,15 @@ function saveAlbum(list) {
 }
 
 export class PhotoModeManager {
-  constructor({ renderer, renderNow, getPlaceName, getCarName, getTimeMode, cycleTimeMode, onToast, onChime }) {
+  constructor({ renderer, renderNow, getPlaceName, getCarName, getTimeMode, cycleTimeMode, onToggleHideCar, onToast, onChime }) {
     this.renderer = renderer;
     this.renderNow = renderNow;
     this.getPlaceName = getPlaceName;
     this.getCarName = getCarName;
     this.getTimeMode = getTimeMode;
     this.cycleTimeMode = cycleTimeMode;
+    this.onToggleHideCar = onToggleHideCar || (() => {});
+    this.carHidden = false;
     this.onToast = onToast || (() => {});
     this.onChime = onChime || (() => {});
 
@@ -91,6 +95,10 @@ export class PhotoModeManager {
       this._renderAlbum();
     } else {
       this.renderer.domElement.style.filter = '';
+      if (this.carHidden) {
+        this.carHidden = false;
+        this.onToggleHideCar(false);
+      }
       if (this.previewEl) this.previewEl.classList.remove('open');
     }
   }
@@ -101,6 +109,11 @@ export class PhotoModeManager {
     document.getElementById('photoSnapBtn')?.addEventListener('click', () => this.capturePostcard());
     document.getElementById('photoTimeBtn')?.addEventListener('click', () => {
       this.cycleTimeMode();
+      this._syncControls();
+    });
+    document.getElementById('photoHideCarBtn')?.addEventListener('click', () => {
+      this.carHidden = !this.carHidden;
+      this.onToggleHideCar(this.carHidden);
       this._syncControls();
     });
     document.getElementById('photoDownloadBtn')?.addEventListener('click', () => this.downloadLast());
@@ -196,6 +209,8 @@ export class PhotoModeManager {
       const m = this.getTimeMode();
       tBtn.textContent = m === 'day' ? 'Свет: День' : m === 'sunset' ? 'Свет: Закат' : 'Свет: Ночь';
     }
+    const hcBtn = document.getElementById('photoHideCarBtn');
+    if (hcBtn) hcBtn.textContent = this.carHidden ? 'Показать авто' : 'Скрыть авто';
   }
 
   /** Keyboard orbit + camera placement inside animate() */
@@ -281,7 +296,7 @@ export class PhotoModeManager {
 
       ctx.fillStyle = '#687284';
       ctx.font = `600 ${Math.round(sw * 0.017)}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
-      ctx.fillText(`${carName}  ·  ${timeLabel}  ·  Единый мир 54 км²`, padX, baseY + padBot * 0.72, sw * 0.72);
+      ctx.fillText(`${carName}  ·  ${timeLabel}  ·  Большой Краснодар 1:1`, padX, baseY + padBot * 0.72, sw * 0.72);
 
       // Vintage circular Russian postmark stamp on right margin ("КРАСНОДАР · 123 RUS")
       const sx = out.width - padX - padBot * 0.52;

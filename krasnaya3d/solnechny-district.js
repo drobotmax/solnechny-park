@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three-bundle.js';
 import { Water, mergeGeometries } from './vendor/three-bundle.js';
-import { makeGlowTexture } from './atmosphere.js?v=59';
-import { buildSolnechnyTerrain } from './solnechny-terrain.js?v=59';
-import { buildParkActors } from './park-actors.js?v=59';
+import { makeGlowTexture } from './atmosphere.js?v=60';
+import { buildSolnechnyTerrain } from './solnechny-terrain.js?v=60';
+import { buildParkActors } from './park-actors.js?v=60';
 
 function makeParkPavilionTex() {
   const w = 256, h = 256;

@@ -477,11 +477,17 @@ def main():
         # 945 km2 Greater Krasnodar Region: Yuzhny/Novotitarovskaya North + Starokorsunskaya Far East!
         box(-8192, -18432, 4864, -14848),
         box(16384, -4608, 20480, 768),
+        # 1,250+ km2 Megapolis (200K+ Real OSM Buildings): Novotitarovskaya N, Afipsky SW, Dinskaya NE, Takhtamukay S!
+        box(-8192, -22016, 2048, -18432),
+        box(-16384, 1536, -10240, 6144),
+        box(4864, -22016, 16384, -11264),
+        box(10240, -24576, 20480, -21504),
+        box(-10240, 2816, -2048, 8192),
     ])
     min_x = min(min_x, -17920)
     max_x = max(max_x, 20480)
-    min_z = min(min_z, -18432)
-    max_z = max(max_z, 6144)
+    min_z = min(min_z, -24576)
+    max_z = max(max_z, 8192)
     ix_min = int(math.floor(min_x / TILE_SIZE))
     ix_max = int(math.ceil(max_x / TILE_SIZE)) - 1
     iz_min = int(math.floor(min_z / TILE_SIZE))
