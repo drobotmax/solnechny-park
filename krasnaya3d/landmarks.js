@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=175';
-import { createRealisticBlueSpruce } from './foliage-assets.js?v=175';
-import { createShimmerWaterMaterial } from './living-fx.js?v=175';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=176';
+import { createRealisticBlueSpruce } from './foliage-assets.js?v=176';
+import { createShimmerWaterMaterial } from './living-fx.js?v=176';
 
 function makeLandmarkSignTex(title, sub, bgHex = '#1b3556', fgHex = '#fff6e0', borderHex = '#e6c278') {
   const w = 512, h = 112;
@@ -1749,6 +1749,9 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
       { px: -99983,  pz: 32008,  yaw: -0.84, beach: false, title: 'НОВОРОССИЙСК · ГОРОД-ГЕРОЙ', sub: 'НАБЕРЕЖНАЯ АДМИРАЛА СЕРЕБРЯКОВА', bg: '#0c2246', fg: '#ffffff', acc: '#ffd65c' },
       { px:  6442,   pz: 41280,  yaw: -1.85, beach: false, title: 'ГОРЯЧИЙ КЛЮЧ · КАВКАЗ', sub: 'КУРОРТНЫЙ ПРОСПЕКТ · ВОРОТА КАВКАЗА', bg: '#0d3624', fg: '#b8ffd6', acc: '#ffd65c' },
       { px:  31036,  pz: -50570, yaw:  2.98, beach: false, title: 'КОРЕНОВСК · М-4 «ДОН»', sub: 'КУБАНСКИЙ СЕВЕР · 123 RUS', bg: '#162848', fg: '#ffe49c', acc: '#58f2ff' },
+      { px: -5750,   pz: -10366, yaw: -0.36, beach: false, title: 'ТРК «КРАСНАЯ ПЛОЩАДЬ»', sub: 'УЛ. ДЗЕРЖИНСКОГО · СЕВЕР КРАСНОДАРА', bg: '#260e20', fg: '#ffffff', acc: '#ff5c9c' },
+      { px: -9586,   pz: -551,   yaw:  1.15, beach: false, title: 'МЕГА АДЫГЕЯ-КУБАНЬ', sub: 'НОВАЯ АДЫГЕЯ · ЮЖНЫЙ ВЫЕЗД', bg: '#0c2c68', fg: '#ffe658', acc: '#48e6ff' },
+      { px:  5156,   pz: -741,   yaw: -0.47, beach: false, title: 'OZ МОЛЛ · КРАСНОДАР', sub: 'ТРАССА М-4 «ДОН» · АЭРОПОРТ KRR ✈', bg: '#141c2c', fg: '#ffd668', acc: '#54e8ff' },
     ];
     const umbCols = [0xff4d7a, 0x38e4ff, 0xffbe38, 0x34e89a];
     for (const rs of resorts) {

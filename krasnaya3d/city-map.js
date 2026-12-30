@@ -1,6 +1,6 @@
-import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=175';
-import { STUNT_JUMPS, SPEED_TRAPS, DRIFT_ZONES, PIT_STOPS } from './open-world-activities.js?v=175';
-import { PHOTO_SAFARI_SPOTS } from './photo-mode.js?v=175';
+import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=176';
+import { STUNT_JUMPS, SPEED_TRAPS, DRIFT_ZONES, PIT_STOPS } from './open-world-activities.js?v=176';
+import { PHOTO_SAFARI_SPOTS } from './photo-mode.js?v=176';
 
 /** Curated teleport locations across Solnechny Island and 54 km^2 of Krasnodar (park coords -> world coords) */
 export const CITY_TELEPORTS = [
@@ -316,7 +316,7 @@ export function createCityMapOverlay({ onTeleport, onRoute, onClearRoute = null,
       const n = (tp.name + ' ' + tp.group).toLowerCase();
       if (activeFilter === 'sea') return n.includes('море') || n.includes('новороссийск') || n.includes('геленджик') || n.includes('анапа') || n.includes('бухта');
       if (activeFilter === 'center') return n.includes('красная') || n.includes('галицк') || n.includes('ставропольск') || n.includes('парк') || n.includes('центр') || n.includes('солнечн');
-      if (activeFilter === 'south') return n.includes('аэропорт') || n.includes('krr') || n.includes('м-4') || n.includes('адыге') || n.includes('горячий') || n.includes('оз ');
+      if (activeFilter === 'south') return n.includes('аэропорт') || n.includes('krr') || n.includes('м-4') || n.includes('адыге') || n.includes('горячий') || n.includes('оз ') || n.includes('oz ');
       if (activeFilter === 'cities') return n.includes('г. ') || n.includes('ст. ') || n.includes('пгт') || n.includes('славянск') || n.includes('тимаш') || n.includes('кореновск') || n.includes('усть-лабинск') || n.includes('абинск') || n.includes('крымск');
       return true;
     };
