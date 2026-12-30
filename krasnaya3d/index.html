@@ -919,7 +919,10 @@
     <div class="garage-left">
       <div class="garage-head">
         <h2>Уличные гонки 3 АВТО · 25 трасс <span id="raceCupCount" style="color:#52f4ff;font-size:12.5px;margin-left:8px"></span></h2>
-        <button id="raceCloseBtn" class="map-close" type="button">Esc · Закрыть</button>
+        <div style="display:flex;gap:6px">
+          <button id="raceRandomBtn" class="g-btn primary" type="button">🎲 Случайная гонка</button>
+          <button id="raceCloseBtn" class="map-close" type="button">Esc · Закрыть</button>
+        </div>
       </div>
       <div class="g-section-title"><span>Чекпоинты прямо по реальным дорогам OSM</span><span>Золото / Серебро / Бронза</span></div>
       <div class="garage-scroll" id="raceList"></div>
@@ -933,6 +936,6 @@
 <script src="../park-house-surroundings.js"></script>
 <script src="../park-veranda.js"></script>
 <script src="../park-planetarium.js"></script>
-<script type="module" src="./app.js?v=145"></script>
+<script type="module" src="./app.js?v=146"></script>
 </body>
 </html>

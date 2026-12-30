@@ -1,9 +1,9 @@
-import { PARK_TO_WORLD_Z } from './elevation.js?v=145';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=146';
 
 const STORAGE_KEY = 'krasnodar3d_trials_v1';
 
 /**
- * 3 Official GTA 6 Time-Trial Speedrun Challenges across Krasnodar & Black Sea Riviera (?v=145):
+ * 3 Official GTA 6 Time-Trial Speedrun Challenges across Krasnodar & Black Sea Riviera (?v=146):
  * Gold / Silver / Bronze medal tiers + persistent localStorage best times!
  */
 export const TIME_TRIALS = [
@@ -38,6 +38,28 @@ export const TIME_TRIALS = [
     radius: 260,
     gold: 260, silver: 360, bronze: 500,
     rewards: { gold: 20000, silver: 10000, bronze: 5000 },
+  },
+  {
+    id: 'galitsky_krasnaya',
+    name: 'Парк Галицкого → ул. Красная',
+    sub: 'Скоростной прорыв от Стадиона Краснодар к Театральной площади (5.2 км)',
+    kind: 'point',
+    start: { x: -1820, z: -3975 + PARK_TO_WORLD_Z, yaw: 0.87, name: 'Старт: Парк Галицкого' },
+    goal:  { x: -6185, z: -3102 + PARK_TO_WORLD_Z, name: 'Финиш: Театральная площадь' },
+    radius: 85,
+    gold: 68, silver: 92, bronze: 125,
+    rewards: { gold: 12000, silver: 6000, bronze: 3000 },
+  },
+  {
+    id: 'anapa_novoros_sunset',
+    name: 'Анапа → Новороссийск · Закат',
+    sub: 'Прибрежный спидран от Золотого пляжа к Цемесской бухте Чёрного моря',
+    kind: 'point',
+    start: { x: -137194.9, z: 12497.3 + PARK_TO_WORLD_Z, yaw: 1.55, name: 'Старт: Анапа · Золотой пляж' },
+    goal:  { x: -100006.7, z: 32014.3 + PARK_TO_WORLD_Z, name: 'Финиш: Новороссийск · Набережная' },
+    radius: 260,
+    gold: 310, silver: 420, bronze: 580,
+    rewards: { gold: 25000, silver: 12500, bronze: 6000 },
   },
 ];
 
