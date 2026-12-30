@@ -52,9 +52,9 @@ def main():
                 seen_way_ids.add(e.get("id"))
                 ways.append(e)
 
-    # World bounds in park coords (matching ~530 km2 Greater Krasnodar: Elizavetinskaya .. Rostov Hwy .. Airport KRR .. Kozet)
+    # World bounds in park coords (matching ~650 km2 Full Krasnodar Agglomeration: Elizavetinskaya .. Loris .. Airport KRR .. Enem)
     MIN_X, MAX_X = -17980.0, 12080.0
-    MIN_Z, MAX_Z = -14900.0, 2860.0
+    MIN_Z, MAX_Z = -14900.0, 6200.0
 
     # Snap nodes onto 1.2m grid so shared intersections merge cleanly
     node_map = {}

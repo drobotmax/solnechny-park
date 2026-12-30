@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=54';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=55';
 
 /**
- * GTA 6 Open-World Activities, Living Sky, Collectibles & 3rd-Person Playable Walker (?v=54):
+ * GTA 6 Open-World Activities, Living Sky, Collectibles & 3rd-Person Playable Walker (?v=55):
  * 1. 14 Stunt Jumps (Безумные прыжки) across Krasnodar with glowing launch ramps,
  *    physical airborne arcs, GTA slow-motion jump camera, air distance & cash payouts!
  * 2. 12 Roadside Speed Traps (Радары скорости) with record tracking & speed-flash rewards!
@@ -141,6 +141,8 @@ export class OpenWorldActivitiesManager {
     this.pitStops = [];
     this.driftZones = [];
     this.activeDriftZone = null;
+    this.randomEvent = null;
+    this.randomEventCooldown = 48.0;
     this.beaconMats = [];
 
     // Airborne jump physics state
@@ -155,6 +157,7 @@ export class OpenWorldActivitiesManager {
     this._buildRampsAndTraps();
     this._buildGoldenSuns();
     this._buildPitStopsAndDriftZones();
+    this.eventBeacon = this._buildEventBeacon();
     this.boats = this._buildRiverBoats();
     this.heli = this._buildHelicopter();
     this.birds = this._buildBirdFlock();
@@ -416,6 +419,53 @@ export class OpenWorldActivitiesManager {
       this.group.add(g);
       this.traps.push({ spec, wx, wz, group: g, sensor, cooldown: 0 });
     }
+  }
+
+  _buildEventBeacon() {
+    const g = new THREE.Group();
+    g.visible = false;
+    const caseMat = new THREE.MeshStandardMaterial({
+      color: 0xffd242, emissive: 0xff9a18, emissiveIntensity: 0.9, roughness: 0.25, metalness: 0.8,
+    });
+    const brief = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.72, 0.36), caseMat);
+    brief.position.y = 1.6;
+    g.add(brief);
+    const beam = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.35, 1.35, 42, 12, 1, true),
+      new THREE.MeshBasicMaterial({
+        color: 0x42f0ff, transparent: true, opacity: 0.22,
+        blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+      })
+    );
+    beam.position.y = 21;
+    g.add(beam);
+    this.group.add(g);
+    return { group: g, brief };
+  }
+
+  /** Trigger a GTA 6 dynamic freeroam world event right near the player! */
+  triggerRandomEvent(playerX, playerZ, kind = null) {
+    if (this.randomEvent) return this.randomEvent;
+    const types = ['speed_burst', 'drift_burst', 'cache_drop'];
+    const pick = kind && types.includes(kind) ? kind : types[Math.floor(Math.random() * types.length)];
+    if (pick === 'speed_burst') {
+      this.randomEvent = { type: 'speed_burst', target: 145, timeLeft: 24.0, reward: 2000 };
+      this.onToast('⚡ СОБЫТИЕ ГОРОДА: Разгонись до 145 км/ч за 24с! Приз +2 000 ₽');
+    } else if (pick === 'drift_burst') {
+      this.randomEvent = { type: 'drift_burst', score: 0, target: 600, timeLeft: 26.0, reward: 2000 };
+      this.onToast('⚡ СОБЫТИЕ ГОРОДА: Набери 600 очк. дрифта (Space) за 26с! Приз +2 000 ₽');
+    } else {
+      // Spawn glowing cash drop 140..220m ahead in a clear direction
+      const ang = Math.random() * Math.PI * 2;
+      const dist = 150 + Math.random() * 80;
+      const wx = playerX + Math.cos(ang) * dist;
+      const wz = playerZ + Math.sin(ang) * dist;
+      this.eventBeacon.group.position.set(wx, this._groundY(wx, wz), wz);
+      this.eventBeacon.group.visible = true;
+      this.randomEvent = { type: 'cache_drop', wx, wz, timeLeft: 42.0, reward: 2500 };
+      this.onToast('⚡ СОБЫТИЕ ГОРОДА: Найди синий маяк с кейсом (200 м) за 42с! Приз +2 500 ₽');
+    }
+    return this.randomEvent;
   }
 
   _buildRiverBoats() {
@@ -778,6 +828,48 @@ export class OpenWorldActivitiesManager {
       }
     }
 
+    // 3.8. GTA 6 Dynamic Random Freeroam World Events (spawn periodically while cruising!)
+    if (!this.randomEvent) {
+      if (!onFoot && Math.abs(speed) > 8) this.randomEventCooldown -= dt;
+      if (this.randomEventCooldown <= 0 && !this.activeDriftZone) {
+        this.randomEventCooldown = 78.0;
+        this.triggerRandomEvent(x, z);
+      }
+    } else {
+      const ev = this.randomEvent;
+      ev.timeLeft -= dt;
+      if (ev.type === 'speed_burst') {
+        if (!driftZoneText) driftZoneText = `⚡ СОБЫТИЕ: ${kmh} / ${ev.target} км/ч (${Math.max(0, ev.timeLeft).toFixed(0)}с)`;
+        if (kmh >= ev.target) {
+          this.addMoney(ev.reward); this.onChime();
+          this.onToast(`🏆 Событие выполнено (${kmh} км/ч)! +${ev.reward.toLocaleString('ru-RU')} ₽`);
+          this.randomEvent = null;
+        }
+      } else if (ev.type === 'drift_burst') {
+        if (!onFoot && isDrifting && Math.abs(speed) > 5.5) ev.score += Math.abs(speed) * 24.0 * dt;
+        if (!driftZoneText) driftZoneText = `⚡ СОБЫТИЕ ДРИФТ: ${Math.round(ev.score)} / ${ev.target} (${Math.max(0, ev.timeLeft).toFixed(0)}с)`;
+        if (ev.score >= ev.target) {
+          this.addMoney(ev.reward); this.onChime();
+          this.onToast(`🏆 Дрифт-событие выполнено! +${ev.reward.toLocaleString('ru-RU')} ₽`);
+          this.randomEvent = null;
+        }
+      } else if (ev.type === 'cache_drop') {
+        this.eventBeacon.brief.rotation.y = t * 2.4;
+        const remD = Math.round(Math.hypot(x - ev.wx, z - ev.wz));
+        if (!driftZoneText) driftZoneText = `⚡ КЕЙС 123: ${remD} м (${Math.max(0, ev.timeLeft).toFixed(0)}с)`;
+        if (remD < 14) {
+          this.eventBeacon.group.visible = false;
+          this.addMoney(ev.reward); this.onChime();
+          this.onToast(`💼 Кейс 123 забран! +${ev.reward.toLocaleString('ru-RU')} ₽`);
+          this.randomEvent = null;
+        }
+      }
+      if (this.randomEvent && this.randomEvent.timeLeft <= 0) {
+        this.eventBeacon.group.visible = false;
+        this.randomEvent = null;
+      }
+    }
+
     // 4. Living Krasnodar River Boats & Cruise Yachts gliding along Kuban River & Staraya Kuban!
     if (this.boats) {
       for (const bt of this.boats) {
@@ -851,6 +943,17 @@ export class OpenWorldActivitiesManager {
 
   /** Draw nearby stunt jumps (cyan ▲), speed traps (amber ◉), Golden Suns (gold ★), Pit-Stops (green +) & Drift Zones (magenta) on minimap */
   drawOnMinimap(ctx, activeX, activeZ, sc) {
+    if (this.randomEvent && this.randomEvent.type === 'cache_drop') {
+      const mx = (this.randomEvent.wx - activeX) * sc;
+      const my = (this.randomEvent.wz - activeZ) * sc;
+      const cl = Math.hypot(mx, my);
+      const ux = cl > 62 ? (mx / cl) * 62 : mx;
+      const uy = cl > 62 ? (my / cl) * 62 : my;
+      ctx.fillStyle = '#40f2ff';
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.arc(ux, uy, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
     for (const ps of this.pitStops) {
       const mx = (ps.wx - activeX) * sc;
       const my = (ps.wz - activeZ) * sc;

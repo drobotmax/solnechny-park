@@ -467,11 +467,15 @@ def main():
         # 600 km2 Complete Outer Ring (150K+ Real OSM Buildings): Berezovy/Eyskoye Hwy NW + Znamensky/M4 NE
         box(-8192, -14848, -3840, -10496),
         box(4864, -9216, 10240, -4608),
+        # 650 km2 Full Krasnodar Agglomeration: Enem South + Hutor Lenina/Kuban Sea SE + Loris/Industrialny NE
+        box(-11008, 2816, -5120, 6144),
+        box(6144, -512, 12032, 2816),
+        box(4864, -14848, 10240, -9216),
     ])
     min_x = min(min_x, -17920)
     max_x = max(max_x, 12032)
     min_z = min(min_z, -14848)
-    max_z = max(max_z, 2816)
+    max_z = max(max_z, 6144)
     ix_min = int(math.floor(min_x / TILE_SIZE))
     ix_max = int(math.ceil(max_x / TILE_SIZE)) - 1
     iz_min = int(math.floor(min_z / TILE_SIZE))
