@@ -1,10 +1,10 @@
 import * as THREE from '../vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from '../elevation.js?v=62';
-import { createRealisticBlueSpruce } from '../foliage-assets.js?v=62';
-import { createShimmerWaterMaterial } from '../living-fx.js?v=62';
+import { PARK_TO_WORLD_Z } from '../elevation.js?v=63';
+import { createRealisticBlueSpruce } from '../foliage-assets.js?v=63';
+import { createShimmerWaterMaterial } from '../living-fx.js?v=63';
 
 /**
- * Handcrafted Expansion Districts #8 & #9 (?v=62):
+ * Handcrafted Expansion Districts #8 & #9 (?v=63):
  * - District 8 (West): ЮМР (Юбилейный микрорайон) – Храм Рождества Христова (5 golden onion domes),
  *   Рождественская набережная promenade & Проспект Чекистов boulevard pylon.
  * - District 9 (East): СБС Мегамолл glowing LED pylon & portal + ТРК «Галактика» / Океанариум
@@ -1219,6 +1219,46 @@ export function buildYumrSbsExpansionDistricts(root, elevation) {
     emissiveMats.push(acMat);
     const sF = new THREE.Mesh(new THREE.PlaneGeometry(14.5, 3.6), acMat);
     sF.position.set(0, 6.2, 15.5); ac.add(sF);
+  }
+
+  // =========================================================================
+  // 25. ЖК «БОЛЬШОЙ» (Iconic Terraced Luxury Skyscraper · Красная / Одесская)
+  // =========================================================================
+  {
+    const [bx, by, bz] = toWorld(-6060.0, -4025.0, 0);
+    const bol = new THREE.Group();
+    bol.position.set(bx, by, bz);
+    bol.rotation.y = -0.23;
+    group.add(bol);
+
+    const glassTower = new THREE.MeshStandardMaterial({ color: 0x1e344e, roughness: 0.22, metalness: 0.72 });
+    const goldCrown = new THREE.MeshStandardMaterial({
+      color: 0xffd268, emissive: 0xffb830, emissiveIntensity: 0.78, roughness: 0.28, metalness: 0.65,
+    });
+    emissiveMats.push(goldCrown);
+
+    // 3 stepped luxury residential wings rising over 2-story shopping podium!
+    const podium = new THREE.Mesh(new THREE.BoxGeometry(38, 9, 18), creamTrim);
+    podium.position.y = 4.5; bol.add(podium);
+    for (const [wxo, h] of [[-12, 46], [0, 58], [12, 46]]) {
+      const tw = new THREE.Mesh(new THREE.BoxGeometry(9.6, h, 12.5), glassTower);
+      tw.position.set(wxo, 9 + h * 0.5, 0); bol.add(tw);
+      const rim = new THREE.Mesh(new THREE.BoxGeometry(10.1, 0.9, 13.0), goldCrown);
+      rim.position.set(wxo, 9 + h + 0.4, 0); bol.add(rim);
+    }
+    const bTex = makeSignTex(512, 128, (ctx, w, h) => {
+      ctx.fillStyle = '#141822'; ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#ffd268'; ctx.lineWidth = 6; ctx.strokeRect(5, 5, w - 10, h - 10);
+      ctx.fillStyle = '#ffe8a8'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = '900 44px -apple-system, sans-serif';
+      ctx.fillText('ЖК «БОЛЬШОЙ» · ЦЕНТР', w * 0.5, 52);
+      ctx.fillStyle = '#b4d8ff'; ctx.font = '700 20px -apple-system, sans-serif';
+      ctx.fillText('КРАСНАЯ · ОДЕССКАЯ · КРАСНОДАР', w * 0.5, 96);
+    });
+    const bMat = new THREE.MeshStandardMaterial({ map: bTex, emissive: 0xffffff, emissiveMap: bTex, emissiveIntensity: 0.68, roughness: 0.45 });
+    emissiveMats.push(bMat);
+    const bSign = new THREE.Mesh(new THREE.PlaneGeometry(16, 4), bMat);
+    bSign.position.set(0, 7.2, 9.2); bol.add(bSign);
   }
 
   return {

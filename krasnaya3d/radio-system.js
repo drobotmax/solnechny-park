@@ -1,5 +1,5 @@
 /**
- * Procedural In-Car Radio System: "Радио Краснодар FM" (?v=62)
+ * Procedural In-Car Radio System: "Радио Краснодар FM" (?v=63)
  * 100% offline WebAudio multi-track groove synthesizer inspired by GTA 6 Vice City FM!
  * Stations:
  *   0: Off
@@ -14,6 +14,7 @@ export const RADIO_STATIONS = [
   { id: 'phonk',     freq: '106.8 FM', name: 'Ночной Дрифт Phonk',   track: 'Дрифт у Парка Галицкого (123)',      bpm: 126 },
   { id: 'chill',     freq: '104.2 FM', name: 'Краснодар Chill',      track: 'Утро на Кубанской набережной',       bpm: 88 },
   { id: 'trap',      freq: '108.4 FM', name: 'Южный Trap 123',       track: 'Огни ночной Красной (808 Beat)',     bpm: 138 },
+  { id: 'house',     freq: '99.5 FM',  name: 'Кубань Deep House',    track: 'Южная ночь · Парк Галицкого',        bpm: 122 },
 ];
 
 export class KrasnodarRadio {
@@ -236,14 +237,32 @@ export class KrasnodarRadio {
       if (beat === 0 || beat === 10) this._tone(ctx, now, sub, 0.52, 'sine', 0.28, 220);
       const bn = bell[beat];
       if (bn > 0) this._tone(ctx, now, bn, 0.36, 'triangle', 0.11, 2600);
+    } else if (st.id === 'house') {
+      // Smooth 4-on-the-floor Kuban Deep House (F#m7 -> Dmaj7 -> Bm7 -> C#m7)
+      const bass = [46.25, 36.71, 30.87, 34.65][bar];
+      const stab = [
+        [185.0, 220.0, 277.2, 329.6],
+        [146.8, 185.0, 220.0, 277.2],
+        [123.5, 146.8, 185.0, 220.0],
+        [138.6, 164.8, 207.7, 246.9],
+      ][bar];
+      if (beat % 4 === 0) this._kick(ctx, now, 1.05);
+      if (beat === 4 || beat === 12) this._snare(ctx, now, 0.19);
+      if (beat % 4 === 2) this._hat(ctx, now, 0.08);
+      if (beat === 0 || beat === 3 || beat === 6 || beat === 10 || beat === 14) {
+        this._tone(ctx, now, bass * 2, 0.18, 'sawtooth', 0.17, 480);
+      }
+      if (beat === 0 || beat === 6 || beat === 11) {
+        stab.forEach(f => this._tone(ctx, now, f, 0.26, 'triangle', 0.055, 1550));
+      }
     }
   }
 
   update(dt, onFoot) {
     const st = this.getStation();
-    if (st.id === 'off' || this.isMuted()) return;
+    if (st.id === 'off' || this.isMuted()) return 0;
     const ctx = this._ensureBus();
-    if (!ctx || ctx.state !== 'running') return;
+    if (!ctx || ctx.state !== 'running') return 0;
     if (this.radioGain) {
       // Softly muffle radio when stepping outside the car (realistic GTA open-door vibe!)
       this.radioGain.gain.setTargetAtTime(onFoot ? 0.06 : 0.24, ctx.currentTime, 0.12);
@@ -255,5 +274,7 @@ export class KrasnodarRadio {
       this._triggerStep(ctx, st, this.step);
       this.step = (this.step + 1) % 64;
     }
+    const beatPhase = ((this.step % 4) + this.stepAccum / stepDur) / 4;
+    return Math.pow(Math.max(0, 1 - beatPhase * 1.8), 2);
   }
 }

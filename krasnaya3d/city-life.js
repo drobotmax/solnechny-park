@@ -1,15 +1,15 @@
 import * as THREE from './vendor/three-bundle.js';
 import { mergeGeometries } from './vendor/three-bundle.js';
-import { buildVehicle, setVehicleTimeMode, updateVehicleFX, samplePolylineOffset } from './vehicles.js?v=62';
-import { getSignalState } from './street-details.js?v=62';
-import { PARK_TO_WORLD_Z, KRASNAYA_WORLD_X, KRASNAYA_WORLD_Z } from './elevation.js?v=62';
+import { buildVehicle, setVehicleTimeMode, updateVehicleFX, samplePolylineOffset } from './vehicles.js?v=63';
+import { getSignalState } from './street-details.js?v=63';
+import { PARK_TO_WORLD_Z, KRASNAYA_WORLD_X, KRASNAYA_WORLD_Z } from './elevation.js?v=63';
 
 const BRAKE_GLOW_MAT = new THREE.MeshBasicMaterial({ color: 0xff1e12 });
 const BRAKE_BAR_GEO = new THREE.BoxGeometry(1.55, 0.14, 0.08);
 const BUS_BRAKE_GEO = new THREE.BoxGeometry(2.10, 0.22, 0.08);
 
-const CAR_COLORS = [0x1c2838, 0xd4dae2, 0x3b4450, 0x8e2428, 0x1e4a7c, 0x565c64, 0xc2b8a4, 0x264c3e];
-const CAR_KINDS = ['sedan', 'suv', 'taxi', 'police', 'sedan', 'van', 'suv', 'bus', 'taxi', 'sedan'];
+const CAR_COLORS = [0x1c2838, 0xd4dae2, 0x3b4450, 0x8e2428, 0x1e4a7c, 0x565c64, 0xc2b8a4, 0x264c3e, 0xd93828, 0xf2b824];
+const CAR_KINDS = ['sedan', 'suv', 'taxi', 'police', 'sport', 'van', 'ambulance', 'bus', 'taxi', 'suv', 'sport', 'sedan'];
 const PARKED_KINDS = ['sedan', 'suv', 'sedan', 'van', 'suv', 'taxi'];
 const JACKET_COLORS = [0x2a3b52, 0x7c2e2e, 0x2f5440, 0x4b4258, 0xa8743c, 0x242830, 0xb8b2a6, 0x365b78];
 const PANTS_COLORS = [0x1e242e, 0x2b323e, 0x3a3530, 0x181c22];

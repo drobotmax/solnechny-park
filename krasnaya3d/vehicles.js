@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three-bundle.js';
-import { makeGlowTexture } from './atmosphere.js?v=62';
+import { makeGlowTexture } from './atmosphere.js?v=63';
 
 const HEAD_POOL_MAT = new THREE.MeshBasicMaterial({
   map: makeGlowTexture('rgba(255, 242, 206, 0.55)', 'rgba(255, 224, 165, 0.16)'),
@@ -308,12 +308,30 @@ export function buildVehicle(kind, bodyHex, lightsOn = true) {
       tl.position.set(x, 1.05, 5.10); g.add(tl);
     });
     wheels = addWheels(g, [-1.14, 1.14], [-3.15, 2.95], 0.48, true);
-  } else if (kind === 'van') {
-    g.add(new THREE.Mesh(VAN_BODY_GEO, paint));
+  } else if (kind === 'van' || kind === 'ambulance') {
+    const isAmb = kind === 'ambulance';
+    g.add(new THREE.Mesh(VAN_BODY_GEO, isAmb ? getPaintMat(0xf4f7fc) : paint));
     const ws = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.86, 0.12), SHARED_GLASS);
     ws.position.set(0, 1.66, -1.52); ws.rotation.x = -0.42; g.add(ws);
     const sideGlass = new THREE.Mesh(new THREE.BoxGeometry(2.04, 0.62, 1.45), SHARED_GLASS);
     sideGlass.position.set(0, 1.72, -0.78); g.add(sideGlass);
+    if (isAmb) {
+      const redMat = getPaintMat(0xe6242c);
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.06, 0.24, 4.78), redMat);
+      stripe.position.set(0, 1.08, 0); g.add(stripe);
+      for (const sx of [-1.04, 1.04]) {
+        const cV = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.56, 0.16), redMat);
+        cV.position.set(sx, 1.56, 0.85); g.add(cV);
+        const cH = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.16, 0.56), redMat);
+        cH.position.set(sx, 1.56, 0.85); g.add(cH);
+      }
+      const barBase = new THREE.Mesh(new THREE.BoxGeometry(1.28, 0.12, 0.28), SHARED_TRIM);
+      barBase.position.set(0, 2.34, -0.65); g.add(barBase);
+      const lbL = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.16, 0.24), POLICE_STROBE_BLUE);
+      lbL.position.set(-0.34, 2.40, -0.65); g.add(lbL);
+      const lbR = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.16, 0.24), POLICE_STROBE_BLUE);
+      lbR.position.set(0.34, 2.40, -0.65); g.add(lbR);
+    }
     // Front black grille + van bumper + side cargo trim + rear barn door seam
     const grille = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.32, 0.08), SHARED_TRIM);
     grille.position.set(0, 0.78, -2.44); g.add(grille);
@@ -370,9 +388,20 @@ export function buildVehicle(kind, bodyHex, lightsOn = true) {
   } else {
     const isTaxi = kind === 'taxi';
     const isPolice = kind === 'police';
+    const isSport = kind === 'sport';
     g.add(new THREE.Mesh(SEDAN_BODY_GEO, (isTaxi || isPolice) ? getPaintMat(0xf4f6fa) : paint));
     const gl = new THREE.Mesh(SEDAN_GLASS_GEO, SHARED_GLASS);
     gl.scale.set(1.16, 0.99, 1.01); g.add(gl);
+    if (isSport) {
+      const wing = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.08, 0.30), SHARED_TRIM);
+      wing.position.set(0, 1.08, 2.02); g.add(wing);
+      for (const sx of [-0.62, 0.62]) {
+        const strut = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.24, 0.18), SHARED_TRIM);
+        strut.position.set(sx, 0.94, 2.02); g.add(strut);
+      }
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.02, 4.25), SHARED_CHROME);
+      stripe.position.set(0, 0.92, -0.05); g.add(stripe);
+    }
 
     // Front radiator grille with chrome slat + emblem
     const grille = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.24, 0.08), SHARED_TRIM);
@@ -428,8 +457,8 @@ export function buildVehicle(kind, bodyHex, lightsOn = true) {
   shPlane.position.y = 0.032;
   g.add(shPlane);
 
-  const pzF = kind === 'bus' ? -5.18 : kind === 'van' ? -2.54 : (kind === 'suv' || kind === 'omon') ? -2.42 : -2.35;
-  const pzR = kind === 'bus' ?  5.16 : kind === 'van' ?  2.54 : (kind === 'suv' || kind === 'omon') ?  2.36 :  2.35;
+  const pzF = kind === 'bus' ? -5.18 : (kind === 'van' || kind === 'ambulance') ? -2.54 : (kind === 'suv' || kind === 'omon') ? -2.42 : -2.35;
+  const pzR = kind === 'bus' ?  5.16 : (kind === 'van' || kind === 'ambulance') ?  2.54 : (kind === 'suv' || kind === 'omon') ?  2.36 :  2.35;
   const pyP = kind === 'bus' ? 0.62 : 0.56;
   const pF = new THREE.Mesh(PLATE_GEO, PLATE_MAT);
   pF.position.set(0, pyP, pzF); pF.rotation.y = Math.PI; g.add(pF);
