@@ -318,7 +318,7 @@ export function createAudioSystem() {
   };
 }
 
-export function bindTouchControls(keys) {
+export function bindTouchControls(keys, { onCam = null } = {}) {
   const bind = (id, code) => {
     const el = document.getElementById(id);
     if (!el) return;
@@ -333,4 +333,10 @@ export function bindTouchControls(keys) {
   bind('tcRight', 'KeyD');
   bind('tcUp', 'KeyW');
   bind('tcDown', 'KeyS');
+  bind('tcTurbo', 'ShiftLeft');
+  bind('tcDrift', 'Space');
+  document.getElementById('tcCam')?.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    if (onCam) onCam();
+  });
 }

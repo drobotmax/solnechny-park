@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=76';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=77';
 
 /**
- * Krasnodar Street Racing & Time-Trial Checkpoints (?v=76):
+ * Krasnodar Street Racing & Time-Trial Checkpoints (?v=77):
  * - 4 real road-snapped Krasnodar street circuits routed along the real A* OSM road graph!
  * - Giant glowing 3D holographic checkpoint arch gates + vertical sky-beam beacons
  * - 3-2-1-GO start countdown, live stopwatch, Gold/Silver/Bronze medals & Garage ruble payouts!
@@ -687,19 +687,47 @@ export class StreetRaceManager {
       }
     }
 
-    this._updateRaceHud(dist);
+    // Compute live Forza/GTA-style Split-Time Delta vs Holographic Ghost Supercar!
+    let ghostDeltaSec = null;
+    if (gt && gt.length >= 2) {
+      let bestI = 0, bestD2 = Infinity;
+      for (let i = 0; i < gt.length; i++) {
+        const dx = gt[i][1] - wx, dz = gt[i][2] - wz;
+        const d2 = dx * dx + dz * dz;
+        if (d2 < bestD2) { bestD2 = d2; bestI = i; }
+      }
+      if (bestD2 < 160 * 160) {
+        ghostDeltaSec = this.active.elapsed - gt[bestI][0];
+      }
+    }
+
+    this._updateRaceHud(dist, ghostDeltaSec);
   }
 
-  _updateRaceHud(dist = 0) {
+  _updateRaceHud(dist = 0, ghostDeltaSec = null) {
     if (!this.active) return;
     const tEl = document.getElementById('raceTimerVal');
     const cpEl = document.getElementById('raceCpVal');
     const nmEl = document.getElementById('raceTitleVal');
     const dEl = document.getElementById('raceDistVal');
+    const deltaEl = document.getElementById('raceDeltaVal');
     if (nmEl) nmEl.textContent = this.active.race.name;
     if (tEl) tEl.textContent = formatRaceTime(this.active.elapsed);
     if (cpEl) cpEl.textContent = `КП ${this.active.idx + 1} / ${this.active.checkpoints.length}`;
     if (dEl) dEl.textContent = `${Math.round(dist)} м · Золото < ${formatRaceTime(this.active.race.goldSec)}`;
+    if (deltaEl) {
+      if (ghostDeltaSec === null || this.active.elapsed < 0.8) {
+        deltaEl.textContent = `Призрак: ${this.active.ghostLabel}`;
+        deltaEl.style.color = '#7ae8ff';
+        deltaEl.style.borderColor = 'rgba(56,224,255,.35)';
+      } else {
+        const ahead = ghostDeltaSec <= 0;
+        const sign = ahead ? '-' : '+';
+        deltaEl.textContent = `${sign}${Math.abs(ghostDeltaSec).toFixed(1)}с vs ${this.active.ghostLabel}`;
+        deltaEl.style.color = ahead ? '#58f7a6' : '#ff7b8a';
+        deltaEl.style.borderColor = ahead ? 'rgba(88,247,166,.48)' : 'rgba(255,108,128,.48)';
+      }
+    }
   }
 
   renderModal() {

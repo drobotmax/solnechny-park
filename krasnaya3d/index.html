@@ -288,6 +288,9 @@
     box-shadow: 0 12px 32px rgba(0,0,0,.55); color: #eef8ff; }
   .race-hud.open ~ .gps-toast, body .gps-toast { top: 112px; }
   .race-hud.open { display: flex; }
+  .race-delta { font: 800 11px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    padding: 4px 9px; border-radius: 999px; border: 1px solid rgba(56,224,255,.35);
+    background: rgba(7,12,22,.72); color: #7ae8ff; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .race-timer { font-size: 22px; font-weight: 900; font-variant-numeric: tabular-nums; color: #52f4ff; }
   .race-meta { display: flex; flex-direction: column; gap: 2px; }
   .race-title { font-size: 12px; font-weight: 800; color: #ffe09a; }
@@ -465,6 +468,7 @@
     <div class="race-title"><span id="raceTitleVal">Гонка</span> · <span id="raceCpVal">КП 1 / 10</span></div>
     <div class="race-sub" id="raceDistVal">250 м</div>
   </div>
+  <div class="race-delta" id="raceDeltaVal">Призрак: Золото</div>
   <button id="raceQuitBtn" class="g-btn" type="button">× Стоп</button>
 </div>
 <div class="race-countdown" id="raceCountdown">3</div>
@@ -584,8 +588,17 @@
   <div class="phone-ach-list" id="phoneAchList"></div>
 </div>
 <div class="touch-pad" aria-label="Мобильное управление">
-  <div class="grp"><button id="tcLeft">◀</button><button id="tcRight">▶</button></div>
-  <div class="grp"><button id="tcDown">▼</button><button id="tcUp">▲</button></div>
+  <div class="grp">
+    <button id="tcLeft">◀</button>
+    <button id="tcRight">▶</button>
+    <button id="tcCam" style="font-size:12px">CAM</button>
+  </div>
+  <div class="grp">
+    <button id="tcDrift" style="font-size:11px">DRIFT</button>
+    <button id="tcTurbo" style="font-size:11px;border-color:rgba(56,224,255,.55);color:#7ae8ff">N2O</button>
+    <button id="tcDown">▼</button>
+    <button id="tcUp">▲</button>
+  </div>
 </div>
 
 <div class="help-modal" id="helpModal" role="dialog" aria-label="Управление Краснодар 1:1">
@@ -605,6 +618,7 @@
       <div class="help-item"><b>I</b>Смартфон 123</div>
       <div class="help-item"><b>M</b>Карта + Поиск улиц</div>
       <div class="help-item"><b>B</b>Гараж и Тюнинг</div>
+      <div class="help-item"><b>[ / ]</b>Быстрая смена авто</div>
       <div class="help-item"><b>F</b>Уличные гонки</div>
       <div class="help-item"><b>K</b>Уличная дуэль 1v1</div>
       <div class="help-item"><b>G</b>Заказ / VIP-доставка</div>
@@ -689,6 +703,6 @@
 <script src="../park-house-surroundings.js"></script>
 <script src="../park-veranda.js"></script>
 <script src="../park-planetarium.js"></script>
-<script type="module" src="./app.js?v=76"></script>
+<script type="module" src="./app.js?v=77"></script>
 </body>
 </html>

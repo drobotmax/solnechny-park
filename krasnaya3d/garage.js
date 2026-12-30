@@ -1,10 +1,10 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=76';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=77';
 
 /**
  * Krasnodar Garage, Studio PBR GLB Fleet Loader (5 High-Detail 3D Cars),
  * Performance Tuning Shop, Live Clearcoat Paint & Underglow Neon,
- * Drift-Combo Scoring & 16-District Discovery Quest (?v=76).
+ * Drift-Combo Scoring & 16-District Discovery Quest (?v=77).
  */
 
 const GARAGE_KEY = 'krasnodar3d_garage_v2';
@@ -476,6 +476,20 @@ export class GarageAndQuestManager {
     saveGarageState(this.state);
     this.onSelectCar(spec, this.getActivePaintSpec());
     this.render();
+  }
+
+  cycleOwnedCar(dir = 1) {
+    const ownedIds = this.state.owned.filter(id => GARAGE_CARS.some(c => c.id === id));
+    if (ownedIds.length <= 1) {
+      this.onToast('Откройте ещё авто в Гараже (B) для быстрого переключения [ / ]');
+      return;
+    }
+    const cur = ownedIds.indexOf(this.state.carId);
+    const nextIdx = (cur >= 0 ? cur + dir + ownedIds.length : 0) % ownedIds.length;
+    const nextId = ownedIds[nextIdx];
+    const spec = GARAGE_CARS.find(c => c.id === nextId);
+    this.selectCar(nextId, false);
+    if (spec) this.onToast(`Авто [${nextIdx + 1}/${ownedIds.length}]: ${spec.name}`);
   }
 
   selectPaint(paintId) {
