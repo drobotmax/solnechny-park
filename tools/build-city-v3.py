@@ -511,11 +511,13 @@ def main():
         box(-45056, 2048, -29696, 20480),
         box(28672, -23552, 43008, -13824),
         box(41984, -28672, 55296, -13824),
+        # 7,400 km2 Krasnodar Krai -> Caucasus Foothills: M-4 Don South, st. Saratovskaya & Goryachy Klyuch!
+        box(-2048, 16384, 18432, 45056),
     ])
     min_x = min(min_x, -45056)
     max_x = max(max_x, 55296)
     min_z = min(min_z, -28672)
-    max_z = max(max_z, 20480)
+    max_z = max(max_z, 45056)
     ix_min = int(math.floor(min_x / TILE_SIZE))
     ix_max = int(math.ceil(max_x / TILE_SIZE)) - 1
     iz_min = int(math.floor(min_z / TILE_SIZE))

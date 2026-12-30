@@ -403,7 +403,7 @@
 <body>
 <div id="loading">Загрузка единого Краснодара 1:1 (PBR + OSM + Рельеф)…</div>
 <div class="hud-top">
-  <h1 id="districtTitle">Краснодар 1:1 · Край (4 930 км²)</h1>
+  <h1 id="districtTitle">Краснодар 1:1 · Край (7 400 км²)</h1>
   <div class="street" id="streetName">ул. Кубанская</div>
   <p>WASD – езда · Shift – N2O · Space – дрифт · Tab – меню · C – вид · M – карта</p>
 </div>
@@ -559,7 +559,7 @@
     <div class="p-stat"><b id="phKm">0.0 км</b><span>Пробег</span></div>
     <div class="p-stat"><b id="phTopKmh">0 км/ч</b><span>Макс. скорость</span></div>
     <div class="p-stat"><b id="phNearMiss">0</b><span>Близкие разъезды</span></div>
-    <div class="p-stat"><b id="phDistricts">0 / 21</b><span>Районы</span></div>
+    <div class="p-stat"><b id="phDistricts">0 / 23</b><span>Районы</span></div>
     <div class="p-stat"><b id="phJumps">0 / 14</b><span>Трамплины</span></div>
     <div class="p-stat"><b id="phTraps">0 / 12</b><span>Радары скорости</span></div>
     <div class="p-stat"><b id="phSuns">0 / 25</b><span>☀ Золотые Солнца</span></div>
@@ -636,7 +636,7 @@
   <div class="map-shell">
     <div class="map-left">
       <div class="map-header">
-        <h2>Краснодар 1:1 · 4 930 км² (26 277 тайлов · 317 483 зданий · 3 033 улицы)</h2>
+        <h2>Краснодар 1:1 · 7 400 км² (29 299 тайлов · 333 702 зданий · 3 130 улиц)</h2>
         <div class="map-mode-toggle">
           <button id="mapModeGps" type="button" class="active">GPS-маршрут</button>
           <button id="mapModeTp" type="button">Телепорт</button>
@@ -652,7 +652,7 @@
         <span>Поиск улиц и районов</span>
         <button id="mapCloseBtn" class="map-close" type="button">Esc · Закрыть</button>
       </div>
-      <input id="mapSearchInput" class="map-search" type="search" placeholder="Поиск среди 3 033 улиц Краснодара и края…" autocomplete="off" />
+      <input id="mapSearchInput" class="map-search" type="search" placeholder="Поиск среди 3 130 улиц края (до Горячего Ключа)…" autocomplete="off" />
       <div id="mapPlaceList"></div>
     </div>
   </div>
@@ -678,10 +678,10 @@
     </div>
     <div class="garage-right">
       <div class="garage-head">
-        <h2>Квест: 21 район Краснодара и края</h2>
+        <h2>Квест: 23 района Краснодара и края</h2>
         <button id="garageCloseBtn" class="map-close" type="button">Esc · Закрыть</button>
       </div>
-      <div class="g-section-title"><span>Прогресс (+1 000 ₽ за район, +5 000 ₽ за все)</span><span id="garageQuestProg">0 / 21</span></div>
+      <div class="g-section-title"><span>Прогресс (+1 000 ₽ за район, +5 000 ₽ за все)</span><span id="garageQuestProg">0 / 23</span></div>
       <div class="garage-scroll" id="garageQuests"></div>
     </div>
   </div>
@@ -706,6 +706,6 @@
 <script src="../park-house-surroundings.js"></script>
 <script src="../park-veranda.js"></script>
 <script src="../park-planetarium.js"></script>
-<script type="module" src="./app.js?v=82"></script>
+<script type="module" src="./app.js?v=83"></script>
 </body>
 </html>

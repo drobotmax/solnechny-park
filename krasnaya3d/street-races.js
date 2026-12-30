@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=82';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=83';
 
 /**
- * Krasnodar Street Racing & Time-Trial Checkpoints (?v=82):
+ * Krasnodar Street Racing & Time-Trial Checkpoints (?v=83):
  * - 4 real road-snapped Krasnodar street circuits routed along the real A* OSM road graph!
  * - Giant glowing 3D holographic checkpoint arch gates + vertical sky-beam beacons
  * - 3-2-1-GO start countdown, live stopwatch, Gold/Silver/Bronze medals & Garage ruble payouts!
@@ -329,6 +329,22 @@ export const STREET_RACES = [
       { px:  -6185, pz:  -3102 },
       { px:   6627, pz:  -2966 },
       { px:  49919, pz: -22603 },
+    ],
+  },
+  {
+    id: 'm4_goryachy_klyuch_55km',
+    name: 'М-4 «Дон» к Чёрному морю 55 км (Краснодар → Горячий Ключ)',
+    sub: 'Легендарный прострел по трассе М-4 «Дон» через Адыгейск и Саратовскую к предгорьям Кавказа!',
+    timeOfDay: 'sunset',
+    goldSec: 1180,
+    silverSec: 1460,
+    bronzeSec: 1820,
+    reward: 110000,
+    waypoints: [
+      { px:  -2531, pz:    306 },
+      { px:  10597, pz:  13904 },
+      { px:  12691, pz:  31164 },
+      { px:   6422, pz:  41274 },
     ],
   },
 ];

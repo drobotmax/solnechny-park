@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=82';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=83';
 
 /** Crisp animated chevron texture for the 3D holographic GPS road ribbon */
 function makeGpsRibbonTex() {
