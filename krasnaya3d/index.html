@@ -60,6 +60,17 @@
     padding: 6px 14px; border-radius: 999px; background: rgba(7, 12, 22, .84); border: 1px solid rgba(255, 214, 110, .42);
     color: #ffe8b0; font-size: 11px; font-weight: 700; pointer-events: none; white-space: nowrap; }
   .foot-hint-pill.show { display: block; }
+  .cockpit-hud { position: fixed; left: 50%; bottom: 134px; transform: translateX(-50%); z-index: 12;
+    display: none; flex-direction: column; align-items: center; gap: 3px; pointer-events: none;
+    padding: 7px 20px; border-radius: 12px; background: rgba(4, 20, 32, .24);
+    border: 1px solid rgba(56, 236, 255, .28); text-shadow: 0 0 12px rgba(56, 236, 255, .85); }
+  .cockpit-hud.show { display: flex; }
+  .cockpit-hud-top { display: flex; align-items: baseline; gap: 12px; color: #7ef6ff; font-variant-numeric: tabular-nums; }
+  .cockpit-hud-top b { font-size: 28px; font-weight: 900; letter-spacing: .04em; line-height: 1; }
+  .cockpit-hud-top span { font-size: 13px; font-weight: 800; color: #ffe078; }
+  .cockpit-hud-bar { width: 132px; height: 3px; border-radius: 99px; background: rgba(56,236,255,.18); overflow: hidden; }
+  .cockpit-hud-bar i { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, #38ecff, #ffbe38, #ff3c38); }
+  body.hud-hidden .cockpit-hud, body.photo-mode .cockpit-hud { display: none !important; }
   .help-modal { position: fixed; inset: 0; z-index: 44; display: none; align-items: center; justify-content: center;
     background: rgba(5, 9, 18, .78); backdrop-filter: blur(10px); padding: 18px; }
   .help-modal.open { display: flex; }
@@ -665,6 +676,10 @@
 </div>
 <div class="enter-car-pill" id="enterCarPill">E · Сесть в авто</div>
 <div class="foot-hint-pill" id="footHintPill">WASD Ходьба · Shift Бег · Space Прыжок · X Помахать · E В авто</div>
+<div class="cockpit-hud" id="cockpitHud">
+  <div class="cockpit-hud-top"><b id="ckSpd">0</b><span id="ckGear">N</span></div>
+  <div class="cockpit-hud-bar"><i id="ckRpm"></i></div>
+</div>
 <div class="telem-hud" id="telemHud">
   <div class="gforce-box"><div class="gforce-dot" id="gforceDot"></div></div>
   <div class="telem-meta">
@@ -815,16 +830,16 @@
       <div class="help-item"><b>[ / ]</b>Быстрая смена авто</div>
       <div class="help-item"><b>\</b>Пневмоподвеска 123</div>
       <div class="help-item"><b>+ / –</b>Круиз-контроль трассы</div>
-      <div class="help-item"><b>F</b>Уличные гонки</div>
+      <div class="help-item"><b>F / F2</b>25 уличных гонок / Пятаки</div>
       <div class="help-item"><b>K</b>Уличная дуэль 1v1</div>
       <div class="help-item"><b>G</b>Заказ / VIP-доставка</div>
-      <div class="help-item"><b>P</b>Фото-режим PNG</div>
-      <div class="help-item"><b>C / Z</b>6 камер (вкл. Салон) / Зеркало</div>
-      <div class="help-item"><b>T / Y</b>Время / Погода</div>
-      <div class="help-item"><b>Q / U</b>Радио 6 FM / Неон</div>
-      <div class="help-item"><b>J / L / X</b>На дорогу / Фары+ФСО / Гудок</div>
+      <div class="help-item"><b>P</b>Фото-режим + Открытки PNG</div>
+      <div class="help-item"><b>C / Z</b>6 камер (вкл. Салон HUD) / Зеркало</div>
+      <div class="help-item"><b>T / Y</b>4 времени / 3 погоды</div>
+      <div class="help-item"><b>Q / U</b>Радио 8 FM / Неон днища</div>
+      <div class="help-item"><b>J / L / X</b>На дорогу / Фары+ФСО / СГУ</div>
       <div class="help-item"><b>H</b>Скрыть HUD (Кино-режим)</div>
-      <div class="help-item"><b>I → Сюжет / Драг</b>5 глав, Драг 402м, Конвой, FPV Дрон</div>
+      <div class="help-item"><b>I · Тел</b>Сюжет, 5 Триалов, Драг 402м, Конвой, Дрон</div>
     </div>
   </div>
 </div>
@@ -936,6 +951,6 @@
 <script src="../park-house-surroundings.js"></script>
 <script src="../park-veranda.js"></script>
 <script src="../park-planetarium.js"></script>
-<script type="module" src="./app.js?v=146"></script>
+<script type="module" src="./app.js?v=147"></script>
 </body>
 </html>

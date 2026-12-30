@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
 
 /**
- * GTA 6 Visual Polish & Driving Juice Module (?v=146):
+ * GTA 6 Visual Polish & Driving Juice Module (?v=147):
  * 1. GtaAtmospherePass: Filmic Vice-City / Kuban split-tone color grading per time-of-day,
  *    subtle cinema vignette, turbo radial chromatic-edge speed sense, lens raindrops & storm flash.
  * 2. TireSkidmarkPool: Persistent asphalt rubber skidmarks laid beneath rear tires on drift/hard brake.
@@ -498,10 +498,11 @@ export class UnderglowNeonRig {
 
 /** GTA 6 Nitro N2O Boost Meter + High-Speed Traffic Near-Miss Combo + Career Stats Tracker */
 export class NitroAndStatsManager {
-  constructor({ addMoney, onToast, onChime }) {
+  constructor({ addMoney, onToast, onChime, onWhoosh }) {
     this.addMoney = addMoney || (() => {});
     this.onToast = onToast || (() => {});
     this.onChime = onChime || (() => {});
+    this.onWhoosh = onWhoosh || (() => {});
 
     this.nitro = 100;           // 0..100%
     this.nearMissCombo = 0;
@@ -619,6 +620,7 @@ export class NitroAndStatsManager {
       this.nitro = Math.min(100, this.nitro + 26);
       const reward = 150 * this.nearMissCombo;
       this.addMoney(reward);
+      this.onWhoosh();
       this.onChime();
       const cp = document.getElementById('comboPill');
       if (cp) {
