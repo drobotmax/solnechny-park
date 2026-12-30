@@ -1,6 +1,6 @@
 import * as THREE from '../vendor/three-bundle.js';
 import { mergeGeometries } from '../vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from '../elevation.js?v=25';
+import { PARK_TO_WORLD_Z } from '../elevation.js?v=26';
 
 /**
  * Handcrafted Photo-Referenced District #1:

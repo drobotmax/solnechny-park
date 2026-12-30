@@ -62,6 +62,9 @@ const HERO_LANDMARK_ZONES = [
   [-5841.6, -4604.9, 44], // Avrora Cinema
   [-6353.9, -1538.3, 36], // St. Catherine Cathedral
   [-6185.4, -3183.2, 42], // Krasnodar Drama Theatre
+  [-1973.1, -4102.2, 126], // FC Krasnodar Stadium (Colosseum)
+  [-1395.0, -4042.0, 68], // Japanese Garden West (Karamon, Torii, Karesansui, Koi Pond, Ryotei, Kissaten)
+  [-1245.0, -4060.0, 74], // Japanese Garden East (Tea House, Noh Theatre, Kominka)
 ];
 
 function insideHeroLandmark(px, pz) {
