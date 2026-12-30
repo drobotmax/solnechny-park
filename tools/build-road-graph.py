@@ -52,8 +52,8 @@ def main():
                 seen_way_ids.add(e.get("id"))
                 ways.append(e)
 
-    # World bounds in park coords (~20,840 km2 163x128 km Black Sea Riviera to Kuban: Novorossiysk/Gelendzhik .. Ust-Labinsk, Timashevsk .. Gelendzhik!)
-    MIN_X, MAX_X = -107700.0, 55500.0
+    # World bounds in park coords (~25,230 km2 197x128 km Black Sea Golden Triangle: Anapa/Novorossiysk/Gelendzhik .. Ust-Labinsk, Timashevsk .. Gelendzhik!)
+    MIN_X, MAX_X = -142000.0, 55500.0
     MIN_Z, MAX_Z = -73900.0, 54500.0
 
     # Snap nodes onto 1.2m grid so shared intersections merge cleanly

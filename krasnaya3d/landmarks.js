@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=96';
-import { createRealisticBlueSpruce } from './foliage-assets.js?v=96';
-import { createShimmerWaterMaterial } from './living-fx.js?v=96';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=97';
+import { createRealisticBlueSpruce } from './foliage-assets.js?v=97';
+import { createShimmerWaterMaterial } from './living-fx.js?v=97';
 
 function makeLandmarkSignTex(title, sub, bgHex = '#1b3556', fgHex = '#fff6e0', borderHex = '#e6c278') {
   const w = 512, h = 112;
@@ -1354,6 +1354,49 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
       ridge.add(cab);
       cableCars.push({ mesh: cab, phase: ci * 0.25 });
     }
+  }
+
+  // =========================================================================
+  // 15. ANAPA RESORT: BLACK SEA GOLDEN SAND BEACH + ANAPA LIGHTHOUSE + PROMENADE ARCH!
+  // =========================================================================
+  {
+    const [ax, ay, az] = toWorld(-139580.0, 11850.0);
+    const anapaSeaMat = createShimmerWaterMaterial(0x1ba2be, 40, 0.94);
+    const anapaSea = new THREE.Mesh(new THREE.PlaneGeometry(4200, 5800), anapaSeaMat);
+    anapaSea.rotation.x = -Math.PI * 0.5;
+    anapaSea.position.set(ax, ay - 0.15, az);
+    root.add(anapaSea);
+
+    // Golden sand beach edge cleanly offshore west of Anapa cliff
+    const [bx, by, bz] = toWorld(-137480.0, 12490.0);
+    const beach = new THREE.Mesh(
+      new THREE.PlaneGeometry(80, 950),
+      new THREE.MeshStandardMaterial({ color: 0xe6c88a, roughness: 0.92 })
+    );
+    beach.rotation.x = -Math.PI * 0.5;
+    beach.position.set(bx, by - 0.05, bz);
+    root.add(beach);
+
+    // Iconic Octagonal Black-White Striped Anapa Lighthouse cleanly on the cliff promenade!
+    const [lx, ly, lz] = toWorld(-137410.0, 12540.0);
+    const lh = new THREE.Group();
+    lh.position.set(lx, ly, lz);
+    root.add(lh);
+    const lhBlk = new THREE.MeshStandardMaterial({ color: 0x1c2028, roughness: 0.45 });
+    const lhWht = new THREE.MeshStandardMaterial({ color: 0xf4f6fa, roughness: 0.4 });
+    const lhGlow = new THREE.MeshStandardMaterial({ color: 0xffe49c, emissive: 0xffb838, emissiveIntensity: 0.95, roughness: 0.25 });
+    glowMats.push(lhGlow);
+    for (let s = 0; s < 5; s++) {
+      const seg = new THREE.Mesh(new THREE.CylinderGeometry(1.8 - s * 0.12, 1.95 - s * 0.12, 3.8, 8), s % 2 === 0 ? lhWht : lhBlk);
+      seg.position.y = 1.9 + s * 3.8; lh.add(seg);
+    }
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(1.15, 10, 8), lhGlow);
+    lamp.position.y = 20.0; lh.add(lamp);
+
+    const aSign = makeSignMesh('АНАПА · ЧЁРНОЕ МОРЕ', 'ЗОЛОТОЙ ПЛЯЖ · КУРОРТ 123', 18, 3.2, '#143854', '#fff6dc', '#ffd868', signMats);
+    aSign.position.set(16, 6.2, -55);
+    aSign.rotation.y = Math.PI * 0.5;
+    lh.add(aSign);
   }
 
   function setTimeMode(mode) {

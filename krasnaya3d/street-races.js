@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=96';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=97';
 
 /**
- * Krasnodar Street Racing & Time-Trial Checkpoints (?v=96):
+ * Krasnodar Street Racing & Time-Trial Checkpoints (?v=97):
  * - 4 real road-snapped Krasnodar street circuits routed along the real A* OSM road graph!
  * - Giant glowing 3D holographic checkpoint arch gates + vertical sky-beam beacons
  * - 3-2-1-GO start countdown, live stopwatch, Gold/Silver/Bronze medals & Garage ruble payouts!
@@ -411,6 +411,21 @@ export const STREET_RACES = [
       { px: -100007, pz: 32014 },
       { px:  -88140, pz: 39331 },
       { px:  -76931, pz: 49455 },
+    ],
+  },
+  {
+    id: 'black_sea_golden_triangle_116km',
+    name: '🏖 Золотой треугольник Чёрного моря 116 км (Геленджик → Новороссийск → Анапа)',
+    sub: 'Все 3 жемчужины Черноморского побережья в одной 116-километровой прибрежной гонке!',
+    timeOfDay: 'sunset',
+    goldSec: 2550,
+    silverSec: 3150,
+    bronzeSec: 3850,
+    reward: 400000,
+    waypoints: [
+      { px:  -76931, pz: 49455 },
+      { px: -100007, pz: 32014 },
+      { px: -137195, pz: 12497 },
     ],
   },
 ];

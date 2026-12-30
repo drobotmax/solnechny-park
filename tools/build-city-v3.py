@@ -526,8 +526,10 @@ def main():
         box(-53248, -30720, -24576, -9216),
         # 20,840 km2 BLACK SEA RIVIERA: Kabardinka, Gelendzhik Bay & Divnomorskoye (M-4 Coastal Serpentine!)
         box(-93184, 34816, -68096, 54272),
+        # 25,230 km2 BLACK SEA GOLDEN TRIANGLE (197x128 km! 600,000+ Real OSM Buildings!): Anapa Resort, Vityazevo & A-290!
+        box(-141824, -1024, -104448, 21504),
     ])
-    min_x = min(min_x, -107520)
+    min_x = min(min_x, -141824)
     max_x = max(max_x, 55296)
     min_z = min(min_z, -73728)
     max_z = max(max_z, 54272)
