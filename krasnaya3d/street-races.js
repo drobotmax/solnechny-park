@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=112';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=113';
 
 /**
- * Krasnodar Street Racing & Time-Trial Checkpoints (?v=112):
+ * Krasnodar Street Racing & Time-Trial Checkpoints (?v=113):
  * - 4 real road-snapped Krasnodar street circuits routed along the real A* OSM road graph!
  * - Giant glowing 3D holographic checkpoint arch gates + vertical sky-beam beacons
  * - 3-2-1-GO start countdown, live stopwatch, Gold/Silver/Bronze medals & Garage ruble payouts!
@@ -521,8 +521,83 @@ export class StreetRaceManager {
     this.ghostMesh.visible = false;
     worldRoot.add(this.ghostMesh);
 
+    // Live 2-Car Studio High-Poly GLB AI Rival Pack for full 3-car street racing!
+    this.aiPackGroup = new THREE.Group();
+    this.aiPackGroup.visible = false;
+    worldRoot.add(this.aiPackGroup);
+    this.aiRacers = [];
+
     this._bindUI();
     this.renderModal();
+  }
+
+  _clearAiPack() {
+    while (this.aiPackGroup.children.length) this.aiPackGroup.remove(this.aiPackGroup.children[0]);
+    this.aiRacers = [];
+    this.aiPackGroup.visible = false;
+  }
+
+  _spawnAiPack(routePts, goldSec) {
+    this._clearAiPack();
+    if (!routePts || routePts.length < 2) return;
+    let totalLen = 0;
+    const cum = [0];
+    for (let i = 1; i < routePts.length; i++) {
+      totalLen += Math.hypot(routePts[i].x - routePts[i - 1].x, routePts[i].z - routePts[i - 1].z);
+      cum.push(totalLen);
+    }
+    const baseSpeed = Math.max(20, Math.min(44, totalLen / Math.max(20, goldSec)));
+    const p0 = routePts[0], p1 = routePts[1];
+    const startYaw = Math.atan2(-(p1.x - p0.x), -(p1.z - p0.z));
+    const rx = Math.cos(startYaw), rz = -Math.sin(startYaw);
+    const fx = -Math.sin(startYaw), fz = -Math.cos(startYaw);
+
+    const specs = [
+      { id: 'porsche', paint: 0xe8a818, neon: '#ffbe38', lane: -2.6, startOff: 4.5, paceMult: 0.94, name: 'Porsche 911 GT3' },
+      { id: 'skyline', paint: 0xb81820, neon: '#ff2858', lane:  2.6, startOff: 2.2, paceMult: 1.03, name: 'Skyline GT-R R34' },
+    ];
+    this.aiPackGroup.visible = true;
+    for (const sp of specs) {
+      const grp = new THREE.Group();
+      const sx = p0.x + rx * sp.lane + fx * sp.startOff;
+      const sz = p0.z + rz * sp.lane + fz * sp.startOff;
+      grp.position.set(sx, this.elevation ? this.elevation.heightWorld(sx, sz) : 0, sz);
+      grp.rotation.y = startYaw;
+
+      const nc = document.createElement('canvas'); nc.width = 128; nc.height = 128;
+      const nctx = nc.getContext('2d');
+      const ng = nctx.createRadialGradient(64, 64, 10, 64, 64, 62);
+      ng.addColorStop(0.0, sp.neon); ng.addColorStop(0.55, sp.neon + '88'); ng.addColorStop(1.0, sp.neon + '00');
+      nctx.fillStyle = ng; nctx.fillRect(0, 0, 128, 128);
+      const under = new THREE.Mesh(
+        new THREE.PlaneGeometry(3.4, 5.6),
+        new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(nc), transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      under.rotation.x = -Math.PI * 0.5; under.position.y = 0.08;
+      grp.add(under);
+
+      const arrow = new THREE.Mesh(
+        new THREE.ConeGeometry(0.45, 1.05, 4),
+        new THREE.MeshBasicMaterial({ color: sp.neon })
+      );
+      arrow.rotation.x = Math.PI; arrow.position.y = 3.0;
+      grp.add(arrow);
+      this.aiPackGroup.add(grp);
+
+      const racer = {
+        group: grp, wheels: [], arrow, routePts, cum, totalLen,
+        dist: sp.startOff, speed: 0, targetSpeed: baseSpeed * sp.paceMult, lane: sp.lane, name: sp.name,
+      };
+      this.aiRacers.push(racer);
+
+      if (this.loadGlbCar) {
+        this.loadGlbCar(sp.id, sp.paint).then(inst => {
+          if (!this.aiRacers.includes(racer) || !inst?.car) return;
+          grp.add(inst.car);
+          racer.wheels = inst.wheels || [];
+        }).catch(() => {});
+      }
+    }
   }
 
   setElevation(e) { this.elevation = e; }
@@ -641,6 +716,7 @@ export class StreetRaceManager {
     this.active = {
       race,
       checkpoints: built.checkpoints,
+      routePts: built.routePts,
       idx: 0,
       elapsed: 0,
       countdown: 3.1,
@@ -648,7 +724,9 @@ export class StreetRaceManager {
       ghostLabel,
       recSamples: [],
       recAcc: 0,
+      posRank: 3,
     };
+    this._spawnAiPack(built.routePts, race.goldSec);
 
     if (ghostTrack && ghostTrack.length) {
       const g0 = ghostTrack[0];
@@ -676,7 +754,7 @@ export class StreetRaceManager {
     this._positionGates();
     this._updateRaceHud();
     if (this.hud) this.hud.classList.add('open');
-    this.onToast(`Гонка «${race.name}»: ${built.checkpoints.length} КП + Призрак (${ghostLabel})!`);
+    this.onToast(`🏁 ГОНКА 3 АВТО «${race.name}»: ${built.checkpoints.length} КП vs Porsche 911 & Skyline GT-R!`);
   }
 
   cancelRace() {
@@ -684,6 +762,7 @@ export class StreetRaceManager {
     this.gateGroup.visible = false;
     this.nextBeam.visible = false;
     this.ghostMesh.visible = false;
+    this._clearAiPack();
     if (this.hud) this.hud.classList.remove('open');
     if (this.countdownEl) this.countdownEl.classList.remove('show');
     this.gpsNav?.clearRoute();
@@ -774,6 +853,44 @@ export class StreetRaceManager {
       this.ghostMesh.visible = true;
     }
 
+    // Advance Live 2-Car Studio GLB AI Opponent Pack along the real road polyline & compute live 1/3..3/3 rank!
+    let playerProgDist = 0;
+    if (this.aiRacers.length) {
+      const rpts = this.aiRacers[0].routePts;
+      const rcum = this.aiRacers[0].cum;
+      let bestI = 0, bestD2 = Infinity;
+      for (let i = 0; i < rpts.length; i++) {
+        const dx = rpts[i].x - wx, dz = rpts[i].z - wz;
+        const d2 = dx * dx + dz * dz;
+        if (d2 < bestD2) { bestD2 = d2; bestI = i; }
+      }
+      playerProgDist = rcum[bestI] || 0;
+
+      let aheadCount = 0;
+      for (const ar of this.aiRacers) {
+        ar.speed += (ar.targetSpeed - ar.speed) * Math.min(1, dt * 1.4);
+        ar.dist = Math.min(ar.totalLen, ar.dist + ar.speed * dt);
+        if (ar.dist > playerProgDist) aheadCount++;
+
+        let si = 0;
+        while (si < ar.cum.length - 2 && ar.cum[si + 1] < ar.dist) si++;
+        const segLen = Math.max(0.01, ar.cum[si + 1] - ar.cum[si]);
+        const u = Math.max(0, Math.min(1, (ar.dist - ar.cum[si]) / segLen));
+        const p0 = ar.routePts[si], p1 = ar.routePts[si + 1];
+        const ayaw = Math.atan2(-(p1.x - p0.x), -(p1.z - p0.z));
+        const rx = Math.cos(ayaw), rz = -Math.sin(ayaw);
+        const ax = p0.x + (p1.x - p0.x) * u + rx * ar.lane;
+        const az = p0.z + (p1.z - p0.z) * u + rz * ar.lane;
+        const ay = this.elevation ? this.elevation.heightWorld(ax, az) : 0;
+        ar.group.position.set(ax, ay, az);
+        ar.group.rotation.y = ayaw;
+        ar.arrow.position.y = 3.0 + Math.sin(t * 6.5) * 0.25;
+        ar.arrow.rotation.y = t * 3.0;
+        for (const w of ar.wheels) w.rotation.x -= ar.speed * dt * 2.6;
+      }
+      this.active.posRank = 1 + aheadCount;
+    }
+
     const cp = this.active.checkpoints[this.active.idx];
     const dist = Math.hypot(wx - cp.wx, wz - cp.wz);
 
@@ -801,13 +918,15 @@ export class StreetRaceManager {
         }
 
         this.addMoney(payout);
+        const finalRank = this.active.posRank || 1;
         this.active = null;
         this.gateGroup.visible = false;
         this.nextBeam.visible = false;
         this.ghostMesh.visible = false;
+        this._clearAiPack();
         if (this.hud) this.hud.classList.remove('open');
         this.gpsNav?.clearRoute();
-        this.onToast(`ФИНИШ «${r.name}»! ${formatRaceTime(sec)} (${medal}${isRecord ? ' · РЕКОРД!' : ''}) · +${payout.toLocaleString('ru-RU')} ₽!`);
+        this.onToast(`🏆 ФИНИШ ${finalRank}-Й «${r.name}»! ${formatRaceTime(sec)} (${medal}${isRecord ? ' · РЕКОРД!' : ''}) · +${payout.toLocaleString('ru-RU')} ₽!`);
         return;
       } else {
         this._positionGates();
@@ -842,7 +961,7 @@ export class StreetRaceManager {
     const deltaEl = document.getElementById('raceDeltaVal');
     if (nmEl) nmEl.textContent = this.active.race.name;
     if (tEl) tEl.textContent = formatRaceTime(this.active.elapsed);
-    if (cpEl) cpEl.textContent = `КП ${this.active.idx + 1} / ${this.active.checkpoints.length}`;
+    if (cpEl) cpEl.textContent = `ПОЗ ${this.active.posRank || 1}/3 · КП ${this.active.idx + 1}/${this.active.checkpoints.length}`;
     if (dEl) dEl.textContent = `${Math.round(dist)} м · Золото < ${formatRaceTime(this.active.race.goldSec)}`;
     if (deltaEl) {
       if (ghostDeltaSec === null || this.active.elapsed < 0.8) {

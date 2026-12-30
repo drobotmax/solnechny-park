@@ -1,6 +1,6 @@
 import * as THREE from './vendor/three-bundle.js';
 import { mergeGeometries } from './vendor/three-bundle.js';
-import { makeGlowTexture } from './atmosphere.js?v=112';
+import { makeGlowTexture } from './atmosphere.js?v=113';
 
 /**
  * Shared deterministic Russian traffic-light cycle (14s total):
