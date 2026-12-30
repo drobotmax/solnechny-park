@@ -40,6 +40,28 @@
   .speed .tag.drift { opacity: 1; background: rgba(255, 118, 56, .28); color: #ffba82; border: 1px solid rgba(255, 130, 62, .62); }
   .speed .bar { height: 4px; background: rgba(255,255,255,.12); border-radius: 2px; margin-top: 8px; overflow: hidden; }
   .speed .bar i { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, #ffbe55, #ff4b3a); }
+  .speed .n2o-row { display: flex; align-items: center; gap: 6px; margin-top: 5px; }
+  .speed .n2o-lbl { font-size: 9px; font-weight: 800; letter-spacing: .08em; color: #6eeeff; }
+  .speed .n2o-bar { flex: 1; height: 4px; background: rgba(56,216,255,.16); border-radius: 2px; overflow: hidden; }
+  .speed .n2o-bar i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #24d8ff, #62ffcb); transition: width .08s; }
+
+  /* GTA 6 Smartphone Career & Live Settings Overlay (I) */
+  .phone-modal { position: fixed; right: 20px; bottom: 138px; width: 292px; display: none; flex-direction: column; gap: 10px;
+    background: linear-gradient(165deg, rgba(11, 18, 32, .95), rgba(7, 11, 20, .96)); backdrop-filter: blur(16px);
+    border: 1px solid rgba(112, 214, 255, .42); border-radius: 24px; padding: 14px; z-index: 28;
+    box-shadow: 0 22px 54px rgba(0,0,0,.78); }
+  .phone-modal.show { display: flex; }
+  .phone-head { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,.10); padding-bottom: 8px; }
+  .phone-head h3 { font-size: 13px; font-weight: 800; color: #8ef2ff; letter-spacing: .04em; }
+  .phone-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .p-stat { background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); border-radius: 10px; padding: 7px 9px; }
+  .p-stat b { display: block; font-size: 14px; color: #fff; font-variant-numeric: tabular-nums; }
+  .p-stat span { font-size: 10px; color: rgba(220,232,245,.66); }
+  .phone-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .phone-btns button { appearance: none; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.06);
+    color: #eaf2fa; border-radius: 10px; padding: 8px 6px; font-size: 11px; font-weight: 700; cursor: pointer; }
+  .phone-btns button:hover { background: rgba(83,182,255,.24); border-color: rgba(83,182,255,.55); color: #fff; }
+  .phone-btns button.active { background: rgba(56,224,255,.24); border-color: rgba(56,224,255,.65); color: #aef7ff; }
 
   /* Active GPS navigation HUD widget */
   .gps-hud { position: fixed; top: 172px; left: 16px; display: none; align-items: center; gap: 11px;
@@ -278,7 +300,7 @@
 <body>
 <div id="loading">Загрузка единого Краснодара 1:1 (PBR + OSM + Рельеф)…</div>
 <div class="hud-top">
-  <h1 id="districtTitle">Краснодар 1:1 · Единый мир (105 км²)</h1>
+  <h1 id="districtTitle">Краснодар 1:1 · Единый мир (140 км²)</h1>
   <div class="street" id="streetName">ул. Кубанская</div>
   <p>WASD – езда · Shift – турбо · Space – дрифт · C – камера · G – заказ · M – GPS-карта</p>
 </div>
@@ -372,6 +394,7 @@
   <button id="timeBtn" type="button">T · Свет</button>
   <button id="weatherBtn" type="button">Y · Ясно</button>
   <button id="radioBtn" type="button">Q · Радио</button>
+  <button id="phoneBtn" type="button">I · Тел</button>
   <button id="muteBtn" type="button">V</button>
   <span class="sep"></span>
   <a class="classic" href="../park.html">Классика</a>
@@ -393,6 +416,29 @@
   <div><span class="v" id="spVal">0</span><span class="u" id="spUnit">КМ/Ч</span><span class="u" id="gearVal" style="color:#ffd978;margin-left:8px;font-weight:800">N</span></div>
   <div class="alt" id="altVal">0.0 м н.у.о.</div>
   <div class="bar"><i id="spBar"></i></div>
+  <div class="n2o-row"><span class="n2o-lbl">N2O</span><div class="n2o-bar"><i id="nitroBar"></i></div></div>
+</div>
+<div class="phone-modal" id="phoneModal" role="dialog" aria-label="Смартфон Краснодар 123">
+  <div class="phone-head">
+    <h3>КРАСНОДАР OS · 123</h3>
+    <button id="phoneCloseBtn" class="map-close" type="button">×</button>
+  </div>
+  <div class="phone-stats">
+    <div class="p-stat"><b id="phKm">0.0 км</b><span>Пробег</span></div>
+    <div class="p-stat"><b id="phTopKmh">0 км/ч</b><span>Макс. скорость</span></div>
+    <div class="p-stat"><b id="phNearMiss">0</b><span>Близкие разъезды</span></div>
+    <div class="p-stat"><b id="phDistricts">0 / 13</b><span>Районы</span></div>
+    <div class="p-stat"><b id="phJumps">0 / 10</b><span>Трамплины</span></div>
+    <div class="p-stat"><b id="phTraps">0 / 8</b><span>Радары скорости</span></div>
+  </div>
+  <div class="phone-btns">
+    <button id="phNeonBtn" type="button">U · Неон: Выкл</button>
+    <button id="phAutoCycleBtn" type="button">Цикл дня: Выкл</button>
+    <button id="phRadioBtn" type="button">Q · Радио</button>
+    <button id="phWeatherBtn" type="button">Y · Погода</button>
+    <button id="phHudBtn" type="button">H · Кино-режим</button>
+    <button id="phPoliceBtn" type="button">★ Тест ДПС 2★</button>
+  </div>
 </div>
 <div class="touch-pad" aria-label="Мобильное управление">
   <div class="grp"><button id="tcLeft">◀</button><button id="tcRight">▶</button></div>
@@ -403,7 +449,7 @@
   <div class="map-shell">
     <div class="map-left">
       <div class="map-header">
-        <h2>Краснодар 1:1 · 105 км² (ЮМР – ФМР – Центр – СБС/КМР – ГМР)</h2>
+        <h2>Краснодар 1:1 · 140 км² (13 районов: ЮМР – Красная Площадь – Панорама – ГМР)</h2>
         <div class="map-mode-toggle">
           <button id="mapModeGps" type="button" class="active">GPS-маршрут</button>
           <button id="mapModeTp" type="button">Телепорт</button>
@@ -437,10 +483,10 @@
     </div>
     <div class="garage-right">
       <div class="garage-head">
-        <h2>Квест: 11 районов Краснодара</h2>
+        <h2>Квест: 13 районов Краснодара</h2>
         <button id="garageCloseBtn" class="map-close" type="button">Esc · Закрыть</button>
       </div>
-      <div class="g-section-title"><span>Прогресс (+1 000 ₽ за район, +5 000 ₽ за все)</span><span id="garageQuestProg">0 / 11</span></div>
+      <div class="g-section-title"><span>Прогресс (+1 000 ₽ за район, +5 000 ₽ за все)</span><span id="garageQuestProg">0 / 13</span></div>
       <div class="garage-scroll" id="garageQuests"></div>
     </div>
   </div>
@@ -465,6 +511,6 @@
 <script src="../park-house-surroundings.js"></script>
 <script src="../park-veranda.js"></script>
 <script src="../park-planetarium.js"></script>
-<script type="module" src="./app.js?v=40"></script>
+<script type="module" src="./app.js?v=41"></script>
 </body>
 </html>

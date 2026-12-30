@@ -1082,7 +1082,7 @@ function buildTileGeometry(tile) {
         buildPolygonFlat(
           buckets.grass,
           [[gx, gz], [gx + step, gz], [gx + step, gz + step], [gx, gz + step]],
-          cx, cz, -0.06, 0.05
+          cx, cz, -0.09, 0.05
         );
       }
     }
@@ -1101,9 +1101,10 @@ function buildTileGeometry(tile) {
       }
       blockedGroundBoxes.push(gx0 - 1.0, gx1 + 1.0, gz0 - 1.0, gz1 + 1.0);
     }
-    if (kind === 'water') buildPolygonFlat(buckets.water, pts, cx, cz, 0.02, 0.05);
-    else if (kind === 'parking') buildPolygonFlat(buckets.parking, pts, cx, cz, 0.032, 0.12);
-    else buildPolygonFlat(buckets.grass, pts, cx, cz, 0.024, 0.08);
+    // Keep grass/water strictly BELOW asphalt roads (+0.024..0.055) so OSM landuse=grass never covers streets!
+    if (kind === 'water') buildPolygonFlat(buckets.water, pts, cx, cz, -0.015, 0.05);
+    else if (kind === 'parking') buildPolygonFlat(buckets.parking, pts, cx, cz, 0.008, 0.12);
+    else buildPolygonFlat(buckets.grass, pts, cx, cz, -0.025, 0.08);
   }
 
   // 4. Pack non-empty geometry buckets into Transferable Float32Arrays

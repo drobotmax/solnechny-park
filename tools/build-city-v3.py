@@ -437,10 +437,14 @@ def main():
         box(-8192, -7424, -4864, -4864),
         # South-East Expansion: GMR (Gidrostroy, Blagoeva, Avtolyubiteley, Pashkovsky)
         box(512, -1280, 2816, 1280),
+        # North-East Expansion: Panorama / Gubernsky / Vostochno-Kruglikovskaya North
+        box(-2816, -7424, 512, -4864),
+        # Far-North Expansion: TRK Krasnaya Ploshchad / Enka / Dzerzhinskogo North
+        box(-6912, -10496, -4352, -7424),
     ])
     min_x = min(min_x, -11008)
     max_x = max(max_x, 2816)
-    min_z = min(min_z, -7424)
+    min_z = min(min_z, -10496)
     max_z = max(max_z, 1280)
     ix_min = int(math.floor(min_x / TILE_SIZE))
     ix_max = int(math.ceil(max_x / TILE_SIZE)) - 1

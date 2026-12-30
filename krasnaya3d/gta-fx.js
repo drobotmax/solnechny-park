@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
 
 /**
- * GTA 6 Visual Polish & Driving Juice Module (?v=40):
+ * GTA 6 Visual Polish & Driving Juice Module (?v=41):
  * 1. GtaAtmospherePass: Filmic Vice-City / Kuban split-tone color grading per time-of-day,
  *    subtle cinema vignette, turbo radial chromatic-edge speed sense, lens raindrops & storm flash.
  * 2. TireSkidmarkPool: Persistent asphalt rubber skidmarks laid beneath rear tires on drift/hard brake.
@@ -367,3 +367,180 @@ export class WeatherController {
     return this.lightningVal;
   }
 }
+
+export const NEON_PRESETS = [
+  { id: 'off',     name: 'Выкл',       hex: null },
+  { id: 'cyan',    name: 'Неон-Циан',  hex: 0x24e8ff },
+  { id: 'ruby',    name: 'Рубин',      hex: 0xff2858 },
+  { id: 'gold',    name: 'Золото 123', hex: 0xffbe38 },
+  { id: 'emerald', name: 'Изумруд ФК', hex: 0x22f088 },
+  { id: 'violet',  name: 'Ультрафиолет', hex: 0xa642ff },
+];
+
+/** GTA / Underground street-racer underglow neon projected directly beneath hero car */
+export class UnderglowNeonRig {
+  constructor(heroBodyPivot) {
+    this.idx = 0;
+    try {
+      const saved = localStorage.getItem('krasnodar3d_neon_v1');
+      const found = NEON_PRESETS.findIndex(p => p.id === saved);
+      if (found >= 0) this.idx = found;
+    } catch {}
+
+    const c = document.createElement('canvas'); c.width = 256; c.height = 512;
+    const ctx = c.getContext('2d');
+    const g = ctx.createRadialGradient(128, 256, 26, 128, 256, 128);
+    g.addColorStop(0.0, 'rgba(255,255,255,0.92)');
+    g.addColorStop(0.55, 'rgba(255,255,255,0.44)');
+    g.addColorStop(1.0, 'rgba(255,255,255,0.0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 256, 512);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+
+    this.mat = new THREE.MeshBasicMaterial({
+      map: tex,
+      color: 0x24e8ff,
+      transparent: true,
+      opacity: 0.72,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    this.plane = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 5.8), this.mat);
+    this.plane.rotation.x = -Math.PI * 0.5;
+    this.plane.position.set(0, 0.06, 0.02);
+    heroBodyPivot.add(this.plane);
+
+    this.light = new THREE.PointLight(0x24e8ff, 0, 7.5, 2.0);
+    this.light.position.set(0, 0.25, 0);
+    heroBodyPivot.add(this.light);
+
+    this._apply('sunset');
+  }
+
+  getPreset() {
+    return NEON_PRESETS[this.idx];
+  }
+
+  cycle(timeMode = 'sunset') {
+    this.idx = (this.idx + 1) % NEON_PRESETS.length;
+    try { localStorage.setItem('krasnodar3d_neon_v1', this.getPreset().id); } catch {}
+    this._apply(timeMode);
+    return this.getPreset();
+  }
+
+  setById(id, timeMode = 'sunset') {
+    const f = NEON_PRESETS.findIndex(p => p.id === id);
+    if (f >= 0) {
+      this.idx = f;
+      try { localStorage.setItem('krasnodar3d_neon_v1', this.getPreset().id); } catch {}
+      this._apply(timeMode);
+    }
+  }
+
+  _apply(timeMode) {
+    const p = this.getPreset();
+    const on = p.hex !== null;
+    this.plane.visible = on;
+    if (!on) {
+      this.light.intensity = 0;
+      return;
+    }
+    this.mat.color.setHex(p.hex);
+    this.light.color.setHex(p.hex);
+    this.mat.opacity = timeMode === 'night' ? 0.86 : timeMode === 'sunset' ? 0.68 : 0.34;
+    this.light.intensity = timeMode === 'night' ? 4.4 : timeMode === 'sunset' ? 2.4 : 0.6;
+  }
+
+  setTimeMode(mode) {
+    this._apply(mode);
+  }
+}
+
+/** GTA 6 Nitro N2O Boost Meter + High-Speed Traffic Near-Miss Combo + Career Stats Tracker */
+export class NitroAndStatsManager {
+  constructor({ addMoney, onToast, onChime }) {
+    this.addMoney = addMoney || (() => {});
+    this.onToast = onToast || (() => {});
+    this.onChime = onChime || (() => {});
+
+    this.nitro = 100;           // 0..100%
+    this.nearMissCombo = 0;
+    this.nearMissComboTimer = 0;
+    this.nearMissCooldown = 0;
+    this.lastX = null;
+    this.lastZ = null;
+
+    this.stats = { totalKm: 0, topKmh: 0, nearMisses: 0 };
+    try {
+      const raw = localStorage.getItem('krasnodar3d_stats_v1');
+      if (raw) {
+        const p = JSON.parse(raw);
+        this.stats.totalKm = Number(p.totalKm) || 0;
+        this.stats.topKmh = Number(p.topKmh) || 0;
+        this.stats.nearMisses = Number(p.nearMisses) || 0;
+      }
+    } catch {}
+    this.saveAcc = 0;
+    this.barEl = document.getElementById('nitroBar');
+  }
+
+  _save() {
+    try { localStorage.setItem('krasnodar3d_stats_v1', JSON.stringify(this.stats)); } catch {}
+  }
+
+  canBoost() {
+    return this.nitro > 4.0;
+  }
+
+  update(dt, { x, z, speed, onFoot, isTurbo, isDrifting, nearestMovingDist = 999 }) {
+    if (this.lastX !== null) {
+      const d = Math.hypot(x - this.lastX, z - this.lastZ);
+      if (d > 0.05 && d < 35) this.stats.totalKm += d / 1000;
+    }
+    this.lastX = x;
+    this.lastZ = z;
+
+    const kmh = Math.round(Math.abs(speed) * 3.6);
+    if (!onFoot && kmh > this.stats.topKmh && kmh < 280) this.stats.topKmh = kmh;
+
+    if (this.nearMissCooldown > 0) this.nearMissCooldown = Math.max(0, this.nearMissCooldown - dt);
+    if (this.nearMissComboTimer > 0) {
+      this.nearMissComboTimer -= dt;
+      if (this.nearMissComboTimer <= 0) this.nearMissCombo = 0;
+    }
+
+    // Burn / recharge Nitro N2O
+    if (!onFoot && isTurbo && Math.abs(speed) > 4.5 && this.nitro > 0) {
+      this.nitro = Math.max(0, this.nitro - dt * 20.0);
+    } else {
+      const regen = (!onFoot && isDrifting) ? 20.0 : 4.2;
+      this.nitro = Math.min(100, this.nitro + dt * regen);
+    }
+
+    // High-speed traffic Near-Miss detection (>74 km/h passing within 4.1m of moving AI car without colliding!)
+    if (!onFoot && kmh >= 74 && nearestMovingDist < 4.1 && nearestMovingDist > 1.75 && this.nearMissCooldown <= 0) {
+      this.nearMissCooldown = 1.65;
+      this.nearMissCombo = Math.min(8, this.nearMissCombo + 1);
+      this.nearMissComboTimer = 5.5;
+      this.stats.nearMisses++;
+      this.nitro = Math.min(100, this.nitro + 26);
+      const reward = 150 * this.nearMissCombo;
+      this.addMoney(reward);
+      this.onChime();
+      this.onToast(`⚡ БЛИЗКИЙ РАЗЪЕЗД x${this.nearMissCombo}! +${reward} ₽ · +N2O`);
+      this._save();
+    }
+
+    if (this.barEl) {
+      this.barEl.style.width = `${Math.round(this.nitro)}%`;
+    }
+
+    this.saveAcc += dt;
+    if (this.saveAcc > 8.0) {
+      this.saveAcc = 0;
+      this._save();
+    }
+  }
+}
+

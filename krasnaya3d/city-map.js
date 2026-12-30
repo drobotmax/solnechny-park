@@ -1,4 +1,4 @@
-import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=40';
+import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=41';
 
 /** Curated teleport locations across Solnechny Island and 54 km^2 of Krasnodar (park coords -> world coords) */
 export const CITY_TELEPORTS = [
@@ -48,11 +48,14 @@ export const CITY_TELEPORTS = [
   { id: 'city-galaktika', group: 'СБС, Уральская и КМР', name: 'ТРК «Галактика» · Океанариум', parkX: 697.8, parkZ: -2930.8, yaw: -3.06, mode: 'car', hero: true },
   { id: 'city-kmr-uralskaya', group: 'СБС, Уральская и КМР', name: 'КМР · ул. Уральская / Карасун', parkX: 1983.8, parkZ: -3289.0, yaw: -1.43, mode: 'car', hero: true },
 
-  // ФМР (Фестивальный) и ГМР (Гидрострой)
-  { id: 'city-fmr-atarbekova', group: 'ФМР и ГМР · Новые районы', name: 'ФМР · ул. Атарбекова / Монтажников', parkX: -7175.9, parkZ: -5727.5, yaw: -1.23, mode: 'car', hero: true },
-  { id: 'city-fmr-dzerzh', group: 'ФМР и ГМР · Новые районы', name: 'ул. Дзержинского · Северный выезд', parkX: -6439.1, parkZ: -6813.8, yaw: 2.82, mode: 'car', hero: true },
-  { id: 'city-gmr-blagoeva', group: 'ФМР и ГМР · Новые районы', name: 'ГМР (Гидрострой) · ул. Благоева', parkX: 2175.9, parkZ: 693.1, yaw: -0.28, mode: 'car', hero: true },
-  { id: 'city-gmr-machugi', group: 'ФМР и ГМР · Новые районы', name: 'Пашковский · ул. Мачуги / Автолюбителей', parkX: 1071.2, parkZ: -565.0, yaw: -1.50, mode: 'car', hero: true },
+  // ФМР (Фестивальный), Север и ГМР (Гидрострой)
+  { id: 'city-fmr-atarbekova', group: 'ФМР, Север и ГМР', name: 'ФМР · ул. Атарбекова / Монтажников', parkX: -7175.9, parkZ: -5727.5, yaw: -1.23, mode: 'car', hero: true },
+  { id: 'city-fmr-dzerzh', group: 'ФМР, Север и ГМР', name: 'ул. Дзержинского · Авиагородок', parkX: -6439.1, parkZ: -6813.8, yaw: 2.82, mode: 'car', hero: true },
+  { id: 'city-krasnaya-ploshchad', group: 'ФМР, Север и ГМР', name: 'ТРК «Красная Площадь» · Дзержинского', parkX: -5758.1, parkZ: -10343.5, yaw: -0.36, mode: 'car', hero: true },
+  { id: 'city-panorama', group: 'ФМР, Север и ГМР', name: 'ЖК Панорама · 40-летия Победы', parkX: -1657.2, parkZ: -5360.6, yaw: -1.58, mode: 'car', hero: true },
+  { id: 'city-gubernsky', group: 'ФМР, Север и ГМР', name: 'ЖК Губернский · Черкасская', parkX: -1208.2, parkZ: -6492.0, yaw: -1.55, mode: 'car' },
+  { id: 'city-gmr-blagoeva', group: 'ФМР, Север и ГМР', name: 'ГМР (Гидрострой) · ул. Благоева', parkX: 2175.9, parkZ: 693.1, yaw: -0.28, mode: 'car', hero: true },
+  { id: 'city-gmr-machugi', group: 'ФМР, Север и ГМР', name: 'Пашковский · ул. Мачуги / Автолюбителей', parkX: 1071.2, parkZ: -565.0, yaw: -1.50, mode: 'car', hero: true },
 ];
 
 export function parkToWorld(px, pz) {
@@ -86,8 +89,8 @@ export function createCityMapOverlay({ onTeleport, onRoute, getPlayerPose, drawR
   modeGpsBtn?.addEventListener('click', () => setClickMode('gps'));
   modeTpBtn?.addEventListener('click', () => setClickMode('tp'));
 
-  // World bounds in park coordinates (expanded 105 km^2: YuMR -11008 .. GMR/KMR +2816, FMR -7424 .. GMR +1280)
-  let bounds = { minX: -11008, maxX: 2816, minZ: -7424, maxZ: 1280 };
+  // World bounds in park coordinates (expanded 140 km^2: YuMR -11008 .. GMR +2816, Krasnaya Ploshchad -10496 .. GMR +1280)
+  let bounds = { minX: -11008, maxX: 2816, minZ: -10496, maxZ: 1280 };
 
   function toCanvas(px, pz) {
     const pad = 28;
@@ -210,12 +213,14 @@ export function createCityMapOverlay({ onTeleport, onRoute, getPlayerPose, drawR
         ctx.strokeStyle = 'rgba(130, 170, 215, 0.14)';
         ctx.strokeRect(cx0 + 0.5, cy0 + 0.5, tw - 1, tw - 1);
       }
-      // Highlight newly expanded OSM districts (YuMR West, SBS/KMR East, FMR North, GMR South-East)
+      // Highlight newly expanded OSM districts across all 140 km^2
       for (const [ex0, ez0, ex1, ez1, tint] of [
         [-11008, -3584, -7168, -1280, 'rgba(64, 152, 224, 0.22)'],
         [512, -3584, 2816, -1280, 'rgba(58, 198, 152, 0.22)'],
         [-8192, -7424, -4864, -4864, 'rgba(182, 118, 255, 0.22)'],
         [512, -1280, 2816, 1280, 'rgba(255, 174, 68, 0.20)'],
+        [-2816, -7424, 512, -4864, 'rgba(68, 212, 168, 0.20)'],
+        [-6912, -10496, -4352, -7424, 'rgba(244, 92, 116, 0.22)'],
       ]) {
         const [mx0, my0] = toCanvas(ex0, ez0);
         const [mx1, my1] = toCanvas(ex1, ez1);
@@ -281,26 +286,52 @@ export function createCityMapOverlay({ onTeleport, onRoute, getPlayerPose, drawR
       ctx.strokeRect(kx0, ky0, kx1 - kx0, ky1 - ky0);
     }
 
-    // Teleport pins
+    // Teleport pins with smart 2D label collision-avoidance so dense center labels never overlap!
+    const placedBoxes = [];
+    const majorIds = new Set([
+      'city-kubanskaya-street', 'park-entrance', 'city-galitsky', 'city-kubsu', 'city-krasnodar-one',
+      'city-chistyakovskaya', 'city-alexandrovsky', 'city-teatralnaya', 'city-avrora', 'city-kissing-bridge',
+      'city-chekistov', 'city-christmas-cathedral', 'city-sbs', 'city-kmr-uralskaya',
+      'city-fmr-atarbekova', 'city-krasnaya-ploshchad', 'city-panorama', 'city-gmr-blagoeva',
+    ]);
     for (const tp of CITY_TELEPORTS) {
       const [cx, cy] = toCanvas(tp.parkX, tp.parkZ);
       const isHover = hoveredTp && hoveredTp.id === tp.id;
       ctx.beginPath();
-      ctx.arc(cx, cy, isHover ? 7 : tp.hero ? 5.5 : 4, 0, Math.PI * 2);
+      ctx.arc(cx, cy, isHover ? 7 : tp.hero ? 5 : 3.5, 0, Math.PI * 2);
       ctx.fillStyle = isHover ? '#fff4d4' : tp.hero ? '#ffbe55' : '#69c2ff';
       ctx.fill();
       ctx.strokeStyle = '#08101c';
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = 1.4;
       ctx.stroke();
 
-      if (isHover || tp.hero || ['park-entrance', 'city-galitsky', 'city-kubsu', 'city-krasnodar-one', 'city-chistyakovskaya'].includes(tp.id)) {
+      if (isHover || majorIds.has(tp.id)) {
         const lbl = tp.name.split('·')[0].trim();
-        ctx.font = isHover ? '700 12px -apple-system, sans-serif' : '600 11px -apple-system, sans-serif';
-        ctx.fillStyle = isHover ? '#ffffff' : 'rgba(246, 239, 226, 0.88)';
-        const flipLeft = cx > W - 150;
-        ctx.textAlign = flipLeft ? 'right' : 'left';
-        ctx.fillText(lbl, flipLeft ? cx - 9 : cx + 8, cy + 4);
+        ctx.font = isHover ? '700 12px -apple-system, sans-serif' : '600 10.5px -apple-system, sans-serif';
+        const tw = ctx.measureText(lbl).width + 8;
+        const th = 14;
+        const flipLeft = cx > W - 145;
+        let lx = flipLeft ? cx - tw - 5 : cx + 8;
+        let ly = cy - 7;
+        const overlaps = (x, y) => placedBoxes.some(b => x < b[2] && x + tw > b[0] && y < b[3] && y + th > b[1]);
+        if (!isHover && overlaps(lx, ly)) {
+          // Try vertical/opposite nudges before hiding redundant close label
+          const alts = [[lx, ly - 15], [lx, ly + 15], [flipLeft ? cx + 8 : cx - tw - 5, ly]];
+          let placed = false;
+          for (const [ax, ay] of alts) {
+            if (!overlaps(ax, ay) && ax > 8 && ax + tw < W - 8 && ay > 8 && ay + th < H - 24) {
+              lx = ax; ly = ay; placed = true; break;
+            }
+          }
+          if (!placed) continue;
+        }
+        placedBoxes.push([lx, ly, lx + tw, ly + th]);
+        // Subtle dark pill behind label for ultra-crisp GTA map legibility
+        ctx.fillStyle = isHover ? 'rgba(18, 28, 44, 0.94)' : 'rgba(8, 14, 24, 0.72)';
+        ctx.fillRect(lx - 3, ly, tw, th);
+        ctx.fillStyle = isHover ? '#ffffff' : 'rgba(246, 239, 226, 0.92)';
         ctx.textAlign = 'left';
+        ctx.fillText(lbl, lx + 1, ly + 10.5);
       }
     }
 
@@ -334,7 +365,7 @@ export function createCityMapOverlay({ onTeleport, onRoute, getPlayerPose, drawR
     ctx.fillText(
       clickMode === 'gps'
         ? 'С ↑  ·  Клик по карте – проложить GPS-маршрут по дорогам (Shift+клик – телепорт)'
-        : 'С ↑  ·  Клик по карте – мгновенный телепорт в любую точку (105 км²)',
+        : 'С ↑  ·  Клик по карте – мгновенный телепорт в любую точку (140 км²)',
       18,
       H - 12
     );
@@ -406,7 +437,7 @@ export function createCityMapOverlay({ onTeleport, onRoute, getPlayerPose, drawR
       bounds = {
         minX: Math.min(-11008, ox + l * m.size),
         maxX: Math.max(2816, ox + r * m.size),
-        minZ: Math.min(-7424, oz + t * m.size),
+        minZ: Math.min(-10496, oz + t * m.size),
         maxZ: Math.max(1280, oz + b * m.size),
       };
     }

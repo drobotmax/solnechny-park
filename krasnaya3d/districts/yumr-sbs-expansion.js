@@ -1,10 +1,10 @@
 import * as THREE from '../vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from '../elevation.js?v=40';
-import { createRealisticBlueSpruce } from '../foliage-assets.js?v=40';
-import { createShimmerWaterMaterial } from '../living-fx.js?v=40';
+import { PARK_TO_WORLD_Z } from '../elevation.js?v=41';
+import { createRealisticBlueSpruce } from '../foliage-assets.js?v=41';
+import { createShimmerWaterMaterial } from '../living-fx.js?v=41';
 
 /**
- * Handcrafted Expansion Districts #8 & #9 (?v=40):
+ * Handcrafted Expansion Districts #8 & #9 (?v=41):
  * - District 8 (West): ЮМР (Юбилейный микрорайон) – Храм Рождества Христова (5 golden onion domes),
  *   Рождественская набережная promenade & Проспект Чекистов boulevard pylon.
  * - District 9 (East): СБС Мегамолл glowing LED pylon & portal + ТРК «Галактика» / Океанариум
@@ -365,6 +365,88 @@ export function buildYumrSbsExpansionDistricts(root, elevation) {
     faceF.position.set(0, 3.3, 0.28); gmr.add(faceF);
     const faceB = new THREE.Mesh(new THREE.PlaneGeometry(7.8, 3.6), gmrMat);
     faceB.position.set(0, 3.3, -0.28); faceB.rotation.y = Math.PI; gmr.add(faceB);
+  }
+
+  // =========================================================================
+  // 7. ТРК «КРАСНАЯ ПЛОЩАДЬ» MEGA-MALL LED TOWER (ул. Дзержинского, 100)
+  // =========================================================================
+  {
+    const [wx, wy, wz] = toWorld(-5736.0, -10316.0, 0);
+    const kp = new THREE.Group();
+    kp.position.set(wx, wy, wz);
+    kp.rotation.y = -0.36;
+    group.add(kp);
+
+    const kpTex = makeSignTex(256, 768, (ctx, w, h) => {
+      ctx.fillStyle = '#18101c'; ctx.fillRect(0, 0, w, h);
+      const bands = [
+        { y: 18,  h: 210, bg: '#c81c2e', fg: '#ffffff', title: 'КРАСНАЯ',  sub: 'ПЛОЩАДЬ · МЕГАЦЕНТР' },
+        { y: 244, h: 118, bg: '#222b3e', fg: '#ffd978', title: 'КИНОЦЕНТР', sub: 'МОНИТОР · 7 ЗАЛОВ' },
+        { y: 378, h: 118, bg: '#1662a8', fg: '#ffffff', title: 'КАТОК',     sub: 'ЛЕДОВАЯ АРЕНА' },
+        { y: 512, h: 118, bg: '#e87824', fg: '#ffffff', title: 'МАГНИТ',    sub: 'СЕМЕЙНЫЙ · 500 МАГАЗИНОВ' },
+        { y: 646, h: 104, bg: '#1c2432', fg: '#8ef0ff', title: 'ДЗЕРЖИНСКОГО', sub: 'КРАСНОДАР · 100' },
+      ];
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      for (const b of bands) {
+        ctx.fillStyle = b.bg; ctx.fillRect(14, b.y, w - 28, b.h);
+        ctx.fillStyle = b.fg;
+        ctx.font = b.title.length <= 7 ? '900 40px -apple-system, sans-serif' : '900 28px -apple-system, sans-serif';
+        ctx.fillText(b.title, w * 0.5, b.y + b.h * 0.42, w - 40);
+        ctx.font = '700 18px -apple-system, sans-serif';
+        ctx.fillText(b.sub, w * 0.5, b.y + b.h * 0.76, w - 40);
+      }
+    });
+    const kpMat = new THREE.MeshStandardMaterial({
+      map: kpTex, emissive: 0xffffff, emissiveMap: kpTex, emissiveIntensity: 0.68, roughness: 0.50,
+    });
+    emissiveMats.push(kpMat);
+
+    const tower = new THREE.Mesh(new THREE.BoxGeometry(4.6, 19.5, 1.4), darkSteel);
+    tower.position.y = 9.75; tower.castShadow = true; kp.add(tower);
+    const f1 = new THREE.Mesh(new THREE.PlaneGeometry(4.3, 18.6), kpMat);
+    f1.position.set(0, 9.75, 0.72); kp.add(f1);
+    const f2 = new THREE.Mesh(new THREE.PlaneGeometry(4.3, 18.6), kpMat);
+    f2.position.set(0, 9.75, -0.72); f2.rotation.y = Math.PI; kp.add(f2);
+    for (const sx of [-6.0, 6.0]) {
+      const sp = createRealisticBlueSpruce(1.12, sx);
+      sp.position.set(sx, 0, 0); kp.add(sp);
+    }
+  }
+
+  // =========================================================================
+  // 8. ЖК «ПАНОРАМА» & ГУБЕРНСКИЙ BOULEVARD STELE (Восточно-Кругликовская)
+  // =========================================================================
+  {
+    const [wx, wy, wz] = toWorld(-1642.0, -5342.0, 0);
+    const pan = new THREE.Group();
+    pan.position.set(wx, wy, wz);
+    pan.rotation.y = 0.08;
+    group.add(pan);
+
+    const panTex = makeSignTex(512, 256, (ctx, w, h) => {
+      const g = ctx.createLinearGradient(0, 0, w, h);
+      g.addColorStop(0, '#12382a'); g.addColorStop(1, '#1d6644');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#ffd668'; ctx.lineWidth = 8; ctx.strokeRect(6, 6, w - 12, h - 12);
+      ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = '900 44px -apple-system, sans-serif';
+      ctx.fillText('ЖК ПАНОРАМА · ГУБЕРНСКИЙ', w * 0.5, 92, w - 36);
+      ctx.fillStyle = '#ffe89c'; ctx.font = '700 24px -apple-system, sans-serif';
+      ctx.fillText('40-ЛЕТИЯ ПОБЕДЫ · ВОСТОЧНО-КРУГЛИКОВСКАЯ', w * 0.5, 168, w - 36);
+    });
+    const panMat = new THREE.MeshStandardMaterial({
+      map: panTex, emissive: 0xffffff, emissiveMap: panTex, emissiveIntensity: 0.62, roughness: 0.52,
+    });
+    emissiveMats.push(panMat);
+
+    const base = new THREE.Mesh(new THREE.BoxGeometry(8.8, 1.3, 1.1), darkSteel);
+    base.position.y = 0.65; pan.add(base);
+    const board = new THREE.Mesh(new THREE.BoxGeometry(8.4, 4.0, 0.52), darkSteel);
+    board.position.y = 3.3; board.castShadow = true; pan.add(board);
+    const faceF = new THREE.Mesh(new THREE.PlaneGeometry(8.0, 3.6), panMat);
+    faceF.position.set(0, 3.3, 0.28); pan.add(faceF);
+    const faceB = new THREE.Mesh(new THREE.PlaneGeometry(8.0, 3.6), panMat);
+    faceB.position.set(0, 3.3, -0.28); faceB.rotation.y = Math.PI; pan.add(faceB);
   }
 
   return {

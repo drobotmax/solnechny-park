@@ -1,9 +1,9 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=40';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=41';
 
 /**
  * Krasnodar Garage, Studio PBR GLB Fleet Loader (5 High-Detail 3D Cars),
- * Live Clearcoat Paint Shop, Drift-Combo Scoring & 6-District Discovery Quest (?v=40).
+ * Live Clearcoat Paint Shop, Drift-Combo Scoring & 6-District Discovery Quest (?v=41).
  */
 
 const GARAGE_KEY = 'krasnodar3d_garage_v2';
@@ -110,6 +110,8 @@ export const QUEST_DISTRICTS = [
   { id: 'd9', name: '9. СБС Мегамолл и ТРК Галактика',  sub: 'ул. Уральская · КМР · Карасунские озёра', px: 680, pz: -2860, rad: 820 },
   { id: 'd10', name: '10. Фестивальный (ФМР)',          sub: 'ул. Атарбекова · Монтажников · Дзержинского', px: -6900, pz: -6100, rad: 860 },
   { id: 'd11', name: '11. Гидрострой (ГМР) и Пашковский', sub: 'ул. Благоева · Автолюбителей · Мачуги', px: 1680, pz: 180, rad: 880 },
+  { id: 'd12', name: '12. ТРК «Красная Площадь» и Энка',  sub: 'ул. Дзержинского Север · Мегацентр', px: -5758, pz: -10280, rad: 950 },
+  { id: 'd13', name: '13. ЖК Панорама и Губернский',      sub: '40-летия Победы · Восточно-Кругликовская', px: -1450, pz: -5850, rad: 950 },
 ];
 
 function loadGarageState() {
