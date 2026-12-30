@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=157';
-import { createRealisticBlueSpruce } from './foliage-assets.js?v=157';
-import { createShimmerWaterMaterial } from './living-fx.js?v=157';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=158';
+import { createRealisticBlueSpruce } from './foliage-assets.js?v=158';
+import { createShimmerWaterMaterial } from './living-fx.js?v=158';
 
 function makeLandmarkSignTex(title, sub, bgHex = '#1b3556', fgHex = '#fff6e0', borderHex = '#e6c278') {
   const w = 512, h = 112;
@@ -1725,7 +1725,8 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
       }
       const arch = makeSignMesh(rs.title, rs.sub, 11.4, 2.4, rs.bg, rs.fg, rs.acc, signMats);
       arch.position.set(0, 6.4, 0); rg.add(arch);
-      // 4 Colorful beach umbrellas along the dry boardwalk edge
+      // 4 Colorful beach umbrellas + warm glowing seafront lantern bollards along the dry boardwalk edge
+      const bollardGlow = new THREE.MeshBasicMaterial({ color: 0xffd278 });
       for (let u = 0; u < 4; u++) {
         const ux = -12 + u * 8;
         const uz = 5.5;
@@ -1733,7 +1734,11 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
         pole.position.set(ux, 1.3, uz);
         const top = new THREE.Mesh(new THREE.ConeGeometry(1.75, 0.65, 8), new THREE.MeshStandardMaterial({ color: umbCols[u % umbCols.length], roughness: 0.55 }));
         top.position.set(ux, 2.55, uz);
-        rg.add(pole, top);
+        const bPost = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 1.15, 6), darkSteel);
+        bPost.position.set(ux + 3.2, 0.58, 3.6);
+        const bCap = new THREE.Mesh(new THREE.SphereGeometry(0.19, 6, 5), bollardGlow);
+        bCap.position.set(ux + 3.2, 1.24, 3.6);
+        rg.add(pole, top, bPost, bCap);
       }
       root.add(rg);
     }
