@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three-bundle.js';
-import { buildVehicle } from './vehicles.js?v=102';
+import { buildVehicle } from './vehicles.js?v=103';
 
 /**
- * GTA 6 Wanted Level & Krasnodar DPS 123 Police Pursuit System (?v=102):
+ * GTA 6 Wanted Level & Krasnodar DPS 123 Police Pursuit System (?v=103):
  * - 1..5 Wanted Stars triggered by traffic collisions, hitting police, or reckless speeding (>130 km/h)
  * - Live DPS 123 Interceptor sedans with flashing red/blue lightbars & road-cast strobe pools
  * - Distance-attenuated procedural Russian DPS wail/yelp siren
@@ -43,6 +43,7 @@ export class WantedChaseManager {
     this.hudEl = document.getElementById('wantedHud');
     this.starsEl = document.getElementById('wantedStars');
     this.statusEl = document.getElementById('wantedStatus');
+    this.barFillEl = document.getElementById('wantedBarFill');
     this.mmBox = document.getElementById('minimapBox');
     this._renderHud();
   }
@@ -279,13 +280,22 @@ export class WantedChaseManager {
   _renderHud() {
     if (!this.hudEl || !this.starsEl) return;
     if (this.stars <= 0) {
-      this.hudEl.classList.remove('show', 'evading');
+      this.hudEl.classList.remove('show', 'evading', 'busted');
       this.mmBox?.classList.remove('wanted-flash');
       return;
     }
     this.hudEl.classList.add('show');
     this.hudEl.classList.toggle('evading', this.evading);
+    this.hudEl.classList.toggle('busted', this.bustedTimer > 0.6);
     this.mmBox?.classList.toggle('wanted-flash', !this.evading);
+    if (this.barFillEl) {
+      if (this.bustedTimer > 0.6) {
+        this.barFillEl.style.width = `${Math.min(100, Math.round((this.bustedTimer / 3.5) * 100))}%`;
+      } else if (this.evading) {
+        const pct = Math.max(0, Math.min(100, Math.round((1 - this.evadeTimer / Math.max(1, this.evadeDuration)) * 100)));
+        this.barFillEl.style.width = `${pct}%`;
+      }
+    }
 
     let html = '';
     for (let i = 1; i <= 5; i++) {

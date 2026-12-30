@@ -147,7 +147,7 @@
   .osm-attr { position: fixed; left: 226px; bottom: 24px; font-size: 11px; color: rgba(246,239,226,.52); pointer-events: none; z-index: 9; }
   body.hud-hidden .hud-top, body.hud-hidden .nav-bar, body.hud-hidden .mission-hud,
   body.hud-hidden .tp-bar, body.hud-hidden .badge, body.hud-hidden .osm-attr,
-  body.hud-hidden .speed, body.hud-hidden .minimap { opacity: 0 !important; pointer-events: none !important; transition: opacity .25s; }
+  body.hud-hidden .speed, body.hud-hidden .minimap, body.hud-hidden .speed-limit-sign { opacity: 0 !important; pointer-events: none !important; transition: opacity .25s; }
   .tp-bar { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); display: flex; gap: 5px;
     background: rgba(7,11,20,.76); backdrop-filter: blur(10px); border: 1px solid rgba(255,214,140,.28);
     border-radius: 999px; padding: 5px 8px; z-index: 10; }
@@ -267,7 +267,16 @@
   body.photo-mode .hud-top, body.photo-mode .mission-hud, body.photo-mode .gps-hud,
   body.photo-mode .nav-bar, body.photo-mode .minimap, body.photo-mode .tp-bar,
   body.photo-mode .speed, body.photo-mode .badge, body.photo-mode .osm-attr,
-  body.photo-mode .race-hud, body.photo-mode .drift-pill { display: none !important; }
+  body.photo-mode .race-hud, body.photo-mode .drift-pill, body.photo-mode .speed-limit-sign { display: none !important; }
+  .speed-limit-sign { position: fixed; right: 196px; bottom: 24px; width: 42px; height: 42px; border-radius: 50%;
+    background: #f8fafc; border: 4.5px solid #dc2626; color: #111827; font: 900 15px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 18px rgba(0,0,0,.55); z-index: 9;
+    pointer-events: none; transition: transform .18s, box-shadow .18s; }
+  .speed-limit-sign.over { transform: scale(1.1); box-shadow: 0 0 20px rgba(239,68,68,.88), 0 6px 18px rgba(0,0,0,.6); }
+  .wanted-bar-wrap { width: 100%; height: 4px; border-radius: 999px; background: rgba(255,255,255,.14); overflow: hidden; margin-top: 3px; display: none; }
+  .wanted-hud.evading .wanted-bar-wrap, .wanted-hud.busted .wanted-bar-wrap { display: block; }
+  .wanted-bar-wrap i { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, #38e0ff, #42f59b); transition: width .12s linear; }
+  .wanted-hud.busted .wanted-bar-wrap i { background: linear-gradient(90deg, #ff9838, #ff2d42); }
   .photo-flash { position: fixed; inset: 0; z-index: 60; background: #fff; opacity: 0; pointer-events: none; transition: opacity .18s ease-out; }
   .photo-flash.flash { opacity: .88; transition: none; }
   .photo-overlay { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 35; display: none;
@@ -313,7 +322,7 @@
   .race-countdown.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
 
   /* GTA 6 Wanted Stars HUD + Flashing Police Minimap Border */
-  .wanted-hud { position: fixed; top: 158px; right: 16px; display: none; flex-direction: column; align-items: flex-end; gap: 3px;
+  .wanted-hud { position: fixed; top: 214px; right: 16px; display: none; flex-direction: column; align-items: flex-end; gap: 3px;
     background: rgba(8, 12, 22, .84); backdrop-filter: blur(10px); border: 1px solid rgba(255, 72, 82, .52);
     border-radius: 12px; padding: 7px 12px; z-index: 11; box-shadow: 0 8px 24px rgba(0,0,0,.55); pointer-events: none; }
   .wanted-hud.show { display: flex; }
@@ -501,6 +510,7 @@
 <div class="wanted-hud" id="wantedHud">
   <div class="wanted-stars" id="wantedStars"></div>
   <div class="wanted-status" id="wantedStatus">ПОГОНЯ ДПС 123</div>
+  <div class="wanted-bar-wrap"><i id="wantedBarFill"></i></div>
 </div>
 <div class="radio-banner" id="radioBanner">
   <div class="radio-freq" id="radioFreq">102.7 FM</div>
@@ -587,6 +597,7 @@
   <span id="radioMiniText">102.7 FM · Кубань Synthwave</span>
 </div>
 <div class="enter-car-pill" id="enterCarPill">E · Сесть в авто</div>
+<div class="speed-limit-sign" id="speedLimitSign" title="Ограничение скорости">60</div>
 <div class="speed">
   <svg class="rpm-svg" viewBox="0 0 124 22" aria-hidden="true">
     <path d="M 8 19 Q 62 1 116 19" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="4" stroke-linecap="round"/>
@@ -642,6 +653,7 @@
     <button id="phAnapaBtn" type="button">🏖 Анапа (Пляж)</button>
     <button id="phFireworkBtn" type="button">🎆 Салют сейчас!</button>
     <button id="phEventBtn" type="button">⚡ Событие города</button>
+    <button id="phHudBtn" type="button">🎛 H · Кино-HUD</button>
     <button id="phTourBtn" type="button" style="grid-column:span 2">🎬 Авто-экскурсия (Кино + Автопилот)</button>
     <button id="phFocusBtn" type="button" style="grid-column:span 2">⚡ N · Фокус вождения (Slow-Mo)</button>
     <button id="phAchToggleBtn" type="button" style="grid-column:span 2">🏆 Достижения (0 / 10)</button>
@@ -771,6 +783,6 @@
 <script src="../park-house-surroundings.js"></script>
 <script src="../park-veranda.js"></script>
 <script src="../park-planetarium.js"></script>
-<script type="module" src="./app.js?v=102"></script>
+<script type="module" src="./app.js?v=103"></script>
 </body>
 </html>
