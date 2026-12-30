@@ -466,6 +466,8 @@ export function createAudioSystem() {
 
       if (!onFoot && gear > prevGear && kmh > 38) {
         playTurboFlutter();
+      } else if (!onFoot && gear < prevGear && gear >= 2 && kmh > 55) {
+        playBackfirePop();
       }
       if (!onFoot && wasTurbo && !turbo && kmh > 55) {
         playTurboFlutter();
