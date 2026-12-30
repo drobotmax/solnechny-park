@@ -560,6 +560,8 @@
     <div class="p-stat"><b id="phTraps">0 / 12</b><span>Радары скорости</span></div>
     <div class="p-stat"><b id="phSuns">0 / 25</b><span>☀ Золотые Солнца</span></div>
     <div class="p-stat"><b id="phDuels">0</b><span>⚔ Побед в дуэлях</span></div>
+    <div class="p-stat"><b id="phZero100">–</b><span>⏱ Рекорд 0–100</span></div>
+    <div class="p-stat"><b id="phBestDrift">0</b><span>🔥 Рекорд дрифта</span></div>
   </div>
   <div class="phone-btns">
     <button id="phAutoBtn" type="button">O · Автопилот</button>
@@ -575,7 +577,7 @@
     <button id="phFireworkBtn" type="button">🎆 Салют сейчас!</button>
     <button id="phEventBtn" type="button">⚡ Событие города</button>
     <button id="phFocusBtn" type="button" style="grid-column:span 2">⚡ N · Фокус вождения (Slow-Mo)</button>
-    <button id="phAchToggleBtn" type="button" style="grid-column:span 2">🏆 Достижения (0 / 8)</button>
+    <button id="phAchToggleBtn" type="button" style="grid-column:span 2">🏆 Достижения (0 / 10)</button>
   </div>
   <div class="phone-ach-list" id="phoneAchList"></div>
 </div>
@@ -616,7 +618,7 @@
   <div class="map-shell">
     <div class="map-left">
       <div class="map-header">
-        <h2>Краснодар 1:1 · 2 000 км² (15 501 тайлов · 249 804 зданий · 2 768 улиц)</h2>
+        <h2>Краснодар 1:1 · 2 000 км² (15 820 тайлов · 255 585 зданий · 2 786 улиц)</h2>
         <div class="map-mode-toggle">
           <button id="mapModeGps" type="button" class="active">GPS-маршрут</button>
           <button id="mapModeTp" type="button">Телепорт</button>
@@ -632,7 +634,7 @@
         <span>Поиск улиц и районов</span>
         <button id="mapCloseBtn" class="map-close" type="button">Esc · Закрыть</button>
       </div>
-      <input id="mapSearchInput" class="map-search" type="search" placeholder="Поиск среди 2 768 улиц Краснодара…" autocomplete="off" />
+      <input id="mapSearchInput" class="map-search" type="search" placeholder="Поиск среди 2 786 улиц Краснодара…" autocomplete="off" />
       <div id="mapPlaceList"></div>
     </div>
   </div>
@@ -684,6 +686,6 @@
 <script src="../park-house-surroundings.js"></script>
 <script src="../park-veranda.js"></script>
 <script src="../park-planetarium.js"></script>
-<script type="module" src="./app.js?v=70"></script>
+<script type="module" src="./app.js?v=71"></script>
 </body>
 </html>

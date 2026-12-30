@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
 
 /**
- * GTA 6 Visual Polish & Driving Juice Module (?v=70):
+ * GTA 6 Visual Polish & Driving Juice Module (?v=71):
  * 1. GtaAtmospherePass: Filmic Vice-City / Kuban split-tone color grading per time-of-day,
  *    subtle cinema vignette, turbo radial chromatic-edge speed sense, lens raindrops & storm flash.
  * 2. TireSkidmarkPool: Persistent asphalt rubber skidmarks laid beneath rear tires on drift/hard brake.
@@ -918,6 +918,8 @@ export const ACHIEVEMENTS = [
   { id: 'sun_3',     title: 'Охотник за Солнцами',   sub: 'Собрать 3 Золотых Солнца Краснодара',            reward: 2500 },
   { id: 'dist_5',    title: 'Знаток мегаполиса',     sub: 'Открыть 5 районов Большого Краснодара',          reward: 3000 },
   { id: 'wanted_ok', title: 'Неуловимый 123',        sub: 'Уйти от погони ДПС и очистить розыск',           reward: 3000 },
+  { id: 'car_meet',  title: 'Тусовщик Сходки 123',   sub: 'Приехать на любую ночную авто-сходку суперкаров',reward: 2500 },
+  { id: 'drag_fast', title: 'Драг-Король 0–100',     sub: 'Поставить рекорд разгона 0–100 км/ч (< 4.5с)',   reward: 2500 },
 ];
 
 /** Persistent GTA 6 Trophy / Achievement Unlock Popups */

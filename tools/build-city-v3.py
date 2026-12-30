@@ -495,8 +495,9 @@ def main():
         # Solid NW Quadrant Fill: Kopanskoy, Novovelichkovskaya & Novomyshastovskaya!
         box(-17920, -24576, -8192, -14848),
         box(-24576, -14848, -17920, -6144),
-        # 2,000 km2 Krasnodar Krai Metro (245K+ Real OSM Buildings): Staromyshastovskaya Far North + Voronezhskaya Far East!
+        # 2,050+ km2 Krasnodar Krai Metro (255K+ Real OSM Buildings): Staromyshastovskaya N + Plastunovskaya Center + Voronezhskaya E!
         box(-8192, -28672, 4864, -22016),
+        box(4864, -28672, 16384, -24576),
         box(20480, -16384, 28672, -6144),
     ])
     min_x = min(min_x, -24576)
