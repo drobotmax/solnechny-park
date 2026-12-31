@@ -1,5 +1,5 @@
 /**
- * Cinematic Photo Mode & Krasnodar Postcard Studio (?v=193):
+ * Cinematic Photo Mode & Krasnodar Postcard Studio (?v=194):
  * - Free 360° orbit, height, zoom & lens FOV (28°..75°) around your car or walker
  * - Live Time-of-Day toggle (День / Закат / Ночь) right inside Photo Mode
  * - 4 color-grading presets (Оригинал / 35мм Плёнка / Тёплый Юг / Неон Ночь)
@@ -22,8 +22,10 @@ export const PHOTO_SAFARI_SPOTS = [
   { id: 'kissbridge', name: 'Мост Поцелуев',           wx: -6890, wz:  -885, rad: 340 },
   { id: 'ekaterina',  name: 'Памятник Екатерине II',   wx: -6445, wz: -1020, rad: 260 },
   { id: 'airport',    name: 'Аэропорт Краснодар KRR',  wx:  7400, wz: -2475, rad: 950 },
-  { id: 'kutuzov',    name: 'Крейсер «Михаил Кутузов»',wx: -100007, wz: 32439, rad: 450 },
-  { id: 'gelendzhik', name: 'Геленджик · Бухта Ривьера',wx: -76931, wz: 49880, rad: 450 },
+  { id: 'kutuzov',    name: 'Крейсер «Михаил Кутузов»', wx: -100007, wz: 32439, rad: 450 },
+  { id: 'gelendzhik', name: 'Геленджик · Бухта Ривьера',wx: -76931,  wz: 49880, rad: 450 },
+  { id: 'anapa',      name: 'Анапа · Золотой пляж',     wx: -137195, wz: 12922, rad: 480 },
+  { id: 'goryachy',   name: 'Горячий Ключ · Кавказ',    wx:  6422,   wz: 41699, rad: 480 },
 ];
 
 function loadSafari() {
