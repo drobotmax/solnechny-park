@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
 
 /**
- * Shared Living World FX & Photorealism Module (?v=220):
+ * Shared Living World FX & Photorealism Module (?v=221):
  * 1. Animated shimmering water surfaces (dual-layer rippling normal + caustic shimmer texture)
  *    for ALL Krasnodar fountains, ponds & pools across Districts 1-6 + landmarks.
  * 2. Swimming Koi fish orbital animation (Japanese Garden Oike Pond + Mirror Labyrinth).
@@ -290,10 +290,10 @@ export function createCarHeadlightRig(heroGroup) {
     const ml = new THREE.Mesh(hazGeo, hazMatL); ml.position.set(-0.78, 0.62, hz); rig.add(ml);
     const mr = new THREE.Mesh(hazGeo, hazMatR); mr.position.set(0.78, 0.62, hz); rig.add(mr);
   }
-  const revGeo = new THREE.PlaneGeometry(0.22, 0.055);
+  const revGeo = new THREE.PlaneGeometry(0.14, 0.032);
   for (const rx of [-0.46, 0.46]) {
     const rv = new THREE.Mesh(revGeo, revMat);
-    rv.position.set(rx, 0.62, 2.24); rig.add(rv);
+    rv.position.set(rx, 0.71, 2.18); rig.add(rv);
   }
 
   // Authentic Krasnodar 123 FSO Front-Grille Alternating Xenon/Crimson/Blue Strobes!
@@ -381,7 +381,7 @@ export function createCarHeadlightRig(heroGroup) {
         hazMatL.opacity = (!isParked && steer > 0.55 && blink) ? 0.85 : 0.0;
         hazMatR.opacity = (!isParked && steer < -0.55 && blink) ? 0.85 : 0.0;
       }
-      revMat.opacity = (!isParked && isReversing) ? 0.72 : 0.0;
+      revMat.opacity = (!isParked && isReversing) ? 0.36 : 0.0;
       const fsoOn = beamOverride === 'fso' && !isParked;
       if (fsoOn) {
         // Authentic double-tap alternating blue/white & red/white FSO grille strobes!
