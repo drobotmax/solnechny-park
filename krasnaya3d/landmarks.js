@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=206';
-import { createRealisticBlueSpruce } from './foliage-assets.js?v=206';
-import { createShimmerWaterMaterial, registerEternalFlame } from './living-fx.js?v=206';
+import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=207';
+import { createRealisticBlueSpruce } from './foliage-assets.js?v=207';
+import { createShimmerWaterMaterial, registerEternalFlame } from './living-fx.js?v=207';
 
 function makeLandmarkSignTex(title, sub, bgHex = '#1b3556', fgHex = '#fff6e0', borderHex = '#e6c278') {
   const w = 512, h = 112;
@@ -1802,6 +1802,8 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
       { px: -7983,   pz:  193,   yaw: -2.71, beach: false, title: 'ПАРК 30-ЛЕТИЯ ПОБЕДЫ', sub: 'МЕМОРИАЛ Т-34 · НАБЕРЕЖНАЯ ЗАТОН', bg: '#281216', fg: '#ffe49c', acc: '#ff5248' },
       { px: -5580,   pz: -11265, yaw:  3.03, beach: false, title: 'БАСКЕТ-ХОЛЛ · ЛОКО 123', sub: 'ГОРОД СПОРТА · ПРИКУБАНСКИЙ ОКРУГ', bg: '#240c10', fg: '#ffffff', acc: '#42e884' },
       { px: -11314,  pz: -7626,  yaw:  2.73, beach: false, title: 'НЕМЕЦКАЯ ДЕРЕВНЯ', sub: 'ЕВРОПЕЯ · РАТУША И ЛЕБЕДИНОЕ ОЗЕРО', bg: '#1c1824', fg: '#ffe49c', acc: '#ff8a48' },
+      { px: -6360,   pz: -984,   yaw:  0.00, beach: false, title: 'ЕКАТЕРИНОДАР · 1793', sub: 'ПУШКИНСКАЯ ПЛОЩАДЬ · НАЧАЛО КРАСНОЙ', bg: '#1c1428', fg: '#ffe89c', acc: '#ffbe48' },
+      { px: -10726,  pz: -2441,  yaw: -0.78, beach: false, title: 'НАБЕРЕЖНАЯ ЮМР · 123', sub: 'ХРАМ РОЖДЕСТВА ХРИСТОВА · РЕКА КУБАНЬ', bg: '#10243c', fg: '#fff4d4', acc: '#ffd65c' },
     ];
     const umbCols = [0xff4d7a, 0x38e4ff, 0xffbe38, 0x34e89a];
     const palmTrunkMat = new THREE.MeshStandardMaterial({ color: 0x7c5c3e, roughness: 0.85 });
