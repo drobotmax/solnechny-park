@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=185';
-import { createRealisticBlueSpruce } from './foliage-assets.js?v=185';
-import { createShimmerWaterMaterial } from './living-fx.js?v=185';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=186';
+import { createRealisticBlueSpruce } from './foliage-assets.js?v=186';
+import { createShimmerWaterMaterial } from './living-fx.js?v=186';
 
 function makeLandmarkSignTex(title, sub, bgHex = '#1b3556', fgHex = '#fff6e0', borderHex = '#e6c278') {
   const w = 512, h = 112;
@@ -1967,6 +1967,27 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
     scr.position.set(0, 6.2, 0.50);
     amph.add(scr);
     root.add(amph);
+
+    // Park Galitsky Iconic Illuminated "Artificial Cloud" Floating LED Canopy (Арт-объект «Облако»!)
+    const [clx, cly, clz] = toWorld(-1858, -3915);
+    const cloudGrp = new THREE.Group();
+    cloudGrp.position.set(clx, cly, clz);
+    for (const [ox, oz] of [[-5.2, -3.4], [5.2, -3.4], [-5.2, 3.4], [5.2, 3.4]]) {
+      const st = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.20, 7.2, 8), darkSteel);
+      st.position.set(ox, 3.6, oz); cloudGrp.add(st);
+    }
+    for (let c = 0; c < 6; c++) {
+      const ang = (c / 6) * Math.PI * 2;
+      const cm = new THREE.MeshStandardMaterial({
+        color: 0xf4f8ff, emissive: c % 2 ? 0x62e8ff : 0xc478ff, emissiveIntensity: 0.85, roughness: 0.25,
+      });
+      const puff = new THREE.Mesh(new THREE.SphereGeometry(2.8 + (c % 2) * 0.6, 12, 10), cm);
+      puff.scale.set(1.3, 0.65, 1.15);
+      puff.position.set(Math.cos(ang) * 3.4, 7.6 + (c % 2) * 0.5, Math.sin(ang) * 2.2);
+      cloudGrp.add(puff);
+      galitskyOrbs.push({ mesh: puff, mat: cm, phase: c * 0.85, baseY: puff.position.y });
+    }
+    root.add(cloudGrp);
 
     // Iconic Illuminated «КубГУ · 1920» Campus Stele along Stavropolskaya Boulevard!
     const [kx, ky, kz] = toWorld(-1842, -1282);

@@ -1,10 +1,10 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=185';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=186';
 
 /**
  * Krasnodar Garage, Studio PBR GLB Fleet Loader (5 High-Detail 3D Cars),
  * Performance Tuning Shop, Live Clearcoat Paint & Underglow Neon,
- * Drift-Combo Scoring & 16-District Discovery Quest (?v=185).
+ * Drift-Combo Scoring & 16-District Discovery Quest (?v=186).
  */
 
 const GARAGE_KEY = 'krasnodar3d_garage_v2';
@@ -136,6 +136,16 @@ export const GARAGE_PRESETS = [
     id: 'vice_neon', name: '🌴 Vice Неон VI',
     paintId: 'violet', finishId: 'metallic', rimId: 'white_jdm', caliperId: 'cyan_neon',
     tintId: 'mid50', bulbId: 'vice_pnk', liveryId: 'vice_neon', spoilerOn: true, smokeId: 'vice', exhaustId: 'v12', neonId: 'violet',
+  },
+  {
+    id: 'fc_krasnodar', name: '💚 ФК Краснодар',
+    paintId: 'krasnodar', finishId: 'metallic', rimId: 'gold_bbs', caliperId: 'acid_green',
+    tintId: 'bunker', bulbId: 'ice_blue', liveryId: 'gold_gt', spoilerOn: true, smokeId: 'gold', exhaustId: 'v12', neonId: 'emerald',
+  },
+  {
+    id: 'riviera_pearl', name: '🌊 Ривьера Pearl',
+    paintId: 'pearl', finishId: 'chrome', rimId: 'bronze', caliperId: 'cyan_neon',
+    tintId: 'mid50', bulbId: 'ice_blue', liveryId: 'vice_neon', spoilerOn: false, smokeId: 'cyan', exhaustId: 'straight', neonId: 'cyan',
   },
 ];
 
