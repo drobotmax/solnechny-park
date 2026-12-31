@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=194';
-import { createRealisticBlueSpruce } from './foliage-assets.js?v=194';
-import { createShimmerWaterMaterial, registerEternalFlame } from './living-fx.js?v=194';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=195';
+import { createRealisticBlueSpruce } from './foliage-assets.js?v=195';
+import { createShimmerWaterMaterial, registerEternalFlame } from './living-fx.js?v=195';
 
 function makeLandmarkSignTex(title, sub, bgHex = '#1b3556', fgHex = '#fff6e0', borderHex = '#e6c278') {
   const w = 512, h = 112;
@@ -2140,6 +2140,58 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
     seaShips.push({ mesh: liner, cx: lx, cz: lz, y: ly - 0.2, rad: 340, speed: 0.025, phase: 1.7 });
   }
 
+  // 3 Live Interactive Russian LED Roadside Speed-Feedback Boards («ВАША СКОРОСТЬ: 164 КМ/Ч»)!
+  const speedBoardCanvas = document.createElement('canvas');
+  speedBoardCanvas.width = 256; speedBoardCanvas.height = 160;
+  const speedBoardCtx = speedBoardCanvas.getContext('2d');
+  const speedBoardTex = new THREE.CanvasTexture(speedBoardCanvas);
+  speedBoardTex.colorSpace = THREE.SRGBColorSpace;
+  let lastBoardKmh = -1;
+  function drawSpeedBoard(kmh) {
+    const k = Math.max(0, Math.min(399, Math.round(kmh || 0)));
+    if (k === lastBoardKmh) return;
+    lastBoardKmh = k;
+    speedBoardCtx.fillStyle = '#090e18';
+    speedBoardCtx.fillRect(0, 0, 256, 160);
+    speedBoardCtx.strokeStyle = k > 110 ? '#ff3848' : k > 60 ? '#ffbe38' : '#2cf08a';
+    speedBoardCtx.lineWidth = 7;
+    speedBoardCtx.strokeRect(5, 5, 246, 150);
+    speedBoardCtx.fillStyle = '#d4e2f4';
+    speedBoardCtx.font = '700 18px -apple-system, sans-serif';
+    speedBoardCtx.textAlign = 'center';
+    speedBoardCtx.fillText('ВАША СКОРОСТЬ · 123', 128, 34);
+    speedBoardCtx.fillStyle = k > 110 ? '#ff4252' : k > 60 ? '#ffd052' : '#38ff94';
+    speedBoardCtx.font = '900 78px "SF Mono", Menlo, monospace';
+    speedBoardCtx.fillText(String(k).padStart(2, '0'), 128, 114);
+    speedBoardCtx.fillStyle = 'rgba(230,240,255,0.75)';
+    speedBoardCtx.font = '700 16px -apple-system, sans-serif';
+    speedBoardCtx.fillText(k > 110 ? '⚡ СБАВЬТЕ СКОРОСТЬ!' : 'КМ/Ч · КРАСНОДАР', 128, 144);
+    speedBoardTex.needsUpdate = true;
+  }
+  drawSpeedBoard(0);
+  {
+    const sbMat = new THREE.MeshBasicMaterial({ map: speedBoardTex });
+    for (const sb of [
+      { px: -175,  pz: -658,  yaw:  1.08 }, // Right ahead on Kubanskaya / Stavropolskaya
+      { px: -6178, pz: -3295, yaw: -0.05 }, // Krasnaya Street Boulevard
+      { px:  6895, pz: -2462, yaw: -0.92 }, // Airport KRR Runway!
+    ]) {
+      const [sx, sy, sz] = toWorld(sb.px, sb.pz);
+      const sg = new THREE.Group();
+      sg.position.set(sx, sy, sz);
+      sg.rotation.y = sb.yaw;
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.13, 4.4, 8), darkSteel);
+      pole.position.set(6.6, 2.2, 0); sg.add(pole);
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.55, 0.22), darkSteel);
+      frame.position.set(6.6, 4.2, 0); sg.add(frame);
+      const faceF = new THREE.Mesh(new THREE.PlaneGeometry(2.26, 1.42), sbMat);
+      faceF.position.set(6.6, 4.2, 0.12); sg.add(faceF);
+      const faceB = new THREE.Mesh(new THREE.PlaneGeometry(2.26, 1.42), sbMat);
+      faceB.position.set(6.6, 4.2, -0.12); faceB.rotation.y = Math.PI; sg.add(faceB);
+      root.add(sg);
+    }
+  }
+
   // 10 Authentic Russian GOST Cycling Traffic Light Gantries (Green -> Yellow -> Red -> Red+Yellow!)
   const trafficLights = [];
   {
@@ -2352,7 +2404,8 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
     }
   }
 
-  function update(t) {
+  function update(t, playerKmh = 0) {
+    drawSpeedBoard(playerKmh);
     if (currentMode !== 'day') {
       stadiumGlowMat.emissiveIntensity = (currentMode === 'night' ? 1.0 : 0.62) + 0.22 * Math.sin(t * 2.8);
     }
