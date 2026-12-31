@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=202';
-import { createRealisticBlueSpruce } from './foliage-assets.js?v=202';
-import { createShimmerWaterMaterial, registerEternalFlame } from './living-fx.js?v=202';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=203';
+import { createRealisticBlueSpruce } from './foliage-assets.js?v=203';
+import { createShimmerWaterMaterial, registerEternalFlame } from './living-fx.js?v=203';
 
 function makeLandmarkSignTex(title, sub, bgHex = '#1b3556', fgHex = '#fff6e0', borderHex = '#e6c278') {
   const w = 512, h = 112;
@@ -1764,6 +1764,19 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
       cY.position.set(sx, 6.25, 0); dg.add(cY);
     }
     root.add(dg);
+
+    // Matching Illuminated 402m Finish Gantry Arch exactly 1/4 mile down Airport KRR Runway!
+    const [fgx, fgy, fgz] = toWorld(7196, -2691);
+    const fg = new THREE.Group();
+    fg.position.set(fgx, fgy, fgz);
+    fg.rotation.y = -0.92;
+    for (const sx of [-9.5, 9.5]) {
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.30, 7.2, 8), darkSteel);
+      col.position.set(sx, 3.6, 0); fg.add(col);
+    }
+    const fArch = makeSignMesh('🏁 ФИНИШ 402 М · KRR', 'РЕКОРД ЧЕТВЕРТИ МИЛИ · КРАСНОДАР 123', 19.6, 2.2, '#141224', '#ffffff', '#ffbe38', signMats);
+    fArch.position.set(0, 7.2, 0); fg.add(fArch);
+    root.add(fg);
   }
 
   // Black Sea Vice-City Illuminated Resort Promenade Arches + Colorful Sun Umbrellas + Anapa Ferris Wheel!
@@ -1786,6 +1799,8 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
       { px: -73139,  pz: -27361, yaw:  2.06, beach: false, title: 'СЛАВЯНСК-НА-КУБАНИ', sub: 'ТРАССА А-289 · ДЕЛЬТА КУБАНИ', bg: '#123228', fg: '#ffe48c', acc: '#54f0b4' },
       { px:  8.2,    pz: -394.0, yaw:  3.14, beach: false, title: 'ПАРК «СОЛНЕЧНЫЙ ОСТРОВ»', sub: 'СТАРАЯ КУБАНЬ · ВЕРАНДА · САФАРИ-ПАРК', bg: '#142c1c', fg: '#ffe87c', acc: '#4cf4a6' },
       { px: -4420,   pz: -3238,  yaw:  1.38, beach: false, title: 'СЕВЕРНЫЕ МОСТЫ · 123', sub: 'ЦЕНТР КРАСНОДАРА ↔ ПАРК ГАЛИЦКОГО', bg: '#101c34', fg: '#ffffff', acc: '#4ef2ff' },
+      { px: -7983,   pz:  193,   yaw: -2.71, beach: false, title: 'ПАРК 30-ЛЕТИЯ ПОБЕДЫ', sub: 'МЕМОРИАЛ Т-34 · НАБЕРЕЖНАЯ ЗАТОН', bg: '#281216', fg: '#ffe49c', acc: '#ff5248' },
+      { px: -9855,   pz: -3946,  yaw:  0.25, beach: false, title: 'БОТАНИЧЕСКИЙ САД', sub: 'ДЕНДРАРИЙ КУБГАУ · ЗАПАД КРАСНОДАРА', bg: '#0e321e', fg: '#c8ffdc', acc: '#52f09c' },
     ];
     const umbCols = [0xff4d7a, 0x38e4ff, 0xffbe38, 0x34e89a];
     const palmTrunkMat = new THREE.MeshStandardMaterial({ color: 0x7c5c3e, roughness: 0.85 });

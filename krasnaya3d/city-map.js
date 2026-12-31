@@ -1,6 +1,6 @@
-import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=202';
-import { STUNT_JUMPS, SPEED_TRAPS, DRIFT_ZONES, PIT_STOPS } from './open-world-activities.js?v=202';
-import { PHOTO_SAFARI_SPOTS } from './photo-mode.js?v=202';
+import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=203';
+import { STUNT_JUMPS, SPEED_TRAPS, DRIFT_ZONES, PIT_STOPS } from './open-world-activities.js?v=203';
+import { PHOTO_SAFARI_SPOTS } from './photo-mode.js?v=203';
 
 /** Curated teleport locations across Solnechny Island and 54 km^2 of Krasnodar (park coords -> world coords) */
 export const CITY_TELEPORTS = [
@@ -776,11 +776,16 @@ export function createCityMapOverlay({ onTeleport, onRoute, onClearRoute = null,
       ctx.textAlign = 'left';
     }
 
-    // Live player arrow
+    // Live player arrow with high-visibility cyan radar locate halo
     const pose = getPlayerPose();
     if (pose) {
       const [px, py] = toCanvas(pose.x, pose.z - PARK_TO_WORLD_Z);
       ctx.save();
+      ctx.strokeStyle = 'rgba(78, 248, 255, 0.72)';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.arc(px, py, 14, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = 'rgba(78, 248, 255, 0.14)';
+      ctx.fill();
       ctx.translate(px, py);
       ctx.rotate(-pose.yaw);
       ctx.fillStyle = '#ff4b3a';
