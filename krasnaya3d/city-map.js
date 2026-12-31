@@ -1,6 +1,6 @@
-import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=197';
-import { STUNT_JUMPS, SPEED_TRAPS, DRIFT_ZONES, PIT_STOPS } from './open-world-activities.js?v=197';
-import { PHOTO_SAFARI_SPOTS } from './photo-mode.js?v=197';
+import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=198';
+import { STUNT_JUMPS, SPEED_TRAPS, DRIFT_ZONES, PIT_STOPS } from './open-world-activities.js?v=198';
+import { PHOTO_SAFARI_SPOTS } from './photo-mode.js?v=198';
 
 /** Curated teleport locations across Solnechny Island and 54 km^2 of Krasnodar (park coords -> world coords) */
 export const CITY_TELEPORTS = [
@@ -139,6 +139,7 @@ export function createCityMapOverlay({ onTeleport, onRoute, onClearRoute = null,
   let open = false;
   let hoveredTp = null;
   let clickMode = 'gps'; // 'gps' (build 3D road route) | 'tp' (instant teleport)
+  let lightTheme = false;
 
   function setClickMode(m) {
     clickMode = m;
@@ -241,6 +242,12 @@ export function createCityMapOverlay({ onTeleport, onRoute, onClearRoute = null,
   document.getElementById('mapTogglePins')?.addEventListener('click', e => {
     forceShowPins = !forceShowPins;
     e.currentTarget.classList.toggle('active', forceShowPins);
+    draw();
+  });
+  document.getElementById('mapThemeBtn')?.addEventListener('click', e => {
+    lightTheme = !lightTheme;
+    e.currentTarget.classList.toggle('active', lightTheme);
+    e.currentTarget.textContent = lightTheme ? '🌙 Неон' : '🗺 Атлас';
     draw();
   });
   document.getElementById('mapClearGps')?.addEventListener('click', () => {
@@ -389,11 +396,11 @@ export function createCityMapOverlay({ onTeleport, onRoute, onClearRoute = null,
   function draw() {
     if (!open) return;
     const W = canvas.width, H = canvas.height;
-    ctx.fillStyle = '#070d19';
+    ctx.fillStyle = lightTheme ? '#d9e3ec' : '#070d19';
     ctx.fillRect(0, 0, W, H);
 
     // Subtle grid
-    ctx.strokeStyle = 'rgba(255, 214, 140, 0.06)';
+    ctx.strokeStyle = lightTheme ? 'rgba(22, 48, 78, 0.12)' : 'rgba(255, 214, 140, 0.06)';
     ctx.lineWidth = 1;
     const gridStep = viewZoom >= 4 ? 2000 : 10000;
     for (let x = Math.ceil(bounds.minX / gridStep) * gridStep; x <= bounds.maxX; x += gridStep) {
@@ -407,7 +414,7 @@ export function createCityMapOverlay({ onTeleport, onRoute, onClearRoute = null,
 
     // Scenic Black Sea Ocean Shelf shading along the SW Riviera coast (Anapa -> Novorossiysk -> Gelendzhik)
     ctx.save();
-    ctx.fillStyle = 'rgba(18, 92, 146, 0.34)';
+    ctx.fillStyle = lightTheme ? 'rgba(54, 152, 216, 0.36)' : 'rgba(18, 92, 146, 0.34)';
     ctx.beginPath();
     const coastPts = [
       [-155000, -12000], [-137500, 12500], [-112000, 29000], [-100500, 33000],
