@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=217';
-import { createRealisticBlueSpruce } from './foliage-assets.js?v=217';
-import { createShimmerWaterMaterial, registerEternalFlame } from './living-fx.js?v=217';
+import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=218';
+import { createRealisticBlueSpruce } from './foliage-assets.js?v=218';
+import { createShimmerWaterMaterial, registerEternalFlame } from './living-fx.js?v=218';
 
 function makeLandmarkSignTex(title, sub, bgHex = '#1b3556', fgHex = '#fff6e0', borderHex = '#e6c278') {
   const w = 512, h = 112;
@@ -1813,6 +1813,8 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
       { px: -1635,   pz: -5360,  yaw: -1.58, beach: false, title: 'ЖК «ПАНОРАМА» · 123', sub: 'УЛ. 40-ЛЕТИЯ ПОБЕДЫ · ПАРК ГАЛИЦКОГО', bg: '#141c34', fg: '#ffffff', acc: '#52ecff' },
       { px: -7155,   pz: -5735,  yaw: -1.23, beach: false, title: 'ФМР · АТАРБЕКОВА 123', sub: 'ФЕСТИВАЛЬНЫЙ МИКРОРАЙОН · ЗАПАД', bg: '#1c1434', fg: '#ffe49c', acc: '#58e4ff' },
       { px:  2182,   pz:  672,   yaw: -0.28, beach: false, title: 'ГМР · ГИДРОСТРОЙ 123', sub: 'УЛ. БЛАГОЕВА · СТАРАЯ КУБАНЬ', bg: '#102c28', fg: '#d4ffe8', acc: '#48f0a4' },
+      { px:  2006,   pz: -3292,  yaw: -1.43, beach: false, title: 'КМР · УРАЛЬСКАЯ 123', sub: 'КОМСОМОЛЬСКИЙ МИКРОРАЙОН · КАРАСУН', bg: '#122038', fg: '#ffffff', acc: '#4ef2ff' },
+      { px: -4082,   pz: -5303,  yaw: -3.07, beach: false, title: 'ЗИП · МОСКОВСКАЯ 123', sub: 'ТРАМВАЙНАЯ ЛИНИЯ · КРАЕВАЯ БОЛЬНИЦА', bg: '#221428', fg: '#ffe49c', acc: '#ff64b8' },
     ];
     const umbCols = [0xff4d7a, 0x38e4ff, 0xffbe38, 0x34e89a];
     const palmTrunkMat = new THREE.MeshStandardMaterial({ color: 0x7c5c3e, roughness: 0.85 });

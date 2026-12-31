@@ -1,6 +1,6 @@
-import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=217';
-import { STUNT_JUMPS, SPEED_TRAPS, DRIFT_ZONES, PIT_STOPS } from './open-world-activities.js?v=217';
-import { PHOTO_SAFARI_SPOTS } from './photo-mode.js?v=217';
+import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=218';
+import { STUNT_JUMPS, SPEED_TRAPS, DRIFT_ZONES, PIT_STOPS } from './open-world-activities.js?v=218';
+import { PHOTO_SAFARI_SPOTS } from './photo-mode.js?v=218';
 
 /** Curated teleport locations across Solnechny Island and 54 km^2 of Krasnodar (park coords -> world coords) */
 export const CITY_TELEPORTS = [
@@ -140,6 +140,12 @@ export function createCityMapOverlay({ onTeleport, onRoute, onClearRoute = null,
   let hoveredTp = null;
   let clickMode = 'gps'; // 'gps' (build 3D road route) | 'tp' (instant teleport)
   let lightTheme = false;
+  try { lightTheme = localStorage.getItem('krasnodar3d_map_theme_v1') === 'atlas'; } catch {}
+  const initThemeBtn = document.getElementById('mapThemeBtn');
+  if (initThemeBtn && lightTheme) {
+    initThemeBtn.classList.add('active');
+    initThemeBtn.textContent = '🌙 Неон';
+  }
 
   function setClickMode(m) {
     clickMode = m;
@@ -246,6 +252,7 @@ export function createCityMapOverlay({ onTeleport, onRoute, onClearRoute = null,
   });
   document.getElementById('mapThemeBtn')?.addEventListener('click', e => {
     lightTheme = !lightTheme;
+    try { localStorage.setItem('krasnodar3d_map_theme_v1', lightTheme ? 'atlas' : 'neon'); } catch {}
     e.currentTarget.classList.toggle('active', lightTheme);
     e.currentTarget.textContent = lightTheme ? '🌙 Неон' : '🗺 Атлас';
     draw();

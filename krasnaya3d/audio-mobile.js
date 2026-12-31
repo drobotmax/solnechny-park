@@ -493,7 +493,8 @@ export function createAudioSystem() {
         const gb = exhaust?.gainBoost || 0;
         const targetGain = onFoot ? 0.0 : Math.min(0.32, 0.045 + gb + rpmNorm * 0.14 + (turbo ? 0.06 : 0));
         const idleLope = (kmh < 4 && exhaust && exhaust.id !== 'stock') ? (1 + 0.022 * Math.sin(now * 24)) : 1.0;
-        const baseFreq = (46 + rpmNorm * 112 + (turbo ? 16 : 0)) * pm * idleLope;
+        const revBounce = (!onFoot && rpmNorm > 0.94 && kmh > 40) ? (1 - 0.045 * (Math.sin(now * 78) > 0 ? 1 : 0)) : 1.0;
+        const baseFreq = (46 + rpmNorm * 112 + (turbo ? 16 : 0)) * pm * idleLope * revBounce;
         engGain.gain.setTargetAtTime(targetGain, now, 0.06);
         engOsc.frequency.setTargetAtTime(baseFreq, now, 0.05);
         engOsc2.frequency.setTargetAtTime(baseFreq * h2, now, 0.05);
