@@ -19,6 +19,7 @@ export const RADIO_STATIONS = [
   { id: 'riviera',   freq: '96.3 FM',  name: 'Ривьера Sunset Lounge',track: 'Бриз Геленджика · Чёрное море',      bpm: 104 },
   { id: 'techno',    freq: '109.7 FM', name: 'М-4 Ночной Techno',    track: 'Неон Красной · 134 BPM Drive',       bpm: 134 },
   { id: 'retro',     freq: '105.5 FM', name: 'Кавказ Retro Wave',    track: 'Огни Ривьеры 1986 · Vice FM',        bpm: 118 },
+  { id: 'lofi',      freq: '107.7 FM', name: 'Чёрное море Lo-Fi',    track: 'Ночной бриз Анапы · Lo-Fi Beats',    bpm: 82 },
 ];
 
 export class KrasnodarRadio {
@@ -337,6 +338,22 @@ export class KrasnodarRadio {
       if (beat % 2 === 0) this._tone(ctx, now, bass, 0.22, 'sawtooth', 0.15, 580);
       if (beat === 0 || beat === 6 || beat === 10 || beat === 14) {
         this._tone(ctx, now, lead[(beat / 2) % 4], 0.32, 'sawtooth', 0.10, 1950);
+      }
+    } else if (st.id === 'lofi') {
+      // Mellow 82 BPM Black Sea midnight Lo-Fi hip-hop chords + soft boom-bap groove!
+      const bass = [73.42, 65.41, 58.27, 61.74][bar];
+      const ch = [
+        [293.66, 349.23, 440.0, 523.25],
+        [261.63, 329.63, 392.0, 493.88],
+        [233.08, 293.66, 349.23, 440.0],
+        [246.94, 293.66, 369.99, 440.0],
+      ][bar];
+      if (beat === 0 || beat === 10) this._kick(ctx, now, 0.72);
+      if (beat === 4 || beat === 12) this._snare(ctx, now, 0.14);
+      if (beat % 2 === 0) this._hat(ctx, now, 0.032);
+      if (beat === 0) {
+        this._tone(ctx, now, bass, 0.65, 'sine', 0.22, 260);
+        for (const f of ch) this._tone(ctx, now, f, 0.72, 'triangle', 0.038, 1250);
       }
     }
   }
