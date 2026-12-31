@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
 
 /**
- * GTA 6 Visual Polish & Driving Juice Module (?v=208):
+ * GTA 6 Visual Polish & Driving Juice Module (?v=209):
  * 1. GtaAtmospherePass: Filmic Vice-City / Kuban split-tone color grading per time-of-day,
  *    subtle cinema vignette, turbo radial chromatic-edge speed sense, lens raindrops & storm flash.
  * 2. TireSkidmarkPool: Persistent asphalt rubber skidmarks laid beneath rear tires on drift/hard brake.
@@ -977,6 +977,9 @@ export class CelestialDisc {
     this.sprite.position.set(sx, sy, sz);
     this.flare.position.set(sx, sy, sz);
     this.stars.position.copy(camPos);
+    if (this.starMat.opacity > 0.4) {
+      this.starMat.opacity = 0.78 + 0.14 * Math.sin(performance.now() * 0.0022);
+    }
     if (this.bolt) {
       const lit = lightningVal > 0.22;
       if (lit && !this.wasLit) {

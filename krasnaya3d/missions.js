@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=208';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=209';
 
 const STORAGE_KEY = 'krasnodar3d_career_v1';
 
@@ -85,6 +85,16 @@ function loadCareer() {
 
 function saveCareer(c) {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(c)); } catch {}
+}
+
+export function getRankProgress(money) {
+  let cur = RANKS[0], next = RANKS[1] || null;
+  for (let i = 0; i < RANKS.length; i++) {
+    if (money >= RANKS[i].min) { cur = RANKS[i]; next = RANKS[i + 1] || null; }
+  }
+  if (!next) return { pct: 100, nextTitle: null };
+  const pct = Math.max(0, Math.min(100, Math.round(((money - cur.min) / (next.min - cur.min)) * 100)));
+  return { pct, nextTitle: next.title };
 }
 
 export function getRankTitle(money) {
@@ -356,7 +366,7 @@ export class MissionManager {
 
   getSnapshot() {
     return {
-      career: { ...this.career, rank: getRankTitle(this.career.money) },
+      career: { ...this.career, rank: getRankTitle(this.career.money), rankPct: getRankProgress(this.career.money).pct },
       active: this.active ? {
         ...this.active,
         targetName: this.active.phase === 'pickup' ? this.active.pickup.name : this.active.dest.name,
