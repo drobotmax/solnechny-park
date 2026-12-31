@@ -260,6 +260,7 @@
     font-size: 13px; font-weight: 800; letter-spacing: .04em; box-shadow: 0 8px 24px rgba(255,150,30,.38);
     opacity: 0; transform: translateY(8px); transition: opacity .18s, transform .18s; pointer-events: none; }
   .drift-pill.show { opacity: 1; transform: translateY(0); }
+  .drift-pill.fever { background: linear-gradient(135deg, rgba(255,58,176,.96), rgba(255,186,42,.96)); color: #160410; box-shadow: 0 0 26px rgba(255,58,176,.65), 0 0 12px rgba(255,212,68,.55); }
   .combo-pill { position: fixed; right: 16px; bottom: 172px; z-index: 16; padding: 7px 14px; border-radius: 999px;
     background: linear-gradient(135deg, rgba(36,228,255,.94), rgba(54,132,255,.94)); color: #05111e;
     font-size: 12.5px; font-weight: 900; letter-spacing: .04em; box-shadow: 0 8px 24px rgba(36,216,255,.42);
@@ -835,7 +836,7 @@
     <button id="phDonutBtn" type="button">🍩 Пятаки / Донаты</button>
     <button id="phFocusBtn" type="button">⚡ N · Фокус (Slow-Mo)</button>
     <button id="phShareStatsBtn" type="button" style="grid-column:span 2;border-color:rgba(56,224,255,.45);color:#aef6ff">📋 Скопировать карточку рекордов 123</button>
-    <button id="phAchToggleBtn" type="button" style="grid-column:span 2">🏆 Достижения (0 / 20)</button>
+    <button id="phAchToggleBtn" type="button" style="grid-column:span 2">🏆 Достижения (0 / 22)</button>
   </div>
   <div class="phone-ach-list" id="phoneAchList"></div>
 </div>
@@ -1021,6 +1022,6 @@
 <script src="../park-house-surroundings.js"></script>
 <script src="../park-veranda.js"></script>
 <script src="../park-planetarium.js"></script>
-<script type="module" src="./app.js?v=190"></script>
+<script type="module" src="./app.js?v=191"></script>
 </body>
 </html>

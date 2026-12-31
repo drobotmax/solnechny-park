@@ -1,10 +1,10 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=190';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=191';
 
 /**
  * Krasnodar Garage, Studio PBR GLB Fleet Loader (5 High-Detail 3D Cars),
  * Performance Tuning Shop, Live Clearcoat Paint & Underglow Neon,
- * Drift-Combo Scoring & 16-District Discovery Quest (?v=190).
+ * Drift-Combo Scoring & 16-District Discovery Quest (?v=191).
  */
 
 const GARAGE_KEY = 'krasnodar3d_garage_v2';
@@ -978,10 +978,11 @@ export class GarageAndQuestManager {
     if (!el) return;
     if (this.driftScore > 25) {
       el.classList.add('show');
+      el.classList.toggle('fever', this.driftMult >= 3);
       const ang = this.driftAngleDeg ? ` · ${this.driftAngleDeg}°` : '';
       el.textContent = `🔥 ДРИФТ x${this.driftMult}${ang} · ${Math.round(this.driftScore)} очк.`;
     } else {
-      el.classList.remove('show');
+      el.classList.remove('show', 'fever');
     }
   }
 
