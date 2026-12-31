@@ -92,6 +92,7 @@ export class PhotoModeManager {
     this.rollDeg = 0;
     this.autoOrbit = false;
     this.vignette = true;
+    this.showGrid = false;
     this.filterId = 'none';
     this.frameId = 'postcard';
     this.dragging = false;
@@ -131,6 +132,7 @@ export class PhotoModeManager {
       this._renderAlbum();
     } else {
       this.renderer.domElement.style.filter = '';
+      document.getElementById('photoGridOverlay')?.classList.remove('show');
       if (this.carHidden) {
         this.carHidden = false;
         this.onToggleHideCar(false);
@@ -172,6 +174,14 @@ export class PhotoModeManager {
     });
     document.getElementById('photoVigBtn')?.addEventListener('click', () => {
       this.vignette = !this.vignette;
+      this._syncControls();
+    });
+    document.getElementById('photoGridBtn')?.addEventListener('click', () => {
+      this.showGrid = !this.showGrid;
+      this._syncControls();
+    });
+    document.getElementById('photoResetBtn')?.addEventListener('click', () => {
+      this.orbitYaw = 0.58; this.orbitPitch = 0.20; this.dist = 6.8; this.fov = 44; this.heightOff = 1.18; this.rollDeg = 0;
       this._syncControls();
     });
     document.getElementById('photoRevBtn')?.addEventListener('click', () => {
@@ -277,6 +287,9 @@ export class PhotoModeManager {
       vigBtn.classList.toggle('active', this.vignette);
       vigBtn.textContent = this.vignette ? '🎞 Виньетка' : '🎞 Без виньетки';
     }
+    const gridBtn = document.getElementById('photoGridBtn');
+    if (gridBtn) gridBtn.classList.toggle('active', this.showGrid);
+    document.getElementById('photoGridOverlay')?.classList.toggle('show', this.active && this.showGrid);
     document.querySelectorAll('#photoFilters button').forEach(b => b.classList.toggle('active', b.dataset.fid === this.filterId));
     document.querySelectorAll('#photoFrames button').forEach(b => b.classList.toggle('active', b.dataset.frid === this.frameId));
     const tBtn = document.getElementById('photoTimeBtn');

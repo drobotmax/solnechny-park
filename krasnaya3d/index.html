@@ -532,6 +532,10 @@
   .load-bar i { display: block; height: 100%; width: 28%; border-radius: 999px;
     background: linear-gradient(90deg, #ff54a8, #ffbe55, #38ecff); transition: width .28s ease; }
   .cinema-bar { position: fixed; left: 0; right: 0; height: 0; background: #020408; z-index: 8; pointer-events: none; transition: height .38s ease; }
+  .photo-grid-overlay { position: fixed; inset: 0; pointer-events: none; z-index: 19; display: none;
+    background-image: linear-gradient(to right, transparent calc(33.33% - .5px), rgba(255,232,168,.26) 33.33%, transparent calc(33.33% + .5px), transparent calc(66.66% - .5px), rgba(255,232,168,.26) 66.66%, transparent calc(66.66% + .5px)),
+      linear-gradient(to bottom, transparent calc(33.33% - .5px), rgba(255,232,168,.26) 33.33%, transparent calc(33.33% + .5px), transparent calc(66.66% - .5px), rgba(255,232,168,.26) 66.66%, transparent calc(66.66% + .5px)); }
+  .photo-grid-overlay.show { display: block; }
   .cinema-bar.top { top: 0; }
   .cinema-bar.bot { bottom: 0; }
   body.cinema-bars .cinema-bar { height: 64px; }
@@ -638,6 +642,7 @@
 <div class="photo-flash" id="photoFlash"></div>
 <div id="stormRimFlash" style="position:fixed;inset:0;pointer-events:none;z-index:5;background:radial-gradient(ellipse at 50% 0%,rgba(210,238,255,.52),rgba(120,185,255,.12) 48%,transparent 75%);opacity:0;transition:opacity .06s"></div>
 <canvas id="speedLinesCanvas" width="1280" height="800" style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:6;opacity:0;transition:opacity .15s"></canvas>
+<div class="photo-grid-overlay" id="photoGridOverlay" aria-hidden="true"></div>
 <div class="photo-overlay" id="photoOverlay">
   <div class="photo-row">
     <div class="photo-pills" id="photoFrames"></div>
@@ -658,6 +663,8 @@
       <button type="button" data-ppr="drone">Дрон</button>
       <button id="photoAutoOrbitBtn" type="button">↻ Орбита</button>
       <button id="photoVigBtn" type="button" class="active">🎞 Виньетка</button>
+      <button id="photoGridBtn" type="button" title="Правило третей 3×3 для идеальной композиции">⊞ Сетка</button>
+      <button id="photoResetBtn" type="button" title="Сбросить ракурс камеры">↺ Сброс</button>
       <button id="photoRevBtn" type="button" title="Огненный выхлоп прямо в кадре!">🔥 Выхлоп</button>
     </div>
     <div class="photo-sliders">
@@ -1043,6 +1050,6 @@
 <script src="../park-house-surroundings.js"></script>
 <script src="../park-veranda.js"></script>
 <script src="../park-planetarium.js"></script>
-<script type="module" src="./app.js?v=225"></script>
+<script type="module" src="./app.js?v=226"></script>
 </body>
 </html>
