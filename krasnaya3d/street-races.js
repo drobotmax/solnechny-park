@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=205';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=206';
 
 /**
- * Krasnodar Street Racing & Time-Trial Checkpoints (?v=205):
+ * Krasnodar Street Racing & Time-Trial Checkpoints (?v=206):
  * - 4 real road-snapped Krasnodar street circuits routed along the real A* OSM road graph!
  * - Giant glowing 3D holographic checkpoint arch gates + vertical sky-beam beacons
  * - 3-2-1-GO start countdown, live stopwatch, Gold/Silver/Bronze medals & Garage ruble payouts!
@@ -1129,5 +1129,21 @@ export class StreetRaceManager {
       card.querySelector('.g-car-acts').appendChild(btn);
       listEl.appendChild(card);
     }
+  }
+
+  /** Detect high-speed GTA/NFS aerodynamic slipstream drafting tucked behind an AI race rival! */
+  isSlipstreaming(wx, wz, wyaw, speed) {
+    if (!this.active || !this.aiRacers.length || speed < 16) return false;
+    const fx = -Math.sin(wyaw), fz = -Math.cos(wyaw);
+    for (const r of this.aiRacers) {
+      const dx = r.group.position.x - wx;
+      const dz = r.group.position.z - wz;
+      const dist = Math.hypot(dx, dz);
+      if (dist > 5.0 && dist < 24.0) {
+        const dot = (dx * fx + dz * fz) / dist;
+        if (dot > 0.88) return true;
+      }
+    }
+    return false;
   }
 }

@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=205';
-import { createRealisticBlueSpruce } from './foliage-assets.js?v=205';
-import { createShimmerWaterMaterial, registerEternalFlame } from './living-fx.js?v=205';
+import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=206';
+import { createRealisticBlueSpruce } from './foliage-assets.js?v=206';
+import { createShimmerWaterMaterial, registerEternalFlame } from './living-fx.js?v=206';
 
 function makeLandmarkSignTex(title, sub, bgHex = '#1b3556', fgHex = '#fff6e0', borderHex = '#e6c278') {
   const w = 512, h = 112;
@@ -2051,7 +2051,7 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
     const garMat = new THREE.MeshBasicMaterial({ color: 0xffe08a });
     const garGeo = new THREE.SphereGeometry(0.14, 6, 5);
     for (const seg of [
-      { px: -6178, pz: -3395, yaw: -0.05, count: 6, step: 16, span: 15.0 }, // Krasnaya St Alexandrovsky Blvd!
+      { px: KRASNAYA_PARK_X + 12, pz: KRASNAYA_PARK_Z - 48, yaw: -0.23, count: 7, step: 15, span: 15.5 }, // Krasnaya St Alexandrovsky Blvd!
       { px: -1832, pz: -1292, yaw:  1.52, count: 4, step: 18, span: 16.0 }, // Stavropolskaya / KubSU!
     ]) {
       const [gx, gy, gz] = toWorld(seg.px, seg.pz);
