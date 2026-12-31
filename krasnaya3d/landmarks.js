@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=191';
-import { createRealisticBlueSpruce } from './foliage-assets.js?v=191';
-import { createShimmerWaterMaterial } from './living-fx.js?v=191';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=192';
+import { createRealisticBlueSpruce } from './foliage-assets.js?v=192';
+import { createShimmerWaterMaterial, registerEternalFlame } from './living-fx.js?v=192';
 
 function makeLandmarkSignTex(title, sub, bgHex = '#1b3556', fgHex = '#fff6e0', borderHex = '#e6c278') {
   const w = 512, h = 112;
@@ -215,6 +215,7 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
   const glowMats = [];
   const fountainJets = [];
   const musicalFountainJets = [];
+  const galitskyOrbs = [];
   let musicalFountainLight = null;
   let seaLighthouseBeam = null;
   const seaShips = [];
@@ -944,6 +945,11 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
     const ringGlow = new THREE.Mesh(new THREE.TorusGeometry(30.5, 0.28, 8, 48), vermilionMat);
     ringGlow.rotation.x = Math.PI * 0.5;
     ringGlow.position.y = 13.7; circ.add(ringGlow);
+    const circLedMat = new THREE.MeshBasicMaterial({ color: 0xffc842 });
+    const circLed = new THREE.Mesh(new THREE.TorusGeometry(30.7, 0.22, 6, 48), circLedMat);
+    circLed.rotation.x = Math.PI * 0.5;
+    circLed.position.y = 14.3; circ.add(circLed);
+    galitskyOrbs.push({ mesh: circLed, mat: new THREE.MeshStandardMaterial({ color: 0xffffff }), phase: 2.2, baseY: 14.3, ledRing: circLedMat });
 
     const dome = new THREE.Mesh(new THREE.SphereGeometry(28.8, 28, 14, 0, Math.PI * 2, 0, Math.PI * 0.42), canopyMat);
     dome.scale.set(1, 0.46, 1);
@@ -1590,7 +1596,7 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
   // =========================================================================
   // 19. PARK GALITSKY ICONIC GLOWING LED ART ORBS & LUMINOUS "ОБЛАКА" RING!
   // =========================================================================
-  const galitskyOrbs = [];
+  // Park Galitsky Floating Illuminated LED Orbs & Neon Art Rings!
   {
     const [gx, gy, gz] = toWorld(-1820, -3965);
     const artGrp = new THREE.Group();
@@ -1794,6 +1800,20 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
           top.position.set(ux, 2.55, 5.5);
           rg.add(pole, top);
         }
+        // Flickering Black Sea Night Beach Bonfire Lounge Pit beside the resort umbrellas!
+        const pit = new THREE.Group();
+        pit.position.set(9.8, 0.05, 9.2);
+        const stones = new THREE.Mesh(new THREE.TorusGeometry(0.92, 0.22, 6, 12), granite);
+        stones.rotation.x = Math.PI * 0.5; stones.position.y = 0.16; pit.add(stones);
+        const fOuter = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.45, 7), new THREE.MeshBasicMaterial({ color: 0xff6218, transparent: true, opacity: 0.88 }));
+        fOuter.position.y = 0.78;
+        const fInner = new THREE.Mesh(new THREE.ConeGeometry(0.30, 0.95, 7), new THREE.MeshBasicMaterial({ color: 0xffe468, transparent: true, opacity: 0.95 }));
+        fInner.position.y = 0.62;
+        const fireLt = new THREE.PointLight(0xff7c28, 4.5, 18, 1.8);
+        fireLt.position.set(0, 1.4, 0);
+        pit.add(fOuter, fInner, fireLt);
+        rg.add(pit);
+        registerEternalFlame([fOuter, fInner], fireLt);
         // Swaying Vice-City Black Sea Palm Tree Boulevard along both landward promenade sidewalks (±8.4m!)
         for (const pzOff of [4, 14, 24, 34]) {
           for (const side of [-1, 1]) {
