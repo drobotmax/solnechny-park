@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=195';
-import { createRealisticBlueSpruce } from './foliage-assets.js?v=195';
-import { createShimmerWaterMaterial, registerEternalFlame } from './living-fx.js?v=195';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=196';
+import { createRealisticBlueSpruce } from './foliage-assets.js?v=196';
+import { createShimmerWaterMaterial, registerEternalFlame } from './living-fx.js?v=196';
 
 function makeLandmarkSignTex(title, sub, bgHex = '#1b3556', fgHex = '#fff6e0', borderHex = '#e6c278') {
   const w = 512, h = 112;
@@ -2172,9 +2172,12 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
   {
     const sbMat = new THREE.MeshBasicMaterial({ map: speedBoardTex });
     for (const sb of [
-      { px: -175,  pz: -658,  yaw:  1.08 }, // Right ahead on Kubanskaya / Stavropolskaya
-      { px: -6178, pz: -3295, yaw: -0.05 }, // Krasnaya Street Boulevard
-      { px:  6895, pz: -2462, yaw: -0.92 }, // Airport KRR Runway!
+      { px: -175,   pz: -658,  yaw:  1.08 }, // Right ahead on Kubanskaya / Stavropolskaya
+      { px: -6178,  pz: -3295, yaw: -0.05 }, // Krasnaya Street Boulevard
+      { px:  6895,  pz: -2462, yaw: -0.92 }, // Airport KRR Runway!
+      { px: -99962, pz: 31982, yaw: -0.84 }, // Novorossiysk Seafront
+      { px: -76985, pz: 49455, yaw:  1.55 }, // Gelendzhik Riviera
+      { px:  6465,  pz: 41288, yaw: -1.85 }, // Goryachy Klyuch Caucasus Pass
     ]) {
       const [sx, sy, sz] = toWorld(sb.px, sb.pz);
       const sg = new THREE.Group();
