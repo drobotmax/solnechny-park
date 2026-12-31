@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=209';
-import { createRealisticBlueSpruce } from './foliage-assets.js?v=209';
-import { createShimmerWaterMaterial, registerEternalFlame } from './living-fx.js?v=209';
+import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=210';
+import { createRealisticBlueSpruce } from './foliage-assets.js?v=210';
+import { createShimmerWaterMaterial, registerEternalFlame } from './living-fx.js?v=210';
 
 function makeLandmarkSignTex(title, sub, bgHex = '#1b3556', fgHex = '#fff6e0', borderHex = '#e6c278') {
   const w = 512, h = 112;
@@ -1805,6 +1805,8 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
       { px: -6360,   pz: -984,   yaw:  0.00, beach: false, title: 'ЕКАТЕРИНОДАР · 1793', sub: 'ПУШКИНСКАЯ ПЛОЩАДЬ · НАЧАЛО КРАСНОЙ', bg: '#1c1428', fg: '#ffe89c', acc: '#ffbe48' },
       { px: -10721,  pz: -2438,  yaw: -0.62, beach: false, title: 'НАБЕРЕЖНАЯ ЮМР · 123', sub: 'ХРАМ РОЖДЕСТВА ХРИСТОВА · РЕКА КУБАНЬ', bg: '#10243c', fg: '#fff4d4', acc: '#ffd65c' },
       { px: -35,     pz: -2496,  yaw:  1.75, beach: false, title: 'ТРЦ «СБС МЕГАМОЛЛ»', sub: 'УЛ. УРАЛЬСКАЯ · КМР КРАСНОДАР', bg: '#141834', fg: '#ffffff', acc: '#ff52b4' },
+      { px: -4138,   pz: -4649,  yaw:  1.52, beach: false, title: 'ЧИСТЯКОВСКАЯ РОЩА · 1900', sub: 'ПЕРВОМАЙСКИЙ ПАРК · ВЕЧНЫЙ ОГОНЬ', bg: '#122c1a', fg: '#ffe89c', acc: '#ff7838' },
+      { px: -5186,   pz: -1280,  yaw: -2.64, beach: false, title: 'ВОКЗАЛ КРАСНОДАР-1', sub: 'ПРИВОКЗАЛЬНАЯ ПЛОЩАДЬ · ЛАСТОЧКА К МОРЮ', bg: '#121e38', fg: '#ffffff', acc: '#ffd65c' },
     ];
     const umbCols = [0xff4d7a, 0x38e4ff, 0xffbe38, 0x34e89a];
     const palmTrunkMat = new THREE.MeshStandardMaterial({ color: 0x7c5c3e, roughness: 0.85 });
