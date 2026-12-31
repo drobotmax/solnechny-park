@@ -187,12 +187,12 @@
   body.hud-hidden .hud-top, body.hud-hidden .nav-bar, body.hud-hidden .mission-hud,
   body.hud-hidden .tp-bar, body.hud-hidden .badge, body.hud-hidden .osm-attr,
   body.hud-hidden .speed, body.hud-hidden .minimap, body.hud-hidden .speed-limit-sign { opacity: 0 !important; pointer-events: none !important; transition: opacity .25s; }
-  .tp-bar { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); display: flex; gap: 5px;
-    background: rgba(7,11,20,.76); backdrop-filter: blur(10px); border: 1px solid rgba(255,214,140,.28);
-    border-radius: 999px; padding: 5px 8px; z-index: 10; }
-  .tp-bar button { appearance: none; border: 0; background: transparent; color: rgba(246,239,226,.82);
-    font: 600 11px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    padding: 6px 10px; border-radius: 999px; cursor: pointer; white-space: nowrap; }
+  .tp-bar { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); display: flex; gap: 2px;
+    background: rgba(7,11,20,.78); backdrop-filter: blur(10px); border: 1px solid rgba(255,214,140,.28);
+    border-radius: 999px; padding: 4px 6px; z-index: 10; max-width: calc(100vw - 470px); overflow-x: auto; }
+  .tp-bar button { appearance: none; border: 0; background: transparent; color: rgba(246,239,226,.84);
+    font: 600 10.5px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    padding: 5px 7px; border-radius: 999px; cursor: pointer; white-space: nowrap; }
   .tp-bar button:hover { background: rgba(255,190,85,.22); color: #ffe5b0; }
   .touch-pad { position: fixed; inset: auto 16px 76px 16px; display: none; justify-content: space-between; pointer-events: none; z-index: 12; }
   .touch-pad .grp { display: flex; gap: 10px; pointer-events: auto; }
@@ -708,11 +708,13 @@
   <button data-tp="park-entrance">1 · Веранда</button>
   <button data-tp="park-bridge">2 · Мост</button>
   <button data-tp="park-wheel">3 · Колесо</button>
-  <button data-tp="city-kubanskaya">4 · Ставропольская</button>
+  <button data-tp="city-kubanskaya">4 · Ставроп.</button>
   <button data-tp="city-alexandrovsky">5 · Красная</button>
   <button data-tp="city-galitsky">6 · Галицкого</button>
   <button data-tp="city-airport-runway">7 · ВПП KRR</button>
-  <button data-tp="city-gelendzhik">8 · Море</button>
+  <button data-tp="city-gelendzhik">8 · Гелендж.</button>
+  <button data-tp="city-novorossiysk">9 · Новоросс.</button>
+  <button data-tp="city-anapa">0 · Анапа</button>
 </div>
 <div class="drift-pill" id="driftPill">ДРИФТ x1 · 0 очк.</div>
 <div class="combo-pill" id="comboPill">⚡ РАЗЪЕЗД x1 · +150 ₽</div>
@@ -1041,6 +1043,6 @@
 <script src="../park-house-surroundings.js"></script>
 <script src="../park-veranda.js"></script>
 <script src="../park-planetarium.js"></script>
-<script type="module" src="./app.js?v=222"></script>
+<script type="module" src="./app.js?v=223"></script>
 </body>
 </html>
