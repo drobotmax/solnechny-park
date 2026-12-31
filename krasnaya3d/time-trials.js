@@ -1,9 +1,9 @@
-import { PARK_TO_WORLD_Z } from './elevation.js?v=192';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=193';
 
 const STORAGE_KEY = 'krasnodar3d_trials_v1';
 
 /**
- * 3 Official GTA 6 Time-Trial Speedrun Challenges across Krasnodar & Black Sea Riviera (?v=192):
+ * 3 Official GTA 6 Time-Trial Speedrun Challenges across Krasnodar & Black Sea Riviera (?v=193):
  * Gold / Silver / Bronze medal tiers + persistent localStorage best times!
  */
 export const TIME_TRIALS = [
@@ -60,6 +60,27 @@ export const TIME_TRIALS = [
     radius: 260,
     gold: 310, silver: 420, bronze: 580,
     rewards: { gold: 25000, silver: 12500, bronze: 6000 },
+  },
+  {
+    id: 'krr_hyperspeed_250',
+    name: 'ВПП KRR · Сверхзвук 0–250 км/ч',
+    sub: 'Максимальный разгон до 250 км/ч на ВПП Аэропорта (тюнинг Stage 2–3 + N2O!)',
+    kind: 'speed',
+    start: { x: 6850, z: -2432 + PARK_TO_WORLD_Z, yaw: -0.920, name: 'ВПП Аэропорта KRR' },
+    targetKmh: 250,
+    gold: 11.5, silver: 16.0, bronze: 22.0,
+    rewards: { gold: 18000, silver: 9000, bronze: 4500 },
+  },
+  {
+    id: 'm4_caucasus_run',
+    name: 'М-4 «Дон»: Адыгейск → Горячий Ключ',
+    sub: 'Южный скоростной перегон 40 км по федеральной трассе к предгорьям Кавказа!',
+    kind: 'point',
+    start: { x: 10596.7, z: 13904.1 + PARK_TO_WORLD_Z, yaw: -0.007, name: 'Старт: г. Адыгейск (М-4 Дон)' },
+    goal:  { x: 6421.8, z: 41273.7 + PARK_TO_WORLD_Z, name: 'Финиш: Горячий Ключ · Кавказ' },
+    radius: 260,
+    gold: 280, silver: 380, bronze: 520,
+    rewards: { gold: 24000, silver: 12000, bronze: 6000 },
   },
 ];
 

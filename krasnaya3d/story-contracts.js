@@ -1,4 +1,4 @@
-import { PARK_TO_WORLD_Z } from './elevation.js?v=192';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=193';
 
 const STORAGE_KEY = 'krasnodar3d_story_v1';
 
@@ -62,11 +62,27 @@ export const STORY_CONTRACTS = [
   },
   {
     id: 'anapa_finale',
-    chapter: 'Глава 8 · Финал',
+    chapter: 'Глава 8',
     title: 'Легенда Золотого берега',
-    sub: 'Добейся финала в Анапе у Золотого пляжа и сними открытку на память (P)',
-    reward: 75000,
+    sub: 'Примчись в Анапу на Золотой пляж и сними закатную открытку (P)',
+    reward: 45000,
     gpsTarget: { x: -137194.9, z: 12497.3 + PARK_TO_WORLD_Z, name: 'Анапа · Золотой пляж' },
+  },
+  {
+    id: 'caucasus_gateway',
+    chapter: 'Глава 9',
+    title: 'Ворота Кавказа',
+    sub: 'Доберись по трассе М-4 «Дон» до арки Горячего Ключа у Кавказских гор',
+    reward: 50000,
+    gpsTarget: { x: 6421.8, z: 41273.7 + PARK_TO_WORLD_Z, name: 'Горячий Ключ · Ворота Кавказа' },
+  },
+  {
+    id: 'kuban_king_finale',
+    chapter: 'Глава 10 · Финал',
+    title: 'Король Кубани 123 (Код Красный)',
+    sub: 'Объявлен перехват 5★ (ОМОН + вертолёт ДПС)! Вырвись из луча прожектора и сбрось розыск до 0★',
+    reward: 100000,
+    triggerWanted: 5,
   },
 ];
 
@@ -202,8 +218,18 @@ export class StoryContractManager {
     } else if (id === 'anapa_finale') {
       const dist = Math.hypot(x - this.active.spec.gpsTarget.x, z - this.active.spec.gpsTarget.z);
       progressText = dist < 1600
-        ? '✓ Вы в Анапе! Нажми P и сними финальную открытку!'
+        ? '✓ Вы в Анапе! Нажми P и сними открытку у Золотого пляжа!'
         : `До Анапы · Золотой пляж: ${(dist / 1000).toFixed(1)} км`;
+    } else if (id === 'caucasus_gateway') {
+      const dist = Math.hypot(x - this.active.spec.gpsTarget.x, z - this.active.spec.gpsTarget.z);
+      progressText = `До Горячего Ключа (Ворота Кавказа): ${(dist / 1000).toFixed(1)} км`;
+      if (dist < 320) { this._completeActive(x, z); return; }
+    } else if (id === 'kuban_king_finale') {
+      if (wantedStars > 0) this.active.wantedArmed = true;
+      progressText = wantedStars > 0
+        ? `🚁 КОД КРАСНЫЙ ${'★'.repeat(wantedStars)} – уйди от вертолёта и ОМОН до 0★!`
+        : 'Вырвался из окружения! Финал засчитан…';
+      if (this.active.wantedArmed && wantedStars === 0) { this._completeActive(x, z); return; }
     }
 
     const subEl = document.getElementById('storyBannerSub');
