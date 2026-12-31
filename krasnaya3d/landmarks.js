@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=200';
-import { createRealisticBlueSpruce } from './foliage-assets.js?v=200';
-import { createShimmerWaterMaterial, registerEternalFlame } from './living-fx.js?v=200';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=201';
+import { createRealisticBlueSpruce } from './foliage-assets.js?v=201';
+import { createShimmerWaterMaterial, registerEternalFlame } from './living-fx.js?v=201';
 
 function makeLandmarkSignTex(title, sub, bgHex = '#1b3556', fgHex = '#fff6e0', borderHex = '#e6c278') {
   const w = 512, h = 112;
@@ -1765,6 +1765,7 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
       { px: -83696,  pz:  8630,  yaw: -0.46, beach: false, title: 'КРЫМСК · ВОРОТА ТАМАНИ', sub: 'ТРАССА А-146 · НА НОВОРОССИЙСК', bg: '#0e2c48', fg: '#ffffff', acc: '#4ef0ff' },
       { px: -73139,  pz: -27361, yaw:  2.06, beach: false, title: 'СЛАВЯНСК-НА-КУБАНИ', sub: 'ТРАССА А-289 · ДЕЛЬТА КУБАНИ', bg: '#123228', fg: '#ffe48c', acc: '#54f0b4' },
       { px:  8.2,    pz: -394.0, yaw:  3.14, beach: false, title: 'ПАРК «СОЛНЕЧНЫЙ ОСТРОВ»', sub: 'СТАРАЯ КУБАНЬ · ВЕРАНДА · САФАРИ-ПАРК', bg: '#142c1c', fg: '#ffe87c', acc: '#4cf4a6' },
+      { px: -4420,   pz: -3238,  yaw:  1.38, beach: false, title: 'СЕВЕРНЫЕ МОСТЫ · 123', sub: 'ЦЕНТР КРАСНОДАРА ↔ ПАРК ГАЛИЦКОГО', bg: '#101c34', fg: '#ffffff', acc: '#4ef2ff' },
     ];
     const umbCols = [0xff4d7a, 0x38e4ff, 0xffbe38, 0x34e89a];
     const palmTrunkMat = new THREE.MeshStandardMaterial({ color: 0x7c5c3e, roughness: 0.85 });
