@@ -43,6 +43,12 @@
   #gearVal { display: inline-block; transition: transform .14s ease, color .12s ease; }
   #gearVal.shift-pop { transform: scale(1.36); color: #54f4ff !important; }
   .speed .v.hyperspeed { color: #7ef6ff; text-shadow: 0 0 18px rgba(68, 232, 255, .85), 0 0 6px rgba(255, 255, 255, .75); }
+  .cash-float-pop { position: fixed; top: 86px; right: 26px; z-index: 42; pointer-events: none;
+    font: 800 17px/1 -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif;
+    color: #54ff9e; text-shadow: 0 2px 10px rgba(0, 0, 0, .85), 0 0 12px rgba(48, 245, 138, .65);
+    animation: cashFloat 1.4s cubic-bezier(.16, 1, .3, 1) forwards; }
+  .cash-float-pop.neg { color: #ff5862; text-shadow: 0 2px 10px rgba(0,0,0,.85), 0 0 12px rgba(255,68,84,.65); }
+  @keyframes cashFloat { 0% { opacity: 0; transform: translateY(10px) scale(.85); } 18% { opacity: 1; transform: translateY(0) scale(1.06); } 100% { opacity: 0; transform: translateY(-34px) scale(.96); } }
   .speed .n2o-row { display: flex; align-items: center; gap: 6px; margin-top: 5px; }
   .speed .n2o-lbl { font-size: 9px; font-weight: 800; letter-spacing: .08em; color: #6eeeff; }
   .speed .n2o-bar { flex: 1; height: 4px; background: rgba(56,216,255,.16); border-radius: 2px; overflow: hidden; }
@@ -781,7 +787,7 @@
     <div class="p-stat"><b id="phDuels">0</b><span>⚔ Дуэли</span></div>
     <div class="p-stat"><b id="phZero100">–</b><span>⏱ 0–100 км/ч</span></div>
     <div class="p-stat"><b id="phBestDrift">0</b><span>🔥 Топ дрифт</span></div>
-    <div class="p-stat" id="phRacesCard" style="cursor:pointer;border-color:rgba(255,204,88,.38)" title="Клик – открыть все 25 уличных гонок (F)"><b id="phRaces">0 / 25</b><span>🏁 Гонки (F) →</span></div>
+    <div class="p-stat" id="phRacesCard" style="cursor:pointer;border-color:rgba(255,204,88,.38)" title="Клик – открыть все 28 уличных гонок (F)"><b id="phRaces">0 / 28</b><span>🏁 Гонки (F) →</span></div>
     <div class="p-stat" id="phPitCard" style="cursor:pointer;border-color:rgba(46,232,138,.36)" title="Клик – GPS к ближайшей АЗС (ремонт + 100% N2O)"><b id="phPitDist">АЗС 123</b><span>⛽ Ближ. АЗС →</span></div>
     <div class="p-stat" id="phSafariCard" style="cursor:pointer;border-color:rgba(255,108,196,.38)" title="Клик – GPS к ближайшей точке Фото-Сафари"><b id="phSafari">0 / 10</b><span>📸 Сафари →</span></div>
     <div class="p-stat" id="phDriftZCard" style="cursor:pointer;border-color:rgba(255,84,184,.36)" title="Клик – GPS к ближайшей дрифт-зоне"><b id="phDriftZ">0 / 8</b><span>💨 Дрифт-зоны →</span></div>
@@ -868,7 +874,7 @@
       <div class="help-item"><b>[ / ]</b>Быстрая смена авто</div>
       <div class="help-item"><b>\</b>Пневмоподвеска 123</div>
       <div class="help-item"><b>+ / –</b>Круиз-контроль трассы</div>
-      <div class="help-item"><b>F / F3 / F2</b>25 гонок / Случайная / Пятаки</div>
+      <div class="help-item"><b>F / F3 / F2</b>28 гонок / Случайная / Пятаки</div>
       <div class="help-item"><b>K</b>Уличная дуэль 1v1</div>
       <div class="help-item"><b>G</b>Заказ / VIP-доставка</div>
       <div class="help-item"><b>P / F9</b>Фото-режим / Снимок GTA VI</div>
@@ -997,7 +1003,7 @@
         </div>
       </div>
       <div class="g-tab-bar" id="raceFilterBar">
-        <button type="button" data-rf="all" class="active">Все (25)</button>
+        <button type="button" data-rf="all" class="active">Все (28)</button>
         <button type="button" data-rf="city">🏙 Краснодар</button>
         <button type="button" data-rf="sea">🌊 Чёрное море</button>
         <button type="button" data-rf="tour">🛣 Марафоны</button>
@@ -1014,6 +1020,6 @@
 <script src="../park-house-surroundings.js"></script>
 <script src="../park-veranda.js"></script>
 <script src="../park-planetarium.js"></script>
-<script type="module" src="./app.js?v=187"></script>
+<script type="module" src="./app.js?v=188"></script>
 </body>
 </html>

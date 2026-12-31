@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=187';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=188';
 
 const STORAGE_KEY = 'krasnodar3d_career_v1';
 
@@ -339,6 +339,13 @@ export class MissionManager {
     const prevRank = getRankTitle(this.career.money);
     this.career.money = Math.max(0, Math.round(this.career.money + delta));
     saveCareer(this.career);
+    if (Math.abs(delta) >= 10 && typeof document !== 'undefined') {
+      const pop = document.createElement('div');
+      pop.className = 'cash-float-pop' + (delta < 0 ? ' neg' : '');
+      pop.textContent = `${delta > 0 ? '+' : ''}${Math.round(delta).toLocaleString('ru-RU')} ₽`;
+      document.body.appendChild(pop);
+      setTimeout(() => pop.remove(), 1450);
+    }
     const nextRank = getRankTitle(this.career.money);
     if (delta > 0 && nextRank !== prevRank) {
       this.onChime();

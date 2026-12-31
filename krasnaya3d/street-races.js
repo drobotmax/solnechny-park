@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=187';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=188';
 
 /**
- * Krasnodar Street Racing & Time-Trial Checkpoints (?v=187):
+ * Krasnodar Street Racing & Time-Trial Checkpoints (?v=188):
  * - 4 real road-snapped Krasnodar street circuits routed along the real A* OSM road graph!
  * - Giant glowing 3D holographic checkpoint arch gates + vertical sky-beam beacons
  * - 3-2-1-GO start countdown, live stopwatch, Gold/Silver/Bronze medals & Garage ruble payouts!
@@ -471,6 +471,51 @@ export const STREET_RACES = [
       { px: -137195, pz: 12497 },
       { px: -136120, pz: 11420 },
       { px: -134950, pz: 10350 },
+    ],
+  },
+  {
+    id: 'goryachy_klyuch_caucasus_sprint',
+    name: '🏔 Горячий Ключ: Ворота Кавказа',
+    sub: 'Динамичный спринт по Курортному проспекту предгорий Кавказа на закате!',
+    timeOfDay: 'sunset',
+    goldSec: 92,
+    silverSec: 118,
+    bronzeSec: 148,
+    reward: 14000,
+    waypoints: [
+      { px: 6422, pz: 41274 },
+      { px: 7680, pz: 40350 },
+      { px: 9120, pz: 39220 },
+    ],
+  },
+  {
+    id: 'timashevsk_north_sprint',
+    name: '🌾 Тимашёвск: Северный экспресс',
+    sub: 'Ночной скоростной спринт по северному узлу Кубани (74 км от Краснодара)!',
+    timeOfDay: 'night',
+    goldSec: 90,
+    silverSec: 115,
+    bronzeSec: 145,
+    reward: 13500,
+    waypoints: [
+      { px: -8530, pz: -67362 },
+      { px: -7420, pz: -66180 },
+      { px: -6280, pz: -64950 },
+    ],
+  },
+  {
+    id: 'slavyansk_delta_sprint',
+    name: '🌊 Славянск-на-Кубани: Дельта А-289',
+    sub: 'Быстрый заезд через центр Славянска-на-Кубани по западной трассе к морю!',
+    timeOfDay: 'sunset',
+    goldSec: 88,
+    silverSec: 114,
+    bronzeSec: 144,
+    reward: 13500,
+    waypoints: [
+      { px: -73118, pz: -27372 },
+      { px: -74350, pz: -26420 },
+      { px: -75620, pz: -25480 },
     ],
   },
 ];
