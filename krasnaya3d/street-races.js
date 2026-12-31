@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=201';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=202';
 
 /**
- * Krasnodar Street Racing & Time-Trial Checkpoints (?v=201):
+ * Krasnodar Street Racing & Time-Trial Checkpoints (?v=202):
  * - 4 real road-snapped Krasnodar street circuits routed along the real A* OSM road graph!
  * - Giant glowing 3D holographic checkpoint arch gates + vertical sky-beam beacons
  * - 3-2-1-GO start countdown, live stopwatch, Gold/Silver/Bronze medals & Garage ruble payouts!
@@ -610,6 +610,7 @@ export class StreetRaceManager {
     // Holographic Cyan Ghost Supercar (replays your PB run or Gold-medal Pace Ghost!)
     this.ghostMesh = buildGhostSupercarMesh();
     this.ghostMesh.visible = false;
+    this.ghostEnabled = true;
     worldRoot.add(this.ghostMesh);
 
     // Live 2-Car Studio High-Poly GLB AI Rival Pack for full 3-car street racing!
@@ -708,6 +709,12 @@ export class StreetRaceManager {
     document.getElementById('raceRandomBtn')?.addEventListener('click', () => {
       const pick = STREET_RACES[Math.floor(Math.random() * STREET_RACES.length)];
       if (pick) this.startRace(pick.id);
+    });
+    document.getElementById('raceGhostBtn')?.addEventListener('click', e => {
+      this.ghostEnabled = !this.ghostEnabled;
+      e.currentTarget.classList.toggle('active', this.ghostEnabled);
+      e.currentTarget.textContent = this.ghostEnabled ? '👻 Призрак: Вкл' : '👻 Призрак: Выкл';
+      if (!this.ghostEnabled) this.ghostMesh.visible = false;
     });
     this.raceFilter = 'all';
     document.querySelectorAll('#raceFilterBar button[data-rf]').forEach(btn => {
@@ -955,7 +962,7 @@ export class StreetRaceManager {
       const gy = this.elevation ? this.elevation.heightWorld(gx, gz) : 0;
       this.ghostMesh.position.set(gx, gy, gz);
       this.ghostMesh.rotation.y = gyaw;
-      this.ghostMesh.visible = this.active.elapsed > 0.45;
+      this.ghostMesh.visible = this.ghostEnabled && this.active.elapsed > 0.45;
     }
 
     // Advance Live 2-Car Studio GLB AI Opponent Pack along the real road polyline & compute live 1/3..3/3 rank!

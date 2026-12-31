@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=201';
-import { createRealisticBlueSpruce } from './foliage-assets.js?v=201';
-import { createShimmerWaterMaterial, registerEternalFlame } from './living-fx.js?v=201';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=202';
+import { createRealisticBlueSpruce } from './foliage-assets.js?v=202';
+import { createShimmerWaterMaterial, registerEternalFlame } from './living-fx.js?v=202';
 
 function makeLandmarkSignTex(title, sub, bgHex = '#1b3556', fgHex = '#fff6e0', borderHex = '#e6c278') {
   const w = 512, h = 112;
@@ -1744,6 +1744,26 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
     atc.add(atcSign);
     root.add(atc);
     krrRadar = radar;
+
+    // Illuminated Airport KRR 402m Drag-Strip Motorsport Start Gantry ("DRAG 402M · KRR 123")!
+    const [dx, dy, dz] = toWorld(6876, -2448);
+    const dg = new THREE.Group();
+    dg.position.set(dx, dy, dz);
+    dg.rotation.y = -0.92;
+    for (const sx of [-9.5, 9.5]) {
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.30, 7.2, 8), darkSteel);
+      col.position.set(sx, 3.6, 0); dg.add(col);
+    }
+    const dArch = makeSignMesh('DRAG 402M · ВПП KRR 123', 'СТАРТ ЗАЕЗДА НА 1/4 МИЛИ · SHIFT = N2O', 19.6, 2.2, '#101422', '#ffd858', '#3ef4ff', signMats);
+    dArch.position.set(0, 7.2, 0); dg.add(dArch);
+    // Glowing Drag Christmas-Tree staging lights flanking the gantry
+    for (const sx of [-4.2, 4.2]) {
+      const cG = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 6), new THREE.MeshBasicMaterial({ color: 0x26ff78 }));
+      cG.position.set(sx, 5.7, 0); dg.add(cG);
+      const cY = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffbe28 }));
+      cY.position.set(sx, 6.25, 0); dg.add(cY);
+    }
+    root.add(dg);
   }
 
   // Black Sea Vice-City Illuminated Resort Promenade Arches + Colorful Sun Umbrellas + Anapa Ferris Wheel!
