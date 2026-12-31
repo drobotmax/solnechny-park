@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=213';
-import { createRealisticBlueSpruce } from './foliage-assets.js?v=213';
-import { createShimmerWaterMaterial, registerEternalFlame } from './living-fx.js?v=213';
+import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=214';
+import { createRealisticBlueSpruce } from './foliage-assets.js?v=214';
+import { createShimmerWaterMaterial, registerEternalFlame } from './living-fx.js?v=214';
 
 function makeLandmarkSignTex(title, sub, bgHex = '#1b3556', fgHex = '#fff6e0', borderHex = '#e6c278') {
   const w = 512, h = 112;
@@ -1625,8 +1625,9 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
   {
     const gantries = [
       { px: -12850, pz: 4050,   yaw: 1.15,  title: 'А-146 · НОВОРОССИЙСК 98 КМ', sub: 'КРЫМСК · АНАПА 145 КМ · ЧЁРНОЕ МОРЕ', bg: '#0c3c8c' },
-      { px:  5420,  pz: 1580,   yaw: -0.35, title: 'М-4 «ДОН» · ГОРЯЧИЙ КЛЮЧ 42 КМ', sub: 'АДЫГЕЙСК · ГЕЛЕНДЖИК 168 КМ · СОЧИ', bg: '#0e5c34' },
+      { px:  5420,  pz: 1580,   yaw: -0.35, title: 'М-4 «ДОН» · ГОРЯЧИЙ КЛЮЧ 42 КМ', sub: 'АДЫГЕЙСК · ГЕЛЕНДЖИК 168 КМ · СОЧИ 295 КМ', bg: '#0e5c34' },
       { px: -91200, pz: 38800,  yaw: -0.78, title: 'ГЕЛЕНДЖИК 28 КМ · БУХТА', sub: 'КАБАРДИНКА · ЧЕРНОМОРСКАЯ РИВЬЕРА', bg: '#0c3c8c' },
+      { px:  8950,  pz: -14800, yaw:  0.18, title: 'М-4 «ДОН» · МОСКВА 1345 КМ ↑', sub: 'ДИНСКАЯ · КОРЕНОВСК 54 КМ · РОСТОВ 260 КМ', bg: '#0e5c34' },
     ];
     for (const gt of gantries) {
       const [gx, gy, gz] = toWorld(gt.px, gt.pz);
