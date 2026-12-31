@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=196';
-import { createRealisticBlueSpruce } from './foliage-assets.js?v=196';
-import { createShimmerWaterMaterial, registerEternalFlame } from './living-fx.js?v=196';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=197';
+import { createRealisticBlueSpruce } from './foliage-assets.js?v=197';
+import { createShimmerWaterMaterial, registerEternalFlame } from './living-fx.js?v=197';
 
 function makeLandmarkSignTex(title, sub, bgHex = '#1b3556', fgHex = '#fff6e0', borderHex = '#e6c278') {
   const w = 512, h = 112;
@@ -2112,6 +2112,21 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
       seaBuoys.push({ group: yg, baseY: 0.2, phase: sz * 0.4, lm: { opacity: 1 } });
     }
     root.add(marina);
+
+    // 18 Gentle Floating Golden Water-Lanterns drifting on Staraya Kuban Lake beside Solnechny Island!
+    const lantMat = new THREE.MeshBasicMaterial({ color: 0xffd268, transparent: true, opacity: 0.92 });
+    const lantGeo = new THREE.CylinderGeometry(0.28, 0.34, 0.42, 6);
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * Math.PI * 2;
+      const rad = 32 + (i % 4) * 14;
+      const [lx, ly, lz] = toWorld(-55 + Math.cos(a) * rad, -235 + Math.sin(a) * rad);
+      const lg = new THREE.Group();
+      lg.position.set(lx, ly + 0.15, lz);
+      const lm = new THREE.Mesh(lantGeo, lantMat);
+      lg.add(lm);
+      root.add(lg);
+      seaBuoys.push({ group: lg, baseY: ly + 0.15, phase: i * 0.9, lm: { opacity: 1 } });
+    }
 
     // Animated Kuban River Pleasure Steamboat ("Кубань") cruising past Kissing Bridge!
     const [rx, ry, rz] = toWorld(-7140, -1530);
