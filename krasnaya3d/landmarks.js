@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=214';
-import { createRealisticBlueSpruce } from './foliage-assets.js?v=214';
-import { createShimmerWaterMaterial, registerEternalFlame } from './living-fx.js?v=214';
+import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=215';
+import { createRealisticBlueSpruce } from './foliage-assets.js?v=215';
+import { createShimmerWaterMaterial, registerEternalFlame } from './living-fx.js?v=215';
 
 function makeLandmarkSignTex(title, sub, bgHex = '#1b3556', fgHex = '#fff6e0', borderHex = '#e6c278') {
   const w = 512, h = 112;
