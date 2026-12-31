@@ -626,6 +626,7 @@
 </div>
 <div class="race-countdown" id="raceCountdown">3</div>
 <div class="photo-flash" id="photoFlash"></div>
+<div id="stormRimFlash" style="position:fixed;inset:0;pointer-events:none;z-index:5;background:radial-gradient(ellipse at 50% 0%,rgba(210,238,255,.52),rgba(120,185,255,.12) 48%,transparent 75%);opacity:0;transition:opacity .06s"></div>
 <canvas id="speedLinesCanvas" width="1280" height="800" style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:6;opacity:0;transition:opacity .15s"></canvas>
 <div class="photo-overlay" id="photoOverlay">
   <div class="photo-row">
@@ -910,7 +911,7 @@
           <button id="mapFocusCar" type="button" title="Центр на моей машине">🎯 Авто</button>
           <button id="mapFocusKrd" type="button" title="Приблизить Краснодар (5.5×)">🏙 Краснодар</button>
           <button id="mapRandTp" type="button" title="Случайная локация по краю (25 230 км²)">🎲 Куда угодно</button>
-          <button id="mapTogglePins" type="button" title="Показать все метки активностей на любом масштабе">🔥 Метки</button>
+          <button id="mapTogglePins" type="button" title="Показать все 104 метки активностей на любом масштабе">🔥 Метки (104)</button>
           <button id="mapThemeBtn" type="button" title="Переключить стиль карты: Ночной Неон ↔ Светлый Атлас">🗺 Атлас</button>
           <button id="mapClearGps" type="button" title="Сбросить текущий GPS-маршрут">× GPS</button>
         </div>
@@ -1029,6 +1030,6 @@
 <script src="../park-house-surroundings.js"></script>
 <script src="../park-veranda.js"></script>
 <script src="../park-planetarium.js"></script>
-<script type="module" src="./app.js?v=215"></script>
+<script type="module" src="./app.js?v=216"></script>
 </body>
 </html>
