@@ -522,9 +522,15 @@
     .tp-bar { display: none; }
   }
   @media (pointer: coarse) { .touch-pad { display: flex; } .hud-top p { display: none; } }
-  #loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
-    background: #04070f; color: #ffdca0; font-size: 15px; z-index: 40; transition: opacity .35s; }
+  #loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+    background: radial-gradient(circle at 50% 42%, #131c36 0%, #050914 72%); color: #ffdca0; font-size: 14px; z-index: 40; transition: opacity .35s; }
   #loading.hide { opacity: 0; pointer-events: none; }
+  .load-brand { font-size: 28px; font-weight: 900; letter-spacing: .16em;
+    background: linear-gradient(90deg, #ff78c8, #ffbe55, #48f0ff); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .load-sub { font-size: 12px; color: rgba(214, 232, 250, .78); letter-spacing: .04em; }
+  .load-bar { width: min(320px, 78vw); height: 5px; border-radius: 999px; background: rgba(255,255,255,.12); overflow: hidden; }
+  .load-bar i { display: block; height: 100%; width: 28%; border-radius: 999px;
+    background: linear-gradient(90deg, #ff54a8, #ffbe55, #38ecff); transition: width .28s ease; }
   .cinema-bar { position: fixed; left: 0; right: 0; height: 0; background: #020408; z-index: 8; pointer-events: none; transition: height .38s ease; }
   .cinema-bar.top { top: 0; }
   .cinema-bar.bot { bottom: 0; }
@@ -535,7 +541,11 @@
 <body>
 <div class="cinema-bar top" aria-hidden="true"></div>
 <div class="cinema-bar bot" aria-hidden="true"></div>
-<div id="loading">Загрузка Краснодар VI · 25 230 км² (Краснодар → Анапа · Новороссийск · Геленджик)…</div>
+<div id="loading">
+  <div class="load-brand">КРАСНОДАР VI</div>
+  <div class="load-sub" id="loadSub">25 230 км² · 606 959 зданий · Краснодар → Чёрное море</div>
+  <div class="load-bar"><i id="loadBarFill"></i></div>
+</div>
 <div class="hud-top">
   <h1 id="districtTitle">Краснодар → Чёрное море (25 230 км²)</h1>
   <div class="street" id="streetName">ул. Кубанская</div>
@@ -754,7 +764,8 @@
     <button id="phoneCloseBtn" class="map-close" type="button">×</button>
   </div>
   <div class="phone-prog-bar" title="Общий прогресс мира 100%"><i id="phoneProgFill"></i></div>
-  <div id="phLocSub" style="font-size:10px;color:rgba(198,224,244,.72);margin:-3px 0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">📍 Кубанская улица · +8.5 м</div>
+  <div id="phLocSub" style="font-size:10px;color:rgba(198,224,244,.72);margin:-3px 0 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">📍 Кубанская улица · +8.5 м</div>
+  <div id="phRecordsSub" style="font-size:9.5px;color:rgba(255,222,140,.82);margin:0 0 5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">🏆 Рекорды: 0–100 – · 402м – · Трофеи 0/22</div>
   <div class="phone-btns" style="margin-bottom:8px;grid-template-columns:repeat(3,1fr)">
     <button id="phStoryBtn" type="button" style="border-color:rgba(255,214,110,.55);background:rgba(255,196,64,.16);color:#ffe8a8">📜 Сюжет</button>
     <button id="phTrialBtn" type="button" style="border-color:rgba(56,224,255,.55);background:rgba(56,224,255,.14);color:#c8f6ff">⏱ Триал</button>
@@ -1030,6 +1041,6 @@
 <script src="../park-house-surroundings.js"></script>
 <script src="../park-veranda.js"></script>
 <script src="../park-planetarium.js"></script>
-<script type="module" src="./app.js?v=221"></script>
+<script type="module" src="./app.js?v=222"></script>
 </body>
 </html>
