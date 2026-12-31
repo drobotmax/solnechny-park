@@ -2482,7 +2482,7 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
     }
     // Iconic Krasnodar Plaza Monuments: "Я ♥ КРАСНОДАР" Stele (Teatralnaya Sq) & Catherine II Monument (Pushkin Sq Promenade)
     {
-      const [sx, sy, sz] = toWorld(-6192.0, -3116.0);
+      const [sx, sy, sz] = toWorld(-6186.0, -3118.0);
       const stele = new THREE.Group();
       stele.position.set(sx, sy, sz);
       stele.rotation.y = -0.65;
@@ -2501,7 +2501,7 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
       stele.add(heartOrb);
     }
     {
-      const [cx, cy, cz] = toWorld(-6344.0, -976.0);
+      const [cx, cy, cz] = toWorld(-6339.0, -979.0);
       const mon = new THREE.Group();
       mon.position.set(cx, cy, cz);
       mon.rotation.y = -0.65;

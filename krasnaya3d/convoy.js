@@ -16,9 +16,16 @@ export class SupercarConvoyManager {
     this.group = new THREE.Group();
     this.root.add(this.group);
     this.active = false;
-    this.formation = 'echelon'; // 'echelon' | 'column'
+    this.formation = 'echelon'; // 'echelon' | 'column' | 'escort'
     this.flashTimer = 0;
     this.wingmen = [];
+  }
+
+  getFormationLabel() {
+    if (!this.active) return '🚗 Конвой 123 (2 GLB)';
+    if (this.formation === 'echelon') return '🚗 Конвой: Клин';
+    if (this.formation === 'column') return '🚗 Конвой: Колонна';
+    return '🚗 Конвой: Кортеж VIP';
   }
 
   setElevation(elev) {
@@ -46,7 +53,14 @@ export class SupercarConvoyManager {
       this.formation = 'column';
       if (this.wingmen[0]) { this.wingmen[0].sideOff = 0.0; this.wingmen[0].backOff = 7.4; }
       if (this.wingmen[1]) { this.wingmen[1].sideOff = 0.0; this.wingmen[1].backOff = 14.8; }
-      this.onToast('🚗 Конвой 123: строй КОЛОННА (1 полоса · нажми ещё раз – распустить)');
+      this.onToast('🚗 Конвой 123: строй КОЛОННА (1 полоса · ещё раз – VIP Кортеж)');
+      return true;
+    }
+    if (typeof force !== 'boolean' && this.active && this.formation === 'column') {
+      this.formation = 'escort';
+      if (this.wingmen[0]) { this.wingmen[0].sideOff = 0.0; this.wingmen[0].backOff = -8.6; }
+      if (this.wingmen[1]) { this.wingmen[1].sideOff = 0.0; this.wingmen[1].backOff = 8.2; }
+      this.onToast('🚗 Конвой 123: VIP КОРТЕЖ (ведущий впереди + замыкающий · ещё раз – распустить)');
       return true;
     }
     const want = typeof force === 'boolean' ? force : !this.active;
@@ -165,8 +179,9 @@ export class SupercarConvoyManager {
 
       // Dynamic formation target smoothly stretches slightly at high speeds
       const stretch = Math.min(4.0, Math.abs(heroSpeed) * 0.12);
-      const tx = heroX + rx * wm.sideOff - fx * (wm.backOff + stretch);
-      const tz = heroZ + rz * wm.sideOff - fz * (wm.backOff + stretch);
+      const dynBack = wm.backOff >= 0 ? (wm.backOff + stretch) : (wm.backOff - stretch * 0.65);
+      const tx = heroX + rx * wm.sideOff - fx * dynBack;
+      const tz = heroZ + rz * wm.sideOff - fz * dynBack;
       const dx = tx - wm.x;
       const dz = tz - wm.z;
       const dist = Math.hypot(dx, dz);
