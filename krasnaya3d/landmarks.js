@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=183';
-import { createRealisticBlueSpruce } from './foliage-assets.js?v=183';
-import { createShimmerWaterMaterial } from './living-fx.js?v=183';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=184';
+import { createRealisticBlueSpruce } from './foliage-assets.js?v=184';
+import { createShimmerWaterMaterial } from './living-fx.js?v=184';
 
 function makeLandmarkSignTex(title, sub, bgHex = '#1b3556', fgHex = '#fff6e0', borderHex = '#e6c278') {
   const w = 512, h = 112;
@@ -2043,6 +2043,34 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
     const eBoard = makeSignMesh('КРАСНОДАР · 123', 'НАБЕРЕЖНАЯ РЕКИ КУБАНЬ · МОСТ ПОЦЕЛУЕВ', 11.2, 2.5, '#12182c', '#ff74c4', '#4ef8ff', signMats);
     eBoard.position.set(0, 2.4, 0); embSign.add(eBoard);
     root.add(embSign);
+
+    // Illuminated Kuban River Yacht Marina Pier («ЯХТ-КЛУБ ЗАТОН · 123») with 3 gently bobbing luxury yachts!
+    const [mx, my, mz] = toWorld(-7065, -1482);
+    const marina = new THREE.Group();
+    marina.position.set(mx, my, mz);
+    marina.rotation.y = 0.65;
+    const dockMat = new THREE.MeshStandardMaterial({ color: 0x6c4c34, roughness: 0.8 });
+    const dock = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.35, 34), dockMat);
+    dock.position.set(0, 0.25, -14); marina.add(dock);
+    const mSign = makeSignMesh('ЯХТ-КЛУБ «ЗАТОН · 123»', 'НАБЕРЕЖНАЯ КУБАНИ · ПРИЧАЛ', 5.4, 1.35, '#0c203c', '#ffffff', '#4ef8ff', signMats);
+    mSign.position.set(0, 3.2, 2.2); marina.add(mSign);
+    for (const sz of [-4, -14, -24]) {
+      const lp = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 2.4, 6), darkSteel);
+      lp.position.set(-1.8, 1.4, sz);
+      const lb = new THREE.Mesh(new THREE.SphereGeometry(0.22, 6, 5), new THREE.MeshBasicMaterial({ color: 0xffdc88 }));
+      lb.position.set(-1.8, 2.65, sz);
+      marina.add(lp, lb);
+      // Moored white-blue yacht alongside pier
+      const yg = new THREE.Group();
+      yg.position.set(4.8, 0.2, sz);
+      const yh = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.1, 8.6), new THREE.MeshStandardMaterial({ color: 0xf4f7fc, roughness: 0.28 }));
+      const yc = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.0, 4.4), new THREE.MeshStandardMaterial({ color: 0x164a84, emissive: 0xffd278, emissiveIntensity: 0.55, roughness: 0.2 }));
+      yc.position.set(0, 1.0, -0.4);
+      yg.add(yh, yc);
+      marina.add(yg);
+      seaBuoys.push({ group: yg, baseY: 0.2, phase: sz * 0.4, lm: { opacity: 1 } });
+    }
+    root.add(marina);
 
     // Animated Kuban River Pleasure Steamboat ("Кубань") cruising past Kissing Bridge!
     const [rx, ry, rz] = toWorld(-7140, -1530);
