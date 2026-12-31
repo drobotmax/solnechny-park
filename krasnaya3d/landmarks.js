@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=216';
-import { createRealisticBlueSpruce } from './foliage-assets.js?v=216';
-import { createShimmerWaterMaterial, registerEternalFlame } from './living-fx.js?v=216';
+import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=217';
+import { createRealisticBlueSpruce } from './foliage-assets.js?v=217';
+import { createShimmerWaterMaterial, registerEternalFlame } from './living-fx.js?v=217';
 
 function makeLandmarkSignTex(title, sub, bgHex = '#1b3556', fgHex = '#fff6e0', borderHex = '#e6c278') {
   const w = 512, h = 112;
@@ -1811,6 +1811,8 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
       { px: -6476,   pz: -3682,  yaw:  3.12, beach: false, title: 'ТРЦ «ГАЛЕРЕЯ КРАСНОДАР»', sub: 'УЛ. ГОЛОВАТОГО · ШУХОВСКАЯ БАШНЯ', bg: '#18102c', fg: '#ffffff', acc: '#ff64c4' },
       { px:  14436,  pz: -22841, yaw:  2.25, beach: false, title: 'СТ. ДИНСКАЯ · М-4 «ДОН»', sub: 'СЕВЕРНЫЕ ВОРОТА КРАСНОДАРА · 123 RUS', bg: '#142c1c', fg: '#ffe48c', acc: '#52f09c' },
       { px: -1635,   pz: -5360,  yaw: -1.58, beach: false, title: 'ЖК «ПАНОРАМА» · 123', sub: 'УЛ. 40-ЛЕТИЯ ПОБЕДЫ · ПАРК ГАЛИЦКОГО', bg: '#141c34', fg: '#ffffff', acc: '#52ecff' },
+      { px: -7155,   pz: -5735,  yaw: -1.23, beach: false, title: 'ФМР · АТАРБЕКОВА 123', sub: 'ФЕСТИВАЛЬНЫЙ МИКРОРАЙОН · ЗАПАД', bg: '#1c1434', fg: '#ffe49c', acc: '#58e4ff' },
+      { px:  2182,   pz:  672,   yaw: -0.28, beach: false, title: 'ГМР · ГИДРОСТРОЙ 123', sub: 'УЛ. БЛАГОЕВА · СТАРАЯ КУБАНЬ', bg: '#102c28', fg: '#d4ffe8', acc: '#48f0a4' },
     ];
     const umbCols = [0xff4d7a, 0x38e4ff, 0xffbe38, 0x34e89a];
     const palmTrunkMat = new THREE.MeshStandardMaterial({ color: 0x7c5c3e, roughness: 0.85 });
