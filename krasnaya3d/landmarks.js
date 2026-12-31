@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=204';
-import { createRealisticBlueSpruce } from './foliage-assets.js?v=204';
-import { createShimmerWaterMaterial, registerEternalFlame } from './living-fx.js?v=204';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=205';
+import { createRealisticBlueSpruce } from './foliage-assets.js?v=205';
+import { createShimmerWaterMaterial, registerEternalFlame } from './living-fx.js?v=205';
 
 function makeLandmarkSignTex(title, sub, bgHex = '#1b3556', fgHex = '#fff6e0', borderHex = '#e6c278') {
   const w = 512, h = 112;
@@ -1800,7 +1800,7 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
       { px:  8.2,    pz: -394.0, yaw:  3.14, beach: false, title: 'ПАРК «СОЛНЕЧНЫЙ ОСТРОВ»', sub: 'СТАРАЯ КУБАНЬ · ВЕРАНДА · САФАРИ-ПАРК', bg: '#142c1c', fg: '#ffe87c', acc: '#4cf4a6' },
       { px: -4420,   pz: -3238,  yaw:  1.38, beach: false, title: 'СЕВЕРНЫЕ МОСТЫ · 123', sub: 'ЦЕНТР КРАСНОДАРА ↔ ПАРК ГАЛИЦКОГО', bg: '#101c34', fg: '#ffffff', acc: '#4ef2ff' },
       { px: -7983,   pz:  193,   yaw: -2.71, beach: false, title: 'ПАРК 30-ЛЕТИЯ ПОБЕДЫ', sub: 'МЕМОРИАЛ Т-34 · НАБЕРЕЖНАЯ ЗАТОН', bg: '#281216', fg: '#ffe49c', acc: '#ff5248' },
-      { px: -5579,   pz: -11276, yaw:  3.03, beach: false, title: 'БАСКЕТ-ХОЛЛ · ЛОКО 123', sub: 'ГОРОД СПОРТА · ПРИКУБАНСКИЙ ОКРУГ', bg: '#240c10', fg: '#ffffff', acc: '#42e884' },
+      { px: -5580,   pz: -11265, yaw:  3.03, beach: false, title: 'БАСКЕТ-ХОЛЛ · ЛОКО 123', sub: 'ГОРОД СПОРТА · ПРИКУБАНСКИЙ ОКРУГ', bg: '#240c10', fg: '#ffffff', acc: '#42e884' },
       { px: -11314,  pz: -7626,  yaw:  2.73, beach: false, title: 'НЕМЕЦКАЯ ДЕРЕВНЯ', sub: 'ЕВРОПЕЯ · РАТУША И ЛЕБЕДИНОЕ ОЗЕРО', bg: '#1c1824', fg: '#ffe49c', acc: '#ff8a48' },
     ];
     const umbCols = [0xff4d7a, 0x38e4ff, 0xffbe38, 0x34e89a];
@@ -2046,6 +2046,31 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
       galitskyOrbs.push({ mesh: puff, mat: cm, phase: c * 0.85, baseY: puff.position.y });
     }
     root.add(cloudGrp);
+
+    // Iconic Real-Life Krasnodar Overhead Golden Fairy-Light Garlands spanning ul. Krasnaya & Stavropolskaya!
+    const garMat = new THREE.MeshBasicMaterial({ color: 0xffe08a });
+    const garGeo = new THREE.SphereGeometry(0.14, 6, 5);
+    for (const seg of [
+      { px: -6178, pz: -3395, yaw: -0.05, count: 6, step: 16, span: 15.0 }, // Krasnaya St Alexandrovsky Blvd!
+      { px: -1832, pz: -1292, yaw:  1.52, count: 4, step: 18, span: 16.0 }, // Stavropolskaya / KubSU!
+    ]) {
+      const [gx, gy, gz] = toWorld(seg.px, seg.pz);
+      const gg = new THREE.Group();
+      gg.position.set(gx, gy, gz);
+      gg.rotation.y = seg.yaw;
+      for (let r = 0; r < seg.count; r++) {
+        const zOff = (r - seg.count * 0.5) * seg.step;
+        for (let b = 0; b <= 10; b++) {
+          const u = b / 10;
+          const bx = (u - 0.5) * seg.span;
+          const sag = Math.sin(u * Math.PI) * 0.95;
+          const bulb = new THREE.Mesh(garGeo, garMat);
+          bulb.position.set(bx, 7.6 - sag, zOff);
+          gg.add(bulb);
+        }
+      }
+      root.add(gg);
+    }
 
     // Iconic Illuminated «КубГУ · 1920» Campus Stele along Stavropolskaya Boulevard!
     const [kx, ky, kz] = toWorld(-1842, -1282);
