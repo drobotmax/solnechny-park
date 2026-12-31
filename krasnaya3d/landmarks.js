@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=182';
-import { createRealisticBlueSpruce } from './foliage-assets.js?v=182';
-import { createShimmerWaterMaterial } from './living-fx.js?v=182';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=183';
+import { createRealisticBlueSpruce } from './foliage-assets.js?v=183';
+import { createShimmerWaterMaterial } from './living-fx.js?v=183';
 
 function makeLandmarkSignTex(title, sub, bgHex = '#1b3556', fgHex = '#fff6e0', borderHex = '#e6c278') {
   const w = 512, h = 112;
@@ -2071,6 +2071,84 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
     seaShips.push({ mesh: liner, cx: lx, cz: lz, y: ly - 0.2, rad: 340, speed: 0.025, phase: 1.7 });
   }
 
+  // 10 Authentic Russian GOST Cycling Traffic Light Gantries (Green -> Yellow -> Red -> Red+Yellow!)
+  const trafficLights = [];
+  {
+    const tlSpecs = [
+      { px: -348,   pz: -692,  yaw:  1.08 }, // Kubanskaya / Stavropolskaya entry
+      { px: -1795,  pz: -1298, yaw:  1.52 }, // Stavropolskaya / KubSU
+      { px: -2425,  pz: -1195, yaw:  1.45 }, // Stavropolskaya / Cinema Bolgariya
+      { px: -6182,  pz: -3118, yaw: -1.81 }, // Teatralnaya Sq / Krasnaya St
+      { px: -6172,  pz: -3448, yaw: -0.05 }, // Krasnaya St / Triumphal Arch
+      { px: -1826,  pz: -3962, yaw:  0.87 }, // Park Galitskogo / Stadium
+      { px: -10515, pz: -2948, yaw:  2.12 }, // YuMR Prospekt Chekistov
+      { px: -7168,  pz: -5718, yaw: -1.23 }, // FMR Atarbekova
+      { px: -100022,pz: 32030, yaw: -0.84 }, // Novorossiysk Promenade
+      { px: -76918, pz: 49452, yaw:  1.55 }, // Gelendzhik Riviera
+    ];
+    const housingMat = new THREE.MeshStandardMaterial({ color: 0x181c22, roughness: 0.5, metalness: 0.4 });
+    for (const [ti, sp] of tlSpecs.entries()) {
+      const [tx, ty, tz] = toWorld(sp.px, sp.pz);
+      const tg = new THREE.Group();
+      tg.position.set(tx, ty, tz);
+      tg.rotation.y = sp.yaw;
+      // Pole strictly on right sidewalk (+6.4m) with cantilevered overhead signal arm!
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.15, 6.2, 8), darkSteel);
+      pole.position.set(6.4, 3.1, 0); tg.add(pole);
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.10, 4.4, 6), darkSteel);
+      arm.rotation.z = Math.PI * 0.5;
+      arm.position.set(4.3, 6.0, 0); tg.add(arm);
+      const box = new THREE.Mesh(new THREE.BoxGeometry(0.46, 1.32, 0.36), housingMat);
+      box.position.set(2.5, 5.55, 0); tg.add(box);
+      const rMat = new THREE.MeshBasicMaterial({ color: 0xff2c38 });
+      const yMat = new THREE.MeshBasicMaterial({ color: 0xffc428 });
+      const gMat = new THREE.MeshBasicMaterial({ color: 0x24ff78 });
+      for (const zFace of [-0.19, 0.19]) {
+        const rL = new THREE.Mesh(new THREE.CircleGeometry(0.14, 10), rMat);
+        rL.position.set(2.5, 5.95, zFace); if (zFace < 0) rL.rotation.y = Math.PI;
+        const yL = new THREE.Mesh(new THREE.CircleGeometry(0.14, 10), yMat);
+        yL.position.set(2.5, 5.55, zFace); if (zFace < 0) yL.rotation.y = Math.PI;
+        const gL = new THREE.Mesh(new THREE.CircleGeometry(0.14, 10), gMat);
+        gL.position.set(2.5, 5.15, zFace); if (zFace < 0) gL.rotation.y = Math.PI;
+        tg.add(rL, yL, gL);
+      }
+      root.add(tg);
+      trafficLights.push({ rMat, yMat, gMat, phase: ti * 3.7 });
+    }
+  }
+
+  // Gelendzhik Толстый Мыс & Anapa Cape Striped Coastal Lighthouses with Rotating Night Beams!
+  const extraLighthouses = [];
+  {
+    const lhRed = new THREE.MeshStandardMaterial({ color: 0xd82828, roughness: 0.4 });
+    const lhWht = new THREE.MeshStandardMaterial({ color: 0xf4f6fa, roughness: 0.4 });
+    const lhBulb = new THREE.MeshBasicMaterial({ color: 0xfff2be });
+    const bGeo = new THREE.ConeGeometry(8.2, 110, 12, 1, true);
+    bGeo.translate(0, -55, 0);
+    bGeo.rotateX(Math.PI * 0.5);
+    for (const [idx, [lpx, lpz]] of [[-77260, 49560], [-137480, 12540]].entries()) {
+      const [lx, ly, lz] = toWorld(lpx, lpz);
+      const lg = new THREE.Group();
+      lg.position.set(lx, ly, lz);
+      for (let s = 0; s < 5; s++) {
+        const seg = new THREE.Mesh(new THREE.CylinderGeometry(2.0 - s * 0.2, 2.2 - s * 0.2, 3.8, 12), s % 2 === 0 ? lhWht : lhRed);
+        seg.position.y = 1.9 + s * 3.8; lg.add(seg);
+      }
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(1.15, 10, 8), lhBulb);
+      bulb.position.y = 20.1; lg.add(bulb);
+      const piv = new THREE.Group();
+      piv.position.y = 20.1;
+      const bMat = new THREE.MeshBasicMaterial({
+        color: 0xffe8a4, transparent: true, opacity: 0.16,
+        side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false,
+      });
+      piv.add(new THREE.Mesh(bGeo, bMat));
+      lg.add(piv);
+      root.add(lg);
+      extraLighthouses.push({ piv, speed: idx === 0 ? 0.65 : -0.78 });
+    }
+  }
+
   // Animated Gliding Black Sea Coastal Seagull Flocks soaring over Novorossiysk, Gelendzhik & Anapa!
   const seaGulls = [];
   {
@@ -2191,6 +2269,20 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
     if (seaLighthouseBeam) {
       seaLighthouseBeam.rotation.y = t * 0.85;
       seaLighthouseBeam.visible = currentMode !== 'day';
+    }
+    for (const elh of extraLighthouses) {
+      elh.piv.rotation.y = t * elh.speed;
+      elh.piv.visible = currentMode !== 'day';
+    }
+    for (const tl of trafficLights) {
+      const cyc = (t + tl.phase) % 16.0;
+      // Authentic Russian GOST sequence: 0..7 Green, 7..9 Yellow, 9..15 Red, 15..16 Red+Yellow
+      const isGreen = cyc < 7.0;
+      const isYellow = (cyc >= 7.0 && cyc < 9.0) || cyc >= 15.0;
+      const isRed = cyc >= 9.0;
+      tl.rMat.color.setHex(isRed ? 0xff2838 : 0x2a0c10);
+      tl.yMat.color.setHex(isYellow ? 0xffc824 : 0x2a2008);
+      tl.gMat.color.setHex(isGreen ? 0x22ff78 : 0x0a2614);
     }
     for (const sh of seaShips) {
       const a = t * sh.speed + sh.phase;
