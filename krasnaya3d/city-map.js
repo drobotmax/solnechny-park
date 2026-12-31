@@ -1,6 +1,6 @@
-import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=198';
-import { STUNT_JUMPS, SPEED_TRAPS, DRIFT_ZONES, PIT_STOPS } from './open-world-activities.js?v=198';
-import { PHOTO_SAFARI_SPOTS } from './photo-mode.js?v=198';
+import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=199';
+import { STUNT_JUMPS, SPEED_TRAPS, DRIFT_ZONES, PIT_STOPS } from './open-world-activities.js?v=199';
+import { PHOTO_SAFARI_SPOTS } from './photo-mode.js?v=199';
 
 /** Curated teleport locations across Solnechny Island and 54 km^2 of Krasnodar (park coords -> world coords) */
 export const CITY_TELEPORTS = [
@@ -430,7 +430,7 @@ export function createCityMapOverlay({ onTeleport, onRoute, onClearRoute = null,
     ctx.lineWidth = 1.6;
     ctx.stroke();
     const [seaLx, seaLy] = toCanvas(-122000, 46000);
-    ctx.fillStyle = 'rgba(124, 224, 255, 0.65)';
+    ctx.fillStyle = lightTheme ? 'rgba(14, 62, 112, 0.78)' : 'rgba(124, 224, 255, 0.65)';
     ctx.font = '800 12px -apple-system, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText('Ч Ё Р Н О Е   М О Р Е', seaLx, seaLy);
@@ -823,12 +823,12 @@ export function createCityMapOverlay({ onTeleport, onRoute, onClearRoute = null,
       const barW = Math.max(24, Math.min(130, meters * s));
       const bx = W - 18 - barW;
       const by = H - 16;
-      ctx.strokeStyle = 'rgba(246, 239, 226, 0.85)';
+      ctx.strokeStyle = lightTheme ? 'rgba(16, 32, 54, 0.85)' : 'rgba(246, 239, 226, 0.85)';
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(bx, by - 5); ctx.lineTo(bx, by); ctx.lineTo(bx + barW, by); ctx.lineTo(bx + barW, by - 5);
       ctx.stroke();
-      ctx.fillStyle = 'rgba(246, 239, 226, 0.90)';
+      ctx.fillStyle = lightTheme ? 'rgba(16, 32, 54, 0.92)' : 'rgba(246, 239, 226, 0.90)';
       ctx.font = '700 10px -apple-system, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText(meters >= 1000 ? `${meters / 1000} км` : `${meters} м`, bx + barW * 0.5, by - 6);
@@ -836,7 +836,7 @@ export function createCityMapOverlay({ onTeleport, onRoute, onClearRoute = null,
     }
 
     // Scale bar & compass
-    ctx.fillStyle = 'rgba(246, 239, 226, 0.72)';
+    ctx.fillStyle = lightTheme ? 'rgba(16, 32, 54, 0.82)' : 'rgba(246, 239, 226, 0.72)';
     ctx.font = '600 11px -apple-system, sans-serif';
     ctx.fillText(
       clickMode === 'gps'
