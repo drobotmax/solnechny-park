@@ -1,4 +1,4 @@
-import { PARK_TO_WORLD_Z } from './elevation.js?v=188';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=189';
 
 const STORAGE_KEY = 'krasnodar3d_story_v1';
 

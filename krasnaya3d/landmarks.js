@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=188';
-import { createRealisticBlueSpruce } from './foliage-assets.js?v=188';
-import { createShimmerWaterMaterial } from './living-fx.js?v=188';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=189';
+import { createRealisticBlueSpruce } from './foliage-assets.js?v=189';
+import { createShimmerWaterMaterial } from './living-fx.js?v=189';
 
 function makeLandmarkSignTex(title, sub, bgHex = '#1b3556', fgHex = '#fff6e0', borderHex = '#e6c278') {
   const w = 512, h = 112;
@@ -2198,6 +2198,38 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
     }
   }
 
+  // Majestic Distant Caucasus & Markotkh Mountain Ridge Panorama behind Gelendzhik, Novorossiysk & Goryachy Klyuch!
+  let mountainMat = null;
+  {
+    mountainMat = new THREE.MeshStandardMaterial({
+      color: 0x3b4866, roughness: 0.96, metalness: 0.0, flatShading: true,
+    });
+    const peaks = [
+      // Markotkh Ridge rising majestically right behind Gelendzhik Bay & Novorossiysk!
+      { px: -75400, pz: 48400, r: 950,  h: 460 },
+      { px: -76800, pz: 47900, r: 1100, h: 540 },
+      { px: -78400, pz: 48100, r: 980,  h: 480 },
+      { px: -82000, pz: 46500, r: 1200, h: 520 },
+      { px: -97800, pz: 30600, r: 1050, h: 440 },
+      { px: -99200, pz: 29900, r: 1150, h: 510 },
+      { px: -101200,pz: 30100, r: 980,  h: 430 },
+      // Caucasus Foothills surrounding Goryachy Klyuch (M-4 Don South Gateway!)
+      { px:  5400,  pz: 42400, r: 920,  h: 380 },
+      { px:  7100,  pz: 42900, r: 1150, h: 490 },
+      { px:  8800,  pz: 42200, r: 1020, h: 440 },
+      { px: 10600,  pz: 43100, r: 1280, h: 560 },
+      { px:  3800,  pz: 42800, r: 980,  h: 410 },
+    ];
+    for (const [pi, pk] of peaks.entries()) {
+      const [mx, my, mz] = toWorld(pk.px, pk.pz);
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(pk.r, pk.h, 7), mountainMat);
+      cone.position.set(mx, my + pk.h * 0.44, mz);
+      cone.rotation.y = pi * 0.7;
+      cone.scale.set(1.25, 1.0, 0.85);
+      root.add(cone);
+    }
+  }
+
   // Animated Gliding Black Sea Coastal Seagull Flocks soaring over Novorossiysk, Gelendzhik & Anapa!
   const seaGulls = [];
   {
@@ -2283,6 +2315,9 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
     travertine.color.setHex(mode === 'night' ? 0x8e8678 : 0xe0d5c0);
     limestone.color.setHex(mode === 'night' ? 0x7e8088 : 0xded8cc);
     creamPlaster.color.setHex(mode === 'night' ? 0x848078 : 0xe6dac2);
+    if (mountainMat) {
+      mountainMat.color.setHex(mode === 'night' ? 0x162036 : mode === 'sunset' ? 0x5c3e5e : mode === 'dawn' ? 0x62506e : 0x4b647e);
+    }
     if (musicalFountainLight) {
       musicalFountainLight.intensity = mode === 'night' ? 6.5 : mode === 'sunset' ? 4.2 : 1.2;
     }
