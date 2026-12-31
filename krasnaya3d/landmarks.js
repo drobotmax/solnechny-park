@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=189';
-import { createRealisticBlueSpruce } from './foliage-assets.js?v=189';
-import { createShimmerWaterMaterial } from './living-fx.js?v=189';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=190';
+import { createRealisticBlueSpruce } from './foliage-assets.js?v=190';
+import { createShimmerWaterMaterial } from './living-fx.js?v=190';
 
 function makeLandmarkSignTex(title, sub, bgHex = '#1b3556', fgHex = '#fff6e0', borderHex = '#e6c278') {
   const w = 512, h = 112;
@@ -2220,6 +2220,7 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
       { px: 10600,  pz: 43100, r: 1280, h: 560 },
       { px:  3800,  pz: 42800, r: 980,  h: 410 },
     ];
+    const snowMat = new THREE.MeshStandardMaterial({ color: 0xeaf2ff, roughness: 0.88, flatShading: true });
     for (const [pi, pk] of peaks.entries()) {
       const [mx, my, mz] = toWorld(pk.px, pk.pz);
       const cone = new THREE.Mesh(new THREE.ConeGeometry(pk.r, pk.h, 7), mountainMat);
@@ -2227,6 +2228,14 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
       cone.rotation.y = pi * 0.7;
       cone.scale.set(1.25, 1.0, 0.85);
       root.add(cone);
+      if (pk.h >= 480) {
+        const capH = pk.h * 0.24;
+        const cap = new THREE.Mesh(new THREE.ConeGeometry(pk.r * 0.24, capH, 7), snowMat);
+        cap.position.set(mx, my + pk.h * 0.44 + pk.h * 0.5 - capH * 0.48, mz);
+        cap.rotation.y = pi * 0.7;
+        cap.scale.set(1.25, 1.0, 0.85);
+        root.add(cap);
+      }
     }
   }
 
