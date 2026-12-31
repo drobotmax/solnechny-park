@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=212';
-import { createRealisticBlueSpruce } from './foliage-assets.js?v=212';
-import { createShimmerWaterMaterial, registerEternalFlame } from './living-fx.js?v=212';
+import { PARK_TO_WORLD_Z, KRASNAYA_PARK_X, KRASNAYA_PARK_Z } from './elevation.js?v=213';
+import { createRealisticBlueSpruce } from './foliage-assets.js?v=213';
+import { createShimmerWaterMaterial, registerEternalFlame } from './living-fx.js?v=213';
 
 function makeLandmarkSignTex(title, sub, bgHex = '#1b3556', fgHex = '#fff6e0', borderHex = '#e6c278') {
   const w = 512, h = 112;
@@ -1808,7 +1808,6 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
       { px: -4138,   pz: -4649,  yaw:  1.52, beach: false, title: 'ЧИСТЯКОВСКАЯ РОЩА · 1900', sub: 'ПЕРВОМАЙСКИЙ ПАРК · ВЕЧНЫЙ ОГОНЬ', bg: '#122c1a', fg: '#ffe89c', acc: '#ff7838' },
       { px: -5186,   pz: -1280,  yaw: -2.64, beach: false, title: 'ВОКЗАЛ КРАСНОДАР-1', sub: 'ПРИВОКЗАЛЬНАЯ ПЛОЩАДЬ · ЛАСТОЧКА К МОРЮ', bg: '#121e38', fg: '#ffffff', acc: '#ffd65c' },
       { px: -6476,   pz: -3682,  yaw:  3.12, beach: false, title: 'ТРЦ «ГАЛЕРЕЯ КРАСНОДАР»', sub: 'УЛ. ГОЛОВАТОГО · ШУХОВСКАЯ БАШНЯ', bg: '#18102c', fg: '#ffffff', acc: '#ff64c4' },
-      { px:  6649,   pz: -2966,  yaw: -1.57, beach: false, title: 'АЭРОПОРТ КРАСНОДАР · KRR', sub: 'МЕЖДУНАРОДНЫЙ ТЕРМИНАЛ · ПАШКОВСКИЙ ✈', bg: '#0c1c38', fg: '#ffffff', acc: '#4ef4ff' },
       { px:  14436,  pz: -22841, yaw:  2.25, beach: false, title: 'СТ. ДИНСКАЯ · М-4 «ДОН»', sub: 'СЕВЕРНЫЕ ВОРОТА КРАСНОДАРА · 123 RUS', bg: '#142c1c', fg: '#ffe48c', acc: '#52f09c' },
     ];
     const umbCols = [0xff4d7a, 0x38e4ff, 0xffbe38, 0x34e89a];
