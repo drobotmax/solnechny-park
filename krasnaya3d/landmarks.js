@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=203';
-import { createRealisticBlueSpruce } from './foliage-assets.js?v=203';
-import { createShimmerWaterMaterial, registerEternalFlame } from './living-fx.js?v=203';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=204';
+import { createRealisticBlueSpruce } from './foliage-assets.js?v=204';
+import { createShimmerWaterMaterial, registerEternalFlame } from './living-fx.js?v=204';
 
 function makeLandmarkSignTex(title, sub, bgHex = '#1b3556', fgHex = '#fff6e0', borderHex = '#e6c278') {
   const w = 512, h = 112;
@@ -1800,7 +1800,8 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
       { px:  8.2,    pz: -394.0, yaw:  3.14, beach: false, title: 'ПАРК «СОЛНЕЧНЫЙ ОСТРОВ»', sub: 'СТАРАЯ КУБАНЬ · ВЕРАНДА · САФАРИ-ПАРК', bg: '#142c1c', fg: '#ffe87c', acc: '#4cf4a6' },
       { px: -4420,   pz: -3238,  yaw:  1.38, beach: false, title: 'СЕВЕРНЫЕ МОСТЫ · 123', sub: 'ЦЕНТР КРАСНОДАРА ↔ ПАРК ГАЛИЦКОГО', bg: '#101c34', fg: '#ffffff', acc: '#4ef2ff' },
       { px: -7983,   pz:  193,   yaw: -2.71, beach: false, title: 'ПАРК 30-ЛЕТИЯ ПОБЕДЫ', sub: 'МЕМОРИАЛ Т-34 · НАБЕРЕЖНАЯ ЗАТОН', bg: '#281216', fg: '#ffe49c', acc: '#ff5248' },
-      { px: -9855,   pz: -3946,  yaw:  0.25, beach: false, title: 'БОТАНИЧЕСКИЙ САД', sub: 'ДЕНДРАРИЙ КУБГАУ · ЗАПАД КРАСНОДАРА', bg: '#0e321e', fg: '#c8ffdc', acc: '#52f09c' },
+      { px: -5579,   pz: -11276, yaw:  3.03, beach: false, title: 'БАСКЕТ-ХОЛЛ · ЛОКО 123', sub: 'ГОРОД СПОРТА · ПРИКУБАНСКИЙ ОКРУГ', bg: '#240c10', fg: '#ffffff', acc: '#42e884' },
+      { px: -11314,  pz: -7626,  yaw:  2.73, beach: false, title: 'НЕМЕЦКАЯ ДЕРЕВНЯ', sub: 'ЕВРОПЕЯ · РАТУША И ЛЕБЕДИНОЕ ОЗЕРО', bg: '#1c1824', fg: '#ffe49c', acc: '#ff8a48' },
     ];
     const umbCols = [0xff4d7a, 0x38e4ff, 0xffbe38, 0x34e89a];
     const palmTrunkMat = new THREE.MeshStandardMaterial({ color: 0x7c5c3e, roughness: 0.85 });
