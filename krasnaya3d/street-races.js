@@ -518,6 +518,38 @@ export const STREET_RACES = [
       { px: -75620, pz: -25480 },
     ],
   },
+  {
+    id: 'yumr_kissing_embankment',
+    name: '🌊 ЮМР → Мост Поцелуев: Набережная',
+    sub: 'Закатный спринт вдоль реки Кубань: Проспект Чекистов → Парк Победы → Затон!',
+    timeOfDay: 'sunset',
+    goldSec: 108,
+    silverSec: 138,
+    bronzeSec: 175,
+    reward: 8500,
+    waypoints: [
+      { px: -9620, pz: -1195 },
+      { px: -7610, pz: -1310 },
+      { px: -7045, pz: -1483 },
+    ],
+  },
+  {
+    id: 'mega_rally_kuban_123',
+    name: '🏆 Мега-Ралли Кубань 123 (Финал)',
+    sub: 'Знаковый круг по всему Краснодару: ВПП KRR → Парк Галицкого → Красная → Солнечный!',
+    timeOfDay: 'sunset',
+    goldSec: 320,
+    silverSec: 400,
+    bronzeSec: 495,
+    reward: 35000,
+    waypoints: [
+      { px:  6480, pz: -2840 },
+      { px: -1820, pz: -3975 },
+      { px: -6185, pz: -3102 },
+      { px: -7045, pz: -1483 },
+      { px:     8, pz:  -417 },
+    ],
+  },
 ];
 
 function loadRecords() {
