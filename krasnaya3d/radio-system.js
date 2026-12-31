@@ -1,5 +1,5 @@
 /**
- * Procedural In-Car Radio System: "Радио Краснодар FM" (?v=184)
+ * Procedural In-Car Radio System: "Радио Краснодар FM" (?v=185)
  * 100% offline WebAudio multi-track groove synthesizer inspired by GTA 6 Vice City FM!
  * Stations:
  *   0: Off
@@ -18,6 +18,7 @@ export const RADIO_STATIONS = [
   { id: 'dnb',       freq: '101.1 FM', name: 'Кубань DnB Highway',   track: 'М-4 Дон · 200 км/ч (Liquid DnB)',    bpm: 168 },
   { id: 'riviera',   freq: '96.3 FM',  name: 'Ривьера Sunset Lounge',track: 'Бриз Геленджика · Чёрное море',      bpm: 104 },
   { id: 'techno',    freq: '109.7 FM', name: 'М-4 Ночной Techno',    track: 'Неон Красной · 134 BPM Drive',       bpm: 134 },
+  { id: 'retro',     freq: '105.5 FM', name: 'Кавказ Retro Wave',    track: 'Огни Ривьеры 1986 · Vice FM',        bpm: 118 },
 ];
 
 export class KrasnodarRadio {
@@ -64,12 +65,29 @@ export class KrasnodarRadio {
     return RADIO_STATIONS[this.stationIndex];
   }
 
+  _playTuningStatic() {
+    if (this.isMuted()) return;
+    const ctx = this._ensureBus();
+    if (!ctx || ctx.state !== 'running' || !this.noiseBuf) return;
+    const now = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuf;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass'; bp.frequency.setValueAtTime(2200, now); bp.Q.value = 1.6;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.08, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+    src.connect(bp); bp.connect(g); g.connect(this.radioGain);
+    src.start(now); src.stop(now + 0.09);
+  }
+
   selectStation(idx) {
     const safe = Math.max(0, Math.min(RADIO_STATIONS.length - 1, Number(idx) || 0));
     this.stationIndex = safe;
     this.step = 0;
     this.stepAccum = 0;
     this._ensureBus();
+    this._playTuningStatic();
     this._syncUi(true);
     return this.getStation();
   }
@@ -79,6 +97,7 @@ export class KrasnodarRadio {
     this.step = 0;
     this.stepAccum = 0;
     this._ensureBus();
+    this._playTuningStatic();
     this._syncUi(true);
     return this.getStation();
   }
@@ -304,6 +323,16 @@ export class KrasnodarRadio {
       if (beat % 4 === 2) this._hat(ctx, now, 0.09);
       if (beat % 2 === 1) this._tone(ctx, now, bass, 0.14, 'sawtooth', 0.18, 420 + (beat % 8) * 90);
       if (beat === 4 || beat === 12) this._snare(ctx, now, 0.24);
+    } else if (st.id === 'retro') {
+      // 118 BPM 1986 Vice City / Black Sea Riviera retro-wave synth brass + gated snare!
+      const bass = [65.41, 73.42, 82.41, 55.0][bar];
+      const lead = [[261.6, 329.6, 392.0, 523.3], [293.7, 349.2, 440.0, 587.3], [329.6, 392.0, 493.9, 659.3], [220.0, 261.6, 329.6, 440.0]][bar];
+      if (beat === 0 || beat === 8) this._kick(ctx, now, 1.05);
+      if (beat === 4 || beat === 12) this._snare(ctx, now, 0.30);
+      if (beat % 2 === 0) this._tone(ctx, now, bass, 0.22, 'sawtooth', 0.15, 580);
+      if (beat === 0 || beat === 6 || beat === 10 || beat === 14) {
+        this._tone(ctx, now, lead[(beat / 2) % 4], 0.32, 'sawtooth', 0.10, 1950);
+      }
     }
   }
 

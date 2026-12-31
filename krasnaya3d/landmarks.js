@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three-bundle.js';
-import { PARK_TO_WORLD_Z } from './elevation.js?v=184';
-import { createRealisticBlueSpruce } from './foliage-assets.js?v=184';
-import { createShimmerWaterMaterial } from './living-fx.js?v=184';
+import { PARK_TO_WORLD_Z } from './elevation.js?v=185';
+import { createRealisticBlueSpruce } from './foliage-assets.js?v=185';
+import { createShimmerWaterMaterial } from './living-fx.js?v=185';
 
 function makeLandmarkSignTex(title, sub, bgHex = '#1b3556', fgHex = '#fff6e0', borderHex = '#e6c278') {
   const w = 512, h = 112;
@@ -2044,8 +2044,8 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
     eBoard.position.set(0, 2.4, 0); embSign.add(eBoard);
     root.add(embSign);
 
-    // Illuminated Kuban River Yacht Marina Pier («ЯХТ-КЛУБ ЗАТОН · 123») with 3 gently bobbing luxury yachts!
-    const [mx, my, mz] = toWorld(-7065, -1482);
+    // Illuminated Kuban River Yacht Marina Pier («ЯХТ-КЛУБ ЗАТОН · 123») cleanly beside Kissing Bridge!
+    const [mx, my, mz] = toWorld(-7108, -1445);
     const marina = new THREE.Group();
     marina.position.set(mx, my, mz);
     marina.rotation.y = 0.65;
