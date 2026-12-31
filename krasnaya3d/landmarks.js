@@ -2480,6 +2480,48 @@ export function buildKrasnodarLandmarks(parent, elevation, wallPBR) {
         musicalFountainJets.push({ jet, jMat, ledMat, radial: rad * 0.45, phase: j * 1.1 + bIdx * 2.1, isCenter: isC });
       }
     }
+    // Iconic Krasnodar Plaza Monuments: "Я ♥ КРАСНОДАР" Stele (Teatralnaya Sq) & Catherine II Monument (Pushkin Sq Promenade)
+    {
+      const [sx, sy, sz] = toWorld(-6192.0, -3116.0);
+      const stele = new THREE.Group();
+      stele.position.set(sx, sy, sz);
+      stele.rotation.y = -0.65;
+      root.add(stele);
+      const plinth = new THREE.Mesh(new THREE.BoxGeometry(8.8, 0.85, 2.2), granite);
+      plinth.position.y = 0.42; stele.add(plinth);
+      const signF = makeSignMesh('Я ♥ КРАСНОДАР', 'ТЕАТРАЛЬНАЯ ПЛОЩАДЬ · 1793', 8.4, 2.35, '#121828', '#ffffff', '#ff3b6b', signMats);
+      signF.position.set(0, 2.15, 0.22); stele.add(signF);
+      const signB = makeSignMesh('Я ♥ КРАСНОДАР', 'ТЕАТРАЛЬНАЯ ПЛОЩАДЬ · 1793', 8.4, 2.35, '#121828', '#ffffff', '#ff3b6b', signMats);
+      signB.position.set(0, 2.15, -0.22); signB.rotation.y = Math.PI; stele.add(signB);
+      const heartMat = new THREE.MeshStandardMaterial({ color: 0xff2d55, emissive: 0xff2850, emissiveIntensity: 0.95, roughness: 0.22 });
+      glowMats.push(heartMat);
+      const heartOrb = new THREE.Mesh(new THREE.OctahedronGeometry(0.72, 1), heartMat);
+      heartOrb.scale.set(1.15, 1.0, 0.45);
+      heartOrb.position.set(0, 4.15, 0);
+      stele.add(heartOrb);
+    }
+    {
+      const [cx, cy, cz] = toWorld(-6344.0, -976.0);
+      const mon = new THREE.Group();
+      mon.position.set(cx, cy, cz);
+      mon.rotation.y = -0.65;
+      root.add(mon);
+      const bronzeMat = new THREE.MeshStandardMaterial({ color: 0x8a6d3b, metalness: 0.68, roughness: 0.32 });
+      const goldMat = new THREE.MeshStandardMaterial({ color: 0xf4c856, emissive: 0xffb830, emissiveIntensity: 0.35, metalness: 0.85, roughness: 0.22 });
+      glowMats.push(goldMat);
+      const step1 = new THREE.Mesh(new THREE.CylinderGeometry(3.8, 4.3, 0.55, 16), granite);
+      step1.position.y = 0.27; mon.add(step1);
+      const step2 = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 3.0, 1.0, 16), granite);
+      step2.position.y = 1.05; mon.add(step2);
+      const ped = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.85, 3.8, 12), travertine);
+      ped.position.y = 3.45; ped.castShadow = true; mon.add(ped);
+      const statue = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 1.05, 3.0, 12), bronzeMat);
+      statue.position.y = 6.85; statue.castShadow = true; mon.add(statue);
+      const crown = new THREE.Mesh(new THREE.SphereGeometry(0.48, 12, 10), goldMat);
+      crown.position.y = 8.75; mon.add(crown);
+      const plaque = makeSignMesh('ЕКАТЕРИНА II', 'ЕКАТЕРИНОДАР · 1793', 4.4, 1.1, '#1c1814', '#ffe7a8', '#e8b84b', signMats);
+      plaque.position.set(0, 2.55, 1.9); mon.add(plaque);
+    }
   }
 
   function setTimeMode(mode) {
